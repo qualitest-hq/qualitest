@@ -311,7 +311,7 @@ UI 调试台侧栏「脚本 API」与片段库与上表同源（`scriptApiRefere
 
 | 场景 | 写法 | 说明 |
 |------|------|------|
-| 断言 / 条件左值 | `http.body.data.code`、`http.body.data[?(@.cartId=='5001')].quantity` | 相对本上下文**最近一次** HTTP 响应 body。支持下标、过滤器、`[*]`、`length()`。**数组字段不要写 `.items`** |
+| 断言 / 条件左值 | `http.body.data.code`、`http.body.data[?(@.cartId=='5001')].quantity` | 相对本上下文**最近一次** HTTP 响应 body。支持下标、过滤器、`[*]`、`length()`。不定路径命中恰好 1 个时解包为标量（与跑流比较、属性面板试算一致）。**数组字段不要写 `.items`** |
 | 按节点引用 | `nodes.<节点ID>.http.body.data.code` | 读该 HTTP 节点最近一次快照；只认 id |
 | 简写（会规范化） | `$.data.code` | 规范为 `http.body.data.code`（仅裸 http） |
 | Extract / 业务码 | `$.data.token` | **必须以 `$` 开头**，相对 body 根 |
@@ -324,9 +324,9 @@ UI 调试台侧栏「脚本 API」与片段库与上表同源（`scriptApiRefere
 UI：`eq/ne/gt/gte/lt/lte/contains/not_contains/exists`。  
 别名：`equals`/`==` → `eq`；`notempty`/`not_empty` → `exists`。
 
-集合语义：`exists` 要求非空；`eq` 多元素列表仅恰好 1 个时拆箱；`contains` 左值为列表时任一元素包含即可。
+集合语义：`exists` 要求非空；`eq` 多元素列表仅恰好 1 个时拆箱；`contains` 左值为列表时任一元素包含即可。属性面板对断言/条件左值的试算展示同一套拆箱规则（预览跑流会怎么判）。
 
-设计期：`http.body…` 静态可断定写法错误（如 `.items` / `http.body.$.…`）进画布图 error；**Staging ✓ / 保存不拦**；无 schema、字段是否存在静默。**运行**拦结构 + 断言路径结构错 + readiness。响应 example 只给人看，不参与硬拦。
+设计期：`http.body…` 静态可断定写法错误（如 `.items` / `http.body.$.…`）进画布图 error；**Staging ✓ / 保存不拦**；无 schema、字段是否存在静默。**运行**拦结构 + 断言路径结构错 + readiness。响应 example 只给人看（软试算），不参与硬拦。
 
 ---
 

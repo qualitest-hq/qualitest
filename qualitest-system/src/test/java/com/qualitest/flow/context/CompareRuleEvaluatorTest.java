@@ -33,6 +33,10 @@ class CompareRuleEvaluatorTest {
      * compareCases 数组
      */
     private JSONArray compareCases;
+    /**
+     * trialLeftCases 数组（试算左值与跑流比较对齐）
+     */
+    private JSONArray trialLeftCases;
 
     @BeforeEach
     void setUp() throws Exception {
@@ -42,6 +46,7 @@ class CompareRuleEvaluatorTest {
             JSONObject root = JSON.parseObject(json);
             ctx = buildContext(root.getJSONObject("mockContext"));
             compareCases = root.getJSONArray("compareCases");
+            trialLeftCases = root.getJSONArray("trialLeftCases");
         }
     }
 
@@ -101,6 +106,31 @@ class CompareRuleEvaluatorTest {
         JSONObject rule = JSON.parseObject(
                 "{\"left\":\"http.body.data.balance\",\"operator\":\"lt\",\"right\":\"flow.balanceBefore\"}");
         assertEquals(true, CompareRuleEvaluator.eval(rule, amountCtx));
+    }
+
+    /**
+     * 前提：fixture trialLeftCases 含 left 与 compare 期望。
+     * 期望：跑流 eval 与 compare.expected 一致（与前端试算左值解包对齐）。
+     */
+    @Test
+    @Order(4)
+    @DisplayName("求值：fixture trialLeftCases.compare 与 expected 一致")
+    void eval_trialLeftCasesCompare() {
+        assert trialLeftCases != null && !trialLeftCases.isEmpty();
+        for (int i = 0; i < trialLeftCases.size(); i++) {
+            JSONObject c = trialLeftCases.getJSONObject(i);
+            String id = c.getString("id");
+            JSONObject compare = c.getJSONObject("compare");
+            if (compare == null) {
+                continue;
+            }
+            JSONObject rule = new JSONObject();
+            rule.put("left", c.getString("left"));
+            rule.put("operator", compare.getString("operator"));
+            rule.put("right", compare.get("right"));
+            boolean actual = CompareRuleEvaluator.eval(rule, ctx);
+            assertEquals(compare.getBooleanValue("expected"), actual, "trialLeft case: " + id);
+        }
     }
 
     /**

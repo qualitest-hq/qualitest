@@ -1,5 +1,7 @@
 package com.qualitest.project.support;
 
+import com.alibaba.fastjson2.JSON;
+import com.alibaba.fastjson2.JSONArray;
 import com.alibaba.fastjson2.JSONObject;
 import com.qualitest.project.domain.TestProjectApi;
 import com.qualitest.project.result.TestProjectApiResult;
@@ -9,15 +11,18 @@ import org.junit.jupiter.api.Order;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestMethodOrder;
 
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * 测 TestProjectApiEffectiveConfigResolver：test_value 四桶叠回请求/响应有效配置。
- * 边界：null 安全、Result 就地替换、配置字段副本；无 DB。
+ * 边界：null 安全、Result 就地替换、配置字段副本；共享夹具 http-overlay-cases.json；无 DB。
  * 单跑：mvn test -DskipTests=false -pl qualitest-system -am -Dtest=TestProjectApiEffectiveConfigResolverTest
  */
 @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
@@ -432,5 +437,80 @@ class TestProjectApiEffectiveConfigResolverTest {
         assertTrue(rc.contains("{{asset.clientAuth.code}}"));
         assertTrue(rc.contains("urlencoded"));
         assertFalse(rc.contains("\"json\""));
+    }
+
+    /**
+     * 前提：fixture http-overlay-cases.json 含 mode/body 叠层用例。
+     * 期望：overlayRequestValue 结果与 expect（mode、example、urlencoded 行）一致。
+     */
+    @Test
+    @Order(13)
+    @DisplayName("overlay：fixture mode/body 叠层与 expect 一致")
+    void overlayRequestValue_fixtureOverlayCases() throws Exception {
+        JSONArray cases;
+        try (InputStream in = getClass().getResourceAsStream("/flow/http-overlay-cases.json")) {
+            assertNotNull(in, "fixture /flow/http-overlay-cases.json");
+            JSONObject root = JSON.parseObject(new String(in.readAllBytes(), StandardCharsets.UTF_8));
+            cases = root.getJSONArray("overlayCases");
+        }
+        assertNotNull(cases);
+        assertFalse(cases.isEmpty());
+
+        for (int i = 0; i < cases.size(); i++) {
+            JSONObject c = cases.getJSONObject(i);
+            String id = c.getString("id");
+            String base = c.getJSONObject("requestConfig").toJSONString();
+            JSONObject requestValue = c.getJSONObject("requestValue");
+            JSONObject expect = c.getJSONObject("expect");
+
+            String overlaid = TestProjectApiEffectiveConfigResolver.overlayRequestValue(base, requestValue);
+            JSONObject rc = JSON.parseObject(overlaid);
+            JSONObject body = rc.getJSONObject("body");
+            assertNotNull(body, "case " + id + ": body");
+            assertEquals(expect.getString("bodyMode"), body.getString("mode"), "case " + id + ": mode");
+
+            if (expect.containsKey("hasJsonExample")) {
+                JSONObject json = body.getJSONObject("json");
+                boolean hasExample = json != null && json.containsKey("example");
+                assertEquals(expect.getBooleanValue("hasJsonExample"), hasExample,
+                        "case " + id + ": hasJsonExample");
+            }
+            if (expect.containsKey("jsonExample")) {
+                JSONObject json = body.getJSONObject("json");
+                assertNotNull(json, "case " + id + ": json");
+                assertEquals(expect.get("jsonExample"), json.get("example"),
+                        "case " + id + ": jsonExample");
+            }
+            if (expect.containsKey("urlencoded")) {
+                JSONArray actualRows = body.getJSONArray("urlencoded");
+                assertNotNull(actualRows, "case " + id + ": urlencoded");
+                JSONArray expectedRows = expect.getJSONArray("urlencoded");
+                for (int r = 0; r < expectedRows.size(); r++) {
+                    JSONObject want = expectedRows.getJSONObject(r);
+                    String name = want.getString("name");
+                    JSONObject row = findRowByName(actualRows, name);
+                    assertNotNull(row, "case " + id + ": missing urlencoded row " + name);
+                    assertEquals(want.getString("value"), row.getString("value"),
+                            "case " + id + ": urlencoded " + name + " value");
+                    if (want.containsKey("_enabled")) {
+                        assertEquals(want.getBooleanValue("_enabled"), row.getBooleanValue("_enabled"),
+                                "case " + id + ": urlencoded " + name + " _enabled");
+                    }
+                }
+            }
+        }
+    }
+
+    private static JSONObject findRowByName(JSONArray rows, String name) {
+        if (rows == null || name == null) {
+            return null;
+        }
+        for (int i = 0; i < rows.size(); i++) {
+            JSONObject row = rows.getJSONObject(i);
+            if (row != null && name.equals(row.getString("name"))) {
+                return row;
+            }
+        }
+        return null;
     }
 }

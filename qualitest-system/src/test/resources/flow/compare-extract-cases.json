@@ -507,5 +507,47 @@
       "expr": "$.data.noSuchField",
       "expected": null
     }
+  ],
+  "trialLeftCases": [
+    {
+      "id": "filter-one-unbox",
+      "left": "http.body.data.cart[?(@.cartId==5001)].skuId",
+      "expectedTrialValue": "SKU-A",
+      "compare": {
+        "operator": "eq",
+        "right": "SKU-A",
+        "expected": true
+      }
+    },
+    {
+      "id": "filter-multi-keep-array",
+      "left": "http.body.data.items[*]",
+      "expectedTrialValue": [1, 2, 3],
+      "compare": {
+        "operator": "eq",
+        "right": "1",
+        "expected": false
+      }
+    },
+    {
+      "id": "miss-empty-array",
+      "left": "http.body.data.cart[?(@.skuId=='NOPE')].skuId",
+      "expectedTrialValue": [],
+      "compare": {
+        "operator": "exists",
+        "right": "",
+        "expected": false
+      }
+    },
+    {
+      "id": "plain-scalar",
+      "left": "http.body.data.code",
+      "expectedTrialValue": 0,
+      "compare": {
+        "operator": "eq",
+        "right": "0",
+        "expected": true
+      }
+    }
   ]
 }

@@ -1,6 +1,6 @@
 /**
  * 测 peelTestValueConfig：结构 ↔ testValueConfig 四桶剥离与叠回。
- * 边界：空测值、mode 不升格。
+ * 边界：空测值、query 追加；mode/body 叠层见 httpOverlayCases.test.ts。
  * 单跑：pnpm test peelTestValueConfig
  */
 import { describe, expect, it } from 'vitest'
@@ -71,39 +71,6 @@ describe('applyTestValuesToStructure', () => {
     applyTestValuesToStructure(requestConfig, testValueConfig)
     expect(requestConfig.queryParams[0].value).toBe('x')
     expect(requestConfig.body.json.example).toEqual({ a: 1 })
-  })
-
-  it('mode=none 时不写入 body、不升格 mode', () => {
-    // 前提：结构 mode=none，测值有 body
-    // 期望：不升格、不写 example（发线以 mode 为准）
-    const rc = { method: 'POST', queryParams: [], body: { mode: 'none' } }
-    applyTestValuesToStructure(rc, {
-      request: { body: { username: 'admin' } },
-    })
-    expect(rc.body.mode).toBe('none')
-    expect(rc.body.json?.example).toBeUndefined()
-  })
-
-  it('urlencoded：body 按字段写入行并追加缺失名', () => {
-    const rc = {
-      method: 'POST',
-      queryParams: [],
-      body: {
-        mode: 'x-www-form-urlencoded',
-        urlencoded: [{ name: 'phone', value: '', type: 'string', _enabled: false }],
-      },
-    }
-    applyTestValuesToStructure(rc, {
-      request: { body: { phone: '13800001111', code: '1234' } },
-    })
-    expect(rc.body.urlencoded.find((r) => r.name === 'phone')).toMatchObject({
-      value: '13800001111',
-      _enabled: true,
-    })
-    expect(rc.body.urlencoded.find((r) => r.name === 'code')).toMatchObject({
-      value: '1234',
-      _enabled: true,
-    })
   })
 
   it('query 桶：无结构行时追加并重开禁用行', () => {

@@ -1,14 +1,18 @@
 /**
- * 属性面板 JsonPath 试算 + 设计期 schema 门禁。
+ * 属性面板 JsonPath 试算 + 设计期 schema 门禁；试算左值与跑流 unbox 对齐。
+ * 边界：纯函数；trialLeftCases 来自 @flow-fixtures/compare-extract-cases.json。
  * 单跑：pnpm test jsonPathTrial
  */
 import { describe, expect, it } from 'vitest';
 
+import { evalCompareRule } from '@/utils/flow/compareRule';
+import type { FlowRunContext } from '@/utils/flow/types';
 import {
   collectAssertPathDesignIssues,
   extractResponseExample,
   extractResponseSchemaPaths,
   findUpstreamProjectHttpNode,
+  formatTrialResult,
   isTrialMissPreview,
   isTrialMissValue,
   pathMatchesSchema,
@@ -16,6 +20,8 @@ import {
   previewExtractExpr,
   resolveTrialApiId,
 } from '@/views/project/testFlow/utils/jsonPathTrial';
+
+import fixture from '@flow-fixtures/compare-extract-cases.json';
 
 /** data 为数组的购物车响应体（无 items 键） */
 const cartBody = {
@@ -58,12 +64,14 @@ describe('jsonPathTrial design gate helpers', () => {
     expect(isTrialMissValue([3])).toBe(false);
   });
 
-  it('软试算：误写 data.items 为空；正确过滤器能取出 quantity', () => {
+  it('软试算：误写 data.items 为空；正确过滤器单命中解包为标量', () => {
+    // 前提：cart 仅一条；过滤器命中 quantity
+    // 期望：试算文案是标量 3（与跑流 unbox 一致），不是 [3]
     const bad = previewAssertLeft(cartBody, "http.body.data.items[?(@.cartId=='5001')].quantity");
     const good = previewAssertLeft(cartBody, "http.body.data[?(@.cartId=='5001')].quantity");
     expect(isTrialMissPreview(bad)).toBe(true);
     expect(isTrialMissPreview(good)).toBe(false);
-    expect(good).toContain('3');
+    expect(good).toBe('试算：3');
   });
 
   it('extract 试算：过滤器单命中解包为标量；多命中保留数组', () => {
@@ -161,4 +169,37 @@ describe('jsonPathTrial design gate helpers', () => {
     const noSchema = collectAssertPathDesignIssues(graph, new Map([['99', []]]));
     expect(noSchema.errors.some((e) => e.includes('.items'))).toBe(true);
   });
+});
+
+type TrialLeftCase = {
+  id: string;
+  left: string;
+  expectedTrialValue: unknown;
+  compare?: { operator: string; right: string; expected: boolean };
+};
+
+const trialBody = fixture.mockContext.lastResponse.body;
+const trialCtx = fixture.mockContext as FlowRunContext;
+const trialLeftCases = (fixture as { trialLeftCases: TrialLeftCase[] }).trialLeftCases;
+
+describe('previewAssertLeft（共享 trialLeftCases）', () => {
+  it.each(trialLeftCases.map((c) => [c.id, c] as const))(
+    'fixture %s 试算值与 expect 一致',
+    (_id, c) => {
+      // 前提：夹具 mockContext.body + left
+      // 期望：解包后展示与 expectedTrialValue 一致；有 compare 时与 evalCompareRule 一致
+      expect(previewAssertLeft(trialBody, c.left)).toBe(formatTrialResult(c.expectedTrialValue));
+      if (Array.isArray(c.expectedTrialValue) && c.expectedTrialValue.length === 0) {
+        expect(isTrialMissPreview(previewAssertLeft(trialBody, c.left))).toBe(true);
+      }
+      if (c.compare) {
+        expect(
+          evalCompareRule(
+            { left: c.left, operator: c.compare.operator, right: c.compare.right },
+            trialCtx,
+          ),
+        ).toBe(c.compare.expected);
+      }
+    },
+  );
 });

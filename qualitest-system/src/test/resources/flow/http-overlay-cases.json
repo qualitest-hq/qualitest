@@ -1,0 +1,95 @@
+{
+  "overlayCases": [
+    {
+      "id": "mode-none-keeps-none",
+      "requestConfig": {
+        "configVersion": 1,
+        "method": "POST",
+        "queryParams": [],
+        "pathParams": [],
+        "declaredHeaders": [],
+        "body": { "mode": "none" }
+      },
+      "requestValue": {
+        "body": { "username": "admin" }
+      },
+      "expect": {
+        "bodyMode": "none",
+        "hasJsonExample": false
+      }
+    },
+    {
+      "id": "mode-json-overlays-example",
+      "requestConfig": {
+        "configVersion": 1,
+        "method": "POST",
+        "queryParams": [],
+        "pathParams": [],
+        "declaredHeaders": [],
+        "body": {
+          "mode": "json",
+          "json": {
+            "schema": null,
+            "example": { "a": 1 }
+          }
+        }
+      },
+      "requestValue": {
+        "body": {
+          "username": "admin",
+          "password": "secret"
+        }
+      },
+      "expect": {
+        "bodyMode": "json",
+        "jsonExample": {
+          "username": "admin",
+          "password": "secret"
+        }
+      }
+    },
+    {
+      "id": "mode-urlencoded-writes-rows",
+      "requestConfig": {
+        "configVersion": 1,
+        "method": "POST",
+        "queryParams": [],
+        "pathParams": [],
+        "declaredHeaders": [],
+        "body": {
+          "mode": "x-www-form-urlencoded",
+          "urlencoded": [
+            {
+              "name": "phone",
+              "value": "",
+              "type": "string",
+              "_enabled": false
+            }
+          ]
+        }
+      },
+      "requestValue": {
+        "body": {
+          "phone": "13800001111",
+          "code": "1234"
+        }
+      },
+      "expect": {
+        "bodyMode": "x-www-form-urlencoded",
+        "hasJsonExample": false,
+        "urlencoded": [
+          {
+            "name": "phone",
+            "value": "13800001111",
+            "_enabled": true
+          },
+          {
+            "name": "code",
+            "value": "1234",
+            "_enabled": true
+          }
+        ]
+      }
+    }
+  ]
+}

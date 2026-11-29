@@ -1,6 +1,6 @@
 # 多口径 / 职责重叠审计
 
-> **状态**：核实修订（2026-11-29）· §3 测值模型（节点一份 `requestValue` 四桶、弃补丁、mode 浅修）**已落地**；§4 文档补例子、§5 试算对齐、接口测值 ×N、§6 图契约/鉴权文案等仍另批。  
+> **状态**：核实修订（2026-11-29）· §3 测值模型**已落地**；§8 ② mode/body 叠层夹具**已落地**；§8 ③ 试算左值 unbox 对齐（`trialLeftCases`）**已落地**；装箱细则其余项、§4 文档、§5 其余、×N、§6 等仍另批。  
 > **范围**：主仓 `qualitest`（质衡平台）。  
 > **相关**：[flow-variables-and-values.md](./flow-variables-and-values.md) · [project-summary.md](./project-summary.md) · [flow-contract-2.0.md](./flow-contract-2.0.md) · [ai-staging.md](./ai-staging.md)
 
@@ -38,7 +38,7 @@
 |----------|----------|------|--------|----------|
 | 同样叠法/装箱，调试与跑流结果却不同？ | 来源可不同；规则应一致 | 无意漂移 | P0 | §3 mode 已浅修；装箱夹具另批 |
 | 调试缺变量仍发出，跑流却报错？ | 可以——正式更严 | 有意分轨 | **P1** | 文案/提示说清（见 §4） |
-| 面板断言试算过了，跑流断言挂？ | 试算=预览跑流，不该对不上 | 无意漂移 | P0 | 另批：试算对齐（§5） |
+| 面板断言试算过了，跑流断言挂？ | 试算=预览跑流，不该对不上 | 无意漂移 | P0 | 左值 unbox 已对齐（§5 切片）；完整矩阵另批 |
 | 卡片写 client，开跑却带 admin？ | 当事实则对齐；仅提示则改文案 | 展示口径 | P1 | 二选一做干净（§6.2） |
 | 画布能配，AI 写了被剥？ | 同一图契约 | 目录漏改 | P1 | 交集强测（§6.1） |
 | 勾了失败后继续仍提前停？ | 勾选应生效 | 允许集漏改 | P1 | 补测允许 type（§6.3） |
@@ -108,7 +108,7 @@ request_config.body.json.example                        // 仅结构样例/编�
 
 **另批仍待：**
 
-1. 装箱共享夹具扩覆盖（锁 mode/body 组合与装箱细则）。
+1. 装箱细则其余项（Cookie/path/%20 等；mode/body 叠层夹具已做）。
 2. 发线分槽深修（少复用结构字段名 `example`，减少残留 vs 测值同槽混淆）。
 3. 接口测值 ×N。
 
@@ -169,10 +169,13 @@ request_config.body.json.example                        // 仅结构样例/编�
 - 设计门禁：`AssertPathDesignGate` / `GraphJsonValidator` ‖ `jsonPathTrial.ts`
 - Extract：`ExtractApplicator` ‖ `extract.ts`
 
-### 5.4 怎么修（另批，本批不改试算代码）
+### 5.4 怎么修
 
-- 权威：跑流求值；试算对齐语义。
-- 扩展共享 fixture；不合并模块、不大迁单一引擎。
+**已做（切片）：** 属性面板断言试算左值 `unboxSingleton` 与跑流比较对齐；共享 `trialLeftCases`（过滤器单命中 / 多命中 / 空命中 / 标量）。
+
+**另批仍待：**
+
+- 完整比较矩阵扩覆盖；不合并模块、不大迁单一引擎。
 - `asset` fieldPath 读写：先文档写清；要嵌套写入另立。
 
 ---
@@ -219,9 +222,9 @@ request_config.body.json.example                        // 仅结构样例/编�
 ## 8. 落地分批
 
 ```text
-① 本稿 + 测值模型实现（四桶 / 弃补丁 / 跑流只读节点 / mode）  ← 本批已做
-② 叠层/装箱共享夹具扩覆盖
-③ §5 试算完整比较 + 比较夹具
+① 本稿 + 测值模型实现（四桶 / 弃补丁 / 跑流只读节点 / mode）  ← 已做
+② mode/body 叠层共享夹具（http-overlay-cases.json）           ← 已做；装箱细则其余另批
+③ §5 试算左值 unbox 对齐（trialLeftCases）                    ← 已做；完整比较矩阵 / asset fieldPath 另批
 ④ §4 用户文档松严说明（补 §4.2 场景例子）
 ⑤ 接口测值 × N
 ⑥ 节点字段交集强测 / 鉴权展示文案 / alwaysRun 允许 type

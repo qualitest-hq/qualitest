@@ -223,7 +223,8 @@ public final class TestProjectApiEffectiveConfigResolver {
 
     /**
      * 按当前 body.mode 叠正文测值：
-     * urlencoded / form-data 把对象字段写入对应行；其它模式整段写入 body.json.example。
+     * urlencoded / form-data 把对象字段写入对应行；json 整段写入 body.json.example。
+     * mode=none 时不写入、不升格。
      */
     private static void applyBodyBucket(ObjectNode root, JsonNode bodyVal) {
         if (bodyVal == null || bodyVal.isNull()) {
@@ -242,6 +243,9 @@ public final class TestProjectApiEffectiveConfigResolver {
         if (ApiConfigBodyModes.isFormData(mode) && bodyVal.isObject()) {
             JSONObject map = JSON.parseObject(bodyVal.toString());
             applyMapToParamArray(ensureArrayField(bodyObj, "formData"), map);
+            return;
+        }
+        if (mode != null && "none".equalsIgnoreCase(mode.trim())) {
             return;
         }
         applyBodyExampleNode(root, bodyVal);

@@ -241,6 +241,7 @@ export type PreviewAssertLeftOptions = {
  * 断言 / 条件左值试算，返回「试算：…」文案。
  * 支持 http.body…、nodes.<id>.http.body…、以及 $ → http.body 简写；
  * 禁止 http.body.$.…；flow.* / env.* 等非 body 作用域返回空串。
+ * 单元素数组先 unboxSingleton，与跑流比较左值一致。
  */
 export function previewAssertLeft(
   trialBody: unknown,
@@ -261,7 +262,7 @@ export function previewAssertLeft(
     if (result.reason === 'bad_body_dollar') return '试算失败：不可写成 http.body.$.…';
     return `试算失败：JsonPath 无法解析 ${result.detail ?? ''}`;
   }
-  return formatTrialResult(result.value);
+  return formatTrialResult(unboxSingleton(result.value));
 }
 
 /** 路径段 items：JSON Schema 描述数组元素的关键字，断言左值中不应出现 */
