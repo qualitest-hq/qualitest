@@ -12,6 +12,7 @@ import com.qualitest.flow.exception.FlowErrorCode;
 import com.qualitest.flow.exception.FlowExecutionException;
 import com.qualitest.flow.graph.GraphLookupUtils;
 import com.qualitest.flow.input.InputFieldTypes;
+import com.qualitest.flow.input.InputNodeHintTextSupport;
 import com.qualitest.flow.model.GraphJson;
 import com.qualitest.common.utils.SecurityUtils;
 import com.qualitest.common.core.domain.entity.SysUser;
@@ -685,8 +686,9 @@ public class TestFlowExecutionServiceImpl implements ITestFlowExecutionService {
     }
 
     /**
-     * 从 Run 固化的 graph 快照读取暂停 Input 节点的 data.prompt / data.fields，写入 pauseInfo。
-     * 供前端渲染提示文案与表单；解析失败时仍返回已有的基础 pauseInfo。
+     * 从 Run 固化的图快照取出暂停处 Input 节点的提示文案与字段定义，写入 pauseInfo。
+     * 提示文案优先读 data.hintText，旧键 prompt 亦可读出；fields 供前端渲染填表单。
+     * 图解析失败时不抛错，只保留已组好的基础 pauseInfo。
      */
     private void fillAwaitInputFields(RunPauseInfo.RunPauseInfoBuilder builder, TestFlowRunResult run, String pauseNodeId) {
         if (run == null || pauseNodeId == null || run.getGraphJsonSnapshot() == null) {
@@ -702,9 +704,9 @@ public class TestFlowExecutionServiceImpl implements ITestFlowExecutionService {
                 return;
             }
             java.util.Map<String, Object> data = node.getData() != null ? node.getData() : java.util.Map.of();
-            Object prompt = data.get("prompt");
-            if (prompt != null) {
-                builder.prompt(String.valueOf(prompt));
+            String hintText = InputNodeHintTextSupport.read(data);
+            if (hintText != null) {
+                builder.hintText(hintText);
             }
             builder.fields(InputFieldTypes.parseFields(data.get("fields")));
         } catch (Exception ignored) {

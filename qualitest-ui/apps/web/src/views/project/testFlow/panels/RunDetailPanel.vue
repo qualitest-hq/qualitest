@@ -106,8 +106,8 @@
         <span v-if="run.pauseInfo.pauseNodeId"> · 节点：{{ run.pauseInfo.pauseNodeId }}</span>
         <span v-if="run.pauseInfo.pausedAt || run.pausedAt"> · {{ formatPauseTime(run.pauseInfo.pausedAt || run.pausedAt) }}</span>
       </div>
-      <div v-if="isAwaitInput && run.pauseInfo.prompt" class="run-pause-prompt">
-        {{ run.pauseInfo.prompt }}
+      <div v-if="isAwaitInput && run.pauseInfo.hintText" class="run-pause-prompt">
+        {{ run.pauseInfo.hintText }}
       </div>
       <div v-if="isAwaitInput && awaitInputFields.length" class="run-await-input-form">
         <div

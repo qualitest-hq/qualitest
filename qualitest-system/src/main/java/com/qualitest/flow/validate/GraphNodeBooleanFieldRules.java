@@ -9,6 +9,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 /**
  * 节点 data 上布尔开关字段的设计期规则。
@@ -52,6 +53,16 @@ public final class GraphNodeBooleanFieldRules {
     /** snapshotBefore 允许类型的斜杠拼接文案，写入校验错误 */
     private static final String SNAPSHOT_BEFORE_ALLOWED_LABEL = joinTypes(SNAPSHOT_BEFORE_ALLOWED_TYPES);
 
+    /**
+     * alwaysRun 允许 type 的小写副本，供校验与 coerce 命中判断。
+     * 对外常量仍保留原始大小写（如 pluginAction）；比较时先把节点 type 小写再查本集合，避免大小写不一致漏判。
+     */
+    private static final Set<String> ALWAYS_RUN_ALLOWED_NORMALIZED = normalizeTypeSet(ALWAYS_RUN_ALLOWED_TYPES);
+
+    /** snapshotBefore 允许 type 的小写副本，用途同 ALWAYS_RUN_ALLOWED_NORMALIZED */
+    private static final Set<String> SNAPSHOT_BEFORE_ALLOWED_NORMALIZED =
+            normalizeTypeSet(SNAPSHOT_BEFORE_ALLOWED_TYPES);
+
     private GraphNodeBooleanFieldRules() {
     }
 
@@ -73,7 +84,7 @@ public final class GraphNodeBooleanFieldRules {
                 nodeType,
                 data,
                 GraphNodeAlwaysRunSupport.KEY_ALWAYS_RUN,
-                ALWAYS_RUN_ALLOWED_TYPES,
+                ALWAYS_RUN_ALLOWED_NORMALIZED,
                 ALWAYS_RUN_ALLOWED_LABEL,
                 errors);
         validateOne(
@@ -81,7 +92,7 @@ public final class GraphNodeBooleanFieldRules {
                 nodeType,
                 data,
                 GraphNodeSnapshotSupport.KEY_SNAPSHOT_BEFORE,
-                SNAPSHOT_BEFORE_ALLOWED_TYPES,
+                SNAPSHOT_BEFORE_ALLOWED_NORMALIZED,
                 SNAPSHOT_BEFORE_ALLOWED_LABEL,
                 errors);
     }
@@ -98,23 +109,25 @@ public final class GraphNodeBooleanFieldRules {
             return;
         }
         String type = normalizeType(nodeType);
-        if (ALWAYS_RUN_ALLOWED_TYPES.contains(type)) {
+        if (ALWAYS_RUN_ALLOWED_NORMALIZED.contains(type)) {
             coerceKey(data, GraphNodeAlwaysRunSupport.KEY_ALWAYS_RUN);
         }
-        if (SNAPSHOT_BEFORE_ALLOWED_TYPES.contains(type)) {
+        if (SNAPSHOT_BEFORE_ALLOWED_NORMALIZED.contains(type)) {
             coerceKey(data, GraphNodeSnapshotSupport.KEY_SNAPSHOT_BEFORE);
         }
     }
 
     /**
      * 校验单个布尔开关字段：键存在时检查节点类型是否允许、值是否为 Boolean。
+     *
+     * @param allowedNormalized 已全部小写的允许 type 集合；入参 nodeType 也会先小写再比较
      */
     private static void validateOne(
             String path,
             String nodeType,
             Map<String, Object> data,
             String key,
-            Set<String> allowedTypes,
+            Set<String> allowedNormalized,
             String allowedLabel,
             List<String> errors
     ) {
@@ -124,7 +137,7 @@ public final class GraphNodeBooleanFieldRules {
         Object value = data.get(key);
         String type = normalizeType(nodeType);
         String prefix = path != null && !path.isBlank() ? path + " " : "";
-        if (!allowedTypes.contains(type)) {
+        if (!allowedNormalized.contains(type)) {
             String typeLabel = type.isEmpty() ? "(空)" : type;
             errors.add(prefix + "节点类型 " + typeLabel + " 不允许设置 " + key
                     + "（仅 " + allowedLabel + "）");
@@ -209,5 +222,10 @@ public final class GraphNodeBooleanFieldRules {
     /** 将允许类型集合拼成 a/b/c 形式的错误文案片段 */
     private static String joinTypes(Set<String> types) {
         return String.join("/", types);
+    }
+
+    /** 把 type 集合里每个元素去空白并转小写，得到不可变集合 */
+    private static Set<String> normalizeTypeSet(Set<String> types) {
+        return types.stream().map(GraphNodeBooleanFieldRules::normalizeType).collect(Collectors.toUnmodifiableSet());
     }
 }

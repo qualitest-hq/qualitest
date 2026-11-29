@@ -100,10 +100,12 @@ export function defaultInputFields(): InputFieldDef[] {
 }
 
 /**
- * 画布卡片摘要：截断后的 prompt + 字段数量与前几个 name。
+ * 画布 Input 卡片摘要：提示文案（截断）+ 字段数量与前几个字段名。
+ * 提示文案读 data.hintText；若旧图只有历史键 prompt，展示时回落读一次。
  */
 export function formatInputSummary(data: Record<string, unknown>): string {
-  const prompt = data.prompt != null ? String(data.prompt).trim() : '';
+  const hintRaw = data.hintText != null ? data.hintText : data.prompt;
+  const hint = hintRaw != null ? String(hintRaw).trim() : '';
   const fields = Array.isArray(data.fields) ? data.fields : [];
   const n = fields.length;
   const names = fields
@@ -116,8 +118,8 @@ export function formatInputSummary(data: Record<string, unknown>): string {
     })
     .filter(Boolean);
   const fieldPart = n ? `${n} 字段${names.length ? ` · ${names.join(', ')}` : ''}` : '未配置字段';
-  if (prompt) {
-    const short = prompt.length > 24 ? `${prompt.slice(0, 24)}…` : prompt;
+  if (hint) {
+    const short = hint.length > 24 ? `${hint.slice(0, 24)}…` : hint;
     return `${short} · ${fieldPart}`;
   }
   return fieldPart;

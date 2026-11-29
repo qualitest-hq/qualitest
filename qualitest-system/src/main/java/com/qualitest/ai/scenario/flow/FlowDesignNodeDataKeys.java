@@ -24,10 +24,9 @@ public final class FlowDesignNodeDataKeys {
      * HTTP 节点 data 允许键。
      * extractsOnFailure：步骤失败时是否仍执行抽取（skip 默认不写，write 失败也写内存）。
      * statusCheck：按 HTTP 状态码判定成败；successCheck：按业务码判定。
-     * alwaysRun / snapshotBefore：与 {@link com.qualitest.flow.validate.GraphNodeBooleanFieldRules} 对齐。
-     * cookies：节点 Cookie KV（Run 合成 Cookie 头）；authProfileId：多端鉴权覆盖；retryUntil：重试直到通过。
-     */
-    /**
+     * alwaysRun：业务失败后继续阶段是否仍执行本节点；snapshotBefore：执行前是否打被测数据快照。
+     * cookies：节点 Cookie KV（Run 合成 Cookie 头）；authProfileId：显式指定鉴权 Profile；
+     * retryUntil：重试直到通过。
      * requestValue：本跳完整测值四桶（headers/query/path/body），跑流只读此字段；
      * requestBody：设计临时正文，规范化时并入 requestValue.body 后删除。
      */
@@ -37,10 +36,10 @@ public final class FlowDesignNodeDataKeys {
             "statusCheck", "successCheck", "timeoutMs", "preScript", "postScript",
             "apiName", "apiPath", "authProfileId", "alwaysRun", "snapshotBefore", "retryUntil");
 
-    /** 断言节点：rules + alwaysRun（与 BooleanFieldRules 对齐） */
+    /** 断言节点：rules（比较规则）+ alwaysRun（失败后继续阶段是否仍执行） */
     private static final Set<String> ASSERT = Set.of("rules", "alwaysRun");
 
-    /** 条件分支：branches + alwaysRun */
+    /** 条件分支：branches（分支列表）+ alwaysRun（失败后继续阶段是否仍执行） */
     private static final Set<String> CONDITION = Set.of("branches", "alwaysRun");
 
     /**
@@ -48,11 +47,12 @@ public final class FlowDesignNodeDataKeys {
      */
     private static final Set<String> ASSIGN = Set.of("assignments", "alwaysRun", "snapshotBefore");
 
-    /** 延时：ms + alwaysRun */
+    /** 延时：ms（毫秒）+ alwaysRun（失败后继续阶段是否仍执行） */
     private static final Set<String> DELAY = Set.of("ms", "alwaysRun");
 
     /**
      * 脚本：language、source、alwaysRun、snapshotBefore。
+     * 不含 timeoutMs：AI 提交路径刻意不收该键（会被剔除）；人手画布仍可本地配置并由运行时读取。
      */
     private static final Set<String> SCRIPT = Set.of("language", "source", "alwaysRun", "snapshotBefore");
 
@@ -67,9 +67,11 @@ public final class FlowDesignNodeDataKeys {
 
     /**
      * 人工输入节点 data 允许键。
-     * fields：待填字段列表；alwaysRun：失败后继续阶段是否仍执行。
+     * fields：待填字段列表（写入 flow 的变量定义）；
+     * hintText：暂停等人填表时展示的提示文案（给人看，不是大模型提示词）；
+     * alwaysRun：失败后继续阶段是否仍执行。
      */
-    private static final Set<String> INPUT = Set.of("fields", "alwaysRun");
+    private static final Set<String> INPUT = Set.of("fields", "hintText", "alwaysRun");
 
     /**
      * 插件步骤（pluginAction）data 允许键。

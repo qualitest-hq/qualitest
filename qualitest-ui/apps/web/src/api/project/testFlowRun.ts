@@ -88,7 +88,7 @@ export interface SnapshotStackItem {
 
 /**
  * paused Run 详情中的暂停信息。
- * pauseReason=await_input 时带 prompt、fields，且 availableDecisions 只有 continueWithInput / abort；
+ * pauseReason=await_input 时带 hintText、fields，且 availableDecisions 只有 continueWithInput / abort；
  * 旧失败类暂停可能只带 abort。
  */
 export interface RunPauseInfo {
@@ -100,8 +100,8 @@ export interface RunPauseInfo {
   pausedAt?: string;
   /** 服务端允许的决策列表，前端只渲染这些按钮 */
   availableDecisions?: ResumeDecision[];
-  /** 等待填表时的提示文案 */
-  prompt?: string;
+  /** 等待填表时给人看的提示文案；服务端从暂停节点 data.hintText 填入 */
+  hintText?: string;
   /** 等待填表时的字段定义，用于渲染表单 */
   fields?: InputPauseField[];
 }

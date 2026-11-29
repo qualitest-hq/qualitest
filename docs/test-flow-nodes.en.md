@@ -111,7 +111,7 @@ Pauses the run for human values, writes them to `flow`, then continues from the 
 
 | Field | Meaning |
 |-------|---------|
-| `prompt` | Message shown on the pause panel |
+| `hintText` | Message shown on the pause panel |
 | `fields[]` | Inputs: `name` / `label` / `type` / `required` / `placeholder` / `defaultValue`; `select`/`multiselect` need static `options` |
 
 `type` defaults to `text`. Allowed: `text` / `textarea` / `password` / `number` / `boolean` / `select` / `multiselect` / `date` / `datetime`. Unknown types are rejected on save.

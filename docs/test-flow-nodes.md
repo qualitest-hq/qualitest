@@ -508,7 +508,7 @@ Script 节点 `ctx.*` 与接口前后置脚本 `api.*` 同名可用。入参出�
   "name": "填写验证码",
   "position": { "x": 240, "y": 0 },
   "data": {
-    "prompt": "请填写后继续",
+    "hintText": "请填写后继续",
     "fields": [
       {
         "name": "captcha",

@@ -54,7 +54,7 @@ class InputNodeHandlerTest {
                 .type("input")
                 .data(Map.of(
                         "name", "填码",
-                        "prompt", "请填写",
+                        "hintText", "请填写",
                         "fields", List.of(Map.of("name", "captchaCode", "type", "text", "required", true))
                 ))
                 .build();

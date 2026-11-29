@@ -223,7 +223,7 @@ class TestFlowExecutionServiceImplResumeTest {
                 .build();
         String graphJson = """
                 {"nodes":[{"id":"in1","type":"input","position":{"x":0,"y":0},"data":{
-                  "name":"填码","prompt":"请填写","fields":[{"name":"captchaCode","label":"验证码","type":"text","required":true}]
+                  "name":"填码","hintText":"请填写","fields":[{"name":"captchaCode","label":"验证码","type":"text","required":true}]
                 }}],"edges":[]}
                 """;
 
@@ -243,7 +243,7 @@ class TestFlowExecutionServiceImplResumeTest {
         RunPauseInfo pauseInfo = service.getRunDetail(12L).getPauseInfo();
         assertNotNull(pauseInfo);
         assertEquals(RunExecutionState.PAUSE_REASON_AWAIT_INPUT, pauseInfo.getPauseReason());
-        assertEquals("请填写", pauseInfo.getPrompt());
+        assertEquals("请填写", pauseInfo.getHintText());
         assertEquals(1, pauseInfo.getFields().size());
         assertEquals("captchaCode", pauseInfo.getFields().get(0).get("name"));
         assertEquals(List.of(ResumeDecision.CONTINUE_WITH_INPUT, ResumeDecision.ABORT),

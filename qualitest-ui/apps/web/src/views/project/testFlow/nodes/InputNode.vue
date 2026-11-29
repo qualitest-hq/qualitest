@@ -5,7 +5,7 @@
 </template>
 
 <script setup>
-/** 画布 Input 卡片：展示 prompt / 字段数量摘要 */
+/** 画布 Input 卡片：用 hintText（暂停提示）与字段列表拼摘要 */
 import { computed } from 'vue'
 
 import { formatInputSummary } from '@/utils/flow/inputFields'

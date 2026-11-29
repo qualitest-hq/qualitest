@@ -21,7 +21,8 @@ import java.util.Optional;
  * Input 节点可选自动填表：调度宿主挂点 {@code onAwaitInput}。
  * <p>
  * 轮到 Input 时先问本环境是否已启用该挂点；未启用则返回 empty，调用方再按 pausePermitted 决定暂停或失败。
- * 已启用时向插件传入 nodeId / fields / prompt（及插件 config），解析成功结果 JSON 中的 {@code inputs} 对象。
+ * 已启用时向插件传入 nodeId、fields、hintText（暂停提示文案）及插件自身 config；
+ * 解析插件成功结果 JSON 中的 {@code inputs} 对象作为自动填表值。
  * 插件只负责给出字段值，不得改 Run 状态；校验写入 flow、置 passed / paused / failed 由 Input 节点处理器完成。
  */
 @Slf4j
@@ -64,7 +65,8 @@ public class AwaitInputHookSupport {
                         Map<String, Object> args = new LinkedHashMap<>();
                         args.put("nodeId", node != null ? node.getId() : null);
                         args.put("fields", data.get("fields"));
-                        args.put("prompt", data.get("prompt"));
+                        // 暂停提示文案：现行 hintText，旧图 prompt 亦可读出
+                        args.put(InputNodeHintTextSupport.KEY_HINT_TEXT, InputNodeHintTextSupport.read(data));
                         if (config != null && !config.isEmpty()) {
                             args.put("config", config);
                         }

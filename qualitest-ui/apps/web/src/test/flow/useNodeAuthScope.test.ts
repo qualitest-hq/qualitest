@@ -1,6 +1,6 @@
 /**
- * 测 HTTP 节点鉴权标签 composable。
- * 覆盖：节点 apiAuthMode+apiPath 命中项目 Profile 展示凭证、本节点鉴权 error 标 conflict、mode=none 显示免登。
+ * 测 HTTP 节点鉴权标签 composable（读节点配置 + 项目鉴权 + 画布 issues）。
+ * 覆盖：项目鉴权、显式 Profile 名、免登、本节点鉴权 error 标 conflict；不按 path 猜登录。
  * 单跑：pnpm test useNodeAuthScope
  */
 import { computed, ref } from 'vue'
@@ -47,20 +47,30 @@ describe('useNodeAuthScope', () => {
     })
   })
 
-  it('inherit + path 命中 Profile 时展示凭证', () => {
+  it('inherit 未绑 Profile 显示项目鉴权，不猜 path', () => {
     const node = ref({
       id: 'n1',
       data: {
         apiAuthMode: 'inherit',
-        apiPath: '/api/cart',
       },
     })
 
     const { authScope, authLabel } = useNodeAuthScope(node)
 
-    expect(authScope.value.expectedCredential).toBe('asset.clientAuth.token')
     expect(authScope.value.conflict).toBe(false)
-    expect(authLabel.value).toBe('头 asset.clientAuth.token')
+    expect(authLabel.value).toBe('项目鉴权')
+  })
+
+  it('inherit + authProfileId 显示项目鉴权 · 名', () => {
+    const node = ref({
+      id: 'n1',
+      data: {
+        apiAuthMode: 'inherit',
+        authProfileId: 'clientBearer',
+      },
+    })
+    const { authLabel } = useNodeAuthScope(node)
+    expect(authLabel.value).toBe('项目鉴权 · 客户端 Bearer')
   })
 
   it('本节点 AUTH issue 时标 conflict', () => {
@@ -74,7 +84,6 @@ describe('useNodeAuthScope', () => {
       id: 'n1',
       data: {
         apiAuthMode: 'inherit',
-        apiPath: '/api/cart',
       },
     })
 
@@ -82,13 +91,13 @@ describe('useNodeAuthScope', () => {
 
     expect(authScope.value.conflict).toBe(true)
     expect(authScope.value.conflictReason).toContain('登录键碰撞')
-    expect(authLabel.value).toBe('头 asset.clientAuth.token')
+    expect(authLabel.value).toBe('项目鉴权')
   })
 
   it('apiAuthMode=none 显示免登', () => {
     const node = ref({
       id: 'n1',
-      data: { apiAuthMode: 'none', apiPath: '/login' },
+      data: { apiAuthMode: 'none' },
     })
     const { authLabel } = useNodeAuthScope(node)
     expect(authLabel.value).toBe('免登')

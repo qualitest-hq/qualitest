@@ -156,4 +156,39 @@ class FlowDesignNodeDataKeysTest {
         assertTrue(FlowDesignNodeDataKeys.stripUnknown("delay", delayData).isEmpty());
         assertTrue(delayData.containsKey("alwaysRun"));
     }
+
+    /**
+     * 前提：input data 同时含现行键 hintText 与历史键 prompt。
+     * 期望：白名单保留 hintText；prompt 不在白名单被剔除。
+     */
+    @Test
+    @Order(8)
+    @DisplayName("input 保留 hintText、剔除旧 prompt")
+    void stripUnknown_input_keepsHintText_stripsPrompt() {
+        Map<String, Object> data = new HashMap<>();
+        data.put("fields", List.of());
+        data.put("hintText", "请填写");
+        data.put("prompt", "旧键");
+        List<String> removed = FlowDesignNodeDataKeys.stripUnknown("input", data);
+        assertTrue(removed.contains("prompt"));
+        assertTrue(data.containsKey("hintText"));
+        assertFalse(data.containsKey("prompt"));
+    }
+
+    /**
+     * 前提：script data 含 timeoutMs。
+     * 期望：AI 白名单不含 timeoutMs，该键被剔除（AI 提交路径不收脚本超时字段）。
+     */
+    @Test
+    @Order(9)
+    @DisplayName("script.timeoutMs 不在白名单被剔除")
+    void stripUnknown_script_stripsTimeoutMs_intentional() {
+        Map<String, Object> data = new HashMap<>();
+        data.put("language", "js");
+        data.put("source", "1");
+        data.put("timeoutMs", 3000);
+        List<String> removed = FlowDesignNodeDataKeys.stripUnknown("script", data);
+        assertTrue(removed.contains("timeoutMs"));
+        assertFalse(data.containsKey("timeoutMs"));
+    }
 }

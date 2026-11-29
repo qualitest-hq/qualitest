@@ -1,6 +1,8 @@
 /**
- * 当前 HTTP 节点鉴权展示：读节点上的 apiAuthMode / apiPath / extracts，
- * 结合画布 store 的项目鉴权配置与校验 issues，算出 authScope 与短标签。
+ * HTTP 节点鉴权展示 composable。
+ * 从节点 data 读取 apiAuthMode、authProfileId，结合画布里的项目鉴权配置与校验问题，
+ * 算出 authScope（含短文案与 conflict）以及给卡片用的 authLabel。
+ * 不根据 apiPath 猜测会带哪套登录。
  */
 import { computed, type MaybeRefOrGetter, toValue } from 'vue'
 
@@ -10,7 +12,7 @@ import { resolveNodeAuthScope } from '../utils/nodeAuthScope'
 
 /**
  * @param getNode 当前 HTTP 节点（需 id 与 data）
- * @returns authScope 鉴权作用域；authLabel 卡片短文案（即 scope.label）
+ * @returns authScope 完整鉴权展示结果；authLabel 即 scope.label，空则无标签
  */
 export function useNodeAuthScope(
   getNode: MaybeRefOrGetter<{ id?: string; data?: Record<string, unknown> } | undefined>,
@@ -24,7 +26,7 @@ export function useNodeAuthScope(
     return resolveNodeAuthScope({
       nodeId: node.id != null ? String(node.id) : undefined,
       apiAuthMode: data.apiAuthMode,
-      apiPath: data.apiPath,
+      authProfileId: data.authProfileId,
       projectAuthConfig: store.projectAuthConfig,
       authIssues: issues.value,
     })
@@ -33,7 +35,10 @@ export function useNodeAuthScope(
   return { authScope, authLabel }
 }
 
-/** 历史路径缓存已删除；保留空函数，避免旧测试仍 import 时报错 */
+/**
+ * 历史上曾缓存按 path 推演鉴权的结果；推演已删除后此函数为空操作。
+ * 保留导出，避免仍 import 它的测试或旧调用报错。
+ */
 export function clearNodeAuthApiPathCache() {
   // no-op
 }

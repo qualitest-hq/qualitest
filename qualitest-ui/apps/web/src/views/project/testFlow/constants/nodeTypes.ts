@@ -208,7 +208,8 @@ export const NODE_TYPES: Record<FlowNodeTypeKey, NodeTypeConfig> = {
     icon: 'IN',
     desc: '暂停等待人工输入 · 写入 flow',
     defaults: {
-      prompt: '请填写后继续',
+      // 暂停等人填表时的默认提示文案（给人看）
+      hintText: '请填写后继续',
       fields: defaultInputFields(),
     },
   },

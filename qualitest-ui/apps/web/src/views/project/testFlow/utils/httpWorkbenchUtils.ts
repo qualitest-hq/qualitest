@@ -49,10 +49,15 @@ export function countFilledRows(rows: KvRow[] | undefined) {
 export interface HttpWorkbenchDraft {
   testProjectApiId: string;
   apiName: string;
-  /** 接口 path；保存节点时写入 data.apiPath，供画布鉴权标签按前缀命中 Profile */
+  /** 接口 path；保存节点时写入 data.apiPath，供卡片展示路径，不参与鉴权猜算 */
   apiPath: string;
   /** 接口 auth.mode（none/inherit/override）；保存节点时写入 data.apiAuthMode */
   apiAuthMode: string;
+  /**
+   * 接口鉴权配置里显式绑定的 Profile id。
+   * 有值则写入节点 data.authProfileId，画布卡片可显示「项目鉴权 · 该 Profile 名」。
+   */
+  authProfileId: string;
   requestConfig: {
     configVersion: number;
     method: string;
@@ -66,7 +71,8 @@ export interface HttpWorkbenchDraft {
 
 /**
  * 从接口详情构建编辑草稿（详情里的 requestConfig 可为有效配置）。
- * 同时带出 apiPath 与 authConfig.mode，供保存节点时写回画布鉴权展示字段。
+ * 同时带出 apiPath、authConfig.mode、authConfig.authProfileId，
+ * 保存节点时写回 data，供画布鉴权标签按「已配置事实」展示。
  */
 export function buildWorkbenchFromApiDetail(apiDetail: Record<string, unknown> | null): HttpWorkbenchDraft {
   if (!apiDetail) {
@@ -75,6 +81,7 @@ export function buildWorkbenchFromApiDetail(apiDetail: Record<string, unknown> |
       apiName: '',
       apiPath: '',
       apiAuthMode: '',
+      authProfileId: '',
       requestConfig: {
         configVersion: REQUEST_CONFIG_VERSION,
         method: 'GET',
@@ -91,11 +98,15 @@ export function buildWorkbenchFromApiDetail(apiDetail: Record<string, unknown> |
   const authObj = parseFlexibleJson(apiDetail.authConfig) as Record<string, unknown> | null;
   const apiAuthMode =
     authObj && typeof authObj.mode === 'string' ? String(authObj.mode).trim().toLowerCase() : '';
+  // 显式 Profile id，供 inherit 卡片展示名；无则空串
+  const authProfileId =
+    authObj && authObj.authProfileId != null ? String(authObj.authProfileId).trim() : '';
   return {
     testProjectApiId: String(apiDetail.testProjectApiId ?? ''),
     apiName: String(apiDetail.apiName ?? ''),
     apiPath: String(apiDetail.apiPath ?? ''),
     apiAuthMode,
+    authProfileId,
     requestConfig: {
       configVersion: REQUEST_CONFIG_VERSION,
       method: String(rc.method || 'GET').toUpperCase(),
@@ -273,6 +284,7 @@ export function buildRequestValueFromDraft(draft: HttpWorkbenchDraft): RequestVa
 
 /**
  * 把编辑草稿写回节点 data：写入整份 requestValue，删除 requestConfig / requestBody。
+ * 同时写回 apiPath、apiAuthMode、authProfileId（鉴权展示用配置事实；无值则删键）。
  */
 export function applyWorkbenchToNodeData(
   data: Record<string, unknown>,
@@ -284,10 +296,17 @@ export function applyWorkbenchToNodeData(
   data.httpMethod = draft.requestConfig.method;
   data.callMode = 'project';
   data.apiPath = draft.apiPath;
+  // 鉴权 mode：有则落盘，无则去掉旧值
   if (draft.apiAuthMode) {
     data.apiAuthMode = draft.apiAuthMode;
   } else {
     delete data.apiAuthMode;
+  }
+  // 显式 Profile：有则落盘供卡片按 id 取名，无则去掉
+  if (draft.authProfileId) {
+    data.authProfileId = draft.authProfileId;
+  } else {
+    delete data.authProfileId;
   }
 
   const rv = toPersistRequestValue(buildRequestValueFromDraft(draft));

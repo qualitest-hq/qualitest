@@ -4,7 +4,11 @@ import com.alibaba.fastjson2.JSON;
 import com.alibaba.fastjson2.JSONArray;
 import com.alibaba.fastjson2.JSONObject;
 import com.qualitest.ai.mcp.McpProjectGates;
+import com.qualitest.ai.scenario.flow.FlowDesignNodeDataKeys;
 import com.qualitest.ai.scenario.flow.FlowDesignPromptResources;
+import com.qualitest.flow.run.GraphNodeAlwaysRunSupport;
+import com.qualitest.flow.snapshot.GraphNodeSnapshotSupport;
+import com.qualitest.flow.validate.GraphNodeBooleanFieldRules;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.MethodOrderer;
@@ -18,6 +22,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -355,6 +360,92 @@ class FlowDesignToolsDefinitionServiceTest {
                 .getJSONObject("items")
                 .getJSONObject("properties")
                 .containsKey("entryKey"));
+    }
+
+    /**
+     * 前提：Web 造流工具 JSON 里各 submit_*_node 的 data.properties。
+     * 期望：每个属性键都必须落在该节点 type 的 AI data 白名单内，避免工具教写的字段随后被剥掉；
+     * script 工具 schema 不得声明 timeoutMs；input 工具 schema 须声明 hintText。
+     */
+    @Test
+    @Order(12)
+    @DisplayName("submit_* data.properties ⊆ Keys 白名单")
+    void submitNodeDataProperties_subsetOfKeys() throws Exception {
+        Map<String, JSONObject> web = loadToolParameters(FlowDesignPromptResources.TOOLS_DEFINITION);
+        Map<String, String> toolToType = Map.ofEntries(
+                Map.entry("submit_http_node", "http"),
+                Map.entry("submit_assert_node", "assert"),
+                Map.entry("submit_condition_node", "condition"),
+                Map.entry("submit_assign_node", "assign"),
+                Map.entry("submit_delay_node", "delay"),
+                Map.entry("submit_script_node", "script"),
+                Map.entry("submit_subflow_node", "subflow"),
+                Map.entry("submit_input_node", "input"),
+                Map.entry("submit_http_return_node", "http-return"),
+                Map.entry("submit_subflow_return_node", "subflow-return"),
+                Map.entry("submit_scenario_entry_node", "scenario-entry"),
+                Map.entry("submit_http_entry_node", "http-entry"),
+                Map.entry("submit_subflow_entry_node", "subflow-entry"));
+
+        List<String> drifts = new ArrayList<>();
+        for (Map.Entry<String, String> e : toolToType.entrySet()) {
+            JSONObject params = web.get(e.getKey());
+            if (params == null) {
+                drifts.add(e.getKey() + ": missing tool");
+                continue;
+            }
+            JSONObject dataProps = params.getJSONObject("properties")
+                    .getJSONObject("data")
+                    .getJSONObject("properties");
+            Set<String> allowed = FlowDesignNodeDataKeys.allowedFor(e.getValue());
+            for (String key : dataProps.keySet()) {
+                if (!allowed.contains(key)) {
+                    drifts.add(e.getKey() + "." + key);
+                }
+            }
+        }
+        assertTrue(drifts.isEmpty(), "schema 键不在白名单: " + drifts);
+
+        JSONObject scriptData = web.get("submit_script_node")
+                .getJSONObject("properties")
+                .getJSONObject("data")
+                .getJSONObject("properties");
+        assertFalse(scriptData.containsKey("timeoutMs"), "script.timeoutMs 须保持 schema 豁免");
+        assertTrue(web.get("submit_input_node")
+                .getJSONObject("properties")
+                .getJSONObject("data")
+                .getJSONObject("properties")
+                .containsKey("hintText"));
+    }
+
+    /**
+     * 前提：各业务/入口 type 的 AI data 白名单。
+     * 期望：白名单里若出现 alwaysRun / snapshotBefore，该 type 必须也在校验允许挂这些布尔开关的集合里
+     * （大小写不敏感比较），避免 AI 能写、校验却拒收。
+     */
+    @Test
+    @Order(13)
+    @DisplayName("白名单布尔键对应 type 须在校验允许集内")
+    void keysBooleanFields_subsetOfRules() {
+        Set<String> alwaysRunNorm = GraphNodeBooleanFieldRules.ALWAYS_RUN_ALLOWED_TYPES.stream()
+                .map(t -> t.toLowerCase(Locale.ROOT))
+                .collect(Collectors.toSet());
+        Set<String> snapshotNorm = GraphNodeBooleanFieldRules.SNAPSHOT_BEFORE_ALLOWED_TYPES.stream()
+                .map(t -> t.toLowerCase(Locale.ROOT))
+                .collect(Collectors.toSet());
+        for (String type : List.of(
+                "http", "assert", "condition", "assign", "delay", "script", "subflow",
+                "input", "pluginAction", "http-return", "subflow-return",
+                "scenario-entry", "http-entry", "subflow-entry")) {
+            Set<String> keys = FlowDesignNodeDataKeys.allowedFor(type);
+            String norm = type.toLowerCase(Locale.ROOT);
+            if (keys.contains(GraphNodeAlwaysRunSupport.KEY_ALWAYS_RUN)) {
+                assertTrue(alwaysRunNorm.contains(norm), type + " alwaysRun 不在 Rules");
+            }
+            if (keys.contains(GraphNodeSnapshotSupport.KEY_SNAPSHOT_BEFORE)) {
+                assertTrue(snapshotNorm.contains(norm), type + " snapshotBefore 不在 Rules");
+            }
+        }
     }
 
     /**

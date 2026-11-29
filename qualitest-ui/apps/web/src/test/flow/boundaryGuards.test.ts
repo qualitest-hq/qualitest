@@ -15,13 +15,16 @@ function readUtil(name: string): string {
 
 describe('流边界护栏', () => {
   it('nodeAuthScope 不再本地推演 pathPrefix', () => {
-    // 前提：鉴权 conflict 应消费 canvas AUTH issues
-    // 期望：源码不含 pathPrefix 匹配 / Profile 最长前缀算法
+    // 前提：鉴权展示只读节点配置与画布 AUTH issues
+    // 期望：源码不含路径前缀匹配算法；须提供按 authProfileId 取名的函数
     const src = readUtil('nodeAuthScope.ts')
-    expect(src).not.toMatch(/pathPrefixText/)
+    expect(src).not.toMatch(/pathPrefix/)
+    expect(src).not.toMatch(/path\.startsWith|apiPath.*startsWith/)
     expect(src).not.toMatch(/function resolveProfile\b/)
     expect(src).not.toMatch(/normalizePrefix\s*\(/)
+    expect(src).not.toMatch(/resolveProfileCredentialFromProjectAuth/)
     expect(src).toMatch(/authIssues/)
+    expect(src).toMatch(/resolveProfileNameById/)
   })
 
   it('preparePatchForStaging 不镜像 BE HTTP Normalizer', () => {

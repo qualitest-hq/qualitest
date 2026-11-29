@@ -44,8 +44,8 @@
       </div>
       <div v-else class="api-preview is-empty">尚未绑定项目接口</div>
       <div class="http-prop-meta">{{ httpMeta }}</div>
-      <p v-if="authLabel && authLabel.startsWith('头')" class="field__hint">
-        托管鉴权头开跑时按项目配置自动带，不落在节点上；鉴权问题以画布校验条为准。
+      <p v-if="authLabel && (authLabel.startsWith('项目鉴权') || authLabel === '接口覆盖')" class="field__hint">
+        开跑按项目/接口配置注入托管头，不落在节点上；卡片只展示已配置的 mode / Profile，不以开跑结果为准。
       </p>
       <ul v-if="nodeHealthIssues.length" class="http-prop-health">
         <li

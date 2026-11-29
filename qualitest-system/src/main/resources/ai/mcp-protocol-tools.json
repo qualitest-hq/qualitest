@@ -686,7 +686,7 @@
     "type": "function",
     "function": {
       "name": "submit_assert_node",
-      "description": "新增或修改单个断言节点（恰好 1 个 Staging 单元）。必填 op=add|update；update 须 id；校验失败按 errors 再调本工具修正。 【MCP 自动写】本工具成功后立即写入测试流库，无需再 commit。",
+      "description": "新增或修改单个断言节点（恰好 1 个 Staging 单元）。必填 op=add|update；update 须 id；校验失败按 errors 再调本工具修正。alwaysRun=true 时失败后继续阶段仍执行。 【MCP 自动写】本工具成功后立即写入测试流库，无需再 commit。",
       "parameters": {
         "type": "object",
         "properties": {
@@ -741,6 +741,10 @@
                   }
                 },
                 "minItems": 1
+              },
+              "alwaysRun": {
+                "type": "boolean",
+                "description": "true=父图业务失败后继续阶段仍执行本节点；须为 JSON 布尔"
               }
             }
           },
@@ -764,7 +768,7 @@
     "type": "function",
     "function": {
       "name": "submit_condition_node",
-      "description": "新增或修改单个条件分支节点（恰好 1 个 Staging 单元）。必填 op=add|update；update 须 id；校验失败按 errors 再调本工具修正。禁止在 branches 上写 target；出口用 submit_edges 连接，label 用 if|elif|else 或 out-<branchId>/branchId。if/elif 须带 conditions。 【MCP 自动写】本工具成功后立即写入测试流库，无需再 commit。",
+      "description": "新增或修改单个条件分支节点（恰好 1 个 Staging 单元）。必填 op=add|update；update 须 id；校验失败按 errors 再调本工具修正。禁止在 branches 上写 target；出口用 submit_edges 连接，label 用 if|elif|else 或 out-<branchId>/branchId。if/elif 须带 conditions。alwaysRun=true 时失败后继续阶段仍执行。 【MCP 自动写】本工具成功后立即写入测试流库，无需再 commit。",
       "parameters": {
         "type": "object",
         "properties": {
@@ -844,6 +848,10 @@
                 },
                 "minItems": 1,
                 "description": "分支列表；勿写 target。kind=if/elif 须 conditions；else 无条件。出口靠 submit_edges。"
+              },
+              "alwaysRun": {
+                "type": "boolean",
+                "description": "true=父图业务失败后继续阶段仍执行本节点；须为 JSON 布尔"
               }
             }
           },
@@ -950,7 +958,7 @@
     "type": "function",
     "function": {
       "name": "submit_delay_node",
-      "description": "新增或修改单个延时节点（恰好 1 个 Staging 单元）。必填 op=add|update；update 须 id；校验失败按 errors 再调本工具修正。ms 省略时由规范化填默认延时。 【MCP 自动写】本工具成功后立即写入测试流库，无需再 commit。",
+      "description": "新增或修改单个延时节点（恰好 1 个 Staging 单元）。必填 op=add|update；update 须 id；校验失败按 errors 再调本工具修正。ms 省略时由规范化填默认延时。alwaysRun=true 时失败后继续阶段仍执行。 【MCP 自动写】本工具成功后立即写入测试流库，无需再 commit。",
       "parameters": {
         "type": "object",
         "properties": {
@@ -973,6 +981,10 @@
               "ms": {
                 "type": "number",
                 "description": "延时毫秒；省略则用系统默认（规范化补齐）"
+              },
+              "alwaysRun": {
+                "type": "boolean",
+                "description": "true=父图业务失败后继续阶段仍执行本节点；须为 JSON 布尔"
               }
             }
           },
@@ -1129,7 +1141,7 @@
     "type": "function",
     "function": {
       "name": "submit_input_node",
-      "description": "新增或修改单个人工输入节点（恰好 1 个 Staging 单元）。必填 op=add|update；update 须 id。data.fields 为待填字段列表；跑到此节点暂停等人填写后写入 flow。 【MCP 自动写】本工具成功后立即写入测试流库，无需再 commit。",
+      "description": "新增或修改单个人工输入节点（恰好 1 个 Staging 单元）。必填 op=add|update；update 须 id。data.fields 为待填字段列表；hintText 为暂停提示文案；跑到此节点暂停等人填写后写入 flow。alwaysRun=true 时失败后继续阶段仍执行。 【MCP 自动写】本工具成功后立即写入测试流库，无需再 commit。",
       "parameters": {
         "type": "object",
         "properties": {
@@ -1148,6 +1160,10 @@
           "data": {
             "type": "object",
             "properties": {
+              "hintText": {
+                "type": "string",
+                "description": "暂停等待填表时的提示文案（非大模型 prompt）"
+              },
               "fields": {
                 "type": "array",
                 "description": "待填字段 [{name,label,required,...}]",
@@ -1181,7 +1197,7 @@
     "type": "function",
     "function": {
       "name": "submit_http_return_node",
-      "description": "新增或修改单个 http-return 节点（恰好 1 个 Staging 单元）。先 assign 写入 flow.out，再本节点 data.from=flow.out 定稿写出。必填 op、name、data.from；http-return 可选 data.status（100-599）。勿使用裸 type return。",
+      "description": "新增或修改单个 http-return 节点（恰好 1 个 Staging 单元）。先 assign 写入 flow.out，再本节点 data.from=flow.out 定稿写出。必填 op、name、data.from；http-return 可选 data.status（100-599）。勿使用裸 type return。alwaysRun=true 时失败后继续阶段仍执行。 【MCP 自动写】本工具成功后立即写入测试流库，无需再 commit。",
       "parameters": {
         "type": "object",
         "properties": {
@@ -1214,6 +1230,10 @@
               "status": {
                 "type": "integer",
                 "description": "可选 HTTP 状态码 100-599；缺省 200"
+              },
+              "alwaysRun": {
+                "type": "boolean",
+                "description": "true=父图业务失败后继续阶段仍执行本节点；须为 JSON 布尔"
               }
             }
           },
@@ -1233,7 +1253,7 @@
     "type": "function",
     "function": {
       "name": "submit_subflow_return_node",
-      "description": "新增或修改单个 subflow-return 节点。先 assign 写入 flow.out，再 data.from=flow.out 挂回父流。必填 op、name、data.from；不允许 data.status。",
+      "description": "新增或修改单个 subflow-return 节点。先 assign 写入 flow.out，再 data.from=flow.out 挂回父流。必填 op、name、data.from；不允许 data.status。alwaysRun=true 时失败后继续阶段仍执行。 【MCP 自动写】本工具成功后立即写入测试流库，无需再 commit。",
       "parameters": {
         "type": "object",
         "properties": {
@@ -1260,6 +1280,10 @@
               "from": {
                 "type": "string",
                 "description": "如 flow.out"
+              },
+              "alwaysRun": {
+                "type": "boolean",
+                "description": "true=父图业务失败后继续阶段仍执行本节点；须为 JSON 布尔"
               }
             }
           },

@@ -3,10 +3,10 @@
     <div class="field">
       <label>提示文案</label>
       <input
-          :value="node.data.prompt ?? ''"
+          :value="node.data.hintText ?? ''"
           placeholder="请填写后继续"
           type="text"
-          @input="onPromptInput"
+          @input="onHintTextInput"
       />
     </div>
 
@@ -90,7 +90,8 @@
 <script setup>
 /**
  * Input 节点属性区。
- * 编辑 data.prompt，以及 data.fields[]（name / label / type / required / placeholder / defaultValue / options）。
+ * - hintText：暂停等人填表时给人看的提示文案（不是大模型提示词）
+ * - fields[]：待填字段（name / label / type / required / placeholder / defaultValue / options）
  * 变更经 patchNodeData 写回节点 data。
  */
 import { computed, onMounted } from 'vue'
@@ -142,8 +143,9 @@ function cloneRows() {
   }))
 }
 
-function onPromptInput(e) {
-  patchNodeData(props.node.id, { prompt: e.target.value })
+/** 提示文案输入：写回 data.hintText */
+function onHintTextInput(e) {
+  patchNodeData(props.node.id, { hintText: e.target.value })
 }
 
 function onFieldText(index, key, e) {

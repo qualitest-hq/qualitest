@@ -48,8 +48,11 @@ public class RunPauseInfo implements Serializable {
     @Builder.Default
     private List<String> availableDecisions = new ArrayList<>();
 
-    /** await_input 时节点上的提示文案（data.prompt） */
-    private String prompt;
+    /**
+     * 因 Input 等待填表而暂停时的提示文案。
+     * 来自暂停节点 data.hintText（旧图可能仍存为 prompt，服务端读取时已统一成 hintText）。
+     */
+    private String hintText;
 
     /**
      * await_input 时节点上的字段定义（data.fields）。
