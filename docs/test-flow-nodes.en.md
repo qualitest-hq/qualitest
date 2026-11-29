@@ -39,7 +39,7 @@ Common features:
   - **HTTP status** `statusCheck`: default `mode=2xx` (non-2xx fails); `whitelist` + `values` allows listed statuses (probe often `[200,401,403]`); `off` passes any status. Response is written to `lastResponse` so Condition can read `http.status`, `http.expectedMatch` (vs API `expectedResponseKind`: `json` / `xml` / `html` / `any`), `http.responseKind` (`json` / `xml` / `nonJson`)
   - **XML auto-parse**: when Content-Type is `text/xml`, `application/xml` or `*+xml`, or is missing / `text/plain` and the body starts with `<?xml` or `<xml>`, the body becomes an object (root element dropped; repeated elements become arrays; leaves take text incl. CDATA; attributes ignored; DOCTYPE rejected). `http.body.return_code`, asserts, conditions and extracts (`$.return_code`) then read fields directly; the raw text stays in `http.bodyText` and in the step report `response.bodyText`. On parse failure the raw string is kept and the step result is unaffected
   - **Business code** `successCheck`: optional body-code allowlist after **2xx** only; `mode=off` disables
-- Placeholder resolution on params / body (`flow` / `env` / `asset` / `session`, …)
+- Placeholder resolution on params / body (`flow` / `env` / `asset`, …)
 - **Project auth headers** (Profiles / managed `{{asset.*}}` / `{{flow.*}}` → [project-summary.en.md §4](./project-summary.en.md))
 - Then run `extracts`; asset persistence still only on 2xx. Indefinite paths (filters / `[*]`) that hit **exactly one** value are auto-unboxed to a scalar (same as asserts) so `{{flow.x}}` works in path params; **zero** hits stay `[]`, **multiple** stay a list. Do not append `[n]` after a filter — JsonPath applies the index to each match and often yields `[]`
 - Optional **snapshot before** (`snapshotBefore`, JSON boolean only; `http` / `script` / `assign`) for mutating calls (see concept map §4)
@@ -128,7 +128,7 @@ Pause reason `await_input`; decisions: `continueWithInput` (with `inputs`) and `
 | `source` | Script body |
 | `timeoutMs` | Timeout (normalized to a safe range) |
 
-Runs in a GraalVM sandbox: read/write `flow` and `session`; read `env` / `asset`; optional controlled `ctx.http`. `ctx.setFlow` merges into the current Run. Failures surface as step error code + message.
+Runs in a GraalVM sandbox: read/write `flow`; read `env`; read/write run-local `asset` via `setAsset` (does not persist to the project library); optional controlled `ctx.http`; shared tools include ID primitives `uuid` / `snowflake` / `randomHex(n)` / `randomAlnum(n)` (`n` in 1..256). `ctx.setFlow` merges into the current Run. Failures surface as step error code + message.
 
 Use for project-specific signing or field assembly when declarative nodes are not enough; prefer HTTP / Assign / Assert when they suffice.
 
@@ -141,7 +141,7 @@ Collapses another flow in the same project into one step:
 1. Load by `subflowId` (must share `testProjectId`); each Run uses the referenced flow’s **current** graph
 2. Resolve `inputs` placeholders into the child `flow` context
 3. Run the child graph in memory (fail-fast); nesting is capped (parent → child → grandchild, max **2** subflow levels)
-4. Child `subflow-return` (or entry `fallbackOut`) mounts delivery on `nodes.<subflowNodeId>.out` for parent placeholders. Parent/child `flow` are isolated; share `asset`/`env`/`session`. Node `alwaysRun=true` (JSON boolean required) still runs in the parent’s post-failure continue phase. MCP: `submit_subflow_node` writes `inputs`/`alwaysRun`.
+4. Child `subflow-return` (or entry `fallbackOut`) mounts delivery on `nodes.<subflowNodeId>.out` for parent placeholders. Parent/child `flow` are isolated; share `asset`/`env`. Node `alwaysRun=true` (JSON boolean required) still runs in the parent’s post-failure continue phase. MCP: `submit_subflow_node` writes `inputs`/`alwaysRun`.
 5. Attach `subflow.childSteps` for Run UI and MCP `get_run_failure`
 
 Platform **subflow templates** (login / OAuth / captcha, …) can be forked and parameterized.

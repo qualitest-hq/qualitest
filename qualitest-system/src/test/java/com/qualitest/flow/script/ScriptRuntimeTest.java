@@ -159,21 +159,22 @@ class ScriptRuntimeTest {
     }
 
     /**
-     * 前提：JS 调用 base64/uuid/log/session。
-     * 期望：编解码往返；uuid 非空；session cached=token-1；logs 含 hello。
+     * 前提：JS 调用 base64/uuid/snowflake/randomHex/randomAlnum/log。
+     * 期望：编解码往返；ID 原语形态正确；logs 含 hello。
      */
     @Test
     @Order(7)
-    @DisplayName("JS base64/uuid/session/log 可用")
+    @DisplayName("JS base64/ID 原语/log 可用")
     void javascript_enhancedCtxApis() {
-        FlowRunContext ctx = FlowRunContext.builder().flow(new HashMap<>()).session(new HashMap<>()).build();
+        FlowRunContext ctx = FlowRunContext.builder().flow(new HashMap<>()).build();
         String source = """
                 ctx.log('hello');
                 ctx.setFlow('b64', ctx.base64Encode('ok'));
                 ctx.setFlow('raw', ctx.base64Decode(ctx.getFlow('b64')));
                 ctx.setFlow('id', ctx.uuid());
-                ctx.session.set('cached', 'token-1');
-                ctx.setFlow('cached', ctx.session.get('cached'));
+                ctx.setFlow('sf', ctx.snowflake());
+                ctx.setFlow('hx', ctx.randomHex(12));
+                ctx.setFlow('an', ctx.randomAlnum(10));
                 """;
         ScriptExecutionResult result = runtime.execute(
                 ScriptConstants.LANGUAGE_JAVASCRIPT,
@@ -184,9 +185,30 @@ class ScriptRuntimeTest {
         assertTrue(result.isSuccess(), result.getErrorMessage());
         assertEquals("b2s=", ctx.getFlow().get("b64"));
         assertEquals("ok", ctx.getFlow().get("raw"));
-        assertNotNull(ctx.getFlow().get("id"));
-        assertEquals("token-1", ctx.getFlow().get("cached"));
+        assertTrue(String.valueOf(ctx.getFlow().get("id")).matches(
+                "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"));
+        assertTrue(String.valueOf(ctx.getFlow().get("sf")).matches("\\d+"));
+        assertTrue(String.valueOf(ctx.getFlow().get("hx")).matches("[0-9a-f]{12}"));
+        assertTrue(String.valueOf(ctx.getFlow().get("an")).matches("[0-9A-Za-z]{10}"));
         assertTrue(result.getLogs().stream().anyMatch(l -> l.contains("hello")));
+    }
+
+    /**
+     * 前提：JS randomHex 传入越界长度。
+     * 期望：success=false。
+     */
+    @Test
+    @Order(8)
+    @DisplayName("JS randomHex 越界失败")
+    void javascript_randomHex_outOfRangeFails() {
+        FlowRunContext ctx = FlowRunContext.builder().flow(new HashMap<>()).build();
+        ScriptExecutionResult result = runtime.execute(
+                ScriptConstants.LANGUAGE_JAVASCRIPT,
+                "ctx.randomHex(0);",
+                5000,
+                ctx
+        );
+        assertFalse(result.isSuccess());
     }
 
     /**
@@ -194,7 +216,7 @@ class ScriptRuntimeTest {
      * 期望：flow.ok=true；flow.code=abc。
      */
     @Test
-    @Order(8)
+    @Order(9)
     @DisplayName("ctx.http 成功写入 flow")
     void javascript_ctxHttp_success() {
         IDebugHttpForwardService forwardService = mock(IDebugHttpForwardService.class);
@@ -211,6 +233,7 @@ class ScriptRuntimeTest {
                 var res = ctx.http({
                   method: 'POST',
                   url: ctx.getEnv('tokenUrl'),
+                  headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
                   body: 'grant_type=client_credentials'
                 });
                 ctx.setFlow('ok', res.ok);
@@ -232,7 +255,7 @@ class ScriptRuntimeTest {
      * 期望：success=false；错误码 TF_SCRIPT_ERROR。
      */
     @Test
-    @Order(9)
+    @Order(10)
     @DisplayName("ctx.http 超限调用失败")
     void javascript_ctxHttp_callLimit() {
         IDebugHttpForwardService forwardService = mock(IDebugHttpForwardService.class);
@@ -264,7 +287,7 @@ class ScriptRuntimeTest {
      * 期望：签名可被原公钥验过；XML 字符串包 CDATA、数字不包；重复节点为数组。
      */
     @Test
-    @Order(10)
+    @Order(11)
     @DisplayName("JS 签名与 XML 报文工具可用")
     void javascript_signAndXmlTools() throws Exception {
         KeyPairGenerator generator = KeyPairGenerator.getInstance("RSA");
@@ -306,7 +329,7 @@ class ScriptRuntimeTest {
      * 期望：dict 被识别为对象；XML 与签名原文符合预期；摘要为 64 位 hex。
      */
     @Test
-    @Order(11)
+    @Order(12)
     @DisplayName("Python dict 调用报文与摘要工具")
     void python_dictTools() {
         FlowRunContext ctx = FlowRunContext.builder().flow(new HashMap<>()).build();

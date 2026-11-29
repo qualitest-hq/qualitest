@@ -425,7 +425,7 @@ UI：`eq/ne/gt/gte/lt/lte/contains/not_contains/exists`。
 
 ## Script（`script`）
 
-在 GraalVM 沙箱中执行：可读写 `flow`、`session`；可读 `env` / `asset`；可选受控 `ctx.http`；`ctx.log` → 步骤 `script.logs`。能用 HTTP / Assign / Assert 表达的优先用声明式节点。
+在 GraalVM 沙箱中执行：可读写 `flow`；可读 `env`；可读可写本 Run `asset`（`setAsset` 不回写项目库）；可选受控 `ctx.http`；`ctx.log` → 步骤 `script.logs`。能用 HTTP / Assign / Assert 表达的优先用声明式节点。
 
 ```jsonc
 {
@@ -449,6 +449,7 @@ Script 节点 `ctx.*` 与接口前后置脚本 `api.*` 同名可用。入参出�
 
 | 函数 | 说明 |
 |------|------|
+| `uuid()` / `snowflake()` / `randomHex(n)` / `randomAlnum(n)` | ID 原语；`n` 为 1..256；雪花与平台主键同形 |
 | `jsonParse` / `jsonStringify`、`base64Encode` / `base64Decode` | JSON、Base64 |
 | `urlEncode` / `urlDecode` | UTF-8 URL 编解码，空格为 `+` |
 | `xmlParse(text)` | XML → 对象：去根节点，同名节点转数组，CDATA 取文本，忽略属性；禁止 DOCTYPE |
@@ -488,7 +489,7 @@ Script 节点 `ctx.*` 与接口前后置脚本 `api.*` 同名可用。入参出�
 ```
 
 1. 按 `subflowId` 加载；**每次 Run 取被引用流当前图**
-2. `entryKind=subflow`；`asset` / `env` / `session` 共享
+2. `entryKind=subflow`；`asset` / `env` 共享
 3. 嵌套：主→子→孙，最多 **2** 层
 4. 子图 `subflow-return`（或零次时入口 `fallbackOut`）挂父 `nodes.<本节点id>.out`；成败与是否已挂 out 分离
 5. 步骤 `subflow.childSteps` 附内层摘要

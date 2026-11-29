@@ -4,7 +4,7 @@
 
 import { buildScriptToolGroups } from './scriptToolReference'
 
-/** API 分组：读写 flow、只读上下文、会话、HTTP、编码 / 报文 / 加密工具 */
+/** API 分组：读写 flow、上下文、HTTP、编码 / 报文 / 加密工具 */
 export const SCRIPT_CTX_API_GROUPS = [
   {
     id: 'flow',
@@ -26,7 +26,7 @@ export const SCRIPT_CTX_API_GROUPS = [
   },
   {
     id: 'context',
-    title: '只读上下文',
+    title: '上下文',
     items: [
       {
         name: 'getEnv',
@@ -55,33 +55,9 @@ export const SCRIPT_CTX_API_GROUPS = [
     ],
   },
   {
-    id: 'session',
-    title: 'Run 会话',
-    items: [
-      {
-        name: 'session.get',
-        sig: "ctx.session.get('token')",
-        desc: '读取 Run 级 session 缓存（跨步骤复用）',
-        access: 'read',
-      },
-      {
-        name: 'session.set',
-        sig: "ctx.session.set('token', value)",
-        desc: '写入 Run 级 session 缓存',
-        access: 'write',
-      },
-    ],
-  },
-  {
     id: 'utils',
     title: '通用',
     items: [
-      {
-        name: 'uuid',
-        sig: 'ctx.uuid()',
-        desc: '生成 UUID 字符串（state / requestId 等）',
-        access: 'util',
-      },
       {
         name: 'log',
         sig: "ctx.log('message')",
@@ -115,8 +91,8 @@ export function getScriptCtxExamples(language) {
         code: "ctx.setFlow('token', ctx.getFlow('token') or '')",
       },
       {
-        title: 'Base64 与 session',
-        code: "ctx.session.set('img', ctx.base64Encode(ctx.getFlow('rawImage')))\nctx.setFlow('rid', ctx.uuid())",
+        title: 'Base64 与 uuid',
+        code: "ctx.setFlow('img', ctx.base64Encode(ctx.getFlow('rawImage') or ''))\nctx.setFlow('rid', ctx.uuid())",
       },
       {
         title: '生成签名',
@@ -213,7 +189,7 @@ ctx.setFlow('wxV3Headers', ctx.jsonStringify({
 /** 沙箱与使用限制说明 */
 export const SCRIPT_CTX_NOTES = [
   'JavaScript 与 Python 使用同一套 ctx API，仅在服务端执行',
-  '仅 ctx.setFlow / ctx.session.set 可写；env / asset 只读',
+  '可写：ctx.setFlow、ctx.setAsset（仅本 Run 内存）；env 只读',
   'ctx.http 支持 http/https 任意地址，节点每次执行最多调用 3 次；优先用 HTTP(external) 节点',
   '不支持任意网络、文件、子进程与外部模块导入',
   'print / console 与 ctx.log 输出会写入步骤日志',

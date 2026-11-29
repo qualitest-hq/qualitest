@@ -12,7 +12,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.UUID;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
@@ -25,26 +24,23 @@ import static com.qualitest.flow.script.ScriptArgs.requireArgs;
  * {@code getAsset}/{@code setAsset}（setAsset 仅写本 Run 内存，不回写项目素材库）；
  * {@code getLastHttp} 读上一步 HTTP 快照（status、headers、body、bodyText、responseKind、durationMs）。
  * <p>
- * <b>工具方法</b>：{@code uuid}、{@code log}，以及接口脚本同名可用的 JSON、Base64、URL、XML、
- * 签名原文、摘要、HMAC、RSA、AES、国密 SM2/SM3/SM4 工具函数。
+ * <b>工具方法</b>：{@code log}，以及接口脚本同名可用的 ID 原语（uuid / snowflake / randomHex / randomAlnum）、
+ * JSON、Base64、URL、XML、签名原文、摘要、HMAC、RSA、AES、国密 SM2/SM3/SM4。
  * <p>
  * <b>外联 HTTP</b>：{@code ctx.http({method, url, headers?, body?, timeoutMs?})}，组装规则与 external HTTP 节点相同，
  * 单步调用次数上限见 {@link ScriptConstants#MAX_HTTP_CALLS_PER_SCRIPT}。
- * <p>
- * <b>Run 会话</b>：{@code ctx.session.get/set}，读写 {@link FlowRunContext#getSession()}（通用 KV，非 HTTP Cookie Jar）。
  * 每次 {@code setFlow} 记录 key/before/after 到 {@link #getWrites()} 供步骤报告展示。
  */
 public class ScriptHostContext implements ProxyObject {
 
     /** ctx 可见成员：宿主自有方法 + 共用工具函数 */
     private static final Set<String> MEMBERS = Stream.concat(
-            Stream.of("getFlow", "setFlow", "getEnv", "getAsset", "setAsset", "getLastHttp", "log", "uuid", "http", "session"),
+            Stream.of("getFlow", "setFlow", "getEnv", "getAsset", "setAsset", "getLastHttp", "log", "http"),
             ScriptToolMembers.names().stream()
     ).collect(Collectors.toUnmodifiableSet());
 
     private final FlowRunContext runContext;
     private final IDebugHttpForwardService forwardService;
-    private final ScriptSessionHost sessionHost;
     private final List<Map<String, Object>> writes = new ArrayList<>();
     private final List<String> logs;
     private int httpCallCount;
@@ -61,7 +57,6 @@ public class ScriptHostContext implements ProxyObject {
         this.runContext = runContext;
         this.logs = logs;
         this.forwardService = forwardService;
-        this.sessionHost = new ScriptSessionHost(runContext);
     }
 
     public List<Map<String, Object>> getWrites() {
@@ -127,9 +122,7 @@ public class ScriptHostContext implements ProxyObject {
                 appendLog(args[0].asString());
                 return null;
             };
-            case "uuid" -> (ProxyExecutable) args -> UUID.randomUUID().toString();
             case "http" -> (ProxyExecutable) this::http;
-            case "session" -> sessionHost;
             // 其余成员按名称取共用工具函数，未注册返回 null
             default -> ScriptToolMembers.get(key);
         };

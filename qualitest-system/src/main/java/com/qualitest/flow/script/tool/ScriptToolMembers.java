@@ -18,7 +18,8 @@ import static com.qualitest.flow.script.ScriptArgs.toJava;
 /**
  * 脚本宿主共用的无状态工具函数表（Script 节点 {@code ctx} 与接口脚本 {@code api} 同名挂载）。
  * <p>
- * 包含 JSON、Base64、URL、XML、签名原文拼接、摘要、HMAC、RSA、AES、国密 SM2/SM3/SM4。
+ * 包含 ID 原语（uuid / snowflake / randomHex / randomAlnum）、
+ * JSON、Base64、URL、XML、签名原文拼接、摘要、HMAC、RSA、AES、国密 SM2/SM3/SM4。
  */
 public final class ScriptToolMembers {
 
@@ -42,6 +43,12 @@ public final class ScriptToolMembers {
     /** 注册全部工具函数：每个函数负责取参、校验并调用对应算法 */
     private static Map<String, ProxyExecutable> build() {
         Map<String, ProxyExecutable> tools = new LinkedHashMap<>();
+
+        // ID 原语：可拼装，不枚举具体业务标准
+        tools.put("uuid", args -> ScriptIdSupport.uuid());
+        tools.put("snowflake", args -> ScriptIdSupport.snowflake());
+        tools.put("randomHex", args -> ScriptIdSupport.randomHex(ScriptIdSupport.requireLength(args, "randomHex")));
+        tools.put("randomAlnum", args -> ScriptIdSupport.randomAlnum(ScriptIdSupport.requireLength(args, "randomAlnum")));
 
         // 编码与报文
         tools.put("jsonParse", args -> ScriptValueConverter.jsonParse(str(args, 0, "jsonParse")));

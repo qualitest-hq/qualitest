@@ -10,7 +10,7 @@ import java.util.Map;
 /**
  * 单次 Run 运行时上下文。
  * <p>
- * 变量区：env / flow / asset / session；入参 {@code in}；出参 {@code out}（status/headers/body）。
+ * 变量区：env / flow / asset；入参 {@code in}；出参 {@code out}（status/headers/body）。
  * 入口：entryKind（scenario/subflow/http 或协议入口短名）、entryNodeId、trigger（触发源）。
  * 交付：returnCount（http-return/subflow-return 成功次数）、delivered、deliveryWriteFailed、
  * deliverySink、inboundSlotToken。
@@ -124,12 +124,6 @@ public class FlowRunContext {
      */
     @Builder.Default
     private Map<String, Object> asset = new HashMap<>();
-
-    /**
-     * Run 级会话存储（token 缓存等），子流与主流程共享同一 Run 的 session。
-     */
-    @Builder.Default
-    private Map<String, Object> session = new HashMap<>();
 
     /**
      * 当前执行所处的子流深度：主流程 0，每进入一层子流 +1。
@@ -284,7 +278,7 @@ public class FlowRunContext {
      * <p>
      * 继承（同一身份与许可，避免子图丢环境/跑流 id 或权限变严变松）：
      * testProjectId、testProjectEnvId、testFlowRunId、projectAuthConfig、
-     * externalHttpPermitted、pausePermitted；env / asset / session 与父共用同一 Map 引用。
+     * externalHttpPermitted、pausePermitted；env / asset 与父共用同一 Map 引用。
      * 隔离：新建空 flow；in 只灌入本步 inputs 种子；subflowDepth = 父深度 + 1；
      * parentContext / parentSubflowNodeId 指向父，供子流 return 挂回父 nodeOuts。
      * parent 为空时仍能建最小子上下文（深度 1），仅供极端兜底。
@@ -323,7 +317,6 @@ public class FlowRunContext {
                 .projectAuthConfig(parent.getProjectAuthConfig())
                 .env(parent.getEnv() != null ? parent.getEnv() : Map.of())
                 .asset(parent.getAsset() != null ? parent.getAsset() : Map.of())
-                .session(parent.getSession() != null ? parent.getSession() : new HashMap<>())
                 .subflowDepth(parent.getSubflowDepth() + 1)
                 .externalHttpPermitted(parent.isExternalHttpPermitted())
                 .pausePermitted(parent.isPausePermitted())

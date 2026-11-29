@@ -25,7 +25,8 @@ import static com.qualitest.flow.script.ScriptArgs.requireArgs;
  * 注入 API 脚本的 {@code api} 宿主对象（前置/后置脚本共用）。
  * <p>
  * 提供 variables / environment / globals、request（仅前置可写）、response（仅后置可读）、
- * test/expect（仅后置）、sendRequest、log（写入脚本 logs），以及 Script 节点同名可用的 JSON、Base64、URL、XML、
+ * test/expect（仅后置）、sendRequest、log（写入脚本 logs），以及 Script 节点同名可用的 ID 原语
+ * （uuid / snowflake / randomHex / randomAlnum）、JSON、Base64、URL、XML、
  * 签名原文、摘要、HMAC、RSA、AES、国密 SM2/SM3/SM4 工具函数。运行在服务端 GraalJS，无 DOM、无浏览器 btoa/atob。
  * 改 request.body 必须整对象重赋；嵌套字段赋值不会回写到真实请求。
  */

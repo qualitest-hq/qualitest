@@ -1,6 +1,6 @@
 /**
  * 脚本宿主共用工具函数说明：Script 节点 ctx 与接口脚本 api 同名可用，
- * 涵盖编码与报文、摘要与 HMAC、RSA、AES、国密，供脚本编辑器帮助面板展示。
+ * 涵盖 ID 原语、编码与报文、摘要与 HMAC、RSA、AES、国密，供脚本编辑器帮助面板展示。
  */
 
 /**
@@ -12,6 +12,16 @@
 export function buildScriptToolGroups(host) {
   const p = host
   return [
+    {
+      id: 'id',
+      title: 'ID 原语',
+      items: [
+        { name: 'uuid', sig: `${p}.uuid()`, desc: '随机 UUID 字符串（带横线）' },
+        { name: 'snowflake', sig: `${p}.snowflake()`, desc: '雪花 ID 十进制字符串（与平台主键同形）' },
+        { name: 'randomHex', sig: `${p}.randomHex(16)`, desc: '定长小写 hex；长度 1..256' },
+        { name: 'randomAlnum', sig: `${p}.randomAlnum(12)`, desc: '定长字母数字 [0-9A-Za-z]；长度 1..256' },
+      ],
+    },
     {
       id: 'codec',
       title: '编码与报文',

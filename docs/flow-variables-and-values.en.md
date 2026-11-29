@@ -40,7 +40,7 @@ When it feels like “debug sent it, Run failed”—only if the request **actua
 | `http` | **Latest** HTTP snapshot in this context | Mostly asserts; non-HTTP steps do not overwrite |
 | `nodes` | HTTP snapshot keyed by canvas node id | `{{nodes.123.http.body.data.code}}` (asserts) |
 
-No `{{session.*}}` — use Script `ctx.session` instead. Assets use **dot** paths; files use `{{asset.<key>.storagePath}}`.
+Assets use **dot** paths; files use `{{asset.<key>.storagePath}}`.
 
 ---
 

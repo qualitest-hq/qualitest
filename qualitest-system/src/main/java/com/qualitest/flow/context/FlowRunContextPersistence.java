@@ -7,7 +7,7 @@ import java.util.Map;
 /**
  * FlowRunContext 在暂停落盘与续跑恢复时的序列化 / 反序列化。
  * <p>
- * 写入可恢复字段：env / flow / in / out / asset / session、
+ * 写入可恢复字段：env / flow / in / out / asset、
  * entryKind / entryNodeId / trigger / returnCount / delivered / parentSubflowNodeId / nodeOuts、
  * externalHttpPermitted、pausePermitted、
  * testProjectId / testProjectEnvId / testFlowRunId、subflowDepth、projectAuthConfig、
@@ -32,7 +32,6 @@ public final class FlowRunContextPersistence {
         map.put("in", ctx.getIn() != null ? new HashMap<>(ctx.getIn()) : new HashMap<>());
         map.put("out", ctx.getOut() != null ? new HashMap<>(ctx.getOut()) : new HashMap<>());
         map.put("asset", ctx.getAsset() != null ? new HashMap<>(ctx.getAsset()) : new HashMap<>());
-        map.put("session", ctx.getSession() != null ? new HashMap<>(ctx.getSession()) : new HashMap<>());
         map.put("externalHttpPermitted", ctx.isExternalHttpPermitted());
         map.put("pausePermitted", ctx.isPausePermitted());
         map.put("testProjectId", ctx.getTestProjectId());
@@ -93,10 +92,6 @@ public final class FlowRunContextPersistence {
         Object asset = map.get("asset");
         if (asset instanceof Map) {
             builder.asset(new HashMap<>((Map<String, Object>) asset));
-        }
-        Object session = map.get("session");
-        if (session instanceof Map) {
-            builder.session(new HashMap<>((Map<String, Object>) session));
         }
         Object permitted = map.get("externalHttpPermitted");
         if (permitted instanceof Boolean b) {

@@ -46,8 +46,6 @@
 
 `in` / `out` / `flow` **三桶分离**：不要把入参写进 `flow`，也不要把业务变量当作出参交付源（交付前先经 `http-return` / `subflow-return` 的 `from` 晋升到 `out`）。
 
-**没有** `{{session.*}}`——`session` 只在 Script 节点里用 `ctx.session`，不能写在 `{{…}}` 里。
-
 素材用 **点分**路径（不是 JsonPath）：`{{asset.clientAuth.mobile}}`。文件上传引用磁盘路径：`{{asset.<key>.storagePath}}`。
 
 ---

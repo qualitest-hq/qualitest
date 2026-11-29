@@ -23,17 +23,17 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class FlowRunContextPersistenceTest {
 
     /**
-     * 前提：ctx 含 flow / env / session / testProjectId。
+     * 前提：ctx 含 flow / env / asset / testProjectId。
      * 期望：toMap → fromMap 后字段完整保留。
      */
     @Test
     @Order(1)
-    @DisplayName("往返：保留 flow、env、session 与项目 id")
+    @DisplayName("往返：保留 flow、env、asset 与项目 id")
     void roundTrip_preservesScopes() {
         FlowRunContext ctx = FlowRunContext.builder()
                 .flow(Map.of("code", 0))
                 .env(Map.of("baseUrl", "http://localhost"))
-                .session(Map.of("cached", "token-1"))
+                .asset(Map.of("clientAuth", Map.of("token", "t1")))
                 .testProjectId(42L)
                 .build();
 
@@ -41,7 +41,7 @@ class FlowRunContextPersistenceTest {
         assertEquals(0, restored.getFlow().get("code"));
         assertEquals("http://localhost", restored.getEnv().get("baseUrl"));
         assertEquals(42L, restored.getTestProjectId());
-        assertEquals("token-1", restored.getSession().get("cached"));
+        assertEquals("t1", ((Map<?, ?>) restored.getAsset().get("clientAuth")).get("token"));
     }
 
     /**

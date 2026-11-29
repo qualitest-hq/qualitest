@@ -30,7 +30,7 @@ REST/JSON between UI and API; Run/debug hit the project env `baseUrl` (Demo ofte
 | **Asset library** | Reusable values; login secrets prefer `{{asset.*}}`; files use `storagePath` → multipart |
 | **Run** | One execution; details include timeline, HTTP, audit steps (`run_config` / `snapshot` / `restore`) |
 
-Run variables: `{{flow.*}}` · `{{env.*}}` · `{{asset.*}}` — [flow-variables-and-values.en.md](./flow-variables-and-values.en.md). `session` is Script-only. Assert paths: [test-flow-nodes.en.md](./test-flow-nodes.en.md).
+Run variables: `{{flow.*}}` · `{{env.*}}` · `{{asset.*}}` — [flow-variables-and-values.en.md](./flow-variables-and-values.en.md). Assert paths: [test-flow-nodes.en.md](./test-flow-nodes.en.md).
 
 ---
 
