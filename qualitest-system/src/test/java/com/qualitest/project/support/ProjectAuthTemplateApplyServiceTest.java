@@ -705,7 +705,7 @@ class ProjectAuthTemplateApplyServiceTest {
         return "[{\"apiName\":\"登录\",\"apiPath\":\"/login\",\"apiGroup\":\"登录\","
                 + "\"protocolType\":\"http\",\"apiStatus\":\"normal\","
                 + "\"requestConfig\":{\"configVersion\":1,\"method\":\"POST\"},"
-                + "\"testValueConfig\":{\"request\":{\"bodyExample\":{\"username\":\"admin\",\"password\":\"admin123\"}},"
+                + "\"testValueConfig\":{\"request\":{\"body\":{\"username\":\"admin\",\"password\":\"admin123\"}},"
                 + "\"response\":{\"examplesById\":{\"ok\":{\"code\":200,\"token\":\"...\"}}}},"
                 + "\"responseConfig\":{\"configVersion\":1,\"responses\":[{\"id\":\"ok\",\"httpStatus\":200}]},"
                 + "\"authConfig\":{\"mode\":\"none\"}}]";
@@ -731,7 +731,7 @@ class ProjectAuthTemplateApplyServiceTest {
                   "headers":{"X-Client":"qualitest"},
                   "cookies":{"sid":"1"},
                   "responseConfig":{"configVersion":1,"responses":[{"id":"ok"}]},
-                  "testValueConfig":{"bodyExample":{"username":"admin"}},
+                  "testValueConfig":{"body":{"username":"admin"}},
                   "bizCodeConfig":{"successValues":[200]},
                   "authConfig":{"mode":"none"},
                   "designHints":{"hints":["token 在 $.token"]},

@@ -76,7 +76,7 @@ public class ApiImportMergeService {
 
     /**
      * 合并请求结构：上传包定参数与 body 形状，本地约束 soft merge；
-     * 最后把结构里残留的 value / body.example 拆进测值（已有 bodyExample 不覆盖）。
+     * 最后把结构里残留的 value / body.example 拆进测值（已有 body 不覆盖）。
      */
     private static ObjectNode mergeRequestConfig(
             ObjectNode existing,
@@ -91,15 +91,15 @@ public class ApiImportMergeService {
         mergeParamArray(FIELD_HEADERS, existing, incoming, out, testRequest, summary);
 
         mergeBodySchema(existing, out);
-        // 拆测值前先保住本地已有 bodyExample，避免被上传包示例盖掉
-        JsonNode preservedBodyExample =
-                testRequest.has("bodyExample") ? testRequest.get("bodyExample").deepCopy() : null;
+        // 拆测值前先保住本地已有 body，避免被上传包示例盖掉
+        JsonNode preservedBody =
+                testRequest.has("body") ? testRequest.get("body").deepCopy() : null;
         ApiTestValuePeelSupport.peelRequest(out, testRequest);
-        if (preservedBodyExample != null) {
-            testRequest.set("bodyExample", preservedBodyExample);
+        if (preservedBody != null) {
+            testRequest.set("body", preservedBody);
         }
-        if (testRequest.has("bodyExample")) {
-            summary.addUserPreserved("bodyExample");
+        if (testRequest.has("body")) {
+            summary.addUserPreserved("body");
         }
         return out;
     }

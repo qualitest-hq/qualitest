@@ -32,8 +32,8 @@ import java.util.Map;
  * <p>
  * <b>project 模式</b>（{@link FlowHttpCallMode#PROJECT}）：
  * URL = env.baseUrl + 所绑 API 的 apiPath；
- * method / query / path / body 以接口测值（test_value_config）为底，再叠节点 data.requestValueOverrides；
- * 结构层 body.json.example（OpenAPI 残留）不发出；节点 bodyExample 整段替换接口测值；
+ * method / query / path / body 来自节点 data.requestValue 四桶（节点未写该字段时回落接口测值）；
+ * 结构层 body.json.example 不作为发出正文；
  * 不读节点上的整份 requestConfig，也不读节点 apiPath。
  * <p>
  * <b>external 模式</b>（{@link FlowHttpCallMode#EXTERNAL}）：
@@ -78,7 +78,7 @@ public final class FlowHttpRequestBuilder {
             throw new FlowExecutionException(FlowErrorCode.TF_HTTP_UNBOUND, "未绑定 testProjectApiId");
         }
 
-        // 剥结构 example → 叠接口测值 → 叠节点差分
+        // 剥结构 example → 叠节点 requestValue（薄节点回落接口测值）
         JSONObject requestConfig = TestProjectApiEffectiveConfigResolver.issuedRequestConfig(api, nodeData);
         String method = resolveMethod(requestConfig, nodeData);
         String apiPath = resolveApiPath(api);

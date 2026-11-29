@@ -6,8 +6,8 @@ import com.alibaba.fastjson2.JSONArray;
 import com.alibaba.fastjson2.JSONObject;
 import com.qualitest.flow.http.FlowHttpCallMode;
 import com.qualitest.flow.http.FlowHttpNodePathSupport;
-import com.qualitest.flow.http.HttpNodeRequestValueOverridesSupport;
 import com.qualitest.flow.http.HttpRetryUntilSupport;
+import com.qualitest.flow.http.RequestValueSupport;
 import com.qualitest.flow.http.SuccessCheckResolver;
 import com.qualitest.flow.model.FlowNodeType;
 import com.qualitest.flow.validate.GraphNodeBooleanFieldRules;
@@ -24,9 +24,10 @@ import java.util.Map;
  * <p>
  * project 模式：
  * <ul>
- *   <li>测值写入 requestValueOverrides（只保留相对资产默认不同的项）</li>
- *   <li>删除整份 requestConfig、临时 requestBody、apiPath</li>
- *   <li>必要时从 API 补全 httpMethod</li>
+ *   <li>测值整理为 data.requestValue 四桶整份（headers/query/path/body）</li>
+ *   <li>临时 requestBody 并入 body 桶后删除</li>
+ *   <li>删除节点上整份 requestConfig 与 apiPath（跑流不读这两项）</li>
+ *   <li>必要时从所绑接口补全 httpMethod</li>
  * </ul>
  * 另处理 extracts 路径规范化、successCheck 默认 mode、
  * retryUntil（次数/间隔上下限、无意义配置删除）。
@@ -54,7 +55,7 @@ public final class FlowDesignHttpNodeNormalizer {
     /**
      * 无项目 API 上下文时的轻量规范化：补默认 callMode、整理 extracts、补 successCheck 默认 mode、
      * 规范化 retryUntil（次数/间隔上下限；无意义配置删除）。
-     * 不做相对接口资产的 overrides 差分；alwaysRun / snapshotBefore 收布尔由调用方统一处理。
+     * 不整理 requestValue；alwaysRun / snapshotBefore 收布尔由调用方统一处理。
      */
     public static void normalizeWithoutApi(Map<String, Object> data) {
         if (data == null) {
@@ -95,17 +96,24 @@ public final class FlowDesignHttpNodeNormalizer {
 
         syncHttpMethodFromApi(data, api);
 
-        JSONObject overrides = HttpNodeRequestValueOverridesSupport.buildDiffOverrides(
-                data.get("requestValueOverrides"),
-                data.get("requestBody"),
-                api);
-        Map<String, Object> persist = HttpNodeRequestValueOverridesSupport.toPersistMap(overrides);
-        if (persist != null) {
-            data.put("requestValueOverrides", persist);
-        } else {
-            data.remove("requestValueOverrides");
+        // 读现有 requestValue；临时 requestBody 并入 body 桶后落盘整份四桶
+        JSONObject nodeRv = RequestValueSupport.fromNodeData(data, api);
+        Object rb = data.get("requestBody");
+        if (rb != null && !String.valueOf(rb).trim().isEmpty()) {
+            String bodyText = String.valueOf(rb).trim();
+            try {
+                nodeRv.put(RequestValueSupport.KEY_BODY, JSON.parse(bodyText));
+            } catch (Exception e) {
+                nodeRv.put(RequestValueSupport.KEY_BODY, bodyText);
+            }
         }
-
+        Map<String, Object> persist = RequestValueSupport.toPersistMap(nodeRv);
+        if (persist != null) {
+            data.put(RequestValueSupport.NODE_KEY, persist);
+        } else {
+            data.remove(RequestValueSupport.NODE_KEY);
+        }
+        // 跑流只认 requestValue，不保留节点整份 requestConfig / 临时 body 文本
         data.remove("requestConfig");
         data.remove("requestBody");
         FlowHttpNodePathSupport.stripNodeApiPath(data);

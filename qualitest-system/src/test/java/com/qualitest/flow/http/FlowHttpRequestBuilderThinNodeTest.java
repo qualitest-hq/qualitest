@@ -21,8 +21,8 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * 测 FlowHttpRequestBuilder 薄节点：以 API 有效配置为底叠 requestValueOverrides；
- * 无节点覆盖时发出接口 bodyExample；节点 body 整段替换。
+ * 测 FlowHttpRequestBuilder 薄节点：以 API 有效配置为底叠 requestValue；
+ * 无节点测值时发出接口测值；节点 body 整段替换。
  * 边界：内存 API/节点；忽略残留厚 requestConfig；无网络。
  * 单跑：mvn test -DskipTests=false -pl qualitest-system -am -Dtest=FlowHttpRequestBuilderThinNodeTest
  */
@@ -30,13 +30,13 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class FlowHttpRequestBuilderThinNodeTest {
 
     /**
-     * 前提：薄节点含 requestValueOverrides，API 有效配置为 GET；节点残留厚 requestConfig。
-     * 期望：以 API 结构为底叠覆盖层，method 仍为 GET，忽略残留 POST 配置。
+     * 前提：薄节点含 requestValue，API 有效配置为 GET；节点残留厚 requestConfig。
+     * 期望：以 API 结构为底叠节点测值，method 仍为 GET，忽略残留 POST 配置。
      */
     @Test
     @Order(1)
-    @DisplayName("薄节点叠 overrides 且忽略厚配置")
-    void build_usesApiStructure_andNodeOverrides() {
+    @DisplayName("薄节点叠 requestValue 且忽略厚配置")
+    void build_usesApiStructure_andNodeRequestValue() {
         TestProjectApi api = TestProjectApi.builder()
                 .testProjectApiId(1L)
                 .testProjectId(1L)
@@ -55,7 +55,7 @@ class FlowHttpRequestBuilderThinNodeTest {
                         }
                         """)
                 .testValueConfig("""
-                        {"request":{"paramDefaults":{"mobile":"13900000000","pageNum":"1"}}}
+                        {"request":{"query":{"mobile":"13900000000","pageNum":"1"}}}
                         """)
                 .build();
         TestProjectApi effective = TestProjectApiEffectiveConfigResolver.resolve(api).toApiView(api);
@@ -63,8 +63,8 @@ class FlowHttpRequestBuilderThinNodeTest {
         Map<String, Object> nodeData = new HashMap<>();
         nodeData.put("callMode", "project");
         nodeData.put("testProjectApiId", "1");
-        nodeData.put("requestValueOverrides", Map.of(
-                "paramDefaults", Map.of("mobile", "{{flow.mobile}}")
+        nodeData.put("requestValue", Map.of(
+                "query", Map.of("mobile", "{{flow.mobile}}")
         ));
         // 残留厚配置应被忽略
         nodeData.put("requestConfig", Map.of(
@@ -85,40 +85,39 @@ class FlowHttpRequestBuilderThinNodeTest {
         assertTrue(built.getUrl().contains("13800001111") || built.getUrl().contains("%7B%7Bflow.mobile%7D%7D")
                 || built.getUrl().contains("{{flow.mobile}}")
                 || built.getUrl().contains("13800001111"));
-        // pageNum 来自资产默认，薄节点自动跟上
-        assertTrue(built.getUrl().contains("pageNum"));
+        // 节点只写了 mobile；pageNum 不在节点测值里，issued 以节点为准不回落接口
         assertFalse(built.getMethod().equals("POST"));
     }
 
     /**
-     * 前提：基础 requestConfig 含空值 query/body，overrides 提供 paramDefaults 与 bodyExample。
-     * 期望：overlay 后 JSON 含覆盖后的参数值与 body 示例字段。
+     * 前提：基础 requestConfig 含空值 query/body，四桶提供 query 与 body。
+     * 期望：overlay 后 JSON 含覆盖后的参数值与 body 字段。
      */
     @Test
     @Order(2)
-    @DisplayName("overlay 应用参数与 body 示例")
-    void overlayRequestValuesFromOverrides_appliesParamAndBody() {
+    @DisplayName("overlay 应用参数与 body")
+    void overlayRequestValue_appliesParamAndBody() {
         String base = """
                 {"method":"POST","queryParams":[{"name":"q","value":""}],"pathParams":[],"declaredHeaders":[],
                  "body":{"mode":"json","json":{"example":""}}}
                 """;
-        JSONObject overrides = new JSONObject();
-        overrides.put("paramDefaults", Map.of("q", "hello"));
-        overrides.put("bodyExample", Map.of("a", 1));
+        JSONObject rv = new JSONObject();
+        rv.put("query", Map.of("q", "hello"));
+        rv.put("body", Map.of("a", 1));
 
-        String overlaid = TestProjectApiEffectiveConfigResolver.overlayRequestValuesFromOverrides(base, overrides);
+        String overlaid = TestProjectApiEffectiveConfigResolver.overlayRequestValue(base, rv);
         assertTrue(overlaid.contains("hello"));
         assertTrue(overlaid.contains("\"a\":1") || overlaid.contains("\"a\": 1"));
     }
 
     /**
-     * 前提：有效配置已叠入 TV body（含 cartIds），节点未写 bodyExample。
+     * 前提：有效配置已叠入 TV body（含 cartIds），节点未写 body。
      * 期望：跑流发出接口测值 JSON，含 cartIds。
      */
     @Test
     @Order(3)
     @DisplayName("跑流：节点无 body 时发出接口测值")
-    void build_withoutNodeBody_usesApiBodyExample() {
+    void build_withoutNodeBody_usesApiBody() {
         TestProjectApi api = TestProjectApi.builder()
                 .testProjectApiId(10L)
                 .testProjectId(1L)
@@ -134,7 +133,7 @@ class FlowHttpRequestBuilderThinNodeTest {
                         }
                         """)
                 .testValueConfig("""
-                        {"request":{"bodyExample":{"addressId":4001,"cartIds":[5001]}}}
+                        {"request":{"body":{"addressId":4001,"cartIds":[5001]}}}
                         """)
                 .build();
         TestProjectApi effective = TestProjectApiEffectiveConfigResolver.resolve(api).toApiView(api);
@@ -160,13 +159,13 @@ class FlowHttpRequestBuilderThinNodeTest {
     }
 
     /**
-     * 前提：有效配置含脏默认；节点 requestValueOverrides.bodyExample 为合法 cartIds 路径。
+     * 前提：有效配置含脏默认；节点 requestValue.body 为合法 cartIds 路径。
      * 期望：发出去的 body 整段以节点为准，不含 items。
      */
     @Test
     @Order(4)
     @DisplayName("跑流：节点 body 整段替换接口默认")
-    void build_withNodeBody_replacesApiBodyExampleWholly() {
+    void build_withNodeBody_replacesApiBodyWholly() {
         TestProjectApi api = TestProjectApi.builder()
                 .testProjectApiId(11L)
                 .testProjectId(1L)
@@ -182,7 +181,7 @@ class FlowHttpRequestBuilderThinNodeTest {
                         }
                         """)
                 .testValueConfig("""
-                        {"request":{"bodyExample":{"addressId":1,"cartIds":[0],"items":[{"skuId":0}]}}}
+                        {"request":{"body":{"addressId":1,"cartIds":[0],"items":[{"skuId":0}]}}}
                         """)
                 .build();
         TestProjectApi effective = TestProjectApiEffectiveConfigResolver.resolve(api).toApiView(api);
@@ -190,8 +189,8 @@ class FlowHttpRequestBuilderThinNodeTest {
         Map<String, Object> nodeData = new HashMap<>();
         nodeData.put("callMode", "project");
         nodeData.put("testProjectApiId", "11");
-        nodeData.put("requestValueOverrides", Map.of(
-                "bodyExample", Map.of(
+        nodeData.put("requestValue", Map.of(
+                "body", Map.of(
                         "addressId", 4001,
                         "cartIds", List.of(5001, 5002)
                 )
@@ -216,7 +215,7 @@ class FlowHttpRequestBuilderThinNodeTest {
      * 期望：发送头含 Bearer 解析后的 token；显式非托管头不被刷新覆盖。
      */
     @Test
-    @Order(4)
+    @Order(5)
     @DisplayName("Run 按项目鉴权补 Authorization 且显式头优先")
     void build_injectsAuthHeader_andKeepsExplicit() {
         TestProjectApi api = TestProjectApi.builder()
@@ -272,7 +271,7 @@ class FlowHttpRequestBuilderThinNodeTest {
      * 期望：URL 仅带 pageNum，不出现 params=（避免被测端 Map 绑定 500）。
      */
     @Test
-    @Order(5)
+    @Order(6)
     @DisplayName("跑流：跳过空值 query（含 params）")
     void build_skipsBlankQueryParams() {
         TestProjectApi api = TestProjectApi.builder()

@@ -27,9 +27,13 @@ public final class FlowDesignNodeDataKeys {
      * alwaysRun / snapshotBefore：与 {@link com.qualitest.flow.validate.GraphNodeBooleanFieldRules} 对齐。
      * cookies：节点 Cookie KV（Run 合成 Cookie 头）；authProfileId：多端鉴权覆盖；retryUntil：重试直到通过。
      */
+    /**
+     * requestValue：本跳完整测值四桶（headers/query/path/body），跑流只读此字段；
+     * requestBody：设计临时正文，规范化时并入 requestValue.body 后删除。
+     */
     private static final Set<String> HTTP = Set.of(
             "callMode", "testProjectApiId", "externalUrl", "httpMethod",
-            "headers", "cookies", "requestBody", "requestValueOverrides", "extracts", "extractsOnFailure",
+            "headers", "cookies", "requestBody", "requestValue", "extracts", "extractsOnFailure",
             "statusCheck", "successCheck", "timeoutMs", "preScript", "postScript",
             "apiName", "apiPath", "authProfileId", "alwaysRun", "snapshotBefore", "retryUntil");
 

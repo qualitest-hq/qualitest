@@ -1,5 +1,7 @@
 /**
  * 将 AI API 设计 patch 变更合并进 apiDetail 草稿（不落库）。
+ * 测值类 target：testValue.request.headers|query|path 写入对应参数行 value；
+ * testValue.request.body 写入 body.json.example；保存时再 peel 进四桶。
  */
 import { pruneConstraintsForType } from './fieldTypeConstraints'
 
@@ -163,27 +165,45 @@ function applyResponseSchemaConstraint(resp, change) {
   return true
 }
 
+/**
+ * 把测值类变更写入草稿结构（参数行 value 或 body.json.example）。
+ * headers/query/path：path 为参数名；body：整段 value；response.examplesById：path 为响应 id。
+ */
 function applyTestValue(rc, resp, change) {
   const target = change.target
-  if (target === 'testValue.request.paramDefaults') {
+  if (
+    target === 'testValue.request.headers' ||
+    target === 'testValue.request.query' ||
+    target === 'testValue.request.path'
+  ) {
     const name = change.path
-    const pools = [rc.queryParams, rc.pathParams, rc.declaredHeaders, rc.body.formData, rc.body.urlencoded]
-    for (const rows of pools) {
-      const row = findParamRow(rows, name)
-      if (row) {
-        row.value = change.action === 'clear' ? '' : change.value != null ? String(change.value) : ''
-        return true
-      }
+    const pool =
+      target === 'testValue.request.headers'
+        ? rc.declaredHeaders
+        : target === 'testValue.request.path'
+          ? rc.pathParams
+          : rc.queryParams
+    const row = findParamRow(pool, name)
+    const value = change.action === 'clear' ? '' : change.value != null ? String(change.value) : ''
+    if (row) {
+      row.value = value
+      return true
     }
-    if (!Array.isArray(rc.queryParams)) rc.queryParams = []
-    rc.queryParams.push({
-      name,
-      type: 'string',
-      value: change.action === 'clear' ? '' : change.value != null ? String(change.value) : '',
-    })
+    if (!Array.isArray(pool)) {
+      if (target === 'testValue.request.headers') rc.declaredHeaders = []
+      else if (target === 'testValue.request.path') rc.pathParams = []
+      else rc.queryParams = []
+    }
+    const rows =
+      target === 'testValue.request.headers'
+        ? rc.declaredHeaders
+        : target === 'testValue.request.path'
+          ? rc.pathParams
+          : rc.queryParams
+    rows.push({ name, type: 'string', value })
     return true
   }
-  if (target === 'testValue.request.bodyExample') {
+  if (target === 'testValue.request.body') {
     rc.body.json.example = change.action === 'clear' ? null : change.value
     return true
   }
@@ -239,8 +259,10 @@ export function applyApiDesignChangesToDetail(detail, changes) {
       target === 'request.body.formData' ||
       target === 'request.body.urlencoded' ||
       target === 'request.body.schema' ||
-      target === 'testValue.request.paramDefaults' ||
-      target === 'testValue.request.bodyExample'
+      target === 'testValue.request.headers' ||
+      target === 'testValue.request.query' ||
+      target === 'testValue.request.path' ||
+      target === 'testValue.request.body'
     ) {
       if (!rc) rc = ensureRequestConfig(next)
       touchRequest = true

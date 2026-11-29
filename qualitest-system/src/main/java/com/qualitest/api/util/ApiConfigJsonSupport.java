@@ -104,7 +104,7 @@ public final class ApiConfigJsonSupport {
 
     /**
      * 读取 parent 下名为 field 的子对象；不存在或类型不对时在 parent 上创建空对象并返回。
-     * 用于惰性初始化 test_value_config 下的 request、response、paramDefaults 等嵌套节。
+     * 用于惰性初始化 test_value_config 下的 request、response 等嵌套节。
      */
     public static ObjectNode ensureObject(ObjectNode parent, String field) {
         JsonNode node = parent.get(field);

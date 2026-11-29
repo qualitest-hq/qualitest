@@ -10,7 +10,7 @@ import java.util.Map;
  * 按节点 type 分发 data 规范化（无项目 API 上下文时的轻量路径）。
  * <p>
  * 草稿覆盖后再跑一遍规范化，避免草稿冲掉先前补全的字段。
- * HTTP 此处只补 callMode、extracts、successCheck，不做相对接口资产的 overrides 差分。
+ * HTTP 此处只补 callMode、extracts、successCheck；requestValue 四桶由 FlowDesignHttpNodeNormalizer 处理。
  * 各类型规范化结束后，对允许写出的 alwaysRun、snapshotBefore 把常见脏值收成真正布尔。
  * 入口（含协议 {@code *-entry}）缺 {@code maxSteps} 时写入引擎默认。
  */

@@ -1,5 +1,6 @@
 package com.qualitest.project.support;
 
+import com.alibaba.fastjson2.JSONObject;
 import com.qualitest.project.domain.TestProjectApi;
 import com.qualitest.project.result.TestProjectApiResult;
 import org.junit.jupiter.api.DisplayName;
@@ -15,7 +16,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * 测 TestProjectApiEffectiveConfigResolver：test_value 叠回请求/响应有效配置。
+ * 测 TestProjectApiEffectiveConfigResolver：test_value 四桶叠回请求/响应有效配置。
  * 边界：null 安全、Result 就地替换、配置字段副本；无 DB。
  * 单跑：mvn test -DskipTests=false -pl qualitest-system -am -Dtest=TestProjectApiEffectiveConfigResolverTest
  */
@@ -23,13 +24,13 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class TestProjectApiEffectiveConfigResolverTest {
 
     /**
-     * 前提：API 含 query 参数与 body example，test_value_config 提供 paramDefaults/bodyExample。
-     * 期望：有效 requestConfig 含覆盖后的 mobile 默认值与 username body 示例。
+     * 前提：API 含 query 参数与 body，test_value_config 提供 query/body。
+     * 期望：有效 requestConfig 含覆盖后的 mobile 与 username body。
      */
     @Test
     @Order(1)
-    @DisplayName("resolve：叠回参数默认值与 body example")
-    void resolve_overlaysParamDefaultsAndBodyExample() {
+    @DisplayName("resolve：叠回 query 与 body")
+    void resolve_overlaysQueryAndBody() {
         TestProjectApi api = TestProjectApi.builder()
                 .requestConfig("""
                         {
@@ -44,8 +45,8 @@ class TestProjectApiEffectiveConfigResolverTest {
                 .testValueConfig("""
                         {
                           "request": {
-                            "paramDefaults": {"mobile": "13900000002"},
-                            "bodyExample": "{\\"username\\":\\"admin\\"}"
+                            "query": {"mobile": "13900000002"},
+                            "body": "{\\"username\\":\\"admin\\"}"
                           }
                         }
                         """)
@@ -131,7 +132,7 @@ class TestProjectApiEffectiveConfigResolverTest {
                         ]}
                         """)
                 .testValueConfig("""
-                        {"request":{"paramDefaults":{"id":"999"}}}
+                        {"request":{"query":{"id":"999"}}}
                         """)
                 .build();
         String rawTestValue = result.getTestValueConfig();
@@ -143,13 +144,13 @@ class TestProjectApiEffectiveConfigResolverTest {
     }
 
     /**
-     * 前提：节点 overrides 把 cartIds/addressId 误放在顶层（无 bodyExample）。
-     * 期望：叠层后请求体 example 含这些字段（纠正后生效，不再静默丢弃）。
+     * 前提：四桶把 body 字段写在 body 桶；结构声明了 cartIds。
+     * 期望：叠层后请求体 example 含这些字段。
      */
     @Test
     @Order(5)
-    @DisplayName("overlayOverrides：顶层误放 body 字段仍能叠进请求体")
-    void overlayRequestValuesFromOverrides_liftsStrayBodyFields() {
+    @DisplayName("overlay：body 桶叠进请求体")
+    void overlayRequestValue_appliesBodyBucket() {
         String base = """
                 {
                   "configVersion": 1,
@@ -160,12 +161,13 @@ class TestProjectApiEffectiveConfigResolverTest {
                   "body": {"mode": "json", "json": {"example": {"items":[{"skuId":0}],"cartIds":[0]}}}
                 }
                 """;
-        var overrides = java.util.Map.of(
+        JSONObject rv = new JSONObject();
+        rv.put("body", Map.of(
                 "cartIds", java.util.List.of(5001, 5002),
                 "addressId", 4001
-        );
+        ));
 
-        String overlaid = TestProjectApiEffectiveConfigResolver.overlayRequestValuesFromOverrides(base, overrides);
+        String overlaid = TestProjectApiEffectiveConfigResolver.overlayRequestValue(base, rv);
 
         assertTrue(overlaid.contains("5001"));
         assertTrue(overlaid.contains("4001"));
@@ -173,13 +175,13 @@ class TestProjectApiEffectiveConfigResolverTest {
     }
 
     /**
-     * 前提：base 含必填 query classroomId；overrides 顶层扁平写 classroomId。
+     * 前提：base 含必填 query classroomId；四桶 query 写 classroomId。
      * 期望：叠层后 queryParams 行上有该测值。
      */
     @Test
     @Order(55)
-    @DisplayName("overlayOverrides：顶层 query 名叠进 queryParams.value")
-    void overlayRequestValuesFromOverrides_routesQueryParam() {
+    @DisplayName("overlay：query 桶叠进 queryParams.value")
+    void overlayRequestValue_routesQueryParam() {
         String base = """
                 {
                   "configVersion": 1,
@@ -190,9 +192,10 @@ class TestProjectApiEffectiveConfigResolverTest {
                   "body": {"mode": "none"}
                 }
                 """;
-        var overrides = java.util.Map.of("classroomId", "{{flow.classroomId}}");
+        JSONObject rv = new JSONObject();
+        rv.put("query", Map.of("classroomId", "{{flow.classroomId}}"));
 
-        String overlaid = TestProjectApiEffectiveConfigResolver.overlayRequestValuesFromOverrides(base, overrides);
+        String overlaid = TestProjectApiEffectiveConfigResolver.overlayRequestValue(base, rv);
 
         assertTrue(overlaid.contains("{{flow.classroomId}}"));
         assertTrue(overlaid.contains("classroomId"));
@@ -233,7 +236,7 @@ class TestProjectApiEffectiveConfigResolverTest {
                         }
                         """)
                 .testValueConfig("""
-                        {"request":{"bodyExample":{"addressId":4001,"cartIds":[5001],"items":[{"skuId":0}]}}}
+                        {"request":{"body":{"addressId":4001,"cartIds":[5001],"items":[{"skuId":0}]}}}
                         """)
                 .build();
         var effective = TestProjectApiEffectiveConfigResolver.resolve(api);
@@ -264,7 +267,7 @@ class TestProjectApiEffectiveConfigResolverTest {
                           "body": {"mode": "none"}
                         }
                         """)
-                .testValueConfig("{\"request\":{\"paramDefaults\":{\"q\":\"hello\"}}}")
+                .testValueConfig("{\"request\":{\"query\":{\"q\":\"hello\"}}}")
                 .headers("{\"H\":\"1\"}")
                 .build();
 
@@ -280,13 +283,13 @@ class TestProjectApiEffectiveConfigResolverTest {
 
     /**
      * 前提：请求体为 form-data，含空 value 的 bizType、file 行；
-     * overrides.paramDefaults 提供这两项测值。
+     * body 桶提供这两项测值。
      * 期望：叠层后 formData 行的 value 被写入对应测值。
      */
     @Test
     @Order(8)
-    @DisplayName("overlay：paramDefaults 写入 formData.value")
-    void overlay_appliesParamDefaultsToFormData() {
+    @DisplayName("overlay：body 桶写入 formData.value")
+    void overlay_appliesBodyBucketToFormData() {
         String raw = """
                 {
                   "configVersion": 1,
@@ -303,27 +306,24 @@ class TestProjectApiEffectiveConfigResolverTest {
                   }
                 }
                 """;
-        String overlaid = TestProjectApiEffectiveConfigResolver.overlayRequestValuesFromOverrides(
-                raw,
-                Map.of(
-                        "paramDefaults",
-                        Map.of(
-                                "bizType", "product-image",
-                                "file", "{{asset.cover.storagePath}}"
-                        )
-                ));
+        JSONObject rv = new JSONObject();
+        rv.put("body", Map.of(
+                "bizType", "product-image",
+                "file", "{{asset.cover.storagePath}}"
+        ));
+        String overlaid = TestProjectApiEffectiveConfigResolver.overlayRequestValue(raw, rv);
         assertTrue(overlaid.contains("product-image"));
         assertTrue(overlaid.contains("{{asset.cover.storagePath}}"));
     }
 
     /**
-     * 前提：接口资产 body.example 带默认对象，无 test_value_config，节点没写 overrides。
+     * 前提：接口资产 body.example 带默认对象，无 test_value_config，节点没写 requestValue。
      * 期望：合成结果里不再带结构层 example。
      */
     @Test
     @Order(9)
     @DisplayName("issuedRequestConfig：无 TV、无节点时不发结构 example")
-    void issuedRequestConfig_stripsAssetExampleWithoutOverrides() {
+    void issuedRequestConfig_stripsAssetExampleWithoutNodeValue() {
         TestProjectApi api = TestProjectApi.builder()
                 .requestConfig("""
                         {"configVersion":1,"method":"POST","queryParams":[],"pathParams":[],"declaredHeaders":[],
@@ -338,20 +338,20 @@ class TestProjectApiEffectiveConfigResolverTest {
     }
 
     /**
-     * 前提：接口 test_value_config 含登录 bodyExample，节点没写 overrides。
+     * 前提：接口 test_value_config 含登录 body，节点没写 requestValue。
      * 期望：发出配置里带 {{asset.clientAuth.mobile}}。
      */
     @Test
     @Order(10)
-    @DisplayName("issuedRequestConfig：无节点覆盖时发出接口测值 body")
-    void issuedRequestConfig_withoutOverrides_usesAssetBodyExample() {
+    @DisplayName("issuedRequestConfig：无节点测值时发出接口测值 body")
+    void issuedRequestConfig_withoutNodeValue_usesApiBody() {
         TestProjectApi api = TestProjectApi.builder()
                 .requestConfig("""
                         {"configVersion":1,"method":"POST","queryParams":[],"pathParams":[],"declaredHeaders":[],
                          "body":{"mode":"json","json":{"schema":{"type":"object"}}}}
                         """)
                 .testValueConfig("""
-                        {"request":{"bodyExample":{"mobile":"{{asset.clientAuth.mobile}}","password":"{{asset.clientAuth.password}}"}}}
+                        {"request":{"body":{"mobile":"{{asset.clientAuth.mobile}}","password":"{{asset.clientAuth.password}}"}}}
                         """)
                 .build();
 
@@ -363,7 +363,7 @@ class TestProjectApiEffectiveConfigResolverTest {
     }
 
     /**
-     * 前提：先 resolve 烤进 example，再 issuedRequestConfig；节点无 overrides。
+     * 前提：先 resolve 烤进 example，再 issuedRequestConfig；节点无 requestValue。
      * 期望：仍发出 TV body，而不是剥空。
      */
     @Test
@@ -376,7 +376,7 @@ class TestProjectApiEffectiveConfigResolverTest {
                          "body":{"mode":"json","json":{"example":{"username":"openapi"},"schema":{"type":"object"}}}}
                         """)
                 .testValueConfig("""
-                        {"request":{"bodyExample":{"mobile":"{{asset.clientAuth.mobile}}"}}}
+                        {"request":{"body":{"mobile":"{{asset.clientAuth.mobile}}"}}}
                         """)
                 .build();
         TestProjectApi view = TestProjectApiEffectiveConfigResolver.resolve(source).toApiView(source);
@@ -389,13 +389,13 @@ class TestProjectApiEffectiveConfigResolverTest {
     }
 
     /**
-     * 前提：body.mode=urlencoded，行仅有 name；test_value bodyExample 提供 phone/code。
+     * 前提：body.mode=urlencoded，行仅有 name；test_value body 提供 phone/code。
      * 期望：有效配置 urlencoded 行写入对应 value，不进 json.example。
      */
     @Test
     @Order(12)
-    @DisplayName("resolve：urlencoded 的 bodyExample 落到行 value")
-    void resolve_urlencoded_bodyExample_writesRowValues() {
+    @DisplayName("resolve：urlencoded 的 body 落到行 value")
+    void resolve_urlencoded_body_writesRowValues() {
         TestProjectApi api = TestProjectApi.builder()
                 .requestConfig("""
                         {
@@ -416,7 +416,7 @@ class TestProjectApiEffectiveConfigResolverTest {
                 .testValueConfig("""
                         {
                           "request": {
-                            "bodyExample": {
+                            "body": {
                               "phone": "{{asset.clientAuth.phone}}",
                               "code": "{{asset.clientAuth.code}}"
                             }

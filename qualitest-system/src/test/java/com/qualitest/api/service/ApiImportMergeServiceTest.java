@@ -52,7 +52,7 @@ class ApiImportMergeServiceTest {
                         }
                         """)
                 .testValueConfig("""
-                        {"request":{"paramDefaults":{"mobile":"13800000001"}}}
+                        {"request":{"query":{"mobile":"13800000001"}}}
                         """)
                 .build();
 
@@ -161,7 +161,7 @@ class ApiImportMergeServiceTest {
                         ]}
                         """)
                 .testValueConfig("""
-                        {"request":{"paramDefaults":{"legacyKey":"old-val"}}}
+                        {"request":{"query":{"legacyKey":"old-val"}}}
                         """)
                 .build();
 

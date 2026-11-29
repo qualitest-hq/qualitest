@@ -60,7 +60,7 @@
   - **探活再登录（登录子流本流）**：Condition(凭证 exists)→探活 HTTP（`statusCheck: {mode:whitelist, values:[200,401,403]}` + `successCheck.mode=off`）→Condition(`http.status=200` AND `http.expectedMatch=true`)；探活成功 IF 无出边，ELSE 才连登录。`expectedMatch` 对照接口 `responseConfig.expectedResponseKind`（默认 json）与实际 body；200 却回 HTML 登录页时走登录。工具名仅表内 `submit_condition_node` / `submit_http_node` / `submit_edges`。修图用 `op=update`。
   - **预期业务拒绝**：HTTP 须 `successCheck.mode=off`，再用 assert 校验；`mode=off` 时允许故意缺 schema 必填字段。
   - **业务成功码**：默认按 path 命中的多端 Profile 响应约定（常为 `[200]`）。开放接口成功码非 200 时，用 `upsert_auth_profile` 的 `patch.responseConvention`（如 `successValues:[1]`）改该端约定（半自动待聊天侧确认；全自动直写），或在节点 `successCheck.successValues` 覆盖。字符串成功码亦可（如微信 v2：`codePath:return_code` + `successValues:["SUCCESS"]`）。业务拒绝用 `successCheck.off`+断言。
-  - **请求必填**：以 `get_api_details` 的 `required` / `designHints` 为准。缺必填时在节点 `requestValueOverrides` 补测值：query/path/header/表单写 `paramDefaults`，JSON body 写 `bodyExample`（可用 `{{flow.*}}`）。
+  - **请求必填**：以 `get_api_details` 的 `required` / `designHints` 为准。缺必填时在节点 `requestValue` 四桶补测值：`headers`/`query`/`path`/`body`（可用 `{{flow.*}}`）。
   - 账号口令走素材；**禁止** inSeed 塞口令（调试预置 token 可以）。
 - **两套方言：**
   - extracts / 业务码：JsonPath，**必须以 `$` 开头**；`from=setCookie` 时 `expr` 为 Cookie 名。
@@ -99,5 +99,5 @@ inSeed 用于非密钥运行初值；**禁止**把登录口令放进 inSeed。
 - `left 试算未命中（空或 []）` / 路径含 `.items` → 按上游响应示例改写
 - `left 不可写成 http.body.$.…` → 改为 `http.body.data…` 或 extracts 用 `$.data…`
 - `缺少 subflowId` → 先 list_subflow_templates 再填真实 id
-- `缺少必填 … 字段` → 在 `requestValueOverrides.paramDefaults`（query/path 等）或 `bodyExample`（JSON body）补测值
+- `缺少必填 … 字段` → 在节点 `requestValue` 对应桶（`query`/`path`/`headers`/`body`）补测值
 - `缺少或非法 op` → 显式传 `op: add` 或 `op: update`

@@ -53,7 +53,7 @@ describe('applyWorkbenchPersistToPrefab', () => {
       }),
       responseConfig: JSON.stringify({ configVersion: 1, responses: [] }),
       testValueConfig: JSON.stringify({
-        request: { bodyExample: { a: 1 } },
+        request: { body: { a: 1 } },
       }),
       headers: JSON.stringify({ Authorization: 'Bearer x' }),
       cookies: JSON.stringify({}),
@@ -69,7 +69,7 @@ describe('applyWorkbenchPersistToPrefab', () => {
       expect(result.api.apiPath).toBe('/api/login')
       expect(result.api.requestConfig.method).toBe('PUT')
       expect(result.api.requestConfig.body?.json?.example).toBeUndefined()
-      expect(result.api.testValueConfig.request.bodyExample).toEqual({ a: 1 })
+      expect(result.api.testValueConfig.request.body).toEqual({ a: 1 })
       expect(result.api.headers).toEqual({ Authorization: 'Bearer x' })
       expect(result.api.cookies).toEqual({})
       expect(result.api.postRequestScript).toBe('return true')

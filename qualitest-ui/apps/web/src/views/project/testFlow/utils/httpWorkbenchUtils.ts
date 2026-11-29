@@ -1,10 +1,10 @@
 /**
  * HTTP 节点请求工作台。
- * 编辑时展示「资产有效请求 + 节点测值覆盖」合成结果；
- * 保存时只把相对资产默认不同的差分写入 requestValueOverrides，不写整份 requestConfig，路径只读。
+ * 打开时用接口结构（或有效配置）叠上节点 data.requestValue 四桶做编辑草稿；
+ * 保存时从草稿抽出整份 requestValue（headers/query/path/body）写回节点，
+ * 不写相对接口默认的差分，也不在节点上保留整份 requestConfig。
  */
 import { REQUEST_CONFIG_VERSION } from '@/views/project/testProject/utils/apiConfigConstants'
-import type { NodeRequestValueOverrides } from '@/views/project/testProject/utils/apiConfigTypes'
 import {
   emptyKVRow,
   ensureBodyShape,
@@ -13,10 +13,16 @@ import {
   parseFlexibleJson,
 } from '@/views/project/testProject/utils/apiDetailRequestWorkbench'
 import { HTTP_METHODS } from '@/views/project/testProject/utils/httpMethodMeta'
-import { applyTestValuesToStructure } from '@/views/project/testProject/utils/peelTestValueConfig'
+import { applyRequestValueToStructure } from '@/views/project/testProject/utils/peelTestValueConfig'
+import {
+  fromNodeData,
+  toPersistRequestValue,
+  type RequestValue,
+  NODE_REQUEST_VALUE_KEY,
+} from '@/views/project/testProject/utils/requestValue'
 
 export { emptyKVRow, ensureBodyShape, ensureTrailingEmptyRow, HTTP_METHODS };
-export type { NodeRequestValueOverrides };
+export type { RequestValue };
 
 export type KvRow = ReturnType<typeof emptyKVRow>;
 
@@ -35,7 +41,11 @@ export function countFilledRows(rows: KvRow[] | undefined) {
   ).length;
 }
 
-/** 配置弹窗编辑草稿：内存里是完整有效请求，落盘时再差分 */
+/**
+ * 配置弹窗编辑草稿。
+ * 内存中是可编辑的完整请求（结构行 + 测值已叠入）；
+ * 落盘时抽出四桶写入 data.requestValue。
+ */
 export interface HttpWorkbenchDraft {
   testProjectApiId: string;
   apiName: string;
@@ -54,11 +64,8 @@ export interface HttpWorkbenchDraft {
   cookieRows: KvRow[];
 }
 
-/** 节点测值覆盖类型（相对资产默认的差分） */
-// 见本文件上方 import 的 NodeRequestValueOverrides
-
 /**
- * 从接口详情构建编辑草稿（详情里的 requestConfig 已是有效配置）。
+ * 从接口详情构建编辑草稿（详情里的 requestConfig 可为有效配置）。
  * 同时带出 apiPath 与 authConfig.mode，供保存节点时写回画布鉴权展示字段。
  */
 export function buildWorkbenchFromApiDetail(apiDetail: Record<string, unknown> | null): HttpWorkbenchDraft {
@@ -102,43 +109,56 @@ export function buildWorkbenchFromApiDetail(apiDetail: Record<string, unknown> |
 }
 
 /**
- * 把 requestValueOverrides 叠到草稿：
- * paramDefaults 按 name 写入 query / path / form-data / urlencoded 的 value；
- * bodyExample 写入 JSON body。
- * 内核委托 peelTestValueConfig.applyTestValuesToStructure，避免两套叠回逻辑。
+ * 把四桶测值叠进草稿：参数行写 value，headers 桶同步进 headerRows。
  */
-export function applyRequestValueOverridesToWorkbench(
+export function applyRequestValueToWorkbench(
   draft: HttpWorkbenchDraft,
-  overrides: NodeRequestValueOverrides | null | undefined,
+  requestValue: RequestValue | null | undefined,
 ) {
-  if (!overrides || typeof overrides !== 'object') return;
+  if (!requestValue || typeof requestValue !== 'object') return;
   collectParamRowPools(draft);
-  applyTestValuesToStructure(draft.requestConfig, { request: overrides });
+  applyRequestValueToStructure(draft.requestConfig, requestValue);
+  // headers 桶：既写入结构 declaredHeaders，也合并进草稿 headerRows（发出头）
+  const hdr = (requestValue as RequestValue).headers;
+  if (hdr && typeof hdr === 'object') {
+    const rows = [...(draft.headerRows || [])];
+    for (const [name, value] of Object.entries(hdr)) {
+      const key = String(name || '').trim();
+      if (!key) continue;
+      const existing = rows.find((r) => String(r.name || '').trim() === key);
+      if (existing) {
+        existing.value = value as string;
+        existing._enabled = true;
+      } else {
+        rows.push({ ...emptyKVRow(), name: key, value: value as string, _enabled: true });
+      }
+    }
+    draft.headerRows = normalizeKvRows(rows);
+  }
   for (const rows of collectParamRowPools(draft)) {
     ensureTrailingEmptyRow(rows);
   }
 }
 
-/** 把 bodyExample 写入草稿 JSON body（委托统一叠回） */
-export function applyBodyExampleToDraft(draft: HttpWorkbenchDraft, bodyExample: unknown) {
+/** 把 body 桶写入草稿（按当前 mode 写行或 json.example） */
+export function applyBodyToDraft(draft: HttpWorkbenchDraft, body: unknown) {
   draft.requestConfig.body = ensureBodyShape(draft.requestConfig.body);
-  applyTestValuesToStructure(draft.requestConfig, { request: { bodyExample } });
+  applyRequestValueToStructure(draft.requestConfig, { body });
 }
 
-/** 临时 requestBody 字符串写入草稿 body example（能 parse 则存对象） */
+/** 临时 requestBody 字符串写入草稿 body（能 parse 则存对象） */
 export function applyRequestBodyTextToDraft(draft: HttpWorkbenchDraft, requestBody: unknown) {
   if (requestBody == null || !String(requestBody).trim()) return;
   const bodyText = String(requestBody).trim();
   try {
-    applyBodyExampleToDraft(draft, JSON.parse(bodyText));
+    applyBodyToDraft(draft, JSON.parse(bodyText));
   } catch {
-    applyBodyExampleToDraft(draft, bodyText);
+    applyBodyToDraft(draft, bodyText);
   }
 }
 
 /**
- * 用 API 有效配置 + 节点 data 拼编辑草稿。
- * 路径用资产；测值叠 requestValueOverrides。
+ * 用接口详情（结构/有效配置）叠上节点 requestValue，拼出编辑草稿。
  */
 export function buildWorkbenchFromApiAndNode(
   apiDetail: Record<string, unknown> | null,
@@ -156,10 +176,9 @@ export function buildWorkbenchFromApiAndNode(
     draft.requestConfig.method = String(nodeData.httpMethod).toUpperCase();
   }
 
-  applyRequestValueOverridesToWorkbench(
-    draft,
-    (nodeData.requestValueOverrides as NodeRequestValueOverrides) || null,
-  );
+  const rc = (parseFlexibleJson(apiDetail?.requestConfig) as Record<string, unknown>) || draft.requestConfig;
+  const rv = fromNodeData(nodeData, apiDetail?.testValueConfig, rc as Record<string, unknown>);
+  applyRequestValueToWorkbench(draft, rv);
 
   if (Array.isArray(nodeData.headers) && nodeData.headers.length) {
     draft.headerRows = normalizeKvRows(nodeData.headers as KvRow[]);
@@ -168,32 +187,6 @@ export function buildWorkbenchFromApiAndNode(
     draft.cookieRows = normalizeKvRows(nodeData.cookies as KvRow[]);
   }
   return draft;
-}
-
-/** 两个测值是否相等（JSON 字符串与对象视为可等价） */
-function valueEquals(a: unknown, b: unknown): boolean {
-  if (a === b) return true;
-  if (a == null || b == null) return false;
-  return normalizeValueText(a) === normalizeValueText(b);
-}
-
-function normalizeValueText(value: unknown): string {
-  if (typeof value === 'string') {
-    const t = value.trim();
-    if ((t.startsWith('{') && t.endsWith('}')) || (t.startsWith('[') && t.endsWith(']'))) {
-      try {
-        return JSON.stringify(JSON.parse(t));
-      } catch {
-        return t;
-      }
-    }
-    return t;
-  }
-  try {
-    return JSON.stringify(value);
-  } catch {
-    return String(value);
-  }
 }
 
 /** 从草稿 KV 行收集已填参数名→值 */
@@ -209,7 +202,7 @@ function collectFilledParamDefaults(rows: KvRow[]): Record<string, unknown> {
   return out;
 }
 
-/** 从草稿取出 JSON body example；空则 undefined */
+/** 从草稿取出 mode=json 时的 body.json.example；空则 undefined */
 function extractBodyExampleFromDraft(draft: HttpWorkbenchDraft): unknown | undefined {
   const body = draft.requestConfig.body as Record<string, unknown> | undefined;
   if (!body || body.mode !== 'json') return undefined;
@@ -244,64 +237,52 @@ function collectParamRowPools(draft: HttpWorkbenchDraft): KvRow[][] {
   return pools;
 }
 
-/** 合并各参数行池中已填的 name→value，供差分或叠层使用 */
-function collectAllFilledParamDefaults(draft: HttpWorkbenchDraft): Record<string, unknown> {
-  const out: Record<string, unknown> = {};
-  for (const rows of collectParamRowPools(draft)) {
-    Object.assign(out, collectFilledParamDefaults(rows));
-  }
-  return out;
-}
-
 /**
- * 相对资产基线算节点测值差分：只保留与基线不同的 paramDefaults / bodyExample。
- * 无差异返回 null。form-data、urlencoded 行也会参与对比。
+ * 从草稿抽出整份四桶节点测值。
+ * query/path 来自参数行；headers 合并声明头与 headerRows；
+ * body 按 mode 取 urlencoded/formData 字段或 json.example。
  */
-export function buildRequestValueOverridesDiff(
-  draft: HttpWorkbenchDraft,
-  assetBaseline: HttpWorkbenchDraft,
-): NodeRequestValueOverrides | null {
-  const draftParams = collectAllFilledParamDefaults(draft);
-  const assetParams = collectAllFilledParamDefaults(assetBaseline);
+export function buildRequestValueFromDraft(draft: HttpWorkbenchDraft): RequestValue {
+  const query = collectFilledParamDefaults(draft.requestConfig.queryParams);
+  const path = collectFilledParamDefaults(draft.requestConfig.pathParams);
+  const body = ensureBodyShape(draft.requestConfig.body) as Record<string, unknown>;
+  const mode = String(body.mode || '').toLowerCase();
+  const rv: RequestValue = {};
+  if (Object.keys(query).length) rv.query = query;
+  if (Object.keys(path).length) rv.path = path;
 
-  const paramDefaults: Record<string, unknown> = {};
-  for (const [name, value] of Object.entries(draftParams)) {
-    if (!valueEquals(value, assetParams[name])) {
-      paramDefaults[name] = value;
-    }
+  const headerFromDeclared = collectFilledParamDefaults(
+    ((draft.requestConfig as Record<string, unknown>).declaredHeaders as KvRow[]) || [],
+  );
+  const headerFromRows = collectFilledParamDefaults(draft.headerRows);
+  const headers = { ...headerFromDeclared, ...headerFromRows };
+  if (Object.keys(headers).length) rv.headers = headers;
+
+  if (mode === 'urlencoded' || mode === 'x-www-form-urlencoded') {
+    const fields = collectFilledParamDefaults((body.urlencoded as KvRow[]) || []);
+    if (Object.keys(fields).length) rv.body = fields;
+  } else if (mode === 'form-data' || mode === 'multipart/form-data') {
+    const fields = collectFilledParamDefaults((body.formData as KvRow[]) || []);
+    if (Object.keys(fields).length) rv.body = fields;
+  } else {
+    const example = extractBodyExampleFromDraft(draft);
+    if (example !== undefined) rv.body = example;
   }
-
-  const result: NodeRequestValueOverrides = {};
-  if (Object.keys(paramDefaults).length) {
-    result.paramDefaults = paramDefaults;
-  }
-
-  const draftBodyExample = extractBodyExampleFromDraft(draft);
-  const assetBodyExample = extractBodyExampleFromDraft(assetBaseline);
-  if (draftBodyExample !== undefined && !valueEquals(draftBodyExample, assetBodyExample)) {
-    result.bodyExample = draftBodyExample;
-  }
-
-  return Object.keys(result).length ? result : null;
+  return rv;
 }
 
 /**
- * 把编辑草稿写回节点 data。
- * 写入 apiPath、apiAuthMode（空则删字段），只落 requestValueOverrides 相对资产的差分，
- * 并去掉节点上的整段 requestConfig / requestBody。
- *
- * @param assetBaseline 打开弹窗时的资产有效配置基线；缺省则空基线（有值都进 overrides）
+ * 把编辑草稿写回节点 data：写入整份 requestValue，删除 requestConfig / requestBody。
  */
 export function applyWorkbenchToNodeData(
   data: Record<string, unknown>,
   draft: HttpWorkbenchDraft,
-  assetBaseline?: HttpWorkbenchDraft | null,
+  _assetBaseline?: HttpWorkbenchDraft | null,
 ) {
   data.testProjectApiId = draft.testProjectApiId;
   data.apiName = draft.apiName;
   data.httpMethod = draft.requestConfig.method;
   data.callMode = 'project';
-  // 画布鉴权标签依赖 path + mode，绑接口时一并落在节点上
   data.apiPath = draft.apiPath;
   if (draft.apiAuthMode) {
     data.apiAuthMode = draft.apiAuthMode;
@@ -309,14 +290,12 @@ export function applyWorkbenchToNodeData(
     delete data.apiAuthMode;
   }
 
-  const baseline = assetBaseline || buildWorkbenchFromApiDetail(null);
-  const overrides = buildRequestValueOverridesDiff(draft, baseline);
-  if (overrides) {
-    data.requestValueOverrides = overrides;
+  const rv = toPersistRequestValue(buildRequestValueFromDraft(draft));
+  if (rv) {
+    data[NODE_REQUEST_VALUE_KEY] = rv;
   } else {
-    delete data.requestValueOverrides;
+    delete data[NODE_REQUEST_VALUE_KEY];
   }
-
   delete data.requestConfig;
   delete data.requestBody;
 
@@ -329,33 +308,26 @@ export function applyWorkbenchToNodeData(
 }
 
 /**
- * 统计节点参数数量，供属性面板摘要。
- * 数 requestValueOverrides；GET/HEAD 的 paramDefaults 算 Query，其余算 Body。
+ * 按 requestValue 四桶与节点 headers/cookies 行统计数量，供属性面板摘要。
  */
 export function countHttpParamStats(data: Record<string, unknown>) {
-  const overrides = (data.requestValueOverrides as NodeRequestValueOverrides) || {};
-  const paramDefaults = (overrides.paramDefaults || {}) as Record<string, unknown>;
-  const paramNames = Object.keys(paramDefaults);
-  const bodyExampleCount = Object.prototype.hasOwnProperty.call(overrides, 'bodyExample')
-    && overrides.bodyExample != null
-    && String(overrides.bodyExample).trim() !== ''
-    ? 1
-    : 0;
-
-  const method = String(data.httpMethod || '').toUpperCase();
-  let overrideBodyParamCount = 0;
-  let overrideQueryParamCount = 0;
-  if (paramNames.length) {
-    if (method === 'GET' || method === 'HEAD') overrideQueryParamCount = paramNames.length;
-    else overrideBodyParamCount = paramNames.length;
-  }
+  const rv = fromNodeData(data);
+  const queryCount = Object.keys(rv.query || {}).length;
+  const pathCount = Object.keys(rv.path || {}).length;
+  const headerBucket = Object.keys(rv.headers || {}).length;
+  const bodyCount =
+    rv.body != null && String(rv.body).trim() !== ''
+      ? typeof rv.body === 'object' && !Array.isArray(rv.body)
+        ? Math.max(1, Object.keys(rv.body as object).length)
+        : 1
+      : 0;
 
   return {
-    query: overrideQueryParamCount,
-    path: 0,
-    headers: countFilledRows(data.headers as KvRow[]),
+    query: queryCount,
+    path: pathCount,
+    headers: Math.max(headerBucket, countFilledRows(data.headers as KvRow[])),
     cookies: countFilledRows(data.cookies as KvRow[]),
-    body: bodyExampleCount || overrideBodyParamCount,
+    body: bodyCount,
   };
 }
 

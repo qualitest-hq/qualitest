@@ -42,10 +42,15 @@ public class ApiDesignPatchNormalizer {
             "response.schema"
     );
 
-    /** 测值落点 */
+    /**
+     * 测值落点：headers/query/path 按参数名写测值；body 写正文测值；
+     * response.examplesById 按响应条目 id 写示例。
+     */
     private static final Set<String> TEST_VALUE_TARGETS = Set.of(
-            "testValue.request.paramDefaults",
-            "testValue.request.bodyExample",
+            "testValue.request.headers",
+            "testValue.request.query",
+            "testValue.request.path",
+            "testValue.request.body",
             "testValue.response.examplesById"
     );
 
@@ -58,8 +63,10 @@ public class ApiDesignPatchNormalizer {
             Map.entry("request.body.urlencoded", "request.body.urlencoded"),
             Map.entry("request.body.schema", "request.body.schema"),
             Map.entry("response.schema", "response.schema"),
-            Map.entry("testvalue.request.paramdefaults", "testValue.request.paramDefaults"),
-            Map.entry("testvalue.request.bodyexample", "testValue.request.bodyExample"),
+            Map.entry("testvalue.request.headers", "testValue.request.headers"),
+            Map.entry("testvalue.request.query", "testValue.request.query"),
+            Map.entry("testvalue.request.path", "testValue.request.path"),
+            Map.entry("testvalue.request.body", "testValue.request.body"),
             Map.entry("testvalue.response.examplesbyid", "testValue.response.examplesById"),
             Map.entry("script", "script"),
             Map.entry("meta", "meta")
@@ -252,7 +259,9 @@ public class ApiDesignPatchNormalizer {
             return null;
         }
         String path = StrUtil.trimToNull(change.getPath());
-        if ("testValue.request.paramDefaults".equals(target)
+        if ("testValue.request.headers".equals(target)
+                || "testValue.request.query".equals(target)
+                || "testValue.request.path".equals(target)
                 || "testValue.response.examplesById".equals(target)) {
             if (path == null) {
                 errors.add(target + " 缺少 path");

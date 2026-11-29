@@ -331,7 +331,7 @@ class ProjectAuthConfigSupportTest {
                     "headers":{"X-Client":"qualitest"},
                     "cookies":{"sid":"1"},
                     "responseConfig":{"configVersion":1,"responses":[{"id":"ok"}]},
-                    "testValueConfig":{"bodyExample":{"username":"admin"}},
+                    "testValueConfig":{"body":{"username":"admin"}},
                     "bizCodeConfig":{"successValues":[200]},
                     "authConfig":{"mode":"none"},
                     "designHints":{"hints":["token 在 $.token"]},

@@ -952,7 +952,7 @@ public final class PrefabricatedTemplateExtrasSupport {
         loginSuccess.put("mode", "inherit");
         loginData.put("successCheck", loginSuccess);
         loginData.put("extracts", List.of(extract));
-        loginData.put("requestValueOverrides", loginBodyOverrides(entryKey));
+        loginData.put("requestValue", loginBodyOverrides(entryKey));
         loginHttp.put("data", loginData);
 
         JSONObject subflowEntry = new JSONObject();
@@ -1079,9 +1079,9 @@ public final class PrefabricatedTemplateExtrasSupport {
             body.put("username", "{{asset." + key + ".username}}");
             body.put("password", "{{asset." + key + ".password}}");
         }
-        JSONObject overrides = new JSONObject();
-        overrides.put("bodyExample", body);
-        return overrides;
+        JSONObject requestValue = new JSONObject();
+        requestValue.put("body", body);
+        return requestValue;
     }
 
     private static JSONObject pos(int x, int y) {

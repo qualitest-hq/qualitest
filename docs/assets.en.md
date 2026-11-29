@@ -22,7 +22,7 @@ Assets live on the **test project**, not the environment. Unique `key`, optional
 
 Reference: `{{asset.clientAuth.password}}`.
 
-Built-in templates seed `adminAuth` (`admin` / `admin123`) or `clientAuth` (`13800000001` / `Test@123456`) on Apply. Login extract writes `asset.*.token` (or Session `jsessionId`). Login `bodyExample` and prefab login-flow body use `{{asset.*}}`.
+Built-in templates seed `adminAuth` (`admin` / `admin123`) or `clientAuth` (`13800000001` / `Test@123456`) on Apply. Login extract writes `asset.*.token` (or Session `jsessionId`). Login `requestValue.body` and prefab login-flow body use `{{asset.*}}`.
 
 ---
 
@@ -53,7 +53,7 @@ List assets before inventing `{{asset.*}}` keys.
 
 ## 4. vs API defaults and node overrides
 
-API `testValueConfig` / `bodyExample` may use `{{asset.*}}` for the main account. Per-flow values go in `requestValueOverrides`. Do not store “disabled user” as default `clientAuth`.
+API `testValueConfig.request` (four buckets) may use `{{asset.*}}` for the main account. Per-flow values go in node `requestValue`. Do not store “disabled user” as default `clientAuth`.
 
 ---
 

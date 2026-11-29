@@ -197,7 +197,7 @@ class ApiDesignPatchNormalizerTest {
     }
 
     /**
-     * 前提：testValue.request.paramDefaults 的 set。
+     * 前提：testValue.request.query 的 set。
      * 期望：校验通过。
      */
     @Test
@@ -207,7 +207,7 @@ class ApiDesignPatchNormalizerTest {
         ApiDesignPatch patch = new ApiDesignPatch();
         patch.setSummary("默认测值");
         ApiDesignPatchChange change = new ApiDesignPatchChange();
-        change.setTarget("testValue.request.paramDefaults");
+        change.setTarget("testValue.request.query");
         change.setPath("mobile");
         change.setAction("set");
         change.setValue("{{asset.demoUser.mobile}}");
@@ -229,7 +229,7 @@ class ApiDesignPatchNormalizerTest {
         ApiDesignPatch patch = new ApiDesignPatch();
         patch.setSummary("bad mix");
         ApiDesignPatchChange change = new ApiDesignPatchChange();
-        change.setTarget("testValue.request.paramDefaults");
+        change.setTarget("testValue.request.query");
         change.setPath("mobile");
         change.setAction("set");
         change.setValue("1");

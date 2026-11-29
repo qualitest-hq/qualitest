@@ -1,8 +1,8 @@
 # 多口径 / 职责重叠审计
 
-> **状态**：审计纪要（2026-03-28）· 仅本稿，**尚未**改产品行为或其它文档口径。  
+> **状态**：核实修订（2026-11-29）· §3 测值模型（节点一份 `requestValue` 四桶、弃补丁、mode 浅修）**已落地**；§4 文档补例子、§5 试算对齐、接口测值 ×N、§6 图契约/鉴权文案等仍另批。  
 > **范围**：主仓 `qualitest`（质衡平台）。  
-> **相关（只读对照）**：[flow-variables-and-values.md](./flow-variables-and-values.md) · [project-summary.md](./project-summary.md) · [flow-contract-2.0.md](./flow-contract-2.0.md) · [ai-staging.md](./ai-staging.md)
+> **相关**：[flow-variables-and-values.md](./flow-variables-and-values.md) · [project-summary.md](./project-summary.md) · [flow-contract-2.0.md](./flow-contract-2.0.md) · [ai-staging.md](./ai-staging.md)
 
 「修 A 炸 B」常见原因：同一业务事实在**调试台 / 正式跑流 / 画布试算 / AI·MCP** 多处各自裁决；文档有时还写成「同一套」。本文分清**有意分轨**与**无意漂移**，并记下建议修法——**不是**要把调试台和跑流合成一条链路。
 
@@ -12,11 +12,11 @@
 
 ## 1. 边界：不会合太过
 
-调试（试接口、改测值、宽松占位）与跑流（图上下文、严格占位、节点覆盖、鉴权注入）**场景本来就不同**。
+调试（试接口、改测值、宽松占位）与跑流（图上下文、严格占位、节点测值、鉴权注入）**场景本来就不同**。
 
 | 有意分轨（保留） | 业务上为何合理 |
 |------------------|----------------|
-| 测值从哪来 | 调试在台本屏改参数；跑流用接口默认 + 节点覆盖——来源可以不同 |
+| 测值从哪来 | **调试**用接口测值；**跑流**用节点测值（一份，薄节点可种子自接口）——来源可以不同 |
 | 缺变量怎么办 | 调试先发出去看响应；正式跑流缺 `{{token}}` 应失败，避免假绿 |
 | 鉴权何时出现 | 设计图不落死托管头；调试可选手动带；开跑再按 Profile 注入 |
 | 上传文件形态 | 调试选本地文件；跑流用素材库路径 |
@@ -34,14 +34,14 @@
 
 ## 2. 用户问题总表
 
-| 用户问题 | 业务期望 | 归类 | 怎么处理 |
-|----------|----------|------|----------|
-| 同样叠法/装箱，调试与跑流结果却不同？ | 测值来源可不同；规则应一致 | 无意漂移 | 对齐规则 + 夹具 |
-| 调试缺变量仍发出，跑流却报错？ | 可以——正式更严 | 有意分轨 | 文案/提示说清（见 §4） |
-| 面板断言试算过了，跑流断言挂？ | 试算=预览跑流，不该对不上 | 无意漂移 | 夹具对齐求值 |
-| 卡片写 client，开跑却带 admin？ | 当事实则对齐；仅提示则改文案 | 展示口径 | 二选一做干净 |
-| 画布能配，AI 写了被剥？ | 同一图契约 | 目录漏改 | 交集强测 |
-| 勾了失败后继续仍提前停？ | 勾选应生效 | 允许集漏改 | 补测允许 type |
+| 用户问题 | 业务期望 | 归类 | 优先级 | 怎么处理 |
+|----------|----------|------|--------|----------|
+| 同样叠法/装箱，调试与跑流结果却不同？ | 来源可不同；规则应一致 | 无意漂移 | P0 | §3 mode 已浅修；装箱夹具另批 |
+| 调试缺变量仍发出，跑流却报错？ | 可以——正式更严 | 有意分轨 | **P1** | 文案/提示说清（见 §4） |
+| 面板断言试算过了，跑流断言挂？ | 试算=预览跑流，不该对不上 | 无意漂移 | P0 | 另批：试算对齐（§5） |
+| 卡片写 client，开跑却带 admin？ | 当事实则对齐；仅提示则改文案 | 展示口径 | P1 | 二选一做干净（§6.2） |
+| 画布能配，AI 写了被剥？ | 同一图契约 | 目录漏改 | P1 | 交集强测（§6.1） |
+| 勾了失败后继续仍提前停？ | 勾选应生效 | 允许集漏改 | P1 | 补测允许 type（§6.3） |
 
 ```mermaid
 flowchart TB
@@ -60,81 +60,63 @@ flowchart TB
 
 ---
 
-## 3. P0 · 「这条请求最终长什么样」——叠层与装箱
+## 3. P0 · 「这条请求最终长什么样」——测值与装箱
 
-### 3.1 业务在说什么
+### 3.1 业务（已拍定并落地）
 
-默认测值叠上手改/节点覆盖，再变成真实 HTTP（Cookie 合成、空 query 不发、空格编码等）。用户关心：**同一份「该发出的内容」解释是否稳定。**
+- **接口测值**：调试台填空；拖节点时可作**种子拷贝**；不是跑流第二真相源。近前单份；日后可 ×N（另批）。
+- **节点测值**：流上这一跳**只存一份**完整测值；跑流**只读节点测值**（+ `{{asset/env/flow}}`）；薄节点未写时回落接口测值。
+- **变化**：改节点，或靠素材/环境占位；不靠「相对接口默认的补丁」静默继承。
+- **mode**：决定发不发 body；有正文但 `mode=none/空` → **不发**。保存/peel 写妥 mode，叠回**不**擅自升格。
 
-测值来源、文件用 File 还是路径——可以不同；**怎么叠、怎么装箱**若声称一致，结果应一致。
-
-### 3.2 用户会踩的坑
-
-- 调试里 body 有内容，跑流没 body（或反过来）
-- AI 把字段写在覆盖根上：跑流能发出，画布预览却丢
-- 修一侧装箱规则，另一侧 CI 不红
-
-### 3.3 为何像冗余业务（mode / example 多层）
-
-产品只问两件事：**发不发 body？发什么内容？** 落库却摊成多层，名字还都叫 example：
+### 3.2 目标词表（四桶）
 
 ```text
-① request_config.body.mode               ← 结构：none / json / urlencoded / …
-② request_config.body.json.example       ← 结构槽：OpenAPI 残留；编辑时也可能暂存正文
-③ test_value_config.request.bodyExample  ← 正式测值（保存时 peel 自 ②）
-④ 节点 requestValueOverrides.bodyExample ← 流上相对接口测值的差分
+testValueConfig.request.{ headers, query, path, body }  // 接口测值
+node.data.requestValue.{ headers, query, path, body }   // 节点测值（单数一份）
+request_config.body.mode                                // 正文形态
+request_config.body.json.example                        // 仅结构样例/编辑暂存；发线叠测值时写入，结构层 peel 清空
 ```
 
-运行时再「搓回」：
+`headers` / `query` / `path` 按部位分桶（与台本屏分栏对齐）；form/urlencoded 字段值归 `body`。  
+旧键 `requestValueOverrides` / `paramDefaults` / 测值侧 `bodyExample` **已删除，无双读兼容**。
 
-```text
-剥掉结构里的 json.example（防 OpenAPI 残留发出）
-  → 把 ③（再叠 ④）写回 json.example
-    → buildBody：先看 mode；none → 不发；json → 读 json.example
-```
+### 3.3 曾有的坑（已修）
 
-| 信号 | 本意 | 和谁打架 |
-|------|------|----------|
-| `mode=none` | 不发 body | 若同时有 `bodyExample`：「不发」vs「填了要发的内容」 |
-| 结构 `json.example` | 文档写「结构层不发出」 | 叠层后又写回同一字段当发线正文——**同一字段两种身份** |
-| `test_value_config.bodyExample` | 测值正文 | 与结构 `example`、节点 overrides 三处都叫 example |
+- 前端叠回曾擅自 `none→json`，后端不改 mode → 调试有 body、跑流没有（已去掉升格；peel 有正文时写妥 `mode=json`）。
+- 旧差分叠层 / 混装 `paramDefaults` 已废弃，改为节点一份四桶 `requestValue`。
 
-前端叠回时若 `mode` 空/`none` 会**自动切到 json**（单测有写）——这是用第三条规则填平矛盾的**补丁**；后端叠层**不切 mode**，`buildBody` 遇 `none` 直接空。  
-「有 example 就该发出」**不是**独立产品功能，而是前端补丁话术；后端坚持 **mode 才是发不发的开关**。
+### 3.4 仍可能踩的坑（未全消）
 
-调试/跑流在此处的分叉，多半是**冗余模型的症状**，不是「该不该合并调试通道」。
+- 修一侧装箱规则，另一侧 CI 不红（`IssuedHttpWireParityTest` 目前仍主要锁后端）。
+- AI/手写把字段写错桶或写在 `requestValue` 根上：结构能识别的杂项会按参数名抬桶，否则可能丢。
+- 结构槽 `json.example` 仍兼「编辑暂存」与「叠回后发线正文」——长期发线分槽深修另批。
 
-### 3.4 实现锚点（前后端各一份，不合通道）
+### 3.5 实现锚点（前后端各一份，不合通道）
 
 | 职责 | 跑流（后端） | 调试台（前端） |
 |------|--------------|----------------|
-| 叠层 | `TestProjectApiEffectiveConfigResolver` | `peelTestValueConfig.js` |
-| 差分 overrides | `HttpNodeRequestValueOverridesSupport`（含 normalize） | `httpWorkbenchUtils.ts`（无 normalize） |
+| 四桶读写 | `RequestValueSupport` | `requestValue.ts` / `peelTestValueConfig.js` |
+| 接口有效配置（调试） | `TestProjectApiEffectiveConfigResolver.resolve` | 调试台叠接口测值 |
+| 跑流 issued | 同 Resolver：`issuedRequestConfig`（节点测值；薄节点回落接口） | — |
 | 装箱 | `FlowHttpRequestBuilder` | `useApiDebugSend.js` |
 | peel 落库 | `ApiTestValuePeelSupport` | 同文件前端 peel |
 
-`IssuedHttpWireParityTest` 目前只锁后端。
+### 3.6 本批已落地 / 另批
 
-### 3.5 怎么修
+**本批已做：** 四桶改名、弃补丁落盘、跑流只读节点、mode 浅修、旧键删干净。  
 
-**浅修（默认，不合通道）：**
+**另批仍待：**
 
-1. 同语义以跑流为准——**`mode` 决定发不发**；有 `bodyExample` 但 `mode=none` → **不发**。
-2. 前端去掉叠回时擅自 `mode=json`；要发 JSON 须结构上就是 `mode=json`（编辑/保存时写妥，不在发线时猜）。
-3. overrides 顶层杂项：跑流会抬进 body——改文档承认；前端预览叠回补同等 normalize。
-4. 共享夹具锁 mode/`bodyExample` 组合与装箱细则。
-
-**深修（可选，治冗余）：**
-
-- **A. mode 为主：** 填正文的 UI/peel 在写入时就写妥 `mode`；运行时不再改 mode。
-- **B. 测值暗示 mode：** 明确「有 bodyExample 且 mode 空/none → 视为 json」——前后端同一条，并尽量保存时写回 mode。
-- 长期：发线少复用结构字段名 `example`，减少残留 vs 测值同槽混淆。
+1. 装箱共享夹具扩覆盖（锁 mode/body 组合与装箱细则）。
+2. 发线分槽深修（少复用结构字段名 `example`，减少残留 vs 测值同槽混淆）。
+3. 接口测值 ×N。
 
 **不做：** 调试发线改走后端 builder；本审计不重拆表结构。
 
 ---
 
-## 4. P0 · 「变量取得到吗」——占位符
+## 4. P1 · 「变量取得到吗」——占位符（有意分轨）
 
 ### 4.1 业务在说什么
 
@@ -187,7 +169,7 @@ flowchart TB
 - 设计门禁：`AssertPathDesignGate` / `GraphJsonValidator` ‖ `jsonPathTrial.ts`
 - Extract：`ExtractApplicator` ‖ `extract.ts`
 
-### 5.4 怎么修
+### 5.4 怎么修（另批，本批不改试算代码）
 
 - 权威：跑流求值；试算对齐语义。
 - 扩展共享 fixture；不合并模块、不大迁单一引擎。
@@ -234,14 +216,15 @@ flowchart TB
 
 ---
 
-## 8. 建议落地顺序
+## 8. 落地分批
 
 ```text
-① 本稿落库（审计纪要）     ← 当前
-    → ②（待定）是否改正其它文档过强表述、修叠层分叉
-        → ③ 叠层/装箱共享夹具
-            → ④ 路径/比较夹具（试算≈跑流）
-                → ⑤ 节点字段交集强测 + 鉴权展示文案
+① 本稿 + 测值模型实现（四桶 / 弃补丁 / 跑流只读节点 / mode）  ← 本批已做
+② 叠层/装箱共享夹具扩覆盖
+③ §5 试算完整比较 + 比较夹具
+④ §4 用户文档松严说明（补 §4.2 场景例子）
+⑤ 接口测值 × N
+⑥ 节点字段交集强测 / 鉴权展示文案 / alwaysRun 允许 type
 ```
 
 后续步骤均待产品确认；任一步都不依赖通道合并。
@@ -252,9 +235,9 @@ flowchart TB
 
 | 主题 | 后端 | 前端 |
 |------|------|------|
-| 测值叠层 | `…/project/support/TestProjectApiEffectiveConfigResolver.java` | `…/peelTestValueConfig.js` |
+| 测值四桶 | `…/flow/http/RequestValueSupport.java` | `…/requestValue.ts` / `peelTestValueConfig.js` |
+| 叠层 / issued | `TestProjectApiEffectiveConfigResolver` | 调试 peel；画布 `httpWorkbenchUtils.ts` |
 | peel | `…/api/util/ApiTestValuePeelSupport.java` | 同上 |
-| overrides | `…/flow/http/HttpNodeRequestValueOverridesSupport.java` | `…/httpWorkbenchUtils.ts` |
 | 装箱 | `…/flow/http/FlowHttpRequestBuilder.java` | `…/useApiDebugSend.js` |
 | 占位 | `…/flow/context/PlaceholderResolver.java` | `…/utils/flow/placeholder.ts` |
 | 比较 | `…/flow/context/CompareRuleEvaluator.java` | `…/utils/flow/compareRule.ts` |

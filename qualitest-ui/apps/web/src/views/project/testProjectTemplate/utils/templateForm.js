@@ -296,16 +296,17 @@ export function buildLoginGraphJson({
           timeoutMs: timeout,
           successCheck: { mode: successCheckMode === 'off' ? 'off' : 'inherit' },
           extracts: extractList,
-          requestValueOverrides:
+          // 登录节点测值：body 桶引用素材账号字段
+          requestValue:
             assetEntry === 'clientAuth'
               ? {
-                  bodyExample: {
+                  body: {
                     mobile: '{{asset.clientAuth.mobile}}',
                     password: '{{asset.clientAuth.password}}',
                   },
                 }
               : {
-                  bodyExample: {
+                  body: {
                     username: `{{asset.${assetEntry}.username}}`,
                     password: `{{asset.${assetEntry}.password}}`,
                   },

@@ -1,6 +1,6 @@
 /**
- * 测 peelTestValueConfig：结构 ↔ testValueConfig 剥离与叠回。
- * 边界：空测值、仅 bodyExample、paramDefaults 补行。
+ * 测 peelTestValueConfig：结构 ↔ testValueConfig 四桶剥离与叠回。
+ * 边界：空测值、mode 不升格。
  * 单跑：pnpm test peelTestValueConfig
  */
 import { describe, expect, it } from 'vitest'
@@ -11,9 +11,9 @@ import {
 import { buildRequestWorkbenchStateFromDetail } from '@/views/project/testProject/utils/apiDetailRequestWorkbench'
 
 describe('peelTestValuesFromStructure', () => {
-  it('剥离 query value 与 body example', () => {
+  it('剥离 query value 与 body example 到四桶', () => {
     // 前提：结构里带 query value 与 body.json.example
-    // 期望：结构侧删掉测值，testValueConfig 收下
+    // 期望：结构侧删掉测值；testValueConfig.request 为 query/body 四桶
     const { requestConfig, testValueConfig } = peelTestValuesFromStructure(
       {
         method: 'POST',
@@ -25,13 +25,25 @@ describe('peelTestValuesFromStructure', () => {
     )
     expect(requestConfig.queryParams[0].value).toBeUndefined()
     expect(requestConfig.body.json.example).toBeUndefined()
-    expect(testValueConfig.request.paramDefaults.q).toBe('x')
-    expect(testValueConfig.request.bodyExample).toEqual({ a: 1 })
+    expect(testValueConfig.request.query.q).toBe('x')
+    expect(testValueConfig.request.body).toEqual({ a: 1 })
+  })
+
+  it('有 JSON 正文时 peel 写妥 mode=json', () => {
+    // 前提：mode 为空，但有 json.example
+    // 期望：peel 后结构 mode 为 json
+    const { requestConfig } = peelTestValuesFromStructure(
+      {
+        method: 'POST',
+        body: { mode: 'none', json: { example: { a: 1 } } },
+      },
+      { responses: [] },
+      null,
+    )
+    expect(requestConfig.body.mode).toBe('json')
   })
 
   it('剥离响应 example 到 examplesById', () => {
-    // 前提：响应条目带 id 与 example
-    // 期望：example 进 examplesById，结构侧删除
     const { responseConfig, testValueConfig } = peelTestValuesFromStructure(
       {},
       {
@@ -46,8 +58,6 @@ describe('peelTestValuesFromStructure', () => {
 
 describe('applyTestValuesToStructure', () => {
   it('剥离开再叠回后 example 与 value 恢复', () => {
-    // 前提：先 peel，再对干净结构 apply 同一份 testValueConfig
-    // 期望：body.json.example 与 query value 回到测值
     const original = {
       method: 'POST',
       queryParams: [{ name: 'q', value: 'x', type: 'string' }],
@@ -63,20 +73,18 @@ describe('applyTestValuesToStructure', () => {
     expect(requestConfig.body.json.example).toEqual({ a: 1 })
   })
 
-  it('bodyExample 写入 json.example 并在 mode 为空时切到 json', () => {
-    // 前提：结构无 body mode，测值仅有 bodyExample
-    // 期望：mode=json 且 example 写回
-    const rc = { method: 'POST', queryParams: [], body: {} }
+  it('mode=none 时不写入 body、不升格 mode', () => {
+    // 前提：结构 mode=none，测值有 body
+    // 期望：不升格、不写 example（发线以 mode 为准）
+    const rc = { method: 'POST', queryParams: [], body: { mode: 'none' } }
     applyTestValuesToStructure(rc, {
-      request: { bodyExample: { username: 'admin', password: 'admin123' } },
+      request: { body: { username: 'admin' } },
     })
-    expect(rc.body.mode).toBe('json')
-    expect(rc.body.json.example).toEqual({ username: 'admin', password: 'admin123' })
+    expect(rc.body.mode).toBe('none')
+    expect(rc.body.json?.example).toBeUndefined()
   })
 
-  it('urlencoded：bodyExample 按字段写入行并追加缺失名', () => {
-    // 前提：body.mode 为 urlencoded，已有 phone 行禁用；bodyExample 含 phone/code
-    // 期望：phone 重启用且改值，code 追加为新行
+  it('urlencoded：body 按字段写入行并追加缺失名', () => {
     const rc = {
       method: 'POST',
       queryParams: [],
@@ -86,7 +94,7 @@ describe('applyTestValuesToStructure', () => {
       },
     }
     applyTestValuesToStructure(rc, {
-      request: { bodyExample: { phone: '13800001111', code: '1234' } },
+      request: { body: { phone: '13800001111', code: '1234' } },
     })
     expect(rc.body.urlencoded.find((r) => r.name === 'phone')).toMatchObject({
       value: '13800001111',
@@ -98,16 +106,14 @@ describe('applyTestValuesToStructure', () => {
     })
   })
 
-  it('paramDefaults：无结构行时追加并重开禁用行', () => {
-    // 前提：query 仅有禁用的 page；paramDefaults 含 page 与 extra
-    // 期望：page 启用且有值，extra 追加
+  it('query 桶：无结构行时追加并重开禁用行', () => {
     const rc = {
       method: 'GET',
       queryParams: [{ name: 'page', value: '', type: 'string', _enabled: false }],
       pathParams: [],
     }
     applyTestValuesToStructure(rc, {
-      request: { paramDefaults: { page: '2', extra: 'x' } },
+      request: { query: { page: '2', extra: 'x' } },
     })
     expect(rc.queryParams.find((r) => r.name === 'page')).toMatchObject({
       value: '2',
@@ -118,12 +124,11 @@ describe('applyTestValuesToStructure', () => {
       _enabled: true,
     })
   })
+
 })
 
 describe('buildRequestWorkbenchStateFromDetail 合并测值', () => {
-  it('加载时把 bodyExample 叠进草稿', () => {
-    // 前提：详情 requestConfig 无 example，testValueConfig 有 bodyExample
-    // 期望：草稿 body.json.example 有测值（Body 徽章可读）
+  it('加载时把 body 叠进草稿', () => {
     const { draftRequestConfig } = buildRequestWorkbenchStateFromDetail({
       apiPath: '/login',
       requestConfig: {
@@ -142,7 +147,7 @@ describe('buildRequestWorkbenchStateFromDetail 合并测值', () => {
         },
       },
       testValueConfig: {
-        request: { bodyExample: { username: 'admin', password: 'admin123' } },
+        request: { body: { username: 'admin', password: 'admin123' } },
       },
       headers: {},
       cookies: {},

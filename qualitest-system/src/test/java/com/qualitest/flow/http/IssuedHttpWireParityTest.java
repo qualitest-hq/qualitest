@@ -152,13 +152,13 @@ class IssuedHttpWireParityTest {
     }
 
     /**
-     * 前提：paramDefaults 含结构中不存在的 extra，且禁用行 page。
+     * 前提：query 含结构中不存在的 extra，且禁用行 page。
      * 期望：issued 后 page 启用有值、extra 追加。
      */
     @Test
     @Order(4)
-    @DisplayName("叠层：paramDefaults 追加并重开禁用行")
-    void overlay_appendsAndReenablesParamDefaults() {
+    @DisplayName("叠层：query 追加并重开禁用行")
+    void overlay_appendsAndReenablesQuery() {
         TestProjectApi api = TestProjectApi.builder()
                 .testProjectApiId(4L)
                 .testProjectId(1L)
@@ -181,8 +181,8 @@ class IssuedHttpWireParityTest {
         Map<String, Object> nodeData = new HashMap<>();
         nodeData.put("callMode", "project");
         nodeData.put("testProjectApiId", "4");
-        nodeData.put("requestValueOverrides", Map.of(
-                "paramDefaults", Map.of("page", "2", "extra", "x")
+        nodeData.put("requestValue", Map.of(
+                "query", Map.of("page", "2", "extra", "x")
         ));
 
         FlowHttpRequestBuilder.BuiltHttpRequest built = FlowHttpRequestBuilder.buildFromProject(

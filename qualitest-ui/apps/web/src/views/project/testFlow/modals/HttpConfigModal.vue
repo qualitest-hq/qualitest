@@ -105,7 +105,7 @@
 <script setup>
 /**
  * HTTP 节点接口配置弹窗。
- * 编辑时展示完整有效请求；保存时只落盘 requestValueOverrides 差分，不写 requestConfig / apiPath。
+ * 编辑时展示完整有效请求；保存时落盘整份 requestValue（四桶），不写 requestConfig / apiPath。
  * 路径输入框只读，展示所绑 API 资产路径。
  * 打开后若本节点有语义健康告警（孤儿测值、抽取路径等），在工作台顶部列出。
  */

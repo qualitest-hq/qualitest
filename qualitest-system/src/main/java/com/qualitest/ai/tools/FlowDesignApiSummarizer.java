@@ -7,6 +7,7 @@ import com.qualitest.api.util.ApiConfigBodyModes;
 import com.qualitest.project.domain.TestProjectApi;
 
 import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 
@@ -57,7 +58,9 @@ public final class FlowDesignApiSummarizer {
     }
 
     /**
-     * 摘要请求侧：query/path/声明头/body 参数（含 type/约束/测值）、body 示例、body schema 叶节点。
+     * 摘要请求结构侧：query/path/声明头/body 参数（含 type/约束）、
+     * 结构里 json.example 的正文预览（字段名 bodyExample）、body schema 叶节点。
+     * 接口测值四桶请用 {@link #summarizeTestValueConfig}。
      */
     public static JSONObject summarizeRequest(String requestConfig, String headersJson) {
         JSONObject out = new JSONObject();
@@ -65,6 +68,7 @@ public final class FlowDesignApiSummarizer {
         out.put("pathParams", new JSONArray());
         out.put("headerParams", new JSONArray());
         out.put("bodyParams", new JSONArray());
+        // 结构层 body.json.example 的截断预览（非 testValueConfig 四桶）
         out.put("bodyExample", "");
         out.put("bodySchemaLeaves", new JSONArray());
         if (requestConfig == null || requestConfig.isBlank()) {
@@ -215,12 +219,13 @@ public final class FlowDesignApiSummarizer {
     }
 
     /**
-     * 值层摘要：paramDefaults 键与预览、bodyExample 截断、examplesById 键列表（不含完整大对象时可截断）。
+     * 接口测值摘要：headers/query/path 展成 params 行（含 bucket 与值预览），
+     * body 截断为字符串；response.examplesById 的 id 列表写入 responseExampleIds。
      */
     public static JSONObject summarizeTestValueConfig(String testValueConfig) {
         JSONObject out = new JSONObject();
-        out.put("paramDefaults", new JSONArray());
-        out.put("bodyExample", "");
+        out.put("params", new JSONArray());
+        out.put("body", "");
         out.put("responseExampleIds", new JSONArray());
         if (testValueConfig == null || testValueConfig.isBlank()) {
             return out;
@@ -229,23 +234,27 @@ public final class FlowDesignApiSummarizer {
             JSONObject root = JSON.parseObject(testValueConfig);
             JSONObject request = root.getJSONObject("request");
             if (request != null) {
-                JSONObject defaults = request.getJSONObject("paramDefaults");
-                if (defaults != null) {
-                    JSONArray rows = new JSONArray();
-                    for (String key : defaults.keySet()) {
+                JSONArray rows = new JSONArray();
+                for (String bucket : List.of("headers", "query", "path")) {
+                    JSONObject map = request.getJSONObject(bucket);
+                    if (map == null) {
+                        continue;
+                    }
+                    for (String key : map.keySet()) {
                         if (key == null || key.isBlank()) {
                             continue;
                         }
                         JSONObject row = new JSONObject();
                         row.put("name", key.trim());
-                        row.put("valuePreview", truncateSemantic(String.valueOf(defaults.get(key)), TEST_VALUE_PREVIEW_MAX));
+                        row.put("bucket", bucket);
+                        row.put("valuePreview", truncateSemantic(String.valueOf(map.get(key)), TEST_VALUE_PREVIEW_MAX));
                         rows.add(row);
                     }
-                    out.put("paramDefaults", rows);
                 }
-                Object bodyExample = request.get("bodyExample");
-                if (bodyExample != null) {
-                    out.put("bodyExample", truncateSemantic(exampleToPreview(bodyExample), BODY_EXAMPLE_MAX));
+                out.put("params", rows);
+                Object body = request.get("body");
+                if (body != null) {
+                    out.put("body", truncateSemantic(exampleToPreview(body), BODY_EXAMPLE_MAX));
                 }
             }
             JSONObject response = root.getJSONObject("response");

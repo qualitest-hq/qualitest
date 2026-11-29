@@ -25,7 +25,7 @@ import java.util.function.Function;
  * 再由项目流检查 profile 定级（默认 API_MISSING=ERROR，其余 WARNING）。检查项：
  * <ul>
  *   <li>API 是否仍存在</li>
- *   <li>requestValueOverrides.paramDefaults 里的参数名是否还在 API 请求参数中</li>
+ *   <li>requestValue 的 headers/query/path 参数名是否还在 API 请求参数中</li>
  *   <li>body 类型 extracts 的路径是否还能在响应结构摘要里对上</li>
  * </ul>
  * 响应结构只做浅层摘要比对，深层字段可能漏报，属于粗检。
@@ -35,7 +35,7 @@ public class HttpNodeApiHealthChecker {
 
     /** 未绑定 API，或绑定的 API 查不到 */
     public static final String CODE_API_MISSING = "API_MISSING";
-    /** 测值覆盖参数名在 API 中已不存在（不自动删除覆盖） */
+    /** requestValue 的 headers/query/path 键名在 API 结构中已不存在（不自动删除测值） */
     public static final String CODE_ORPHAN_PARAM = "ORPHAN_PARAM";
     /** 抽取路径在响应结构摘要中找不到 */
     public static final String CODE_EXTRACT_PATH_MISSING = "EXTRACT_PATH_MISSING";
@@ -114,9 +114,8 @@ public class HttpNodeApiHealthChecker {
     }
 
     /**
-     * 检查 requestValueOverrides.paramDefaults：
-     * 键名若不在 API 的 query/path/header/body 参数集合中，记为孤儿测值告警（不删覆盖）。
-     * 参数名比对忽略大小写。
+     * 检查 requestValue 的 headers/query/path：
+     * 键名若不在 API 参数集合中，记为孤儿测值告警。
      */
     private List<HttpNodeApiHealthWarning> checkOrphanParams(
             String nodeId,
@@ -125,27 +124,29 @@ public class HttpNodeApiHealthChecker {
             JSONObject data,
             Set<String> paramNames) {
         List<HttpNodeApiHealthWarning> warnings = new ArrayList<>();
-        JSONObject overrides = data.getJSONObject("requestValueOverrides");
-        if (overrides == null) {
+        JSONObject rv = data.getJSONObject("requestValue");
+        if (rv == null) {
             return warnings;
         }
-        JSONObject paramDefaults = overrides.getJSONObject("paramDefaults");
-        if (paramDefaults == null || paramDefaults.isEmpty()) {
-            return warnings;
-        }
-        for (String key : paramDefaults.keySet()) {
-            if (key == null || key.isBlank()) {
+        for (String bucket : List.of("headers", "query", "path")) {
+            JSONObject map = rv.getJSONObject(bucket);
+            if (map == null || map.isEmpty()) {
                 continue;
             }
-            String name = key.trim();
-            if (!paramNames.contains(name)) {
-                warnings.add(HttpNodeApiHealthWarning.of(
-                        CODE_ORPHAN_PARAM,
-                        nodeId,
-                        nodeName,
-                        apiId,
-                        "HTTP 节点「" + nodeName + "」测值覆盖参数「" + name + "」已不在 API 中",
-                        name));
+            for (String key : map.keySet()) {
+                if (key == null || key.isBlank()) {
+                    continue;
+                }
+                String name = key.trim();
+                if (!paramNames.contains(name)) {
+                    warnings.add(HttpNodeApiHealthWarning.of(
+                            CODE_ORPHAN_PARAM,
+                            nodeId,
+                            nodeName,
+                            apiId,
+                            "HTTP 节点「" + nodeName + "」测值参数「" + name + "」已不在 API 中",
+                            name));
+                }
             }
         }
         return warnings;

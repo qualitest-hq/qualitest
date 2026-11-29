@@ -14,11 +14,11 @@
         "properties": {
           "unitId": {
             "type": "string",
-            "description": "稳定单元 id，如 script:pre、constraint:request.queryParams.mobile、testValue:request.paramDefaults.mobile、meta:apiDescription"
+            "description": "稳定单元 id，如 script:pre、constraint:request.queryParams.mobile、testValue:request.query.mobile、meta:apiDescription"
           },
           "target": {
             "type": "string",
-            "description": "script | request.queryParams | request.pathParams | request.declaredHeaders | request.body.formData | request.body.urlencoded | request.body.schema | response.schema | testValue.request.paramDefaults | testValue.request.bodyExample | testValue.response.examplesById | meta"
+            "description": "script | request.queryParams | request.pathParams | request.declaredHeaders | request.body.formData | request.body.urlencoded | request.body.schema | response.schema | testValue.request.headers | testValue.request.query | testValue.request.path | testValue.request.body | testValue.response.examplesById | meta"
           },
           "phase": {
             "type": "string",

@@ -49,19 +49,18 @@
 
 ## 3. HTTP 请求测值从哪来
 
-节点上填的值 ≠ 最终请求。合并顺序：
+**调试台**用接口测值（`testValueConfig.request` 四桶：`headers` / `query` / `path` / `body`）。  
+**跑流**只用节点上的一份测值：
 
 ```text
-① 接口资产里的默认测值（bodyExample、paramDefaults 等）
-  → ② 节点 requestValueOverrides（只覆盖与默认不同的部分）
-       · paramDefaults：按参数名覆盖 query / path / header / form-data
-       · bodyExample：覆盖 JSON body
-  → ③ 解析 {{…}}，组包发出
+节点 data.requestValue.{ headers, query, path, body }
+  → 叠进接口结构（不改 mode）
+  → 解析 {{…}}，组包发出
 ```
 
-节点里合法顶层键只有 **`paramDefaults`**、**`bodyExample`**。别把 `cartIds` 这类字段直接写在 overrides 根上（运行时会忽略）。
+拖节点时可从接口测值**拷贝**成 `requestValue`；之后改接口测值不会静默改旧节点。换账号/环境用 `{{asset.*}}` / `{{env.*}}`。
 
-与默认相同的字段**不必**在节点重复写。跑流与调试台共用**同一套叠层算法与装箱规则**（Cookie 合成单条头、path/query 空格 `%20`、空 query 不发出）；测值来源可以不同（台本屏试调 vs 流节点覆盖）。结构层 `request_config.body.json.example`（OpenAPI 残留）不发出，层 ① 是 `test_value_config`。
+`body.mode` 决定发不发 body；有正文但 mode 为 none/空 → 不发。结构层 `json.example` 仅样例/叠回暂存，peel 后清空。
 
 ---
 
@@ -93,5 +92,5 @@
 | ---- | ---- |
 | `TF_PLACEHOLDER_UNDEFINED: {{…token…}}` | 是否已有对应凭证来源（extract / inSeed / env）；登录口是否误补 Bearer |
 | HTTP 200 但业务码失败 | 失败用例是否应关「业务 Code 校验」 |
-| 某字段没出现在请求里 | `requestValueOverrides` 形状不对；或字段写在 overrides 根上 |
+| 某字段没出现在请求里 | `requestValue` 四桶形状不对；或字段写错桶 |
 | 文件变成普通字符串 | form-data 该行 `type=file`，且值为 `{{asset.*.storagePath}}` |

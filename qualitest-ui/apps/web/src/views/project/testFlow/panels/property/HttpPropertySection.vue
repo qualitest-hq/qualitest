@@ -412,7 +412,7 @@ function applyPatch(patch) {
 
 function setCallMode(mode) {
   if (mode === 'external') {
-    // 切外联：清掉项目绑定与测值覆盖
+    // 切外联：清掉项目绑定与节点 requestValue（外联用 requestBody，不走四桶）
     const data = {
       ...props.node.data,
       callMode: 'external',
@@ -425,7 +425,7 @@ function setCallMode(mode) {
       requestBody: props.node.data.requestBody || '',
       successCheck: { mode: 'off' },
     }
-    delete data.requestValueOverrides
+    delete data.requestValue
     replaceNodeData(props.node.id, data)
     return
   }

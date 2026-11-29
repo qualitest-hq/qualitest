@@ -26,8 +26,8 @@ class ApiTestValuePeelSupportTest {
         assertFalse(req.path("queryParams").path(0).has("value"));
         assertFalse(req.path("body").path("json").has("example"));
         JsonNode tv = ApiConfigJsonSupport.readTree(r.getTestValueConfig());
-        assertEquals("hello", tv.path("request").path("paramDefaults").path("q").asText());
-        assertEquals("a", tv.path("request").path("bodyExample").path("u").asText());
+        assertEquals("hello", tv.path("request").path("query").path("q").asText());
+        assertEquals("a", tv.path("request").path("body").path("u").asText());
     }
 
     @Test

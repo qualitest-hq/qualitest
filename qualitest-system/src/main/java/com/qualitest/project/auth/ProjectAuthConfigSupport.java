@@ -480,9 +480,9 @@ public final class ProjectAuthConfigSupport {
                 .build();
     }
 
-    /** 测值：登录 body 引用预制素材口令，形状为 request.bodyExample。 */
-    private static Map<String, Object> requestBodyTestValue(Map<String, Object> bodyExample) {
-        return Map.of("request", Map.of("bodyExample", bodyExample));
+    /** 测值：登录 body 引用预制素材口令，形状为 request.body。 */
+    private static Map<String, Object> requestBodyTestValue(Map<String, Object> body) {
+        return Map.of("request", Map.of("body", body));
     }
 
     /** 登录响应草稿：期望形态 json，带 schema 与 example；组装时会把 example 拆进测值。 */

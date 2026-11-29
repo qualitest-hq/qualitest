@@ -19,7 +19,7 @@ public class ApiImportMergeResult {
 
     /**
      * 合并后的请求结构 JSON。
-     * 参数定义在结构层，参数默认值已迁到 test_value_config.request.paramDefaults。
+     * 参数定义在结构层，测值在 test_value_config.request 四桶。
      */
     private String requestConfig;
 

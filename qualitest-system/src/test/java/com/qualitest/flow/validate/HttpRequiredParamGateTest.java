@@ -18,7 +18,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * 测必填测值门禁：成功路径缺必填时硬拦。
- * 无 bodyExample 视为空对象；接口测值与节点测值都计入；数字 0 和 false 算已填；空数组算缺；关掉业务码校验时不拦。
+ * 无 body 视为空对象；接口测值与节点测值都计入；数字 0 和 false 算已填；空数组算缺；关掉业务码校验时不拦。
  */
 @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
 class HttpRequiredParamGateTest {
@@ -44,13 +44,13 @@ class HttpRequiredParamGateTest {
             """;
 
     /**
-     * 前提：schema required 含 name，节点没写 bodyExample。
+     * 前提：schema required 含 name，节点没写 body。
      * 期望：硬拦，文案含 body 字段 name。
      */
     @Test
     @Order(1)
     @DisplayName("无节点 body 时缺必填硬拦")
-    void missingBodyExample_failsRequired() {
+    void missingBody_failsRequired() {
         GraphJson graph = GraphJson.builder().nodes(List.of(httpNode("apply", 1L, null))).build();
 
         List<String> errors = HttpRequiredParamGate.validate(graph, id -> api(id, JSON_NAME_REQUIRED));
@@ -61,28 +61,28 @@ class HttpRequiredParamGateTest {
     }
 
     /**
-     * 前提：节点 bodyExample 显式写 name=0（数字）。
+     * 前提：节点 body 显式写 name=0（数字）。
      * 期望：视为已填，通过。
      */
     @Test
     @Order(2)
     @DisplayName("数字 0 算已填")
     void numericZero_countsAsFilled() {
-        GraphNode node = httpNode("n", 1L, Map.of("bodyExample", Map.of("name", 0)));
+        GraphNode node = httpNode("n", 1L, Map.of("body", Map.of("name", 0)));
         GraphJson graph = GraphJson.builder().nodes(List.of(node)).build();
 
         assertTrue(HttpRequiredParamGate.validate(graph, id -> api(id, JSON_NAME_REQUIRED)).isEmpty());
     }
 
     /**
-     * 前提：节点 bodyExample 写 items=[]。
+     * 前提：节点 body 写 items=[]。
      * 期望：空数组视为未填。
      */
     @Test
     @Order(3)
     @DisplayName("空数组算缺必填")
     void emptyArray_countsAsMissing() {
-        GraphNode node = httpNode("n", 1L, Map.of("bodyExample", Map.of("items", List.of())));
+        GraphNode node = httpNode("n", 1L, Map.of("body", Map.of("items", List.of())));
         GraphJson graph = GraphJson.builder().nodes(List.of(node)).build();
 
         List<String> errors = HttpRequiredParamGate.validate(graph, id -> api(id, JSON_ITEMS_REQUIRED));
@@ -106,7 +106,7 @@ class HttpRequiredParamGateTest {
     }
 
     /**
-     * 前提：必填 query page，节点未写 paramDefaults。
+     * 前提：必填 query page，节点未写 query。
      * 期望：硬拦 page。
      */
     @Test
@@ -122,35 +122,35 @@ class HttpRequiredParamGateTest {
     }
 
     /**
-     * 前提：节点 paramDefaults 写了 page=1。
+     * 前提：节点 query 写了 page=1。
      * 期望：通过。
      */
     @Test
     @Order(6)
     @DisplayName("节点补上 query 测值通过")
-    void queryParamDefault_ok() {
-        GraphNode node = httpNode("list", 1L, Map.of("paramDefaults", Map.of("page", 1)));
+    void queryValue_ok() {
+        GraphNode node = httpNode("list", 1L, Map.of("query", Map.of("page", 1)));
         GraphJson graph = GraphJson.builder().nodes(List.of(node)).build();
 
         assertTrue(HttpRequiredParamGate.validate(graph, id -> api(id, QUERY_PAGE_REQUIRED)).isEmpty());
     }
 
     /**
-     * 前提：节点 bodyExample 写 name 字符串。
+     * 前提：节点 body 写 name 字符串。
      * 期望：通过。
      */
     @Test
     @Order(7)
     @DisplayName("节点补上 body 测值通过")
-    void bodyExamplePresent_ok() {
-        GraphNode node = httpNode("n", 1L, Map.of("bodyExample", Map.of("name", "alice")));
+    void bodyPresent_ok() {
+        GraphNode node = httpNode("n", 1L, Map.of("body", Map.of("name", "alice")));
         GraphJson graph = GraphJson.builder().nodes(List.of(node)).build();
 
         assertTrue(HttpRequiredParamGate.validate(graph, id -> api(id, JSON_NAME_REQUIRED)).isEmpty());
     }
 
     /**
-     * 前提：接口 TV bodyExample 含 name=alice，节点无 overrides。
+     * 前提：接口 TV body 含 name=alice，节点无 requestValue。
      * 期望：通过（issued 叠接口测值）。
      */
     @Test
@@ -162,14 +162,14 @@ class HttpRequiredParamGateTest {
                 .testProjectApiId(1L)
                 .apiPath("/demo")
                 .requestConfig(JSON_NAME_REQUIRED)
-                .testValueConfig("{\"request\":{\"bodyExample\":{\"name\":\"alice\"}}}")
+                .testValueConfig("{\"request\":{\"body\":{\"name\":\"alice\"}}}")
                 .build();
 
         assertTrue(HttpRequiredParamGate.validate(graph, id -> withTv).isEmpty());
     }
 
     /**
-     * 前提：节点 bodyExample 写 enabled=false。
+     * 前提：节点 body 写 enabled=false。
      * 期望：布尔 false 算已填。
      */
     @Test
@@ -181,52 +181,38 @@ class HttpRequiredParamGateTest {
                  "body":{"mode":"json","json":{"schema":{"type":"object","required":["enabled"],
                  "properties":{"enabled":{"type":"boolean"}}}}}}
                 """;
-        GraphNode node = httpNode("n", 1L, Map.of("bodyExample", Map.of("enabled", false)));
+        GraphNode node = httpNode("n", 1L, Map.of("body", Map.of("enabled", false)));
         GraphJson graph = GraphJson.builder().nodes(List.of(node)).build();
 
         assertTrue(HttpRequiredParamGate.validate(graph, id -> api(id, schema)).isEmpty());
     }
 
     /**
-     * 前提：必填 query classroomId；节点扁平写 requestValueOverrides.classroomId={{flow.x}}。
-     * 期望：叠层分桶后通过（含运行时引用）。
+     * 前提：必填 query classroomId；节点 query 写 {{flow.x}}。
+     * 期望：通过（含运行时引用）。
      */
     @Test
     @Order(10)
-    @DisplayName("扁平 query 覆盖与 {{flow.*}} 通过")
-    void flatQueryOverride_withFlowRef_ok() {
+    @DisplayName("query 覆盖与 {{flow.*}} 通过")
+    void queryOverride_withFlowRef_ok() {
         String schema = """
                 {"configVersion":1,"method":"GET",
                  "queryParams":[{"name":"classroomId","required":true,"type":"string"}],
                  "pathParams":[],"declaredHeaders":[],"body":{"mode":"none"}}
                 """;
-        GraphNode node = httpNode("detail", 1L, Map.of("classroomId", "{{flow.classroomId}}"));
+        GraphNode node = httpNode("detail", 1L, Map.of("query", Map.of("classroomId", "{{flow.classroomId}}")));
         GraphJson graph = GraphJson.builder().nodes(List.of(node)).build();
 
         assertTrue(HttpRequiredParamGate.validate(graph, id -> api(id, schema)).isEmpty());
     }
 
-    /**
-     * 前提：必填 query page；历史上误把 page 写进 bodyExample。
-     * 期望：叠层迁回 paramDefaults 后通过。
-     */
-    @Test
-    @Order(11)
-    @DisplayName("误存 bodyExample 的 query 测值仍可通过")
-    void queryMisplacedInBodyExample_reclaimed_ok() {
-        GraphNode node = httpNode("list", 1L, Map.of("bodyExample", Map.of("page", "1")));
-        GraphJson graph = GraphJson.builder().nodes(List.of(node)).build();
-
-        assertTrue(HttpRequiredParamGate.validate(graph, id -> api(id, QUERY_PAGE_REQUIRED)).isEmpty());
-    }
-
-    /** 组装一个绑定项目接口的 HTTP 节点；overrides 写入 requestValueOverrides。 */
-    private static GraphNode httpNode(String id, Long apiId, Map<String, Object> overrides) {
+    /** 组装一个绑定项目接口的 HTTP 节点；测值写入 requestValue。 */
+    private static GraphNode httpNode(String id, Long apiId, Map<String, Object> requestValue) {
         Map<String, Object> data = new HashMap<>();
         data.put("callMode", "project");
         data.put("testProjectApiId", String.valueOf(apiId));
-        if (overrides != null) {
-            data.put("requestValueOverrides", new HashMap<>(overrides));
+        if (requestValue != null) {
+            data.put("requestValue", new HashMap<>(requestValue));
         }
         return GraphNode.builder().id(id).type("http").name(id).data(data).build();
     }

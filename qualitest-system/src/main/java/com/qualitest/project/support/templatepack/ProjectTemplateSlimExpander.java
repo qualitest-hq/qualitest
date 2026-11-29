@@ -212,7 +212,7 @@ public class ProjectTemplateSlimExpander {
             Map<String, Object> headers = api.getHeaders() == null ? Map.of() : new LinkedHashMap<>(api.getHeaders());
             Map<String, Object> testValue = new LinkedHashMap<>();
             if (api.getBody() != null && !api.getBody().isEmpty() && !"none".equalsIgnoreCase(api.getBodyMode())) {
-                testValue.put("request", Map.of("bodyExample", api.getBody()));
+                testValue.put("request", Map.of("body", api.getBody()));
             }
             Object responseConfig = null;
             if (api.getResponse() != null && !api.getResponse().isEmpty()) {

@@ -47,7 +47,7 @@ public class ApiImportMergeSummary implements Serializable {
 
     /**
      * 合并中保留未覆盖的用户配置标识。
-     * 例如 bodyExample、responseExample:{响应id} 等。
+     * 例如 body、responseExample:{响应id} 等。
      */
     @Builder.Default
     private List<String> userPreserved = new ArrayList<>();

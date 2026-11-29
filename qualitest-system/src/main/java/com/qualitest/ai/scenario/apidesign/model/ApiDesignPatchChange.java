@@ -19,8 +19,7 @@ public class ApiDesignPatchChange {
      * 变更单元稳定 id，供侧栏勾选与同轮去重。
      * 常见取值：script:pre、script:post、
      * constraint:request.queryParams.mobile、
-     * testValue:request.paramDefaults.mobile、
-     * meta:apiDescription。
+     * 例如 testValue:request.query.mobile、meta:apiDescription。
      */
     private String unitId;
 
@@ -31,8 +30,9 @@ public class ApiDesignPatchChange {
      *   <li>request.queryParams / pathParams / declaredHeaders /
      *       body.formData / body.urlencoded — 扁平参数约束</li>
      *   <li>request.body.schema / response.schema — JSON Schema 叶节点约束</li>
-     *   <li>testValue.request.paramDefaults / bodyExample /
-     *       response.examplesById — 测值</li>
+     *   <li>testValue.request.headers / query / path — 参数测值（path 为参数名）</li>
+     *   <li>testValue.request.body — 正文测值</li>
+     *   <li>testValue.response.examplesById — 响应示例测值</li>
      *   <li>meta — 接口名称或说明</li>
      * </ul>
      */

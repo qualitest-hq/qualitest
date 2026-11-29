@@ -20,10 +20,10 @@ import java.util.function.Function;
 /**
  * 检查成功路径上的项目 HTTP 节点是否缺少必填测值。
  * <p>
- * JSON body 看 issued 配置（接口测值叠加节点 overrides）；没有则当成空对象。
- * query、path、表单字段看叠层后的 value。
+ * 检查对象是跑流 issued 配置：节点 requestValue 叠进结构后的结果；
+ * 节点未写测值时回落接口 test_value_config 四桶。
+ * JSON body / query / path / 表单字段看叠层后的 value；结构层 json.example 不计入已填。
  * successCheck.mode=off 时不检查（故意缺字段的失败场景）。
- * 结构层 OpenAPI example 不计入已填；接口 test_value_config 与节点测值计入。
  */
 public final class HttpRequiredParamGate {
 

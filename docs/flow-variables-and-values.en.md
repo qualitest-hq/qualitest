@@ -31,13 +31,10 @@ HTTP **extracts**, **Assign**, child-graph extracts (shared `asset`), scenario *
 
 ## 3. Where HTTP request values come from
 
-```text
-API asset defaults → node requestValueOverrides → resolve {{…}} → send
-```
+Debug console uses API `testValueConfig.request` (buckets: `headers` / `query` / `path` / `body`).
+Flow run uses only the node’s **`requestValue`** (same four buckets) → resolve `{{…}}` → send.
 
-Overrides may only have **`paramDefaults`** and **`bodyExample`**. Do not put body fields at the override root.
-
-Run and the API debug console share the **same overlay algorithm and wire packing** (single `Cookie` header, path/query space as `%20`, blank query omitted); value sources may differ.
+`body.mode` decides whether a body is sent.
 
 ---
 

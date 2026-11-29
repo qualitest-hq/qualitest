@@ -76,7 +76,7 @@ class HttpNodeApiHealthCheckerTest {
                   "name":"列表",
                   "callMode":"project",
                   "testProjectApiId":"1",
-                  "requestValueOverrides":{"paramDefaults":{"pageNum":"2","gone":"x"}}
+                  "requestValue":{"query":{"pageNum":"2","gone":"x"}}
                 }}]}
                 """;
 
@@ -103,7 +103,7 @@ class HttpNodeApiHealthCheckerTest {
                 {"nodes":[{"id":"n1","type":"http","data":{
                   "callMode":"project",
                   "testProjectApiId":"1",
-                  "requestValueOverrides":{"paramDefaults":{"PageNum":"2"}}
+                  "requestValue":{"query":{"PageNum":"2"}}
                 }}]}
                 """;
 
@@ -237,7 +237,7 @@ class HttpNodeApiHealthCheckerTest {
         JSONObject data = new JSONObject();
         data.put("callMode", "project");
         data.put("testProjectApiId", "2");
-        data.put("requestValueOverrides", JSONObject.parseObject("{\"paramDefaults\":{\"keep\":\"1\",\"old\":\"2\"}}"));
+        data.put("requestValue", JSONObject.parseObject("{\"query\":{\"keep\":\"1\",\"old\":\"2\"}}"));
         data.put("extracts", JSON.parseArray("[{\"name\":\"x\",\"expr\":\"$.data.missing\",\"from\":\"body\"}]"));
 
         List<HttpNodeApiHealthWarning> warnings = checker.checkNode("n2", "节点2", data, 2L, api);

@@ -168,9 +168,10 @@ public final class McpApiImportItemMapper {
     }
 
     /**
-     * 组装 body 节点。
-     * 无参数且无示例 → mode=none；
-     * 有参数或示例 → mode=json，参数名列表转成极简 object schema，示例写入 example。
+     * 组装导入用的 body 结构节点。
+     * 入参 bodyExample 是导入侧提供的正文样例，写入 requestConfig.body.json.example；
+     * 入库后 peel 会再拆进 testValueConfig.request.body 四桶。
+     * 无参数且无示例 → mode=none；有参数或示例 → mode=json。
      */
     private static JSONObject buildBody(Object bodyParams, Object bodyExample) {
         JSONObject body = new JSONObject();

@@ -321,13 +321,13 @@ class FlowHttpRequestBuilderFormDataTest {
     }
 
     /**
-     * 前提：标准 urlencoded + bodyExample 叠出行 value。
+     * 前提：标准 urlencoded + body 叠出行 value。
      * 期望：发出 urlencoded fields 含 phone/code 解析后的值。
      */
     @Test
     @Order(6)
-    @DisplayName("urlencoded：bodyExample 叠层后发出字段")
-    void build_urlencoded_sendsBodyExampleFields() {
+    @DisplayName("urlencoded：body 叠层后发出字段")
+    void build_urlencoded_sendsBodyFields() {
         TestProjectApi api = TestProjectApi.builder()
                 .testProjectApiId(7L)
                 .testProjectId(1L)
@@ -349,7 +349,7 @@ class FlowHttpRequestBuilderFormDataTest {
                         }
                         """)
                 .testValueConfig("""
-                        {"request":{"bodyExample":{"phone":"{{asset.clientAuth.phone}}","code":"{{asset.clientAuth.code}}"}}}
+                        {"request":{"body":{"phone":"{{asset.clientAuth.phone}}","code":"{{asset.clientAuth.code}}"}}}
                         """)
                 .build();
         TestProjectApi effective = TestProjectApiEffectiveConfigResolver.resolve(api).toApiView(api);

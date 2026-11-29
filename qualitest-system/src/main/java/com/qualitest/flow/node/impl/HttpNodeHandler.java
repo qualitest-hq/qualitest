@@ -263,7 +263,7 @@ public class HttpNodeHandler extends AbstractStubNodeHandler {
             return failed(node, incomingEdgeId, nodeName, t0, ctx,
                     FlowErrorCode.TF_HTTP_UNBOUND, "API 不存在: " + apiId);
         }
-        // 叠测值与响应 example；发出 body 由 issuedRequestConfig 再按 测值→节点 叠层
+        // resolve 叠接口测值供脚本/展示；真正发出的 query/body 由 builder 内 issuedRequestConfig 按节点 requestValue 合成
         TestProjectApi effectiveApi = TestProjectApiEffectiveConfigResolver.resolve(api).toApiView(api);
 
         FlowHttpRequestBuilder.BuiltHttpRequest built = FlowHttpRequestBuilder.buildFromProject(ctx, effectiveApi, data);

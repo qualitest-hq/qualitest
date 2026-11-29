@@ -154,17 +154,18 @@ export function formatHttpRequestLine(data: Record<string, unknown>) {
     || data.apiName
     || '—';
   let line = `${String(method).toUpperCase()} ${path}`;
-  const overrides = (data.requestValueOverrides as Record<string, unknown>) || {};
-  const paramDefaults = (overrides.paramDefaults as Record<string, unknown>) || {};
+  // 参数个数：requestValue 四桶 + 节点 headers/cookies 行
+  const rv = (data.requestValue as Record<string, unknown>) || {};
+  const query = (rv.query as Record<string, unknown>) || {};
+  const pathBucket = (rv.path as Record<string, unknown>) || {};
+  const hdrBucket = (rv.headers as Record<string, unknown>) || {};
   let paramCount =
-    Object.keys(paramDefaults).length +
+    Object.keys(query).length +
+    Object.keys(pathBucket).length +
+    Object.keys(hdrBucket).length +
     countFilledRows(data.headers as Array<Record<string, unknown>>) +
     countFilledRows(data.cookies as Array<Record<string, unknown>>) +
-    (Object.prototype.hasOwnProperty.call(overrides, 'bodyExample')
-      && overrides.bodyExample != null
-      && String(overrides.bodyExample).trim() !== ''
-      ? 1
-      : 0);
+    (rv.body != null && String(rv.body).trim() !== '' ? 1 : 0);
   if (paramCount) line += ` · ${paramCount} 项参数`;
   const timeoutMs = data.timeoutMs;
   if (timeoutMs != null && timeoutMs !== '') line += ` · ${timeoutMs}ms`;

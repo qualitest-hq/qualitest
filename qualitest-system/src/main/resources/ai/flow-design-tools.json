@@ -508,16 +508,24 @@
               "requestBody": {
                 "type": "string"
               },
-              "requestValueOverrides": {
+              "requestValue": {
                 "type": "object",
-                "description": "节点测值覆盖（两桶）。query/path/header/表单用 paramDefaults；JSON body 用 bodyExample。值可为字面量或 {{flow.*}}。参数名只在 paramDefaults/bodyExample 内。",
+                "description": "节点测值（一份，四桶）。跑流只读此对象；值可为字面量或 {{flow.*}}/{{asset.*}}。",
                 "properties": {
-                  "paramDefaults": {
+                  "headers": {
                     "type": "object",
-                    "description": "按参数名覆盖 query/path/header/form-data/urlencoded 的 value"
+                    "description": "请求头测值，按 header 名"
                   },
-                  "bodyExample": {
-                    "description": "覆盖 JSON body 测值（对象或可解析 JSON 字符串）"
+                  "query": {
+                    "type": "object",
+                    "description": "Query 测值，按参数名"
+                  },
+                  "path": {
+                    "type": "object",
+                    "description": "Path 测值，按参数名"
+                  },
+                  "body": {
+                    "description": "正文测值：JSON 对象/字符串；form/urlencoded 时为字段名→值"
                   }
                 }
               },

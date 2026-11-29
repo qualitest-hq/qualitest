@@ -120,20 +120,21 @@ class FlowDesignApiSummarizerTest {
     }
 
     /**
-     * 前提：测值配置含 paramDefaults / bodyExample / response examples。
-     * 期望：摘要带出 mobile 默认值、bodyExample、exampleId。
+     * 前提：测值配置含 query / body / response examples。
+     * 期望：摘要带出 mobile 默认值、body 预览、exampleId。
      */
     @Test
     @Order(7)
     @DisplayName("测值配置带出默认值与示例")
-    void summarizeTestValueConfig_readsParamDefaults() {
+    void summarizeTestValueConfig_readsFourBuckets() {
         String tv = """
-                {"request":{"paramDefaults":{"mobile":"{{asset.demo.mobile}}"},"bodyExample":"{\\"a\\":1}"},"response":{"examplesById":{"resp-1":{"ok":true}}}}
+                {"request":{"query":{"mobile":"{{asset.demo.mobile}}"},"body":"{\\"a\\":1}"},"response":{"examplesById":{"resp-1":{"ok":true}}}}
                 """;
         var out = FlowDesignApiSummarizer.summarizeTestValueConfig(tv);
-        assertEquals(1, out.getJSONArray("paramDefaults").size());
-        assertEquals("mobile", out.getJSONArray("paramDefaults").getJSONObject(0).getString("name"));
-        assertTrue(out.getString("bodyExample").contains("a"));
+        assertEquals(1, out.getJSONArray("params").size());
+        assertEquals("mobile", out.getJSONArray("params").getJSONObject(0).getString("name"));
+        assertEquals("query", out.getJSONArray("params").getJSONObject(0).getString("bucket"));
+        assertTrue(out.getString("body").contains("a"));
         assertEquals("resp-1", out.getJSONArray("responseExampleIds").getString(0));
     }
 
