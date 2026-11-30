@@ -1,7 +1,6 @@
 package com.qualitest.ai.scenario.flow;
 
 import com.qualitest.flow.contract.FlowContractDefaults;
-import com.qualitest.flow.input.InputNodeHintTextSupport;
 import com.qualitest.flow.validate.GraphNodeBooleanFieldRules;
 
 import java.util.Locale;
@@ -12,7 +11,6 @@ import java.util.Map;
  * <p>
  * 草稿覆盖后再跑一遍规范化，避免草稿冲掉先前补全的字段。
  * HTTP 此处只补 callMode、extracts、successCheck；requestValue 四桶交给 HTTP 专用规范化器。
- * Input：把历史键 prompt 抬升为 hintText。
  * 各类型规范化结束后，对允许写出的 alwaysRun、snapshotBefore 把常见脏值收成真正布尔。
  * 入口（含协议 {@code *-entry}）缺 {@code maxSteps} 时写入默认步数上限。
  */
@@ -23,7 +21,6 @@ public final class FlowDesignNodeDataNormalizer {
 
     /**
      * 按 type 调用对应节点规范化，再统一收 alwaysRun / snapshotBefore 布尔脏值。
-     * input 类型会把旧键 prompt 抬成 hintText。
      *
      * @param type 节点 type
      * @param data 节点 data，就地修改；null 则直接返回
@@ -40,8 +37,6 @@ public final class FlowDesignNodeDataNormalizer {
             case "condition" -> FlowDesignConditionNodeNormalizer.normalize(data);
             case "assign" -> FlowDesignAssignNodeNormalizer.normalize(data);
             case "delay" -> FlowDesignDelayNodeNormalizer.normalize(data);
-            // Input：历史 prompt → 现行 hintText
-            case "input" -> InputNodeHintTextSupport.liftLegacy(data);
             default -> {
             }
         }

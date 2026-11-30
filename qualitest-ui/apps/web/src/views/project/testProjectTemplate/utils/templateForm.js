@@ -323,7 +323,6 @@ export function buildLoginGraphJson({
       // 预制登录流记为默认排版。坐标用上面写好的位置，这里不重排
       layout: 'default',
       viewport: { x: 0, y: 0, zoom: 0.85 },
-      startNodeId: entryId,
     },
   }
 }

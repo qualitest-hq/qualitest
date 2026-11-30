@@ -17,7 +17,7 @@ import java.util.Map;
 /**
  * 读取当前测试流画布元数据与场景摘要。
  * <p>
- * 回执按全部 scenario-entry 列举；单入口时额外回填顶层 entryNodeId / scenarios / activeScenarioId 以便兼容。
+ * 回执按全部 scenario-entry 列举，字段只写 {@code entries[]}。
  */
 public class GetFlowMetaTool implements QualitestTool {
 
@@ -44,9 +44,6 @@ public class GetFlowMetaTool implements QualitestTool {
         }
         GraphJson graph = resolved.graph();
         JSONObject result = new JSONObject();
-        result.put("activeScenarioId", "");
-        result.put("scenarios", new JSONArray());
-        result.put("entryNodeId", "");
 
         List<GraphNode> entryNodes = EntryScenarioSupport.listScenarioEntries(graph);
         JSONArray entriesArr = new JSONArray();
@@ -63,20 +60,6 @@ public class GetFlowMetaTool implements QualitestTool {
             entriesArr.add(entryObj);
         }
         result.put("entries", entriesArr);
-
-        // 单入口：顶层字段与旧调用方兼容（直接复用 entries[0]，避免再算一遍）
-        if (entriesArr.size() == 1) {
-            JSONObject sole = entriesArr.getJSONObject(0);
-            result.put("entryNodeId", sole.getString("entryNodeId"));
-            JSONArray scenarios = sole.getJSONArray("scenarios");
-            result.put("scenarios", scenarios != null ? scenarios : new JSONArray());
-            if (scenarios != null && !scenarios.isEmpty()) {
-                JSONObject first = scenarios.getJSONObject(0);
-                if (first != null && first.getString("id") != null) {
-                    result.put("activeScenarioId", first.getString("id"));
-                }
-            }
-        }
 
         return ToolResultByteFit.fitFlowMeta(result, ctx.getMaxToolResultBytes());
     }

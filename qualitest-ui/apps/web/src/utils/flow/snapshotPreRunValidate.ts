@@ -16,9 +16,6 @@ export interface SnapshotResetEndpointValidation {
 export const SNAPSHOT_PLUGIN_REQUIRED_ERROR =
   '当前环境已开启数据还原且流程含快照节点，请先启用声明 onCheckpoint 的插件（如库存档点）并完成项目挂载';
 
-/** 旧导出名，取值同 SNAPSHOT_PLUGIN_REQUIRED_ERROR，保留以免旧引用失效 */
-export const SNAPSHOT_RESET_ENDPOINT_ERROR = SNAPSHOT_PLUGIN_REQUIRED_ERROR;
-
 /**
  * 判断节点 data 是否开启执行前快照。
  */
@@ -39,8 +36,6 @@ export interface SnapshotResetEnvInput {
   allowDestructiveReset?: number;
   /** 是否已启用声明 onCheckpoint 的插件 */
   checkpointPluginEnabled?: boolean;
-  /** @deprecated 兼容旧字段，等同 checkpointPluginEnabled */
-  savePointPluginEnabled?: boolean;
   envUrl?: string | null;
 }
 
@@ -57,7 +52,7 @@ export function validateSnapshotResetEndpointStatic(
   if (!env || Number(env.allowDestructiveReset) !== 1) {
     return { ok: true, message: '' };
   }
-  if (env.checkpointPluginEnabled === true || env.savePointPluginEnabled === true) {
+  if (env.checkpointPluginEnabled === true) {
     return { ok: true, message: '' };
   }
   return { ok: false, message: SNAPSHOT_PLUGIN_REQUIRED_ERROR };

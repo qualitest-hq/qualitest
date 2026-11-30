@@ -42,15 +42,14 @@ public class RunPauseInfo implements Serializable {
 
     /**
      * 当前允许的决策列表（前端只渲染这些按钮）。
-     * await_input：continueWithInput、abort；
-     * 旧失败类暂停：服务端现仅下发 abort。
+     * await_input：continueWithInput、abort。
      */
     @Builder.Default
     private List<String> availableDecisions = new ArrayList<>();
 
     /**
      * 因 Input 等待填表而暂停时的提示文案。
-     * 来自暂停节点 data.hintText（旧图可能仍存为 prompt，服务端读取时已统一成 hintText）。
+     * 来自暂停节点 data.hintText。
      */
     private String hintText;
 

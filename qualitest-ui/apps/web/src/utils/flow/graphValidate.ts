@@ -3,7 +3,6 @@
  *
  * 业务规则以服务端 POST /project/testFlow/validate?stage= 为准；
  * 本模块只做无需网络的即时检查：JSON 可解析、nodes/edges 形状、节点 id、边端点。
- * deferTopologyStructureRules 保留类型兼容，地板阶段无拓扑规则可延后。
  */
 import { isAnyEntryType, nodeTypeLabel } from './nodeTypes';
 import type { GraphEdge, GraphJson, GraphNode } from './graphTypes';
@@ -25,10 +24,6 @@ export interface StartNodesValidation {
 }
 
 export type ValidateGraphJsonOptions = {
-  /**
-   * true：暂不校验开始节点（半成品）。地板校验忽略此选项，保留仅为兼容旧调用。
-   */
-  deferTopologyStructureRules?: boolean;
   /**
    * true：只做落库地板。本模块始终按地板执行，传 false 也不会跑业务规则。
    */

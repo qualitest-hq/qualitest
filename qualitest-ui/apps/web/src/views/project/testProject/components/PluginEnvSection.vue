@@ -154,12 +154,7 @@ function enableBlocked(item) {
   if (Number(props.allowDestructiveReset) === 1) return false
   if (item?.enabled) return false
   const caps = capabilitiesOf(item)
-  if (caps.length) {
-    return caps.some((c) => c?.gate === 'destructive')
-  }
-  // 兼容旧接口未返回 capabilities 时，仍按 hooks 粗判
-  const hooks = item?.hooks || []
-  return hooks.some((h) => h?.name === 'onRestore' || h?.name === 'onRunPrepare')
+  return caps.some((c) => c?.gate === 'destructive')
 }
 
 function guessDeleteCapability(item) {

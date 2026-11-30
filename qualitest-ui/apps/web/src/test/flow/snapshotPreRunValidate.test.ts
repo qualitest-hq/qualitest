@@ -53,7 +53,6 @@ describe('validateSnapshotResetEndpointStatic', () => {
     // 期望：校验通过
     const result = validateSnapshotResetEndpointStatic({ nodes: [] }, {
       allowDestructiveReset: 1,
-      savePointPluginEnabled: false,
     });
     expect(result.ok).toBe(true);
   });
@@ -63,7 +62,6 @@ describe('validateSnapshotResetEndpointStatic', () => {
     // 期望：校验通过
     const result = validateSnapshotResetEndpointStatic(graphWithSnapshotBefore(true), {
       allowDestructiveReset: 0,
-      savePointPluginEnabled: false,
     });
     expect(result.ok).toBe(true);
   });
@@ -89,7 +87,6 @@ describe('validateSnapshotResetEndpointStatic', () => {
     // 期望：ok 为 false，message 为插件必填文案
     const result = validateSnapshotResetEndpointStatic(graphWithSnapshotBefore(true), {
       allowDestructiveReset: 1,
-      savePointPluginEnabled: false,
     });
     expect(result.ok).toBe(false);
     expect(result.message).toBe(SNAPSHOT_PLUGIN_REQUIRED_ERROR);

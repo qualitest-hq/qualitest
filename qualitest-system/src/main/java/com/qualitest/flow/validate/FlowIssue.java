@@ -85,12 +85,6 @@ public class FlowIssue {
         return severity == Severity.WARNING;
     }
 
-    /** 投影为旧版校验问题结构，便于沿用现有展示 */
-    public ValidationIssue toValidationIssue() {
-        ValidationIssue.Level level = isWarning() ? ValidationIssue.Level.WARNING : ValidationIssue.Level.ERROR;
-        return new ValidationIssue(level, message);
-    }
-
     /** 构造一条错误级问题 */
     public static FlowIssue error(String code, Stage stage, String nodeId, String message) {
         return FlowIssue.builder()

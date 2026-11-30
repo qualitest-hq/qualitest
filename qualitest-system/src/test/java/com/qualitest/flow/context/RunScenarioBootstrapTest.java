@@ -108,23 +108,6 @@ class RunScenarioBootstrapTest {
     }
 
     /**
-     * 前提：场景条目仍带旧字段 maxSteps / onNodeFailure（读盘忽略）。
-     * 期望：解析仍成功，且不因旧字段失败。
-     */
-    @Test
-    @Order(6)
-    @DisplayName("解析：忽略场景条目旧策略字段")
-    void resolve_ignoresLegacyScenarioPolicyFields() {
-        GraphJson graph = loadGraph("flow/linear-run-graph.json");
-        patchFirstScenarioField(graph, "maxSteps", 120);
-        patchFirstScenarioField(graph, "onNodeFailure", "prompt");
-        patchFirstScenarioField(graph, "onSnapshotFailure", "continue");
-        ResolvedRunScenario scenario = RunScenarioBootstrap.resolve(graph, null, null);
-        assertEquals("sc-default", scenario.getScenarioId());
-        assertEquals(9001L, scenario.getTestProjectEnvId());
-    }
-
-    /**
      * 前提：缺 env，传入 availableEnvHint。
      * 期望：错误文案含可复制 envId。
      */

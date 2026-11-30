@@ -241,17 +241,27 @@ public final class ToolResultByteFit {
      */
     public static String fitFlowMeta(JSONObject result, int maxBytes) {
         maxBytes = effectiveMax(maxBytes);
-        JSONArray scenarios = result.getJSONArray("scenarios");
-        if (scenarios != null) {
-            for (int i = 0; i < scenarios.size() && over(result, maxBytes); i++) {
-                JSONObject sc = scenarios.getJSONObject(i);
-                if (sc != null) {
-                    sc.remove("remark");
+        JSONArray entries = result.getJSONArray("entries");
+        if (entries != null) {
+            for (int i = 0; i < entries.size(); i++) {
+                JSONObject entry = entries.getJSONObject(i);
+                if (entry == null) {
+                    continue;
                 }
-            }
-            while (over(result, maxBytes) && scenarios.size() > 1) {
-                scenarios.remove(scenarios.size() - 1);
-                markTruncated(result, "结果过大，已裁剪 scenarios");
+                JSONArray scenarios = entry.getJSONArray("scenarios");
+                if (scenarios == null) {
+                    continue;
+                }
+                for (int j = 0; j < scenarios.size() && over(result, maxBytes); j++) {
+                    JSONObject sc = scenarios.getJSONObject(j);
+                    if (sc != null) {
+                        sc.remove("remark");
+                    }
+                }
+                while (over(result, maxBytes) && scenarios.size() > 1) {
+                    scenarios.remove(scenarios.size() - 1);
+                    markTruncated(result, "结果过大，已裁剪 scenarios");
+                }
             }
         }
         return shrinkStringsInPlace(result, maxBytes);

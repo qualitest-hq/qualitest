@@ -119,14 +119,7 @@ function ensureGuides() {
   getMcpAgentGuides(resolveTestProjectId())
     .then((res) => {
       const data = res?.data
-      // 旧接口若仍返回数组，只当作 guides 使用
-      if (Array.isArray(data)) {
-        payload.value = { guides: data }
-      } else if (data && typeof data === 'object') {
-        payload.value = data
-      } else {
-        payload.value = null
-      }
+      payload.value = data && typeof data === 'object' ? data : null
       const list = payload.value?.guides || []
       if (!activeId.value && list.length) {
         activeId.value = list[0].id

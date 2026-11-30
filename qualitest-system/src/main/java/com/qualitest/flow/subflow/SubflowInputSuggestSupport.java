@@ -15,7 +15,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * 子流输入映射建议：优先子流入口 {@code inputDecl} 的扁平键名；没有子流入口的旧图
+ * 子流输入映射建议：优先子流入口 {@code inputDecl} 的扁平键名；没有子流入口时
  * 回落到唯一场景入口首条场景的 inSeed 键名。
  */
 public final class SubflowInputSuggestSupport {

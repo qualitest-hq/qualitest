@@ -88,11 +88,10 @@ export interface SnapshotStackItem {
 
 /**
  * paused Run 详情中的暂停信息。
- * pauseReason=await_input 时带 hintText、fields，且 availableDecisions 只有 continueWithInput / abort；
- * 旧失败类暂停可能只带 abort。
+ * pauseReason=await_input 时带 hintText、fields，且 availableDecisions 只有 continueWithInput / abort。
  */
 export interface RunPauseInfo {
-  /** 暂停原因：await_input；旧记录还可能是 node_failure / snapshot_failure */
+  /** 暂停原因：await_input */
   pauseReason?: string;
   pauseNodeId?: string;
   currentNodeId?: string;
@@ -192,19 +191,9 @@ export interface TriggerTestFlowRunOutcome {
   message?: string;
 }
 
-/**
- * 解析 trigger 接口 data。
- * 对象形态按 TriggerTestFlowRunOutcome 使用；
- * 若仍是裸 runId 字符串/数字，则视为已开跑（state=started）。
- */
+/** 解析 trigger 接口 data。 */
 export function parseTriggerOutcome(data: unknown): TriggerTestFlowRunOutcome {
-  if (data && typeof data === 'object') {
-    return data as TriggerTestFlowRunOutcome;
-  }
-  if (data != null && String(data).trim() !== '') {
-    return { state: 'started', runId: data as string | number };
-  }
-  return {};
+  return data && typeof data === 'object' ? data as TriggerTestFlowRunOutcome : {};
 }
 
 /**

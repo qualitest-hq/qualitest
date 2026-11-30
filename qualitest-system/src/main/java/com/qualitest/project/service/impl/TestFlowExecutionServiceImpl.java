@@ -687,7 +687,7 @@ public class TestFlowExecutionServiceImpl implements ITestFlowExecutionService {
 
     /**
      * 从 Run 固化的图快照取出暂停处 Input 节点的提示文案与字段定义，写入 pauseInfo。
-     * 提示文案优先读 data.hintText，旧键 prompt 亦可读出；fields 供前端渲染填表单。
+     * 提示文案读 data.hintText；fields 供前端渲染填表单。
      * 图解析失败时不抛错，只保留已组好的基础 pauseInfo。
      */
     private void fillAwaitInputFields(RunPauseInfo.RunPauseInfoBuilder builder, TestFlowRunResult run, String pauseNodeId) {

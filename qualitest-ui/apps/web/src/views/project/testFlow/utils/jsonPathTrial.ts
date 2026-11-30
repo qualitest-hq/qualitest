@@ -431,11 +431,9 @@ export function collectAssertReferencedApiIds(graph: {
  * 扫描 assert / condition 的 http.body… 与 nodes.<id>.http.body… 左值：
  * 结构错误（误含 .items、写成 http.body.$.）→ errors；
  * 无 schema / 字段未命中 → 静默。
- * schemaPathsByApiId 保留兼容旧调用，不再参与校验。
  */
 export function collectAssertPathDesignIssues(
   graph: { nodes?: Array<Record<string, unknown>>; edges?: Array<Record<string, unknown>> } | null | undefined,
-  _schemaPathsByApiId?: Map<string, string[]> | Record<string, string[]>,
 ): { errors: string[] } {
   const errors: string[] = [];
   const nodes = (graph?.nodes ?? []) as Array<{

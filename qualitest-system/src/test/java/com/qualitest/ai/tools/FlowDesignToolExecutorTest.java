@@ -496,13 +496,15 @@ class FlowDesignToolExecutorTest {
 
         JSONObject root = JSON.parseObject(json);
         assertFalse(root.containsKey("startNodeId"));
-        assertEquals("entry-1", root.getString("entryNodeId"));
-        assertEquals("sc-default", root.getString("activeScenarioId"));
-        assertEquals("默认", root.getJSONArray("scenarios").getJSONObject(0).getString("name"));
-        assertEquals("loginUser", root.getJSONArray("scenarios").getJSONObject(0)
-                .getJSONArray("inSeedKeys").getString(0));
+        assertFalse(root.containsKey("entryNodeId"));
+        assertFalse(root.containsKey("activeScenarioId"));
+        assertFalse(root.containsKey("scenarios"));
         assertEquals(1, root.getJSONArray("entries").size());
-        assertEquals("entry-1", root.getJSONArray("entries").getJSONObject(0).getString("entryNodeId"));
+        JSONObject entryJson = root.getJSONArray("entries").getJSONObject(0);
+        assertEquals("entry-1", entryJson.getString("entryNodeId"));
+        assertEquals("默认", entryJson.getJSONArray("scenarios").getJSONObject(0).getString("name"));
+        assertEquals("loginUser", entryJson.getJSONArray("scenarios").getJSONObject(0)
+                .getJSONArray("inSeedKeys").getString(0));
     }
 
     /**

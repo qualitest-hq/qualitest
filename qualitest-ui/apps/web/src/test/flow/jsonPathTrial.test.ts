@@ -155,7 +155,7 @@ describe('jsonPathTrial design gate helpers', () => {
       ],
     };
     const schemaPaths = extractResponseSchemaPaths(cartResponseConfig);
-    const hit = collectAssertPathDesignIssues(graph, new Map([['99', schemaPaths]]));
+    const hit = collectAssertPathDesignIssues(graph);
     expect(hit.errors.some((e) => e.includes('.items'))).toBe(true);
     expect(hit.errors.some((e) => e.includes('好断言'))).toBe(false);
 
@@ -163,10 +163,10 @@ describe('jsonPathTrial design gate helpers', () => {
       nodes: [graph.nodes[0], graph.nodes[2]],
       edges: [graph.edges[1]],
     };
-    expect(collectAssertPathDesignIssues(goodOnly, new Map([['99', schemaPaths]]))).toEqual({
+    expect(collectAssertPathDesignIssues(goodOnly)).toEqual({
       errors: [],
     });
-    const noSchema = collectAssertPathDesignIssues(graph, new Map([['99', []]]));
+    const noSchema = collectAssertPathDesignIssues(graph);
     expect(noSchema.errors.some((e) => e.includes('.items'))).toBe(true);
   });
 });

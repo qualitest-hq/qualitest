@@ -172,33 +172,13 @@ public final class EntryScenarioSupport {
     }
 
     /**
-     * 将场景 Map 转为模型：正名 envId/inSeed；若仅有旧键则迁值后丢弃旧键。
+     * 将场景 Map 转为模型（envId / inSeed）。
      */
     private static GraphRunScenario coerceScenarioMap(JSONObject raw) {
         if (raw == null) {
             return null;
         }
-        JSONObject cleaned = new JSONObject(raw);
-        String envId = cleaned.getString("envId");
-        if (envId == null || envId.isBlank()) {
-            Object legacyEnv = cleaned.get("testProjectEnvId");
-            if (legacyEnv != null && !String.valueOf(legacyEnv).isBlank()) {
-                cleaned.put("envId", String.valueOf(legacyEnv).trim());
-            }
-        }
-        cleaned.remove("testProjectEnvId");
-        if (!cleaned.containsKey("inSeed") || cleaned.get("inSeed") == null) {
-            Object legacySeed = cleaned.get("flowSeed");
-            if (legacySeed instanceof Map<?, ?> || legacySeed instanceof JSONObject) {
-                cleaned.put("inSeed", legacySeed);
-            }
-        }
-        cleaned.remove("flowSeed");
-        // 旧字段读盘忽略：失败策略 / 条目级 maxSteps 已迁出场景
-        cleaned.remove("onNodeFailure");
-        cleaned.remove("onSnapshotFailure");
-        cleaned.remove("maxSteps");
-        return cleaned.toJavaObject(GraphRunScenario.class);
+        return raw.toJavaObject(GraphRunScenario.class);
     }
 
     /**

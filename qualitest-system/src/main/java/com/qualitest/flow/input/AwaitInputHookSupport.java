@@ -65,7 +65,7 @@ public class AwaitInputHookSupport {
                         Map<String, Object> args = new LinkedHashMap<>();
                         args.put("nodeId", node != null ? node.getId() : null);
                         args.put("fields", data.get("fields"));
-                        // 暂停提示文案：现行 hintText，旧图 prompt 亦可读出
+                        // 暂停提示文案：hintText
                         args.put(InputNodeHintTextSupport.KEY_HINT_TEXT, InputNodeHintTextSupport.read(data));
                         if (config != null && !config.isEmpty()) {
                             args.put("config", config);

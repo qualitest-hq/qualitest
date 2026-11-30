@@ -78,11 +78,9 @@ describe('validateGraphJson（本地地板）', () => {
     expect(multi.ok).toBe(true);
   });
 
-  it('deferTopology / persistMinimalOnly 选项不改变地板结果', () => {
+  it('persistMinimalOnly 选项不改变地板结果', () => {
     const base = validateGraphJson(demoGraph);
-    const deferred = validateGraphJson(demoGraph, { deferTopologyStructureRules: true });
     const floor = validateGraphJson(demoGraph, { persistMinimalOnly: false });
-    expect(deferred).toEqual(base);
     expect(floor).toEqual(base);
   });
 });

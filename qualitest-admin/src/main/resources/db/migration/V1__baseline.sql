@@ -717,7 +717,6 @@ CREATE TABLE `test_project` (
   `test_project_id` bigint NOT NULL COMMENT '测试项目ID',
   `project_name` varchar(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NOT NULL COMMENT '项目名',
   `asset_variables` json NOT NULL COMMENT '素材变量',
-  `response_convention` json DEFAULT NULL COMMENT '响应约定',
   `auth_config` json DEFAULT NULL COMMENT '项目鉴权配置：多套 Bearer 等',
   `mcp_auto_write_enabled` tinyint NOT NULL DEFAULT '0' COMMENT '允许MCP自动写流（0否 1是）',
   `mcp_autorun_enabled` tinyint NOT NULL DEFAULT '0' COMMENT '允许MCP自动跑流（0否 1是）',

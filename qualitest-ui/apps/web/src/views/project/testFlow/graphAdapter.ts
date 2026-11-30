@@ -58,23 +58,14 @@ export function normalizeViewport(vp: GraphViewport): GraphViewport {
   };
 }
 
-/** 解析场景环境 id（正名 envId；读旧图时兼容 testProjectEnvId） */
+/** 读取场景环境 id */
 export function resolveScenarioEnvId(sc: GraphRunScenario | undefined | null): string {
-  if (!sc) return '';
-  if (sc.envId != null && String(sc.envId).trim()) return String(sc.envId).trim();
-  const legacy = (sc as Record<string, unknown>).testProjectEnvId;
-  return legacy != null ? String(legacy).trim() : '';
+  return sc?.envId != null ? String(sc.envId).trim() : '';
 }
 
-/** 解析入参值树（正名 inSeed；读旧图时兼容 flowSeed） */
+/** 读取入参值树 */
 export function resolveScenarioInSeed(sc: GraphRunScenario | undefined | null): Record<string, unknown> {
-  if (!sc) return {};
-  if (sc.inSeed && typeof sc.inSeed === 'object') return { ...sc.inSeed };
-  const legacy = (sc as Record<string, unknown>).flowSeed;
-  if (legacy && typeof legacy === 'object' && !Array.isArray(legacy)) {
-    return { ...(legacy as Record<string, unknown>) };
-  }
-  return {};
+  return sc?.inSeed && typeof sc.inSeed === 'object' ? { ...sc.inSeed } : {};
 }
 
 /** 生成含一条默认冒烟场景的配置 */
@@ -128,7 +119,7 @@ export interface FromGraphJsonResult {
   layoutPreset: FlowLayoutPresetId;
 }
 
-/** 规整单条场景：补齐 id/name，统一 envId 与 inSeed；不保留旧键 */
+/** 规整单条场景：补齐 id/name，统一 envId 与 inSeed */
 function normalizeScenario(scenario: GraphRunScenario): GraphRunScenario {
   const envId = resolveScenarioEnvId(scenario);
   const inSeed = resolveScenarioInSeed(scenario);

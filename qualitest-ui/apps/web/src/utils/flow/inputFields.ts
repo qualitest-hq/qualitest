@@ -101,10 +101,10 @@ export function defaultInputFields(): InputFieldDef[] {
 
 /**
  * 画布 Input 卡片摘要：提示文案（截断）+ 字段数量与前几个字段名。
- * 提示文案读 data.hintText；若旧图只有历史键 prompt，展示时回落读一次。
+ * 提示文案读 data.hintText。
  */
 export function formatInputSummary(data: Record<string, unknown>): string {
-  const hintRaw = data.hintText != null ? data.hintText : data.prompt;
+  const hintRaw = data.hintText;
   const hint = hintRaw != null ? String(hintRaw).trim() : '';
   const fields = Array.isArray(data.fields) ? data.fields : [];
   const n = fields.length;

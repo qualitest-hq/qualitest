@@ -3,7 +3,6 @@ package com.qualitest.project.auth;
 import cn.hutool.core.util.StrUtil;
 import cn.hutool.json.JSONUtil;
 import com.alibaba.fastjson2.JSON;
-import com.alibaba.fastjson2.JSONArray;
 import com.alibaba.fastjson2.JSONObject;
 import com.qualitest.api.model.ApiAuthConfig;
 import com.qualitest.api.model.ProjectAuthConfig;
@@ -800,65 +799,6 @@ public final class ProjectAuthConfigSupport {
             return ResponseConventionSupport.DEFAULT_JSON;
         }
         return ResponseConventionSupport.normalizeToJson(JSON.toJSONString(profile.getResponseConvention()));
-    }
-
-    /**
-     * 升级迁移：把旧「项目级响应约定」灌入各 Profile，再返回规范化后的 auth_config JSON。
-     * <p>
-     * 在原始 JSON 上判断约定是否缺失（字段不存在或空对象），只给尚无约定的 Profile 写入；
-     * 已有约定的 Profile 不动。灌入内容为空时用代码缺省约定。
-     *
-     * @param authConfigJson         当前 auth_config JSON
-     * @param projectConventionJson  旧项目级约定 JSON，可空
-     * @return 灌入后并规范化的 auth_config JSON
-     */
-    public static String mergeProjectConventionIntoProfiles(String authConfigJson, String projectConventionJson) {
-        JSONObject root;
-        try {
-            root = JSON.parseObject(StrUtil.blankToDefault(authConfigJson, "{}"));
-        } catch (Exception ex) {
-            root = new JSONObject();
-        }
-        if (root == null) {
-            root = new JSONObject();
-        }
-        JSONArray profiles = root.getJSONArray("authProfiles");
-        if (profiles == null || profiles.isEmpty()) {
-            return toJson(parse(root.toJSONString()));
-        }
-        String seed = StrUtil.isBlank(projectConventionJson)
-                ? ResponseConventionSupport.DEFAULT_JSON
-                : ResponseConventionSupport.normalizeToJson(projectConventionJson);
-        Map<String, Object> seedMap = ResponseConventionSupport.toMap(seed);
-        for (int i = 0; i < profiles.size(); i++) {
-            JSONObject profile = profiles.getJSONObject(i);
-            if (profile == null) {
-                continue;
-            }
-            Object rawConv = profile.get("responseConvention");
-            if (isBlankConvention(rawConv)) {
-                profile.put("responseConvention", new LinkedHashMap<>(seedMap));
-            }
-        }
-        root.put("authProfiles", profiles);
-        return toJson(parse(root.toJSONString()));
-    }
-
-    /**
-     * 判断原始约定字段是否视为「尚未配置」：
-     * null、空 Map、空白字符串或 "{}"。
-     */
-    private static boolean isBlankConvention(Object rawConv) {
-        if (rawConv == null) {
-            return true;
-        }
-        if (rawConv instanceof Map<?, ?> map) {
-            return map.isEmpty();
-        }
-        if (rawConv instanceof String s) {
-            return StrUtil.isBlank(s) || "{}".equals(s.trim());
-        }
-        return false;
     }
 
     /**

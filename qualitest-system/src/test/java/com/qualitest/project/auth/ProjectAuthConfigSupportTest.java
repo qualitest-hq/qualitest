@@ -451,32 +451,4 @@ class ProjectAuthConfigSupportTest {
         assertEquals(com.qualitest.project.support.ResponseConventionSupport.DEFAULT_JSON, bareJson);
     }
 
-    /**
-     * 前提：旧项目级约定 + Profile 尚无 responseConvention。
-     * 期望：灌入后各 Profile 带约定；已有约定不被覆盖。
-     */
-    @Test
-    @Order(16)
-    @DisplayName("mergeProjectConventionIntoProfiles：灌入且不覆盖已有")
-    void mergeProjectConvention_seedsMissingOnly() {
-        // 模拟库中尚未规范化的 auth_config：一端已有约定，一端缺字段
-        String authJson = """
-                {"authProfiles":[
-                  {"id":"adminBearer","name":"管理端",
-                   "headerName":"Authorization","headerValueTemplate":"Bearer {{asset.adminAuth.token}}",
-                   "responseConvention":{"codePath":"code","successValues":[1],"messagePath":"msg","dataPath":"data"},
-                   "apis":[]},
-                  {"id":"clientBearer","name":"客户端",
-                   "headerName":"Authorization","headerValueTemplate":"Bearer {{asset.clientAuth.token}}",
-                   "apis":[]}
-                ]}
-                """;
-
-        String merged = ProjectAuthConfigSupport.mergeProjectConventionIntoProfiles(
-                authJson, "{\"codePath\":\"code\",\"successValues\":[0],\"messagePath\":\"msg\",\"dataPath\":\"data\"}");
-        ProjectAuthConfig cfg = ProjectAuthConfigSupport.parse(merged);
-
-        assertEquals(List.of(1), cfg.getAuthProfiles().get(0).getResponseConvention().get("successValues"));
-        assertEquals(List.of(0), cfg.getAuthProfiles().get(1).getResponseConvention().get("successValues"));
-    }
 }

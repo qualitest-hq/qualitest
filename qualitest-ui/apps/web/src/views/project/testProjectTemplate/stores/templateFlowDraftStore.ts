@@ -47,10 +47,7 @@ export interface TemplateFlowDraft {
     }>
     [key: string]: unknown
   }
-  /**
-   * 是否曾被画布改过草稿。
-   * 当前预制流画布只读，不会置为 true；字段仍保留以免旧 session 解析报错。
-   */
+  /** 是否曾被画布改过草稿（当前预制流画布只读，不会置为 true） */
   dirtyFromCanvas?: boolean
   /** 最近写入时间戳 */
   updatedAt?: number
