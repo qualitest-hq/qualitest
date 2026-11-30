@@ -1,5 +1,8 @@
 package com.qualitest.flow.http;
 
+import com.alibaba.fastjson2.JSON;
+import com.alibaba.fastjson2.JSONArray;
+import com.alibaba.fastjson2.JSONObject;
 import com.qualitest.api.params.DebugHttpForwardParams;
 import com.qualitest.flow.context.FlowRunContext;
 import com.qualitest.project.domain.TestProjectApi;
@@ -9,18 +12,20 @@ import org.junit.jupiter.api.Order;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestMethodOrder;
 
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * 测发出装箱契约：同结构行 → Cookie / path / query 形态与调试台规则一致。
- * 边界：内存 API/节点；不测工作台测值与流测值相等；无网络。
+ * 边界：内存 API/节点；共享夹具 http-wire-cases.json；无网络。
  * 单跑：mvn test -DskipTests=false -pl qualitest-system -am -Dtest=IssuedHttpWireParityTest
  */
 @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
@@ -194,7 +199,112 @@ class IssuedHttpWireParityTest {
         assertTrue(built.getUrl().contains("extra=x"));
     }
 
-    @SuppressWarnings("unchecked")
+    /**
+     * 前提：共享夹具 http-wire-cases.json 列出 Cookie / path / query 装箱用例。
+     * 期望：跑流发出的 URL 与 Cookie 头与 expect（及前端 packDebugHttpWire）一致。
+     */
+    @Test
+    @Order(5)
+    @DisplayName("共享夹具 wireCases 与 expect 一致")
+    void build_fixtureWireCases() throws Exception {
+        JSONArray cases;
+        try (InputStream in = getClass().getResourceAsStream("/flow/http-wire-cases.json")) {
+            assertNotNull(in, "fixture /flow/http-wire-cases.json");
+            JSONObject root = JSON.parseObject(new String(in.readAllBytes(), StandardCharsets.UTF_8));
+            cases = root.getJSONArray("wireCases");
+        }
+        assertNotNull(cases);
+        assertFalse(cases.isEmpty());
+
+        for (int i = 0; i < cases.size(); i++) {
+            JSONObject c = cases.getJSONObject(i);
+            String id = c.getString("id");
+            String baseUrl = c.getString("baseUrl");
+            String apiPath = c.getString("apiPath");
+
+            JSONObject requestConfig = new JSONObject();
+            requestConfig.put("configVersion", 1);
+            requestConfig.put("method", "GET");
+            requestConfig.put("queryParams", c.getJSONArray("queryParams"));
+            requestConfig.put("pathParams", c.getJSONArray("pathParams"));
+            requestConfig.put("declaredHeaders", new JSONArray());
+            JSONObject body = new JSONObject();
+            body.put("mode", "none");
+            requestConfig.put("body", body);
+
+            TestProjectApi api = TestProjectApi.builder()
+                    .testProjectApiId(100L + i)
+                    .testProjectId(1L)
+                    .apiPath(apiPath)
+                    .requestConfig(requestConfig.toJSONString())
+                    .authConfig("{\"mode\":\"none\"}")
+                    .build();
+
+            Map<String, Object> nodeData = new HashMap<>();
+            nodeData.put("callMode", "project");
+            nodeData.put("testProjectApiId", String.valueOf(100L + i));
+            JSONArray cookieRows = c.getJSONArray("cookieRows");
+            if (cookieRows != null && !cookieRows.isEmpty()) {
+                List<Map<String, Object>> cookies = new ArrayList<>();
+                for (int r = 0; r < cookieRows.size(); r++) {
+                    JSONObject row = cookieRows.getJSONObject(r);
+                    Map<String, Object> m = new HashMap<>();
+                    m.put("name", row.getString("name"));
+                    m.put("value", row.getString("value"));
+                    m.put("_enabled", row.getBooleanValue("_enabled", true));
+                    cookies.add(m);
+                }
+                nodeData.put("cookies", cookies);
+            }
+
+            FlowHttpRequestBuilder.BuiltHttpRequest built = FlowHttpRequestBuilder.buildFromProject(
+                    FlowRunContext.builder().env(Map.of("baseUrl", baseUrl)).build(),
+                    api,
+                    nodeData);
+
+            JSONObject expect = c.getJSONObject("expect");
+            JSONArray urlContains = expect.getJSONArray("urlContains");
+            if (urlContains != null) {
+                for (int u = 0; u < urlContains.size(); u++) {
+                    String frag = urlContains.getString(u);
+                    assertTrue(built.getUrl().contains(frag),
+                            "case " + id + ": url should contain " + frag + " actual=" + built.getUrl());
+                }
+            }
+            JSONArray urlNotContains = expect.getJSONArray("urlNotContains");
+            if (urlNotContains != null) {
+                for (int u = 0; u < urlNotContains.size(); u++) {
+                    String frag = urlNotContains.getString(u);
+                    assertFalse(built.getUrl().contains(frag),
+                            "case " + id + ": url should not contain " + frag + " actual=" + built.getUrl());
+                }
+            }
+
+            Map<String, String> headers = headerMap(built);
+            JSONArray cookieParts = expect.getJSONArray("cookieHeaderContains");
+            if (cookieParts != null) {
+                String cookie = headers.entrySet().stream()
+                        .filter(e -> e.getKey() != null && e.getKey().equalsIgnoreCase("Cookie"))
+                        .map(Map.Entry::getValue)
+                        .findFirst()
+                        .orElse("");
+                for (int p = 0; p < cookieParts.size(); p++) {
+                    String part = cookieParts.getString(p);
+                    assertTrue(cookie.contains(part),
+                            "case " + id + ": Cookie should contain " + part + " actual=" + cookie);
+                }
+            }
+            JSONArray absent = expect.getJSONArray("headerKeysAbsent");
+            if (absent != null) {
+                for (int a = 0; a < absent.size(); a++) {
+                    String key = absent.getString(a);
+                    assertFalse(headers.containsKey(key),
+                            "case " + id + ": header key should be absent: " + key);
+                }
+            }
+        }
+    }
+
     private static Map<String, String> headerMap(FlowHttpRequestBuilder.BuiltHttpRequest built) {
         assertNotNull(built.getForwardParams());
         List<DebugHttpForwardParams.HeaderPair> pairs = built.getForwardParams().getHeaders();

@@ -323,7 +323,7 @@ class TestProjectApiEffectiveConfigResolverTest {
 
     /**
      * 前提：接口资产 body.example 带默认对象，无 test_value_config，节点没写 requestValue。
-     * 期望：合成结果里不再带结构层 example。
+     * 期望：issued 结构不带 example；四桶 body 为空。
      */
     @Test
     @Order(9)
@@ -337,18 +337,21 @@ class TestProjectApiEffectiveConfigResolverTest {
                 .build();
 
         var issued = TestProjectApiEffectiveConfigResolver.issuedRequestConfig(api, Map.of());
+        var rv = TestProjectApiEffectiveConfigResolver.resolveIssuedRequestValue(api, Map.of());
 
         var json = issued.getJSONObject("body").getJSONObject("json");
         assertFalse(json.containsKey("example"));
+        assertFalse(json.containsKey("wire"));
+        assertTrue(com.qualitest.flow.http.RequestValueSupport.isEmpty(rv));
     }
 
     /**
      * 前提：接口 test_value_config 含登录 body，节点没写 requestValue。
-     * 期望：发出配置里带 {{asset.clientAuth.mobile}}。
+     * 期望：测值只在四桶 body，不写进结构 example/wire。
      */
     @Test
     @Order(10)
-    @DisplayName("issuedRequestConfig：无节点测值时发出接口测值 body")
+    @DisplayName("issuedRequestConfig：无节点测值时四桶带接口 body")
     void issuedRequestConfig_withoutNodeValue_usesApiBody() {
         TestProjectApi api = TestProjectApi.builder()
                 .requestConfig("""
@@ -361,19 +364,24 @@ class TestProjectApiEffectiveConfigResolverTest {
                 .build();
 
         var issued = TestProjectApiEffectiveConfigResolver.issuedRequestConfig(api, Map.of());
+        var rv = TestProjectApiEffectiveConfigResolver.resolveIssuedRequestValue(api, Map.of());
 
-        String compact = issued.toJSONString();
-        assertTrue(compact.contains("asset.clientAuth.mobile"));
-        assertTrue(compact.contains("asset.clientAuth.password"));
+        var json = issued.getJSONObject("body").getJSONObject("json");
+        assertFalse(json.containsKey("example"));
+        assertFalse(json.containsKey("wire"));
+        var body = rv.getJSONObject("body");
+        assertNotNull(body);
+        assertTrue(body.toJSONString().contains("asset.clientAuth.mobile"));
+        assertTrue(body.toJSONString().contains("asset.clientAuth.password"));
     }
 
     /**
-     * 前提：先 resolve 烤进 example，再 issuedRequestConfig；节点无 requestValue。
-     * 期望：仍发出 TV body，而不是剥空。
+     * 前提：先 resolve 烤进 example，再 issued；节点无 requestValue。
+     * 期望：四桶仍是 TV body，结构不带回 openapi 样例。
      */
     @Test
     @Order(11)
-    @DisplayName("issuedRequestConfig：传入 resolve 视图仍叠 TV")
+    @DisplayName("issuedRequestConfig：传入 resolve 视图仍取 TV 四桶")
     void issuedRequestConfig_resolvedView_stillUsesTvBody() {
         TestProjectApi source = TestProjectApi.builder()
                 .requestConfig("""
@@ -387,10 +395,15 @@ class TestProjectApiEffectiveConfigResolverTest {
         TestProjectApi view = TestProjectApiEffectiveConfigResolver.resolve(source).toApiView(source);
 
         var issued = TestProjectApiEffectiveConfigResolver.issuedRequestConfig(view, Map.of());
+        var rv = TestProjectApiEffectiveConfigResolver.resolveIssuedRequestValue(view, Map.of());
 
-        String compact = issued.toJSONString();
-        assertTrue(compact.contains("asset.clientAuth.mobile"));
-        assertFalse(compact.contains("openapi"));
+        var json = issued.getJSONObject("body").getJSONObject("json");
+        assertFalse(json.containsKey("example"));
+        assertFalse(json.containsKey("wire"));
+        var body = rv.getJSONObject("body");
+        assertNotNull(body);
+        assertTrue(body.toJSONString().contains("asset.clientAuth.mobile"));
+        assertFalse(body.toJSONString().contains("openapi"));
     }
 
     /**

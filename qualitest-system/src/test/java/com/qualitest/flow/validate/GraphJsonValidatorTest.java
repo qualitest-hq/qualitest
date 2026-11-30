@@ -249,7 +249,7 @@ class GraphJsonValidatorTest {
                   "nodes": [
                     {"id":"1","type":"http","name":"h","position":{"x":0,"y":0},"data":{
                       "callMode":"external","externalUrl":"https://e.example/a","httpMethod":"GET",
-                      "extracts":[{"from":"body","expr":"$.data[","scope":"flow","name":"x"}]
+                      "extracts":[{"from":"body","expr":"$.data[","name":"flow.x"}]
                     }}
                   ],
                   "edges":[{"id":"e0","source":"e1","target":"1"}]
@@ -273,7 +273,7 @@ class GraphJsonValidatorTest {
                     {"id":"e1","type":"scenario-entry","name":"入口","position":{"x":0,"y":0},"data":{"scenarios":[{"id":"s1","name":"默认","envId":"","inSeed":{}}]}},
                     {"id":"1","type":"http","name":"h","position":{"x":0,"y":0},"data":{
                       "callMode":"external","externalUrl":"https://e.example/a","httpMethod":"GET",
-                      "extracts":[{"from":"body","expr":"$.data.rows[?(@.couponId==3002)][0].couponId","scope":"flow","name":"couponId"}]
+                      "extracts":[{"from":"body","expr":"$.data.rows[?(@.couponId==3002)][0].couponId","name":"flow.couponId"}]
                     }}
                   ],
                   "edges":[{"id":"e0","source":"e1","target":"1"}]

@@ -136,8 +136,8 @@ class HttpNodeApiHealthCheckerTest {
                   "callMode":"project",
                   "testProjectApiId":"1",
                   "extracts":[
-                    {"name":"token","expr":"$.data.token","from":"body","scope":"flow"},
-                    {"name":"uid","expr":"$.data.userId","from":"body","scope":"flow"}
+                    {"name":"flow.token","expr":"$.data.token","from":"body"},
+                    {"name":"flow.uid","expr":"$.data.userId","from":"body"}
                   ]
                 }}]}
                 """;
@@ -173,7 +173,7 @@ class HttpNodeApiHealthCheckerTest {
                 {"nodes":[{"id":"n1","type":"http","data":{
                   "callMode":"project",
                   "testProjectApiId":"1",
-                  "extracts":[{"name":"token","expr":"$.data.token","from":"body"}]
+                  "extracts":[{"name":"flow.token","expr":"$.data.token","from":"body"}]
                 }}]}
                 """;
 

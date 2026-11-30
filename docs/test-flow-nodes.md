@@ -192,9 +192,9 @@
     },
     "extracts": [
       {
-        "path": "$.data.token",      // 相对 body 根，须以 $ 开头
-        "name": "token",
-        "scope": "flow"              // flow | asset；asset 默认可回写素材库
+        "from": "body",
+        "expr": "$.data.token",      // 相对 body 根，须以 $ 开头
+        "name": "flow.token"         // 完整路径：flow|env|asset.…；asset/env 默认可回写
         // "persist": false          // 仅改本 Run 内存
       }
     ],

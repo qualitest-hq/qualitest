@@ -51,14 +51,12 @@
           {
             "from": "body",
             "expr": "$.data.token",
-            "scope": "flow",
-            "name": "token"
+            "name": "flow.token"
           },
           {
             "from": "body",
             "expr": "$.data.code",
-            "scope": "flow",
-            "name": "code"
+            "name": "flow.code"
           }
         ],
         "callMode": "project"

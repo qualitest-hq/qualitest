@@ -130,11 +130,36 @@ describe('applyExtracts', () => {
       body: {},
     };
     const applied = applyExtracts(
-      [{ from: 'setCookie', expr: 'JSESSIONID', name: 'sid', scope: 'flow' }],
+      [{ from: 'setCookie', expr: 'JSESSIONID', name: 'flow.sid' }],
       ctx,
       snap,
     );
     expect(applied[0].value).toBe('abc123');
+    expect(applied[0].name).toBe('flow.sid');
     expect(ctx.flow.sid).toBe('abc123');
+  });
+
+  it('完整路径 flow.order.id 按点嵌套写入', () => {
+    const c = caseById('flow-nested-full-path');
+    const ctx = cloneCtx();
+    const applied = applyExtracts(c.extracts as ExtractTarget[], ctx, response);
+    expect(applied).toEqual(c.expected);
+    expect(ctx.flow).toMatchObject(c.flowAfter as Record<string, unknown>);
+  });
+
+  it('asset 完整路径点分嵌套写入', () => {
+    const c = caseById('asset-nested-path');
+    const ctx = cloneCtx();
+    applyExtracts(c.extracts as ExtractTarget[], ctx, response);
+    expect(ctx.asset).toEqual(c.assetAfter);
+  });
+
+  it('env.baseUrl 抽取被跳过', () => {
+    const c = caseById('env-baseurl-skipped');
+    const ctx = cloneCtx();
+    const before = ctx.env.baseUrl;
+    const applied = applyExtracts(c.extracts as ExtractTarget[], ctx, response);
+    expect(applied).toEqual([]);
+    expect(ctx.env.baseUrl).toBe(before);
   });
 });

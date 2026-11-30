@@ -1,6 +1,7 @@
 package com.qualitest.flow.script;
 
 import com.qualitest.api.service.IDebugHttpForwardService;
+import com.qualitest.flow.context.DotPathMaps;
 import com.qualitest.flow.context.FlowRunContext;
 import com.qualitest.flow.script.tool.ScriptToolMembers;
 import org.graalvm.polyglot.Value;
@@ -175,16 +176,15 @@ public class ScriptHostContext implements ProxyObject {
         if (path == null || path.isBlank()) {
             return root;
         }
-        return navigate(root, path.trim());
+        return DotPathMaps.get(root, path.trim());
     }
 
     /**
-     * {@code ctx.setAsset(entryKey, fieldPath, value)} 的实现：
-     * 只改本 Run 内存里的 asset 副本，绝不回写项目 {@code asset_variables}。
-     * 若需持久化到项目素材，应使用 HTTP extract 且 persist 不为 false，或走素材管理接口。
-     * fieldPath 支持点分，如 {@code token} 或 {@code nested.token}。
+     * Script {@code ctx.setAsset(entryKey, fieldPath, value)}：
+     * 只改本 Run 内存里的 asset 副本，绝不回写项目 asset_variables。
+     * fieldPath 按点分嵌套写入，如 {@code token}、{@code nested.token}。
+     * 写入记录记入 writes，供步骤报告展示。
      */
-    @SuppressWarnings("unchecked")
     private void writeAssetRunLocal(String entryKey, String fieldPath, Object value) {
         if (entryKey == null || entryKey.isBlank()) {
             throw new IllegalArgumentException("setAsset entryKey 不能为空");
@@ -202,50 +202,11 @@ public class ScriptHostContext implements ProxyObject {
         } else {
             entry = new LinkedHashMap<>();
         }
-        String[] segments = fieldPath.trim().split("\\.");
-        Map<String, Object> cursor = entry;
-        for (int i = 0; i < segments.length - 1; i++) {
-            String seg = segments[i];
-            if (seg.isEmpty()) {
-                continue;
-            }
-            Object next = cursor.get(seg);
-            Map<String, Object> child;
-            if (next instanceof Map<?, ?> m) {
-                child = new LinkedHashMap<>();
-                m.forEach((k, v) -> child.put(String.valueOf(k), v));
-            } else {
-                child = new LinkedHashMap<>();
-            }
-            cursor.put(seg, child);
-            cursor = child;
-        }
-        String leaf = segments[segments.length - 1];
-        if (!leaf.isEmpty()) {
-            cursor.put(leaf, value);
-        }
+        DotPathMaps.put(entry, fieldPath.trim(), value);
         asset.put(key, entry);
         Map<String, Object> record = new LinkedHashMap<>();
         record.put("key", "asset." + key + "." + fieldPath.trim());
         record.put("value", ScriptValueConverter.toGuest(value));
         writes.add(record);
-    }
-
-    private static Object navigate(Object current, String path) {
-        if (current == null || path == null || path.isEmpty()) {
-            return current;
-        }
-        Object node = current;
-        for (String segment : path.split("\\.")) {
-            if (segment.isEmpty()) {
-                continue;
-            }
-            if (node instanceof Map<?, ?> map) {
-                node = map.get(segment);
-            } else {
-                return null;
-            }
-        }
-        return node;
     }
 }

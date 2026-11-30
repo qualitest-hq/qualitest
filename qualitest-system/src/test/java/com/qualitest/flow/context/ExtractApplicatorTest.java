@@ -99,7 +99,7 @@ class ExtractApplicatorTest {
                 .build();
 
         JSONArray extracts = JSON.parseArray("""
-                [{"from":"setCookie","expr":"JSESSIONID","name":"sid","scope":"flow"}]
+                [{"from":"setCookie","expr":"JSESSIONID","name":"flow.sid"}]
                 """);
         List<JSONObject> applied = ExtractApplicator.apply(extracts, ctx, snap);
 
@@ -126,13 +126,13 @@ class ExtractApplicatorTest {
                 .build();
 
         JSONArray ok = JSON.parseArray("""
-                [{"from":"setCookie","expr":"sid","name":"sid","scope":"flow"}]
+                [{"from":"setCookie","expr":"sid","name":"flow.sid"}]
                 """);
         assertEquals("xyz", ExtractApplicator.apply(ok, ctx, snap).get(0).get("value"));
 
         FlowRunContext ctx2 = FlowRunContext.builder().flow(new HashMap<>()).build();
         JSONArray missing = JSON.parseArray("""
-                [{"from":"setCookie","expr":"other","name":"other","scope":"flow"}]
+                [{"from":"setCookie","expr":"other","name":"flow.other"}]
                 """);
         assertNull(ExtractApplicator.apply(missing, ctx2, snap).get(0).get("value"));
         assertNull(ctx2.getFlow().get("other"));

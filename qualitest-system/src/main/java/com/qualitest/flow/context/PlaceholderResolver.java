@@ -10,7 +10,7 @@ import java.util.Map;
  * <p>
  * 模板形态：{@code {{路径}}}。<br>
  * 变量区：{@code run.*}（entryKind / entryNodeId / trigger）、
- * {@code env.*}、{@code flow.*}、{@code asset.*}、
+ * {@code env.*} / {@code flow.*} / {@code asset.*}（点分下钻嵌套字段）、
  * {@code in.*}（入参）、{@code out.*}（出参 status/headers/body 及下钻）。<br>
  * 最近一次 HTTP：{@code http.body} / {@code http.body.<JsonPath相对路径>}、
  * {@code http.status}、{@code http.duration}、{@code http.header.*}、
@@ -117,10 +117,10 @@ public record PlaceholderResolver(ResolveMode mode) {
             return resolveRunPath(ctx, p.substring(4));
         }
         if (p.startsWith("flow.")) {
-            return ctx.getFlow() != null ? ctx.getFlow().get(p.substring(5)) : null;
+            return ctx.getFlow() != null ? DotPathMaps.get(ctx.getFlow(), p.substring(5)) : null;
         }
         if (p.startsWith("env.")) {
-            return ctx.getEnv() != null ? ctx.getEnv().get(p.substring(4)) : null;
+            return ctx.getEnv() != null ? DotPathMaps.get(ctx.getEnv(), p.substring(4)) : null;
         }
         if (p.startsWith("in.")) {
             return resolveOutLikePath(ctx.getIn(), p.substring(3));
@@ -256,7 +256,7 @@ public record PlaceholderResolver(ResolveMode mode) {
         if (sub.isEmpty()) {
             return val;
         }
-        return navigateMap(val, sub);
+        return DotPathMaps.get(val, sub);
     }
 
     /**
@@ -330,19 +330,9 @@ public record PlaceholderResolver(ResolveMode mode) {
         return snap.getHeaders().get(name);
     }
 
-    /** {@code asset.key} 或 {@code asset.key.a.b}：先取条目，再按点分键逐级下钻。 */
+    /** {@code asset.key} 或 {@code asset.key.a.b}：按点分在素材根上逐级下钻。 */
     private static Object resolveAssetPath(Map<String, Object> asset, String rest) {
-        if (rest == null || rest.isEmpty()) {
-            return null;
-        }
-        int dot = rest.indexOf('.');
-        String key = dot >= 0 ? rest.substring(0, dot) : rest;
-        String sub = dot >= 0 ? rest.substring(dot + 1) : "";
-        Object val = asset.get(key);
-        if (sub.isEmpty()) {
-            return val;
-        }
-        return navigateMap(val, sub);
+        return DotPathMaps.get(asset, rest);
     }
 
     /**
@@ -353,23 +343,4 @@ public record PlaceholderResolver(ResolveMode mode) {
         return JsonPathFacade.eval(body, expr);
     }
 
-    /** 仅按 {@code .} 在 Map 上逐级取值（素材嵌套字段，不做 JsonPath）。 */
-    @SuppressWarnings("unchecked")
-    static Object navigateMap(Object root, String dotPath) {
-        if (root == null || dotPath == null || dotPath.isEmpty()) {
-            return root;
-        }
-        Object cur = root;
-        for (String part : dotPath.split("\\.")) {
-            if (cur == null) {
-                return null;
-            }
-            if (cur instanceof Map<?, ?> map) {
-                cur = map.get(part);
-            } else {
-                return null;
-            }
-        }
-        return cur;
-    }
 }

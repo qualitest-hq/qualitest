@@ -804,8 +804,8 @@ public final class PrefabricatedTemplateExtrasSupport {
 
     /**
      * 组装内置模板用的「探活再登录」流 JSON 数组字符串。
-     * 图：凭证存在 → 探活（白名单 200/401/403）→ 状态 200 且响应符合期望则结束，否则登录。
-     * 默认探活 GET /getInfo；登录 extract 写入 asset.{entryKey}.{fieldPath}。
+     * 内置登录流图（简化参数版）：凭证已存在则探活，探活通过则结束，否则走登录 HTTP。
+     * 默认探活 GET /getInfo；登录节点 extract 的 name 为 asset.入口.字段。
      */
     public static String builtinLoginFlowJson(
             String flowName,
@@ -821,9 +821,10 @@ public final class PrefabricatedTemplateExtrasSupport {
 
     /**
      * 组装内置模板用的「探活再登录」流 JSON 数组字符串。
-     * 图：凭证存在 → 探活（白名单 200/401/403）→ 状态 200 且响应符合期望则结束，否则登录。
-     * extract 写入 asset.{entryKey}.{fieldPath}；
-     * 登录 body 引用同 key 的预制口令（adminAuth.username/password 或 clientAuth.mobile/password）。
+     * 内置登录流图：凭证已存在则探活（状态白名单 200/401/403），
+     * 探活 200 且响应形态符合期望则结束，否则执行登录 HTTP。
+     * 登录 extract 写入完整路径 asset.入口.字段；
+     * 登录 body 引用同入口素材下的预制口令字段。
      */
     public static String builtinLoginFlowJson(
             String flowName,
@@ -861,6 +862,7 @@ public final class PrefabricatedTemplateExtrasSupport {
             String probeApiId,
             String loginApiName,
             String probeApiName) {
+        // 登录 HTTP 节点 extract 的完整写入路径
         String assetPath = "asset." + entryKey + "." + fieldPath;
         String safeProbeMethod = StrUtil.blankToDefault(probeMethod, "GET").trim().toUpperCase(Locale.ROOT);
         String safeProbePath = ProjectAuthConfigSupport.normalizeApiPath(
@@ -873,10 +875,7 @@ public final class PrefabricatedTemplateExtrasSupport {
         JSONObject extract = new JSONObject();
         extract.put("from", from);
         extract.put("expr", expr);
-        extract.put("scope", "asset");
-        extract.put("name", fieldPath);
-        extract.put("entryKey", entryKey);
-        extract.put("fieldPath", fieldPath);
+        extract.put("name", assetPath);
 
         // —— 节点 ——
         JSONObject condToken = new JSONObject();

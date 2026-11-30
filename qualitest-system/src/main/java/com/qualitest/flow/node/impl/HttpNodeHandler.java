@@ -16,6 +16,7 @@ import com.qualitest.api.service.IDebugHttpForwardService;
 import com.qualitest.api.util.ExpectedResponseKindSupport;
 import com.qualitest.project.auth.ProjectAuthConfigSupport;
 import com.qualitest.flow.context.AssetExtractPersistService;
+import com.qualitest.flow.context.EnvExtractPersistService;
 import com.qualitest.flow.context.CompareRuleEvaluator;
 import com.qualitest.flow.context.ExtractApplicator;
 import com.qualitest.flow.context.FlowRunContext;
@@ -92,16 +93,19 @@ public class HttpNodeHandler extends AbstractStubNodeHandler {
     private final IDebugHttpForwardService debugHttpForwardService;
     private final ApiRequestScriptService apiRequestScriptService;
     private final AssetExtractPersistService assetExtractPersistService;
+    private final EnvExtractPersistService envExtractPersistService;
 
     public HttpNodeHandler(ITestProjectApiService testProjectApiService,
                            IDebugHttpForwardService debugHttpForwardService,
                            ApiRequestScriptService apiRequestScriptService,
-                           AssetExtractPersistService assetExtractPersistService) {
+                           AssetExtractPersistService assetExtractPersistService,
+                           EnvExtractPersistService envExtractPersistService) {
         super(FlowNodeType.HTTP);
         this.testProjectApiService = testProjectApiService;
         this.debugHttpForwardService = debugHttpForwardService;
         this.apiRequestScriptService = apiRequestScriptService;
         this.assetExtractPersistService = assetExtractPersistService;
+        this.envExtractPersistService = envExtractPersistService;
     }
 
     /**
@@ -220,6 +224,7 @@ public class HttpNodeHandler extends AbstractStubNodeHandler {
         List<JSONObject> applied = ExtractApplicator.apply(extractsConfig, ctx, snapshot);
         if (passed) {
             assetExtractPersistService.persistFromExtractConfig(ctx, extractsConfig, applied);
+            envExtractPersistService.persistFromExtractConfig(ctx, extractsConfig, applied);
         }
         return result.toBuilder()
                 .extracts(applied)
@@ -575,6 +580,7 @@ public class HttpNodeHandler extends AbstractStubNodeHandler {
         if (allowExtracts) {
             JSONArray extractsConfig = toExtractsArray(data.get("extracts"));
             assetExtractPersistService.persistFromExtractConfig(ctx, extractsConfig, appliedExtracts);
+            envExtractPersistService.persistFromExtractConfig(ctx, extractsConfig, appliedExtracts);
         }
         return httpStepResult(node, incomingEdgeId, nodeName, durationMs, httpDetails, appliedExtracts, ctx,
                 RunStatus.PASSED.getCode(), null);

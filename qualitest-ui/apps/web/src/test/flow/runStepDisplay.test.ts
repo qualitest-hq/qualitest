@@ -93,7 +93,7 @@ describe('runStepDisplay', () => {
     // 前提：写入 token/amount；断言 left=flow.amount 且有 leftActual；right 含占位符也不扫
     // 期望：token 来自 flowAfter，amount 用 leftActual；不扫 right；无相关键为空
     const vars = pickRelatedFlowVars({
-      extracts: [{ name: 'token', scope: 'flow' }],
+      extracts: [{ name: 'flow.token' }],
       assigns: [{ name: 'amount' }],
       script: { writes: [{ key: 'token' }] },
       assert: {

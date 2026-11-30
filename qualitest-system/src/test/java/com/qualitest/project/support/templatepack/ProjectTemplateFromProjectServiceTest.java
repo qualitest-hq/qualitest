@@ -288,7 +288,7 @@ class ProjectTemplateFromProjectServiceTest {
                   "testProjectApiId":"%d",
                   "httpMethod":"POST",
                   "apiPath":"/login",
-                  "extracts":[{"scope":"asset","entryKey":"adminAuth","field":"token","expr":"$.token"}]
+                  "extracts":[{"name":"asset.adminAuth.token","expr":"$.token","from":"body"}]
                 }}],"edges":[]}
                 """.formatted(apiId);
         return TestFlow.builder()

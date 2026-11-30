@@ -125,7 +125,7 @@ class FlowDesignHttpNodeNormalizerTest {
     void normalize_extractsExprConvertedToJsonPathWithoutDataPrefix() {
         Map<String, Object> data = new HashMap<>();
         data.put("callMode", "project");
-        data.put("extracts", List.of(Map.of("name", "mobile", "expr", "responses.mobile")));
+        data.put("extracts", List.of(Map.of("name", "flow.mobile", "expr", "responses.mobile")));
 
         FlowDesignHttpNodeNormalizer.normalize(data, null);
 
@@ -134,8 +134,8 @@ class FlowDesignHttpNodeNormalizerTest {
         JSONObject row = extracts.getJSONObject(0);
         assertEquals("$.mobile", row.getString("expr"));
         assertEquals("body", row.getString("from"));
-        assertEquals("flow", row.getString("scope"));
-        assertEquals("mobile", row.getString("name"));
+        assertEquals("flow.mobile", row.getString("name"));
+        assertNull(row.get("scope"));
     }
 
     @Test
@@ -154,14 +154,15 @@ class FlowDesignHttpNodeNormalizerTest {
         Map<String, Object> data = new HashMap<>();
         data.put("callMode", "project");
         data.put("extracts", List.of(
-                Map.of("name", "adminToken", "expr", "$.token"),
-                Map.of("name", "token", "expr", "$.data.token"),
-                Map.of("name", "mobile", "expr", "$.mobile")
+                Map.of("name", "flow.adminToken", "expr", "$.token"),
+                Map.of("name", "flow.token", "expr", "$.data.token"),
+                Map.of("name", "flow.mobile", "expr", "$.mobile")
         ));
 
         FlowDesignHttpNodeNormalizer.normalizeExtracts(data);
 
         JSONArray extracts = (JSONArray) data.get("extracts");
+        assertEquals(3, extracts.size());
         assertEquals("$.token", extracts.getJSONObject(0).getString("expr"));
         assertEquals("$.data.token", extracts.getJSONObject(1).getString("expr"));
         assertEquals("$.mobile", extracts.getJSONObject(2).getString("expr"));
@@ -169,22 +170,21 @@ class FlowDesignHttpNodeNormalizerTest {
 
     @Test
     @Order(8)
-    @DisplayName("normalizeExtracts 拆 dotted asset name")
-    void normalizeExtracts_splitsDottedAssetName() {
+    @DisplayName("normalizeExtracts 仅保留完整路径 name")
+    void normalizeExtracts_keepsFullAssetPath() {
         Map<String, Object> data = new HashMap<>();
         data.put("extracts", List.of(
-                Map.of("scope", "asset", "name", "adminAuth.token", "from", "body", "expr", "$.data")
+                Map.of("name", "asset.adminAuth.token", "from", "body", "expr", "$.data")
         ));
 
         FlowDesignHttpNodeNormalizer.normalizeExtracts(data);
 
         JSONArray extracts = (JSONArray) data.get("extracts");
         JSONObject row = extracts.getJSONObject(0);
-        assertEquals("asset", row.getString("scope"));
-        assertEquals("adminAuth", row.getString("entryKey"));
-        assertEquals("token", row.getString("fieldPath"));
-        assertEquals("token", row.getString("name"));
+        assertEquals("asset.adminAuth.token", row.getString("name"));
         assertEquals("$.data", row.getString("expr"));
+        assertNull(row.get("scope"));
+        assertNull(row.get("entryKey"));
     }
 
     @Test

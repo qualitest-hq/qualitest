@@ -4,6 +4,7 @@ import cn.hutool.core.util.StrUtil;
 import com.alibaba.fastjson2.JSON;
 import com.alibaba.fastjson2.JSONArray;
 import com.alibaba.fastjson2.JSONObject;
+import com.qualitest.flow.context.ExtractTargetPath;
 import com.qualitest.flow.http.FlowHttpCallMode;
 import com.qualitest.flow.http.FlowHttpNodePathSupport;
 import com.qualitest.flow.http.HttpRetryUntilSupport;
@@ -73,7 +74,7 @@ public final class FlowDesignHttpNodeNormalizer {
      *
      * @param data            节点 data
      * @param api             已绑定的项目接口；未绑定或外联时为 null
-     * @param projectAuthJson 项目鉴权 JSON（保留参数以兼容调用点）
+     * @param projectAuthJson 项目鉴权 JSON（当前规范化逻辑未使用，调用方仍可传入）
      */
     public static void normalize(Map<String, Object> data, TestProjectApi api, String projectAuthJson) {
         if (data == null) {
@@ -174,8 +175,10 @@ public final class FlowDesignHttpNodeNormalizer {
     }
 
     /**
-     * 规范化 extracts 列表：补全 from/scope/name，对 expr 做路径规范化，
-     * 并将「入口.字段」形式的 name 拆成 asset 抽取。不猜测补 $.data 前缀。
+     * 规范化节点 extracts 列表。
+     * 每行 name 必须是 flow|env|asset.… 完整路径；expr 做路径规范化；
+     * 输出只保留 from / expr / name / persist（有则保留）。
+     * 路径非法或缺 expr（非 status）的行丢弃。不自动补 $.data 前缀。
      */
     public static void normalizeExtracts(Map<String, Object> data) {
         Object raw = data.get("extracts");
@@ -199,51 +202,35 @@ public final class FlowDesignHttpNodeNormalizer {
     }
 
     /**
-     * 规范化单行 extract：补 from/scope/name，规范化 expr；
-     * 若 name 形如 adminAuth.token 且缺 entryKey，则拆成 asset 的 entryKey/fieldPath。
+     * 规范化单行 extract。
      *
-     * @return 规范化后的行；name 或 expr 缺失时返回 null（丢弃该行）
+     * @return 规范化后的行；路径非法或非 status 且缺 expr 时返回 null
      */
     private static JSONObject normalizeExtractRow(JSONObject row) {
-        String name = StrUtil.blankToDefault(row.getString("name"), row.getString("entryKey"));
         String expr = row.getString("expr");
+        String from = StrUtil.blankToDefault(row.getString("from"), "body");
         if (expr != null && !expr.isBlank()) {
             expr = normalizeExtractExprPath(expr);
         }
-        if (name == null || name.isBlank() || expr == null || expr.isBlank()) {
+        boolean status = "status".equalsIgnoreCase(from);
+        if (!status && (expr == null || expr.isBlank())) {
             return null;
         }
-        String rawScope = StrUtil.trimToNull(row.getString("scope"));
-        String scope = rawScope != null ? rawScope : "flow";
-        String entryKey = StrUtil.trimToNull(row.getString("entryKey"));
-        String fieldPath = StrUtil.trimToNull(row.getString("fieldPath"));
+        if (status && expr == null) {
+            expr = "";
+        }
 
-        // 仅当显式 scope=asset 且 name=entry.field、缺 entryKey 时拆分；不做「含 auth 即 asset」启发式
-        String dotted = name.trim();
-        int dot = dotted.indexOf('.');
-        if (entryKey == null && "asset".equalsIgnoreCase(scope)
-                && dot > 0 && dot < dotted.length() - 1
-                && dotted.indexOf('.', dot + 1) < 0) {
-            String left = dotted.substring(0, dot).trim();
-            String right = dotted.substring(dot + 1).trim();
-            if (!left.isEmpty() && !right.isEmpty()) {
-                entryKey = left;
-                fieldPath = fieldPath != null ? fieldPath : right;
-                name = fieldPath;
-                scope = "asset";
-            }
+        ExtractTargetPath.Resolved target = ExtractTargetPath.resolve(row);
+        if (!target.isValid()) {
+            return null;
         }
 
         JSONObject next = new JSONObject();
-        next.put("from", StrUtil.blankToDefault(row.getString("from"), "body"));
+        next.put("from", from);
         next.put("expr", expr);
-        next.put("scope", scope);
-        next.put("name", name.trim());
-        if (entryKey != null) {
-            next.put("entryKey", entryKey);
-        }
-        if (fieldPath != null) {
-            next.put("fieldPath", fieldPath);
+        next.put("name", target.displayPath());
+        if (row.containsKey("persist")) {
+            next.put("persist", row.get("persist"));
         }
         return next;
     }

@@ -1,8 +1,8 @@
 /**
  * 占位符与运行时路径解析。
  *
- * 模板：{{scope.path}}
- * 持久变量：env.* / flow.* / asset.*
+ * 模板：{{路径}}
+ * 变量：env.* / flow.* / asset.*（点分下钻嵌套字段）、in.* / out.*
  * 最近一次 HTTP：http.body（整段）/ http.body.<相对 JsonPath>、http.status、http.duration、
  * http.header.*、http.bodyText、http.responseKind、http.expectedMatch
  * 按节点：nodes.<nodeId>.http.…，从 ctx.nodeResponses 读取该节点最后一次响应
@@ -13,6 +13,7 @@ import type { FlowRunContext, HttpResponseSnapshot, PlaceholderResolveMode } fro
 import { PlaceholderUndefinedError } from './types';
 import { JSONPath } from 'jsonpath-plus';
 import { replaceMustache } from './mustacheScan';
+import { getDotPath } from './dotPathMaps';
 
 /** 将路径 nodes.<nodeId>.http.<rest> 拆成节点 id 与 http 相对段 */
 export type NodesHttpRef = { nodeId: string; httpRest: string };
@@ -108,10 +109,10 @@ export function resolvePathSegment(ctx: FlowRunContext, path: string): unknown {
     return undefined;
   }
   if (p.startsWith('flow.')) {
-    return ctx.flow[p.slice(5)];
+    return getDotPath(ctx.flow, p.slice(5));
   }
   if (p.startsWith('env.')) {
-    return ctx.env[p.slice(4)];
+    return getDotPath(ctx.env, p.slice(4));
   }
   if (p.startsWith('in.')) {
     return resolveOutLikePath(ctx.in, p.slice(3));
@@ -177,20 +178,9 @@ function resolveHttpPathOnSnapshot(
   return undefined;
 }
 
-/** asset.key 或 asset.key.a.b：先取条目，再按点分键下钻。 */
+/** asset.key 或 asset.key.a.b：按点分在素材根上逐级下钻。 */
 function resolveAssetPath(asset: Record<string, unknown>, rest: string): unknown {
-  if (!rest) return undefined;
-  const dot = rest.indexOf('.');
-  const key = dot >= 0 ? rest.slice(0, dot) : rest;
-  const sub = dot >= 0 ? rest.slice(dot + 1) : '';
-  let val = asset[key];
-  if (sub && val != null) {
-    for (const part of sub.split('.')) {
-      if (val == null || typeof val !== 'object') return undefined;
-      val = (val as Record<string, unknown>)[part];
-    }
-  }
-  return val;
+  return getDotPath(asset, rest);
 }
 
 /**

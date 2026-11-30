@@ -51,7 +51,7 @@ public final class AuthHeaderHintSupport {
             JSONArray arr = new JSONArray();
             arr.addAll(displayPaths);
             hint.put("placeholderPaths", arr);
-            JSONObject ct = credentialTargetFromPath(displayPaths.get(0));
+            JSONObject ct = credentialTargetJson(displayPaths.get(0));
             if (ct != null) {
                 hint.put("credentialTarget", ct);
             }
@@ -99,34 +99,25 @@ public final class AuthHeaderHintSupport {
         return auth;
     }
 
-    /** 将 asset.x.y / flow.k 拆成旧 credentialTarget 字段，供提示词兼容。 */
-    private static JSONObject credentialTargetFromPath(String path) {
-        if (StrUtil.isBlank(path)) {
+    /**
+     * 将完整路径拆成 credentialTarget JSON：scope、displayPath，
+     * asset 另含 entryKey/fieldPath，flow 另含 flowKey。
+     * 供造流工具在 headerHint 里展示凭证目标。
+     */
+    private static JSONObject credentialTargetJson(String path) {
+        CredentialTargetSupport.CredentialTarget target = CredentialTargetSupport.fromDisplayPath(path);
+        if (target == null) {
             return null;
         }
-        String p = path.trim();
-        int dot = p.indexOf('.');
-        if (dot <= 0 || dot >= p.length() - 1) {
-            return null;
-        }
-        String scope = p.substring(0, dot);
-        String rest = p.substring(dot + 1);
         JSONObject ct = new JSONObject();
-        ct.put("scope", scope);
-        ct.put("displayPath", p);
-        if ("asset".equals(scope)) {
-            int next = rest.indexOf('.');
-            if (next <= 0 || next >= rest.length() - 1) {
-                return null;
-            }
-            ct.put("entryKey", rest.substring(0, next));
-            ct.put("fieldPath", rest.substring(next + 1));
-            return ct;
+        ct.put("scope", target.scope());
+        ct.put("displayPath", target.displayPath());
+        if (target.isAsset()) {
+            ct.put("entryKey", target.entryKey());
+            ct.put("fieldPath", target.fieldPath());
+        } else if (target.isFlow()) {
+            ct.put("flowKey", target.flowKey());
         }
-        if ("flow".equals(scope) || "env".equals(scope)) {
-            ct.put("flowKey", rest);
-            return ct;
-        }
-        return null;
+        return ct;
     }
 }

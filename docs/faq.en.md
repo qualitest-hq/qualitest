@@ -27,7 +27,7 @@ Common causes:
 1. Before fixing login / missing credentials, call `list_project_auth_profiles`.
 2. Wrong-side Profile → `upsert_auth_profile` (semi-auto: confirm card writes `auth_config`; full-auto: writes in-tool). Pending auth proposals block `run_test_flow` / implicit persist.
 3. Next design turn filters auth/required issues from canvas graph errors into `runRiskWarnings`.
-4. Login extract `name=adminAuth.token` without `entryKey` is split server-side into entry + field.
+4. Login extract `name` must be a full path, e.g. `asset.adminAuth.token`.
 
 | Code | Meaning | Fix |
 | ---- | ------- | --- |

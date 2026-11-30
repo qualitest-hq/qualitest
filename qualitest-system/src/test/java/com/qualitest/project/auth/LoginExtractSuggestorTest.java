@@ -49,6 +49,7 @@ class LoginExtractSuggestorTest {
         assertEquals("token", s.name());
         assertEquals("$.data.token", s.expr());
         assertEquals("body", s.from());
+        assertEquals("asset.clientAuth.token", s.toExtractRow().get("name"));
     }
 
     /**
@@ -154,10 +155,10 @@ class LoginExtractSuggestorTest {
     @DisplayName("extractsContainFlowKey 按 name 判断")
     void extractsContainFlowKey() {
         Map<String, Object> row = new HashMap<>();
-        row.put("name", "token");
-        row.put("scope", "flow");
+        row.put("name", "flow.token");
 
         assertTrue(LoginExtractSuggestor.extractsContainFlowKey(List.of(row), "token"));
+        assertTrue(LoginExtractSuggestor.extractsContainFlowKey(List.of(row), "flow.token"));
         assertFalse(LoginExtractSuggestor.extractsContainFlowKey(List.of(row), "adminToken"));
     }
 

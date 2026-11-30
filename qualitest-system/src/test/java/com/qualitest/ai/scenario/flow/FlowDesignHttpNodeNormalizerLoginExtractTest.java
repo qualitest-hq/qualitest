@@ -62,9 +62,8 @@ class FlowDesignHttpNodeNormalizerLoginExtractTest {
         Map<String, Object> data = new HashMap<>();
         data.put("callMode", "project");
         data.put("extracts", List.of(Map.of(
-                "name", "token",
+                "name", "flow.token",
                 "expr", "$.data.token",
-                "scope", "flow",
                 "from", "body"
         )));
         TestProjectApi api = TestProjectApi.builder()
@@ -82,8 +81,8 @@ class FlowDesignHttpNodeNormalizerLoginExtractTest {
         @SuppressWarnings("unchecked")
         List<Map<String, Object>> extracts = (List<Map<String, Object>>) data.get("extracts");
         assertEquals(1, extracts.size());
-        assertEquals("flow", extracts.get(0).get("scope"));
-        assertEquals("token", extracts.get(0).get("name"));
+        assertNull(extracts.get(0).get("scope"));
+        assertEquals("flow.token", extracts.get(0).get("name"));
         assertEquals("$.data.token", extracts.get(0).get("expr"));
     }
 
@@ -98,9 +97,8 @@ class FlowDesignHttpNodeNormalizerLoginExtractTest {
         Map<String, Object> data = new HashMap<>();
         data.put("callMode", "project");
         data.put("extracts", List.of(Map.of(
-                "name", "token",
+                "name", "flow.token",
                 "expr", "$.custom",
-                "scope", "flow",
                 "from", "body"
         )));
         TestProjectApi api = TestProjectApi.builder()
@@ -113,7 +111,7 @@ class FlowDesignHttpNodeNormalizerLoginExtractTest {
         @SuppressWarnings("unchecked")
         List<Map<String, Object>> extracts = (List<Map<String, Object>>) data.get("extracts");
         assertEquals(1, extracts.size());
-        assertEquals("token", extracts.get(0).get("name"));
+        assertEquals("flow.token", extracts.get(0).get("name"));
         assertEquals("$.custom", extracts.get(0).get("expr"));
     }
 }

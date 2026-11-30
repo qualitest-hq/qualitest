@@ -5,7 +5,6 @@ import {
   ensureHttpSchemeForRequest,
   resolveEnvBaseUrlForRequest
 } from '@/views/project/testProject/utils/envConfigUtils'
-import {rowsToKeyValueObject} from '@/views/project/testProject/composables/useApiDebugPersist'
 import {listTestProjectAsset} from '@/api/project/testProjectAsset'
 import {buildDebugFlowContext} from '@/utils/flow/flowContextBuilder'
 import {pickHeadersForSend} from '@/views/project/testProject/utils/debugManagedAuthRow'
@@ -13,6 +12,7 @@ import {
   collectUnresolvedPlaceholders,
   resolvePlaceholderInString
 } from '@/views/project/testProject/utils/debugPlaceholderResolve'
+import {packDebugHttpWire} from '@/views/project/testProject/utils/packDebugHttpWire'
 
 /**
  * API 调试发送：组装 URL/选项、执行请求与前后置脚本。
@@ -61,41 +61,19 @@ export function useApiDebugSend(props, draft, bodyJson, proxy, script) {
     if (!envBase) {
       return {error: '请先选择环境'}
     }
-    let path = (draftApiPath.value || '').trim()
-    if (!path.startsWith('/')) path = '/' + path
-
-    let urlPath = path
-    for (const row of draftRequestConfig.value.pathParams || []) {
-      if (row._enabled === false) continue
-      const n = (row.name || '').trim()
-      if (!n) continue
-      const val = row.value ?? ''
-      urlPath = urlPath.split(`{${n}}`).join(encodeURIComponent(val))
-    }
-
-    const qs = new URLSearchParams()
-    for (const row of draftRequestConfig.value.queryParams || []) {
-      if (row._enabled === false) continue
-      const k = (row.name || '').trim()
-      if (!k) continue
-      // 与流 Run 一致：空值不发出（避免被测端 Map 绑定类 500）
-      const v = row.value ?? ''
-      if (String(v).trim() === '') continue
-      qs.append(k, v)
-    }
-    const qStr = qs.toString()
     const base = ensureHttpSchemeForRequest(envBase).replace(/\/$/, '')
-    const fullUrl = base + urlPath + (qStr ? `?${qStr}` : '')
+    const packed = packDebugHttpWire({
+      baseUrl: base,
+      apiPath: draftApiPath.value || '',
+      pathParams: draftRequestConfig.value.pathParams,
+      queryParams: draftRequestConfig.value.queryParams,
+      headers: {...pickHeadersForSend(draftHeaderRows.value)},
+      cookieRows: draftCookieRows.value
+    })
+    const fullUrl = packed.fullUrl
+    const headers = packed.headers
 
     const method = (draftRequestConfig.value.method || 'GET').toUpperCase()
-    const headers = {...pickHeadersForSend(draftHeaderRows.value)}
-    const cookieStr = Object.entries(rowsToKeyValueObject(draftCookieRows.value))
-        .map(([k, v]) => `${k}=${v}`)
-        .join('; ')
-    if (cookieStr) {
-      headers.Cookie = [headers.Cookie, cookieStr].filter(Boolean).join('; ')
-    }
-
     const body = draftRequestConfig.value.body
     const mode = body?.mode || 'none'
     let data = undefined

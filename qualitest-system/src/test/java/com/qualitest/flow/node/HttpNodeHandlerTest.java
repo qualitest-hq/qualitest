@@ -9,6 +9,7 @@ import com.qualitest.api.result.DebugHttpForwardResult;
 import com.qualitest.api.script.ApiRequestScriptService;
 import com.qualitest.api.service.IDebugHttpForwardService;
 import com.qualitest.flow.context.AssetExtractPersistService;
+import com.qualitest.flow.context.EnvExtractPersistService;
 import com.qualitest.flow.context.FlowRunContext;
 import com.qualitest.flow.exception.FlowErrorCode;
 import com.qualitest.flow.model.GraphNode;
@@ -52,13 +53,18 @@ class HttpNodeHandlerTest {
         forwardService = mock(IDebugHttpForwardService.class);
         ApiRequestScriptService scriptService = new ApiRequestScriptService(new ScriptRuntime(forwardService), forwardService);
         AssetExtractPersistService assetPersist = mock(AssetExtractPersistService.class);
-        handler = new HttpNodeHandler(apiService, forwardService, scriptService, assetPersist);
+        EnvExtractPersistService envPersist = mock(EnvExtractPersistService.class);
+        handler = new HttpNodeHandler(apiService, forwardService, scriptService, assetPersist, envPersist);
 
         Map<String, Object> env = new HashMap<>();
         env.put("baseUrl", "http://localhost:8800");
         Map<String, Object> flow = new HashMap<>();
         flow.put("loginUser", "admin");
-        ctx = FlowRunContext.builder().env(env).flow(flow).build();
+        ctx = FlowRunContext.builder()
+                .env(env)
+                .flow(flow)
+                .externalHttpPermitted(true)
+                .build();
     }
 
     /**
@@ -84,8 +90,8 @@ class HttpNodeHandlerTest {
         data.put("callMode", "project");
         data.put("testProjectApiId", "1001");
         data.put("extracts", List.of(
-                Map.of("from", "body", "expr", "$.data.token", "scope", "flow", "name", "token"),
-                Map.of("from", "body", "expr", "$.data.code", "scope", "flow", "name", "code")
+                Map.of("from", "body", "expr", "$.data.token", "name", "flow.token"),
+                Map.of("from", "body", "expr", "$.data.code", "name", "flow.code")
         ));
         GraphNode node = GraphNode.builder().id("n1").type("http").data(data).build();
 
@@ -191,9 +197,12 @@ class HttpNodeHandlerTest {
         data.put("callMode", "external");
         data.put("externalUrl", "https://oauth.example.com/token");
         data.put("httpMethod", "POST");
+        data.put("headers", List.of(
+                Map.of("name", "Content-Type", "value", "application/x-www-form-urlencoded", "enabled", true)
+        ));
         data.put("requestBody", "grant_type=client_credentials");
         data.put("extracts", List.of(
-                Map.of("from", "body", "expr", "$.access_token", "scope", "flow", "name", "token")
+                Map.of("from", "body", "expr", "$.access_token", "name", "flow.token")
         ));
         GraphNode node = GraphNode.builder().id("n-ext").type("http").data(data).build();
 
@@ -277,8 +286,7 @@ class HttpNodeHandlerTest {
         data.put("extracts", List.of(Map.of(
                 "from", "setCookie",
                 "expr", "JSESSIONID",
-                "name", "sid",
-                "scope", "flow"
+                "name", "flow.sid"
         )));
         GraphNode node = GraphNode.builder()
                 .id("n-cookie")
@@ -587,9 +595,7 @@ class HttpNodeHandlerTest {
         data.put("extracts", List.of(Map.of(
                 "from", "setCookie",
                 "expr", "JSESSIONID",
-                "scope", "asset",
-                "entryKey", "adminAuth",
-                "fieldPath", "JSESSIONID"
+                "name", "asset.adminAuth.JSESSIONID"
         )));
         GraphNode node = GraphNode.builder().id("n-dirty").type("http").data(data).build();
 
@@ -700,7 +706,7 @@ class HttpNodeHandlerTest {
         data.put("externalUrl", "https://api.mch.example.com/pay/unifiedorder");
         data.put("httpMethod", "POST");
         data.put("extracts", List.of(
-                Map.of("from", "body", "expr", "$.prepay_id", "scope", "flow", "name", "prepayId")
+                Map.of("from", "body", "expr", "$.prepay_id", "name", "flow.prepayId")
         ));
         GraphNode node = GraphNode.builder().id("n-xml").type("http").data(data).build();
 
@@ -829,7 +835,7 @@ class HttpNodeHandlerTest {
                         "operator", "eq",
                         "right", "PAID"))));
         data.put("extracts", List.of(
-                Map.of("from", "body", "expr", "$.data.status", "scope", "flow", "name", "orderStatus")));
+                Map.of("from", "body", "expr", "$.data.status", "name", "flow.orderStatus")));
         GraphNode node = GraphNode.builder().id("n-retry").type("http").data(data).build();
 
         StepResult result = handler.execute(ctx, node, null);

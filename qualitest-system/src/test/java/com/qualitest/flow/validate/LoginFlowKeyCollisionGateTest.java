@@ -54,10 +54,7 @@ class LoginFlowKeyCollisionGateTest {
     void hasMatchingExtract_ok() {
         GraphNode n = httpNode("login", 1L);
         n.getData().put("extracts", List.of(Map.of(
-                "name", "token",
-                "scope", "asset",
-                "entryKey", "adminAuth",
-                "fieldPath", "token",
+                "name", "asset.adminAuth.token",
                 "expr", "$.token",
                 "from", "body"
         )));
@@ -77,10 +74,7 @@ class LoginFlowKeyCollisionGateTest {
     void wrongExpr_doesNotBlock() {
         GraphNode n = httpNode("login", 1L);
         n.getData().put("extracts", List.of(Map.of(
-                "name", "token",
-                "scope", "asset",
-                "entryKey", "adminAuth",
-                "fieldPath", "token",
+                "name", "asset.adminAuth.token",
                 "expr", "$.data.token",
                 "from", "body"
         )));
@@ -100,8 +94,7 @@ class LoginFlowKeyCollisionGateTest {
     void mapSchema_doesNotBlockExpr() {
         GraphNode n = httpNode("login", 1L);
         n.getData().put("extracts", List.of(Map.of(
-                "name", "adminToken",
-                "scope", "flow",
+                "name", "flow.adminToken",
                 "expr", "$.data.token"
         )));
         GraphJson graph = GraphJson.builder().nodes(List.of(n)).build();
@@ -136,10 +129,7 @@ class LoginFlowKeyCollisionGateTest {
     void clientLogin_hasMatchingExtract_ok() {
         GraphNode n = httpNode("clientLogin", 2L);
         n.getData().put("extracts", List.of(Map.of(
-                "name", "token",
-                "scope", "asset",
-                "entryKey", "clientAuth",
-                "fieldPath", "token",
+                "name", "asset.clientAuth.token",
                 "expr", "$.data.token",
                 "from", "body"
         )));
@@ -160,26 +150,17 @@ class LoginFlowKeyCollisionGateTest {
         GraphNode admin = httpNode("adminLogin", 1L);
         admin.getData().put("extracts", List.of(
                 Map.of(
-                        "name", "token",
-                        "scope", "asset",
-                        "entryKey", "adminAuth",
-                        "fieldPath", "token",
+                        "name", "asset.adminAuth.token",
                         "expr", "$.token",
                         "from", "body"),
                 Map.of(
-                        "name", "token",
-                        "scope", "asset",
-                        "entryKey", "clientAuth",
-                        "fieldPath", "token",
+                        "name", "asset.clientAuth.token",
                         "expr", "$.token",
                         "from", "body")
         ));
         GraphNode client = httpNode("clientLogin", 2L);
         client.getData().put("extracts", List.of(Map.of(
-                "name", "token",
-                "scope", "asset",
-                "entryKey", "clientAuth",
-                "fieldPath", "token",
+                "name", "asset.clientAuth.token",
                 "expr", "$.data.token",
                 "from", "body"
         )));
@@ -202,18 +183,12 @@ class LoginFlowKeyCollisionGateTest {
     void sameEndpoint_twoNodes_noCollision() {
         GraphNode a = httpNode("loginA", 2L);
         a.getData().put("extracts", List.of(Map.of(
-                "name", "token",
-                "scope", "asset",
-                "entryKey", "clientAuth",
-                "fieldPath", "token",
+                "name", "asset.clientAuth.token",
                 "expr", "$.data.token",
                 "from", "body")));
         GraphNode b = httpNode("loginB", 3L);
         b.getData().put("extracts", List.of(Map.of(
-                "name", "token",
-                "scope", "asset",
-                "entryKey", "clientAuth",
-                "fieldPath", "token",
+                "name", "asset.clientAuth.token",
                 "expr", "$.data.token",
                 "from", "body")));
         GraphJson graph = GraphJson.builder().nodes(List.of(a, b)).build();

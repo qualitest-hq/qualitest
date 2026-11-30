@@ -1,7 +1,6 @@
 package com.qualitest.flow.context;
 
 import cn.hutool.core.util.IdUtil;
-import cn.hutool.core.util.StrUtil;
 import com.alibaba.fastjson2.JSONArray;
 import com.alibaba.fastjson2.JSONObject;
 import com.qualitest.project.domain.TestProject;
@@ -16,17 +15,17 @@ import org.springframework.stereotype.Service;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
 /**
- * HTTP 节点 extract 写入 {@code scope=asset} 后的项目素材落盘。
+ * 把 HTTP extract 写入 {@code asset.*} 的结果回写到项目素材库。
  * <p>
- * 抽取本身先改 Run 内存里的 asset 副本；本服务再按行上的 {@code persist} 决定是否合并回
- * 项目 {@code asset_variables}。{@code persist} 未写或为 true 时回写；为 false / 0 / no 时只保留本 Run 内存，不改项目库。
- * 落盘失败只记日志，不打断当前 Run。
+ * 抽取本身只改本 Run 内存里的 asset 副本；本服务在步骤结束后，
+ * 按行上 {@code persist}（缺省 true）把对应素材入口合并进项目 {@code asset_variables}。
+ * 合并方式：按入口键浅合并字段 Map，已有入口保留未覆盖字段，没有则新建条目。
+ * 落盘异常只打日志，不中断当前 Run。
  */
 @Service
 public class AssetExtractPersistService {
@@ -40,22 +39,20 @@ public class AssetExtractPersistService {
     }
 
     /**
-     * 根据 extracts 配置与已应用行，收集需要回写的 asset entryKey，合并内存值后更新项目素材。
-     * 优先读配置里的 entryKey；配置未带时从已应用行回退。
+     * 根据节点 extracts 与已应用行，收集需回写的素材入口键并落盘。
+     * 无项目 id、或没有需要回写的入口时直接返回。
      *
-     * @param ctx             当前 Run 上下文（含内存 asset）
-     * @param extractsConfig  节点上的 extracts 原始配置
-     * @param applied         本步已写入内存的抽取结果行
+     * @param ctx            当前 Run 上下文（读取内存 asset）
+     * @param extractsConfig 节点上的 extracts 原始配置
+     * @param applied        本步已写入内存的抽取结果行
      */
     public void persistFromExtractConfig(
             FlowRunContext ctx, JSONArray extractsConfig, List<JSONObject> applied) {
         if (ctx == null || ctx.getTestProjectId() == null) {
             return;
         }
-        Set<String> entryKeys = collectEntryKeysFromConfig(extractsConfig);
-        if (entryKeys.isEmpty()) {
-            entryKeys = collectEntryKeysFromApplied(applied);
-        }
+        Set<String> entryKeys = ExtractPersistSupport.collectPersistTopKeys(
+                extractsConfig, applied, "asset", null);
         if (entryKeys.isEmpty()) {
             return;
         }
@@ -66,85 +63,9 @@ public class AssetExtractPersistService {
         }
     }
 
-    /** 从节点 extracts 配置收集需回写项目库的 asset entryKey */
-    private static Set<String> collectEntryKeysFromConfig(JSONArray extractsConfig) {
-        Set<String> entryKeys = new LinkedHashSet<>();
-        if (extractsConfig == null) {
-            return entryKeys;
-        }
-        for (int i = 0; i < extractsConfig.size(); i++) {
-            JSONObject row = extractsConfig.getJSONObject(i);
-            if (row == null) {
-                continue;
-            }
-            if (!"asset".equalsIgnoreCase(StrUtil.blankToDefault(row.getString("scope"), ""))) {
-                continue;
-            }
-            // persist 缺省视为 true；false 时跳过落盘，只保留 Run 内存
-            if (!shouldPersistAssetExtract(row)) {
-                continue;
-            }
-            String entryKey = StrUtil.trimToNull(row.getString("entryKey"));
-            if (entryKey != null) {
-                entryKeys.add(entryKey);
-            }
-        }
-        return entryKeys;
-    }
-
-    /** 从已应用抽取行收集需回写的 asset entryKey（配置缺 entryKey 时的回退） */
-    private static Set<String> collectEntryKeysFromApplied(List<JSONObject> appliedExtracts) {
-        Set<String> entryKeys = new LinkedHashSet<>();
-        if (appliedExtracts == null || appliedExtracts.isEmpty()) {
-            return entryKeys;
-        }
-        for (JSONObject row : appliedExtracts) {
-            if (row == null) {
-                continue;
-            }
-            if (!"asset".equalsIgnoreCase(StrUtil.blankToDefault(row.getString("scope"), ""))) {
-                continue;
-            }
-            if (!shouldPersistAssetExtract(row)) {
-                continue;
-            }
-            String entryKey = StrUtil.trimToNull(row.getString("entryKey"));
-            if (entryKey != null) {
-                entryKeys.add(entryKey);
-            }
-        }
-        return entryKeys;
-    }
-
     /**
-     * 判断一条 extract 是否要把 asset 结果写回项目素材库。
-     * 未出现 {@code persist} 字段、或值为空时视为 true；
-     * 布尔 false，或字符串 {@code false}/{@code 0}/{@code no}（忽略大小写）视为不落盘。
-     */
-    static boolean shouldPersistAssetExtract(JSONObject row) {
-        if (row == null) {
-            return true;
-        }
-        if (!row.containsKey("persist")) {
-            return true;
-        }
-        Object raw = row.get("persist");
-        if (raw == null) {
-            return true;
-        }
-        if (raw instanceof Boolean b) {
-            return b;
-        }
-        String text = StrUtil.trimToEmpty(String.valueOf(raw));
-        if (text.isEmpty()) {
-            return true;
-        }
-        return !"false".equalsIgnoreCase(text) && !"0".equals(text) && !"no".equalsIgnoreCase(text);
-    }
-
-    /**
-     * 把 Run 内存 asset 中指定 entryKey 的字段浅合并进项目 asset_variables 并 update。
-     * 已有条目保留未覆盖字段；没有则新建素材条目。
+     * 将内存 asset 中指定入口的字段 Map 浅合并进项目素材并 update。
+     * 入口值必须是非空 Map 才写入；其它类型跳过。
      */
     @SuppressWarnings("unchecked")
     void mergeAndPersist(Long testProjectId, Map<String, Object> assetScope, Set<String> entryKeys) {

@@ -3,6 +3,7 @@ package com.qualitest.project.auth;
 import cn.hutool.core.util.StrUtil;
 import com.alibaba.fastjson2.JSONObject;
 import com.qualitest.api.model.ProjectAuthConfig.ProjectAuthProfile;
+import com.qualitest.flow.context.ExtractTargetPath;
 import com.qualitest.project.auth.CredentialTargetSupport.CredentialTarget;
 
 import java.util.LinkedHashMap;
@@ -13,16 +14,19 @@ import java.util.Set;
 import java.util.stream.Collectors;
 
 /**
- * 为登录类接口推荐 token 抽取（extract）配置。
+ * 为登录/注册类接口推荐 token 抽取配置。
  * <p>
- * 按 pathPrefix 命中 Profile 的托管头占位符确定写入目标；
- * from/expr：Cookie 托管头用 setCookie；否则按响应 schema 嗅探 token 字段。
- * 仅对登录/注册类 path 自动建议，避免业务口误补；空 extracts 不硬拦，由人/AI 后补。
+ * 按接口 path 命中 Profile 后，用托管头占位确定写入目标；
+ * Cookie 托管头建议 from=setCookie，否则按响应 schema 嗅探 token 字段作 expr。
+ * 仅对 path 以 /login 或 /register 结尾的接口给建议；业务口不自动建议。
+ * 空 extracts 不强制拦截。
  */
 public final class LoginExtractSuggestor {
 
+    /** 凭证类字段名（末段匹配，忽略大小写）。 */
     private static final Set<String> CREDENTIAL_NAMES = Set.of("token", "admintoken", "accesstoken", "jsessionid");
 
+    /** 响应 schema 中按优先级嗅探的 token 叶路径。 */
     private static final List<String> TOKEN_SCHEMA_PATHS = List.of(
             "data.token",
             "token",
@@ -34,7 +38,8 @@ public final class LoginExtractSuggestor {
             .collect(Collectors.toUnmodifiableSet());
 
     /**
-     * 一条抽取建议：目标作用域、来源、表达式。
+     * 一条抽取建议。
+     * flow：name 为相对变量名；asset：entryKey + fieldPath 组成写入目标。
      */
     public record Suggestion(
             String name,
@@ -44,33 +49,35 @@ public final class LoginExtractSuggestor {
             String entryKey,
             String fieldPath) {
 
+        /** 构造写入 flow 的建议。 */
         public static Suggestion flow(String name, String from, String expr) {
             return new Suggestion(name, from, expr, "flow", null, null);
         }
 
+        /** 构造写入 asset.入口.字段 的建议。 */
         public static Suggestion asset(String entryKey, String fieldPath, String from, String expr) {
             return new Suggestion(fieldPath, from, expr, "asset", entryKey, fieldPath);
         }
 
-        /** 转成节点 extracts 行。 */
+        /**
+         * 转成节点 extracts 行。
+         * 只含 from / expr / name；name 为完整路径（asset.… 或 flow.…）。
+         */
         public Map<String, Object> toExtractRow() {
             Map<String, Object> row = new LinkedHashMap<>();
             row.put("from", from != null ? from : "body");
             row.put("expr", expr);
             String sc = scope != null ? scope : "flow";
-            row.put("scope", sc);
-            if ("asset".equalsIgnoreCase(sc)) {
-                row.put("entryKey", entryKey);
-                row.put("fieldPath", fieldPath);
-                row.put("name", name != null ? name : fieldPath);
+            if ("asset".equalsIgnoreCase(sc) && entryKey != null && fieldPath != null) {
+                row.put("name", "asset." + entryKey + "." + fieldPath);
             } else {
-                row.put("name", name);
-                row.put("entryKey", "");
-                row.put("fieldPath", "");
+                String key = name != null ? name : fieldPath;
+                row.put("name", key != null && key.startsWith("flow.") ? key : "flow." + key);
             }
             return row;
         }
 
+        /** 转成凭证目标对象。 */
         public CredentialTarget toTarget() {
             if ("asset".equalsIgnoreCase(scope)) {
                 return CredentialTarget.asset(entryKey, fieldPath);
@@ -82,17 +89,15 @@ public final class LoginExtractSuggestor {
     private LoginExtractSuggestor() {}
 
     /**
-     * 是否视为登录或注册接口（path 以 /login 或 /register 结尾）。
-     * 仅作建议启发式，不作硬拦门槛。
+     * path 规范化后是否以 /login 或 /register 结尾。
+     * 仅用于是否给建议，不作为运行硬门槛。
      */
     public static boolean isLoginLikeApi(String apiPath) {
         String path = ProjectAuthConfigSupport.normalizeApiPath(apiPath).toLowerCase(Locale.ROOT);
         return path.endsWith("/login") || path.endsWith("/register");
     }
 
-    /**
-     * 优先用托管头目标 + schema 嗅探。
-     */
+    /** 推荐登录 extract（无 method 时）。 */
     public static Suggestion suggest(
             String projectAuthJson,
             String apiPath,
@@ -101,8 +106,11 @@ public final class LoginExtractSuggestor {
     }
 
     /**
-     * 推荐一条登录 extract。登录类 path 上按 pathPrefix Profile 托管头目标写；
-     * expr 来自 Cookie 名或 schema。业务口不自动建议。
+     * 推荐一条登录 extract。
+     * 非登录类 path 返回 null。
+     * 有 Cookie 托管头时建议 setCookie；否则用 schema 嗅探的 JsonPath 作 body 抽取。
+     * 有托管头目标但既无 Cookie 名也无嗅探结果、且目标是 flow 时返回 null。
+     * 无托管头但嗅探到 token 时，默认建议写入 flow.token。
      */
     public static Suggestion suggest(
             String projectAuthJson,
@@ -137,6 +145,7 @@ public final class LoginExtractSuggestor {
         return null;
     }
 
+    /** 凭证目标 + from/expr → Suggestion。 */
     private static Suggestion toSuggestion(CredentialTarget target, String from, String expr) {
         if (target == null || StrUtil.isBlank(expr)) {
             return null;
@@ -169,11 +178,15 @@ public final class LoginExtractSuggestor {
         return false;
     }
 
-    /** 节点 extracts 中是否已存在指定 flow 作用域变量名。 */
+    /**
+     * 节点 extracts 中是否已有写出指定 flow 变量的行。
+     * flowKey 可为相对名（如 token）或完整路径（如 flow.token）。
+     */
     public static boolean extractsContainFlowKey(Object rawExtracts, String flowKey) {
         return findFlowKeyRow(rawExtracts, flowKey) != null;
     }
 
+    /** 查找写出指定 flow 变量的行上的 expr；找不到返回 null。 */
     public static String extractExprForFlowKey(Object rawExtracts, String flowKey) {
         Map<?, ?> row = findFlowKeyRow(rawExtracts, flowKey);
         if (row == null) {
@@ -183,29 +196,33 @@ public final class LoginExtractSuggestor {
         return expr != null && !String.valueOf(expr).isBlank() ? String.valueOf(expr).trim() : null;
     }
 
+    /** 在 extracts 中按完整路径 name 查找 flow 作用域匹配行。 */
     private static Map<?, ?> findFlowKeyRow(Object rawExtracts, String flowKey) {
         if (flowKey == null || flowKey.isBlank() || !(rawExtracts instanceof Iterable<?> list)) {
             return null;
         }
         String want = flowKey.trim();
+        String wantRelative = want.startsWith("flow.") ? want.substring("flow.".length()) : want;
         for (Object item : list) {
-            if (!(item instanceof Map<?, ?> row) || !isFlowScopeRow(row)) {
+            if (!(item instanceof Map<?, ?> row)) {
                 continue;
             }
             Object name = row.get("name");
-            if (name != null && want.equals(String.valueOf(name).trim())) {
+            if (name == null) {
+                continue;
+            }
+            ExtractTargetPath.Resolved target = ExtractTargetPath.parse(String.valueOf(name));
+            if (!target.isValid() || !"flow".equals(target.scope())) {
+                continue;
+            }
+            if (wantRelative.equals(target.relativePath()) || want.equals(target.displayPath())) {
                 return row;
             }
         }
         return null;
     }
 
-    private static boolean isFlowScopeRow(Map<?, ?> row) {
-        Object scope = row.get("scope");
-        return scope == null || String.valueOf(scope).isBlank()
-                || "flow".equalsIgnoreCase(String.valueOf(scope).trim());
-    }
-
+    /** 是否已写出 flowKeys 中任一 flow 变量。 */
     public static boolean extractsContainAnyFlowKey(Object rawExtracts, Iterable<String> flowKeys) {
         if (flowKeys == null) {
             return false;
@@ -218,25 +235,33 @@ public final class LoginExtractSuggestor {
         return false;
     }
 
-    /** 是否像登录凭证行：token 类名，或 asset 写入 token/jsessionId 字段。 */
+    /**
+     * 判断 extract 行是否像登录凭证。
+     * name 须为完整路径，且末段属于 token / accessToken / jsessionId 等凭证名；
+     * asset 目标到此即可；flow 目标还要求 expr 像 token 路径，或 from 为 setCookie。
+     */
     public static boolean isCredentialLikeExtract(Map<?, ?> row) {
         if (row == null) {
             return false;
         }
-        Object scope = row.get("scope");
-        String scopeText = scope == null || String.valueOf(scope).isBlank()
-                ? "flow"
-                : String.valueOf(scope).trim().toLowerCase(Locale.ROOT);
-        if ("asset".equals(scopeText)) {
-            Object field = row.get("fieldPath");
-            if (field == null || String.valueOf(field).isBlank()) {
-                field = row.get("name");
-            }
-            return field != null
-                    && CREDENTIAL_NAMES.contains(String.valueOf(field).trim().toLowerCase(Locale.ROOT));
-        }
         Object name = row.get("name");
-        if (name == null || !CREDENTIAL_NAMES.contains(String.valueOf(name).trim().toLowerCase(Locale.ROOT))) {
+        if (name == null) {
+            return false;
+        }
+        ExtractTargetPath.Resolved target = ExtractTargetPath.parse(String.valueOf(name));
+        if (!target.isValid()) {
+            return false;
+        }
+        String rel = target.relativePath();
+        int lastDot = rel.lastIndexOf('.');
+        String leaf = (lastDot >= 0 ? rel.substring(lastDot + 1) : rel).trim().toLowerCase(Locale.ROOT);
+        if (!CREDENTIAL_NAMES.contains(leaf)) {
+            return false;
+        }
+        if ("asset".equals(target.scope())) {
+            return true;
+        }
+        if (!"flow".equals(target.scope())) {
             return false;
         }
         Object expr = row.get("expr");
@@ -273,8 +298,8 @@ public final class LoginExtractSuggestor {
     }
 
     /**
-     * 该登录类口应对齐的凭证目标（pathPrefix 命中 Profile 的托管头）。
-     * 非登录类 path 返回 null。
+     * 按登录类接口 path 命中 Profile 后，取其托管头上的第一条凭证目标。
+     * 非登录类 path 或无 Profile/无托管头目标时返回 null。
      */
     public static CredentialTarget resolveExpectedTarget(String projectAuthJson, String method, String apiPath) {
         if (!isLoginLikeApi(apiPath)) {

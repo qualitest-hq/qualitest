@@ -484,10 +484,7 @@ class FlowDesignPatchConfirmServiceTest {
                 "9502",
                 "登录",
                 List.of(Map.of(
-                        "name", "token",
-                        "scope", "asset",
-                        "entryKey", "clientAuth",
-                        "fieldPath", "token",
+                        "name", "asset.clientAuth.token",
                         "expr", "$.data.token",
                         "from", "body")));
         assertNotNull(result.getGraphJson());

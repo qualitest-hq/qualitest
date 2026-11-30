@@ -155,9 +155,15 @@ public final class TestProjectVariableEntrySupport {
 
     /**
      * 将客户端提交的 env_variables JSON 解析并规范化为可入库文本。
+     * 条目 key 为保留键 baseUrl 时抛错：Base URL 只能写在环境表 env_url，不能进变量 JSON。
      */
     public static String normalizeVariablesJsonForPersist(String variablesJson) {
         List<TestProjectAsset> entries = parseEntries(variablesJson, false);
+        for (TestProjectAsset entry : entries) {
+            if (entry != null && EnvVariableKeys.isReservedRelativePath(entry.getKey())) {
+                throw new ServiceException("禁止在环境变量中维护 baseUrl，请在环境管理中修改 Base URL（envUrl）");
+            }
+        }
         return toJson(normalizeEntriesForPersist(entries));
     }
 

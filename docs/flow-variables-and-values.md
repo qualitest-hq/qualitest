@@ -39,14 +39,16 @@
 | `in` | 本次 Run 入参（场景 / 开放请求 / 子流父灌入） | `{{in.body.orderId}}` |
 | `out` | 定稿出参（返回晋升后；含 `status` / `headers` / `body`） | `{{out.body.code}}` |
 | `flow` | 本条 Run 里产生的业务变量 | `{{flow.token}}`、`{{flow.out}}`（Assign 打包的回包对象） |
-| `env` | 当前测试环境 | `{{env.baseUrl}}`（键名以环境配置为准） |
-| `asset` | 项目素材库（Run 启动拷入内存；extract `persist:false` / `ctx.setAsset` 只改本 Run） | `{{asset.clientAuth.password}}`、`{{asset.cover.storagePath}}` |
+| `env` | 当前测试环境变量（可 extract 回写）；**Base URL 除外** | `{{env.region}}`；`{{env.baseUrl}}` 仅读 bootstrap 注入值 |
+| `asset` | 项目素材库（Run 启动拷入内存；extract 默认可回写；`persist:false` / `ctx.setAsset` 只改本 Run） | `{{asset.clientAuth.password}}`、`{{asset.cover.storagePath}}` |
 | `http` | 本上下文**最近一次** HTTP 响应快照 | 多用于断言；中间非 HTTP 节点不覆盖 |
 | `nodes` | 按画布节点 id 引用该节点 HTTP 快照或挂载的 `out` | `{{nodes.123.http.body.data.code}}`、`{{nodes.sub1.out.body.code}}` |
 
 `in` / `out` / `flow` **三桶分离**：不要把入参写进 `flow`，也不要把业务变量当作出参交付源（交付前先经 `http-return` / `subflow-return` 的 `from` 晋升到 `out`）。
 
-素材用 **点分**路径（不是 JsonPath）：`{{asset.clientAuth.mobile}}`。文件上传引用磁盘路径：`{{asset.<key>.storagePath}}`。
+`flow` / `env` / `asset` 一律 **点分路径**（不是 JsonPath）：写与读同一条，如 extract 目标 `flow.order.id` ↔ `{{flow.order.id}}`。文件上传引用磁盘路径：`{{asset.<key>.storagePath}}`。
+
+**Base URL**：权威在环境列 `env_url`（环境管理 / `upsert_project_env` 的 `envUrl`）。禁止经 `env_variables` 或 extract 写入 `env.baseUrl`；跑流仍注入只读 `{{env.baseUrl}}` 供拼 URL。
 
 ---
 
@@ -56,7 +58,7 @@
 
 | 来源 | 说明 |
 | ---- | ---- |
-| HTTP **extracts** | 从响应抽到 `flow` 或 `asset` |
+| HTTP **extracts** | 从响应抽到 `flow` / `env` / `asset`（完整路径；asset/env 可 persist 回写） |
 | **Assign** 节点 | 写入 `flow` |
 | **Subflow** 定稿 | 子图 `subflow-return` 的 `from` 晋升后挂父 `nodes.<子流节点id>.out`（与父子步成败分离；失败后父仍可读） |
 | **Subflow** 输入 | 子流节点 `inputs`：在父上下文解析后写入子 `flow`（父子 `flow` 默认不共享） |
@@ -79,7 +81,7 @@
 
 拖节点时可从接口测值**拷贝**成 `requestValue`；之后改接口测值不会静默改旧节点。换账号/环境用 `{{asset.*}}` / `{{env.*}}`。
 
-`body.mode` 决定发不发 body；有正文但 mode 为 none/空 → 不发。结构层 `json.example` 仅样例/叠回暂存，peel 后清空。
+`body.mode` 决定发不发 body；有正文但 mode 为 none/空 → 不发。结构层 `json.example` 仅样例/调试叠回编辑暂存，peel 后清空；跑流 JSON 正文**直读四桶 `body`**，不写回结构。
 
 ---
 

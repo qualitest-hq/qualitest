@@ -79,7 +79,7 @@ Configured in project settings → auth. Shared by Normalizer, Run, and debug.
 
 **Match:** `authProfileId` if set; else longest `pathPrefix`; unmatched → no managed header. **`pathPrefix="/"` forbidden.**
 
-**Login extracts:** usually `scope=asset` into the asset library; Profile header uses `{{asset.adminAuth.token}}` etc. **Managed-header apply uses only API `auth.mode`** (`none` skip; `inherit`→Profile; `override`→API header)—not prefab roster / extracts skip. Missing writers are not hard-blocked at design time; real Runs fail on undefined placeholders. Uploads must include mode; optional upload protection (`syncProtected=1` skips the row; built-in prefab APIs default to `1`).
+**Login extracts:** `name` is a full path such as `asset.adminAuth.token` into the asset library; Profile header uses `{{asset.adminAuth.token}}` etc. **Managed-header apply uses only API `auth.mode`** (`none` skip; `inherit`→Profile; `override`→API header)—not prefab roster / extracts skip. Missing writers are not hard-blocked at design time; real Runs fail on undefined placeholders. Uploads must include mode; optional upload protection (`syncProtected=1` skips the row; built-in prefab APIs default to `1`).
 
 | Side | Typical path | Extract |
 | ---- | ------------ | ------- |

@@ -4,6 +4,7 @@
  */
 import type { ExtractTarget } from '@/utils/flow/extract';
 import { normalizeExtractTargetsArray } from '@/utils/flow/extract';
+import { isValidExtractTarget, resolveExtractTarget } from '@/utils/flow/extractTargetPath';
 
 /**
  * 将 LLM 等非标准提取路径规范为 $.a.b。
@@ -22,7 +23,7 @@ export function normalizeExtractExprPath(raw: string): string {
 }
 
 /**
- * 规范化 extracts：对 expr 做路径规范化，输出标准行。
+ * 规范化 extracts：expr 路径规范化；name 须为完整路径 flow|env|asset.…。
  */
 export function normalizeHttpNodeExtracts(
   extracts: Array<Record<string, unknown>> | undefined,
@@ -31,19 +32,19 @@ export function normalizeHttpNodeExtracts(
 
   const rows: ExtractTarget[] = [];
   for (const row of extracts) {
-    const name = String(row.name ?? row.entryKey ?? '').trim();
+    const from = String(row.from ?? 'body');
     let expr = String(row.expr ?? '').trim();
     if (expr) {
       expr = normalizeExtractExprPath(expr);
     }
-    if (!name || !expr) continue;
+    if (from !== 'status' && !expr) continue;
+    const name = String(row.name ?? '').trim();
+    if (!isValidExtractTarget(resolveExtractTarget(name))) continue;
     rows.push({
-      from: String(row.from ?? 'body'),
-      expr,
-      scope: String(row.scope ?? 'flow'),
+      from,
+      expr: from === 'status' ? '' : expr,
       name,
-      entryKey: String(row.entryKey ?? ''),
-      fieldPath: String(row.fieldPath ?? ''),
+      persist: row.persist as boolean | undefined,
     });
   }
   return normalizeExtractTargetsArray(rows);

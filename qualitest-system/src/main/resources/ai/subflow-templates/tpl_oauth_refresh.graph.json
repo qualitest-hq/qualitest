@@ -74,8 +74,7 @@
           {
             "from": "body",
             "expr": "$.access_token",
-            "scope": "flow",
-            "name": "token"
+            "name": "flow.token"
           }
         ]
       }

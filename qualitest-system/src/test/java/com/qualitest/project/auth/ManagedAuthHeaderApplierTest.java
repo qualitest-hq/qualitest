@@ -61,10 +61,7 @@ class ManagedAuthHeaderApplierTest {
     @DisplayName("extracts 写出模板占位路径时可检出")
     void extractsWrite_detectsTemplatePath() {
         List<Map<String, Object>> extracts = List.of(Map.of(
-                "name", "token",
-                "scope", "asset",
-                "entryKey", "clientAuth",
-                "fieldPath", "token",
+                "name", "asset.clientAuth.token",
                 "expr", "$.data.token",
                 "from", "body"
         ));

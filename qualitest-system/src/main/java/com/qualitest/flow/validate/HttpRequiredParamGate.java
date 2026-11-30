@@ -6,6 +6,7 @@ import com.alibaba.fastjson2.JSONArray;
 import com.alibaba.fastjson2.JSONObject;
 import com.qualitest.api.util.ApiConfigBodyModes;
 import com.qualitest.flow.graph.FlowHttpNodeVisitor;
+import com.qualitest.flow.http.RequestValueSupport;
 import com.qualitest.flow.http.SuccessCheckResolver;
 import com.qualitest.flow.model.GraphJson;
 import com.qualitest.project.domain.TestProjectApi;
@@ -20,9 +21,8 @@ import java.util.function.Function;
 /**
  * 检查成功路径上的项目 HTTP 节点是否缺少必填测值。
  * <p>
- * 检查对象是跑流 issued 配置：节点 requestValue 叠进结构后的结果；
- * 节点未写测值时回落接口 test_value_config 四桶。
- * JSON body / query / path / 表单字段看叠层后的 value；结构层 json.example 不计入已填。
+ * query / path / 表单看 issued 叠层后的行 value；JSON body 直读四桶 body。
+ * 节点未写测值时回落接口 test_value_config 四桶；结构层 json.example 不计入已填。
  * successCheck.mode=off 时不检查（故意缺字段的失败场景）。
  */
 public final class HttpRequiredParamGate {
@@ -55,11 +55,13 @@ public final class HttpRequiredParamGate {
             if (StrUtil.isBlank(nodeLabel)) {
                 nodeLabel = "HTTP 节点";
             }
-            JSONObject issued = TestProjectApiEffectiveConfigResolver.issuedRequestConfig(api, data);
-            checkParamArray(issued.getJSONArray("queryParams"), "query", nodeLabel, errors);
-            checkParamArray(issued.getJSONArray("pathParams"), "path", nodeLabel, errors);
-            checkJsonBody(issued, nodeLabel, errors);
-            checkFormLikeParams(issued, nodeLabel, errors);
+            TestProjectApiEffectiveConfigResolver.IssuedHttpOverlay issued =
+                    TestProjectApiEffectiveConfigResolver.issueForRun(api, data);
+            JSONObject requestConfig = issued.requestConfig();
+            checkParamArray(requestConfig.getJSONArray("queryParams"), "query", nodeLabel, errors);
+            checkParamArray(requestConfig.getJSONArray("pathParams"), "path", nodeLabel, errors);
+            checkJsonBody(requestConfig, issued.requestValue(), nodeLabel, errors);
+            checkFormLikeParams(requestConfig, nodeLabel, errors);
         });
         return errors;
     }
@@ -103,8 +105,9 @@ public final class HttpRequiredParamGate {
         }
     }
 
-    /** 按 JSON schema 的 required 数组检查 body.example 是否缺字段。 */
-    private static void checkJsonBody(JSONObject requestConfig, String nodeLabel, List<String> errors) {
+    /** 按 JSON schema 的 required 数组检查四桶 body 是否缺字段。 */
+    private static void checkJsonBody(
+            JSONObject requestConfig, JSONObject requestValue, String nodeLabel, List<String> errors) {
         JSONObject body = requestConfig.getJSONObject("body");
         if (body == null || !"json".equalsIgnoreCase(StrUtil.trim(body.getString("mode")))) {
             return;
@@ -117,8 +120,8 @@ public final class HttpRequiredParamGate {
         if (schema == null) {
             return;
         }
-        Object example = json.get("example");
-        JSONObject actual = readJsonExample(example, nodeLabel, errors);
+        Object bodyBucket = requestValue != null ? requestValue.get(RequestValueSupport.KEY_BODY) : null;
+        JSONObject actual = readJsonBodyBucket(bodyBucket, nodeLabel, errors);
         if (actual == null) {
             return;
         }
@@ -126,26 +129,26 @@ public final class HttpRequiredParamGate {
     }
 
     /**
-     * 把 body.example 收成对象。
-     * 字符串非法 JSON 或非对象时记 error 并返回 null；缺省 example 返回空对象。
+     * 把四桶 body 收成对象。
+     * 字符串非法 JSON 或非对象时记 error 并返回 null；缺省返回空对象。
      */
-    private static JSONObject readJsonExample(Object example, String nodeLabel, List<String> errors) {
-        if (example instanceof JSONObject obj) {
+    private static JSONObject readJsonBodyBucket(Object bodyBucket, String nodeLabel, List<String> errors) {
+        if (bodyBucket instanceof JSONObject obj) {
             return obj;
         }
-        if (example instanceof Map<?, ?> map) {
+        if (bodyBucket instanceof Map<?, ?> map) {
             return new JSONObject(map);
         }
-        if (example instanceof String s && !s.isBlank()) {
+        if (bodyBucket instanceof String s && !s.isBlank()) {
             try {
                 Object parsed = JSON.parse(s.trim());
                 if (parsed instanceof JSONObject obj) {
                     return obj;
                 }
-                errors.add(nodeLabel + " 的 body.example 须为 JSON 对象");
+                errors.add(nodeLabel + " 的 requestValue.body 须为 JSON 对象");
                 return null;
             } catch (Exception e) {
-                errors.add(nodeLabel + " 的 body.example 不是合法 JSON");
+                errors.add(nodeLabel + " 的 requestValue.body 不是合法 JSON");
                 return null;
             }
         }

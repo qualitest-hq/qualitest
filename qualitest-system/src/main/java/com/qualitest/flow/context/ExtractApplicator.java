@@ -3,14 +3,18 @@ package com.qualitest.flow.context;
 import com.alibaba.fastjson2.JSONArray;
 import com.alibaba.fastjson2.JSONObject;
 import com.qualitest.flow.session.SetCookieParser;
+import com.qualitest.project.support.EnvVariableKeys;
 
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
 /**
- * HTTP 响应提取：按 http 节点 {@code data.extracts[]} 配置从响应取值并写入运行时上下文。
+ * 执行 HTTP 节点 {@code data.extracts[]}：从响应取值并写入运行时上下文。
+ * <p>
+ * 每行 {@code name} 必须是完整路径 {@code flow|env|asset.…}，按点嵌套写入对应桶。
+ * {@code env.baseUrl}（及以其为首段的相对路径）跳过，不写内存。
+ * 来源 {@code from}：body（JsonPath）、header、setCookie、status；其它 from 取值为 null。
  */
 public final class ExtractApplicator {
 
@@ -18,16 +22,13 @@ public final class ExtractApplicator {
     }
 
     /**
-     * 执行提取列表。
+     * 按 extracts 列表抽取并写入上下文。
      *
-     * @param extracts http 节点配置的 extracts 数组
-     * @param ctx      当前 Run 上下文（就地修改 flow / env / asset）
-     * @param response 本步 HTTP 响应快照
-     * @return 已应用项，每项含 name、scope、value，供步骤报告使用
+     * @return 已应用项列表：每项含 name（完整路径）、scope、value；原行有 persist 时原样带回
      */
     public static List<JSONObject> apply(JSONArray extracts, FlowRunContext ctx, FlowRunContext.HttpResponseSnapshot response) {
         List<JSONObject> applied = new ArrayList<>();
-        if (extracts == null || response == null) {
+        if (extracts == null || response == null || ctx == null) {
             return applied;
         }
         for (int i = 0; i < extracts.size(); i++) {
@@ -35,31 +36,22 @@ public final class ExtractApplicator {
             if (ex == null) {
                 continue;
             }
-            Object val = resolveExtractValue(ex, response);
-            String scope = ex.getString("scope");
-            if (scope == null || scope.isEmpty()) {
-                scope = "flow";
+            ExtractTargetPath.Resolved target = ExtractTargetPath.resolve(ex);
+            if (!target.isValid()) {
+                continue;
             }
-            String name = ex.getString("name");
-            if ((name == null || name.isEmpty()) && "flow".equals(scope)) {
+            if ("env".equals(target.scope()) && EnvVariableKeys.isReservedRelativePath(target.relativePath())) {
                 continue;
             }
 
-            writeExtractValue(ctx, ex, scope, name, val);
+            Object val = resolveExtractValue(ex, response);
+            writeExtractValue(ctx, target, val);
 
             JSONObject row = new JSONObject();
-            String label = name != null && !name.isEmpty() ? name : ex.getString("entryKey");
-            row.put("name", label != null ? label : "");
-            row.put("scope", scope);
-            if ("asset".equals(scope)) {
-                String entryKey = ex.getString("entryKey");
-                if (entryKey != null) {
-                    row.put("entryKey", entryKey);
-                }
-                String fp = ex.getString("fieldPath");
-                if (fp != null && !fp.isEmpty()) {
-                    row.put("fieldPath", fp);
-                }
+            row.put("name", target.displayPath());
+            row.put("scope", target.scope());
+            if (ex.containsKey("persist")) {
+                row.put("persist", ex.get("persist"));
             }
             row.put("value", val);
             applied.add(row);
@@ -67,14 +59,7 @@ public final class ExtractApplicator {
         return applied;
     }
 
-    /**
-     * 按 from 字段从响应解析原始值；regex 暂未实现，返回 null。
-     * <p>
-     * {@code setCookie}：{@code expr} 为 Cookie 名，从 {@code Set-Cookie} 解析 value。
-     * <p>
-     * {@code body}：不定路径（过滤器 / 通配）即使只命中 1 个也返回 List；
-     * 与断言一致，单元素自动解包为标量，便于 {@code {{flow.x}}} 写入路径参数。
-     */
+    /** 按 from 从响应快照取值；缺省 from 为 body。 */
     private static Object resolveExtractValue(JSONObject ex, FlowRunContext.HttpResponseSnapshot response) {
         String from = ex.getString("from");
         if (from == null) {
@@ -90,7 +75,7 @@ public final class ExtractApplicator {
         };
     }
 
-    @SuppressWarnings("unchecked")
+    /** 按头名取值，大小写不敏感。 */
     private static Object resolveHeaderValue(Map<String, Object> headers, String expr) {
         if (headers == null || expr == null || expr.isEmpty()) {
             return null;
@@ -107,41 +92,18 @@ public final class ExtractApplicator {
         return null;
     }
 
-    /**
-     * 将提取值写入对应作用域；scope=asset 时需 entryKey 与 fieldPath。
-     */
-    @SuppressWarnings("unchecked")
-    private static void writeExtractValue(FlowRunContext ctx, JSONObject ex, String scope, String name, Object val) {
+    /** 按目标作用域取对应 Map，再按相对路径点分写入。 */
+    private static void writeExtractValue(FlowRunContext ctx, ExtractTargetPath.Resolved target, Object val) {
         Object stored = val != null ? val : null;
-        if ("flow".equals(scope)) {
-            ctx.getFlow().put(name, stored);
+        Map<String, Object> root = switch (target.scope()) {
+            case "flow" -> ctx.getFlow();
+            case "env" -> ctx.getEnv();
+            case "asset" -> ctx.getAsset();
+            default -> null;
+        };
+        if (root == null) {
             return;
         }
-        if ("env".equals(scope)) {
-            ctx.getEnv().put(name, stored);
-            return;
-        }
-        if ("asset".equals(scope)) {
-            String entryKey = ex.getString("entryKey");
-            if (entryKey == null || entryKey.isEmpty()) {
-                return;
-            }
-            Map<String, Object> assetRoot = ctx.getAsset();
-            Object entry = assetRoot.get(entryKey);
-            Map<String, Object> entryMap;
-            if (entry instanceof Map<?, ?> m) {
-                entryMap = (Map<String, Object>) m;
-            } else {
-                entryMap = new HashMap<>();
-                assetRoot.put(entryKey, entryMap);
-            }
-            String fp = ex.getString("fieldPath");
-            if (fp == null || fp.isEmpty()) {
-                fp = name;
-            }
-            if (fp != null && !fp.isEmpty()) {
-                entryMap.put(fp, stored);
-            }
-        }
+        DotPathMaps.put(root, target.relativePath(), stored);
     }
 }

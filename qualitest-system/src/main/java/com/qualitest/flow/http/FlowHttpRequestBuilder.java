@@ -33,7 +33,7 @@ import java.util.Map;
  * <b>project 模式</b>（{@link FlowHttpCallMode#PROJECT}）：
  * URL = env.baseUrl + 所绑 API 的 apiPath；
  * method / query / path / body 来自节点 data.requestValue 四桶（节点未写该字段时回落接口测值）；
- * 结构层 body.json.example 不作为发出正文；
+ * 结构层 body.json.example 不作为发出正文；跑流 JSON 正文直读四桶 body；
  * 不读节点上的整份 requestConfig，也不读节点 apiPath。
  * <p>
  * <b>external 模式</b>（{@link FlowHttpCallMode#EXTERNAL}）：
@@ -78,8 +78,10 @@ public final class FlowHttpRequestBuilder {
             throw new FlowExecutionException(FlowErrorCode.TF_HTTP_UNBOUND, "未绑定 testProjectApiId");
         }
 
-        // 剥结构 example → 叠节点 requestValue（薄节点回落接口测值）
-        JSONObject requestConfig = TestProjectApiEffectiveConfigResolver.issuedRequestConfig(api, nodeData);
+        // 一次算出叠层结构 + 四桶；JSON 正文直读四桶 body
+        TestProjectApiEffectiveConfigResolver.IssuedHttpOverlay issued =
+                TestProjectApiEffectiveConfigResolver.issueForRun(api, nodeData);
+        JSONObject requestConfig = issued.requestConfig();
         String method = resolveMethod(requestConfig, nodeData);
         String apiPath = resolveApiPath(api);
 
@@ -95,7 +97,8 @@ public final class FlowHttpRequestBuilder {
         String fullUrl = baseUrl + urlPath + (query.isEmpty() ? "" : "?" + query);
 
         Map<String, String> headers = mergeHeaders(api, nodeData, ctx);
-        DebugHttpForwardParams.DebugBodySpec bodySpec = buildBody(requestConfig, method, ctx, headers);
+        DebugHttpForwardParams.DebugBodySpec bodySpec =
+                buildBody(requestConfig, method, ctx, headers, issued.bodyBucket());
 
         return assembleBuiltRequest(method, fullUrl, headers, bodySpec, nodeData, FlowHttpCallMode.PROJECT);
     }
@@ -451,7 +454,11 @@ public final class FlowHttpRequestBuilder {
      * 未识别的 mode 抛步骤失败，避免发出空 body。
      */
     private static DebugHttpForwardParams.DebugBodySpec buildBody(
-            JSONObject requestConfig, String method, FlowRunContext ctx, Map<String, String> headers) {
+            JSONObject requestConfig,
+            String method,
+            FlowRunContext ctx,
+            Map<String, String> headers,
+            Object bodyBucket) {
         if ("GET".equals(method) || "HEAD".equals(method)) {
             return null;
         }
@@ -464,7 +471,7 @@ public final class FlowHttpRequestBuilder {
             return null;
         }
         return switch (mode) {
-            case "json" -> buildJsonBody(body, ctx, headers);
+            case "json" -> buildJsonBody(bodyBucket, ctx, headers);
             case "x-www-form-urlencoded", "urlencoded" -> buildUrlencodedBody(body, ctx, headers);
             case "text", "xml" -> buildRawBody(body, ctx, mode, headers);
             case "form-data", "formData", "multipart" -> buildFormDataBody(body, ctx);
@@ -654,14 +661,14 @@ public final class FlowHttpRequestBuilder {
         return "application/octet-stream";
     }
 
+    /**
+     * 按四桶 body 组装 JSON 请求体；不读结构层 example。
+     * 桶为空时发 "{}"。
+     */
     private static DebugHttpForwardParams.DebugBodySpec buildJsonBody(
-            JSONObject body, FlowRunContext ctx, Map<String, String> headers) {
-        JSONObject jsonPart = body.getJSONObject("json");
-        String example = jsonPart != null ? jsonPart.getString("example") : null;
-        if (example == null) {
-            example = "{}";
-        }
-        String resolved = STRICT.resolve(example, ctx);
+            Object bodyBucket, FlowRunContext ctx, Map<String, String> headers) {
+        String rawJson = stringifyBodyBucket(bodyBucket);
+        String resolved = STRICT.resolve(rawJson, ctx);
         if (!hasHeader(headers, "Content-Type")) {
             headers.put("Content-Type", "application/json");
         }
@@ -674,6 +681,23 @@ public final class FlowHttpRequestBuilder {
             spec.setJson(null);
         }
         return spec;
+    }
+
+    /** 四桶 body 收成 JSON 文本；空则 "{}"。 */
+    private static String stringifyBodyBucket(Object bodyBucket) {
+        if (bodyBucket == null) {
+            return "{}";
+        }
+        if (bodyBucket instanceof String s) {
+            return s.isBlank() ? "{}" : s;
+        }
+        if (bodyBucket instanceof JSONObject || bodyBucket instanceof JSONArray) {
+            return JSON.toJSONString(bodyBucket);
+        }
+        if (bodyBucket instanceof Map<?, ?> || bodyBucket instanceof Iterable<?>) {
+            return JSON.toJSONString(bodyBucket);
+        }
+        return String.valueOf(bodyBucket);
     }
 
     /**

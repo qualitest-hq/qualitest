@@ -54,7 +54,6 @@ export {
 export type { AppliedExtract, ExtractTarget } from './extract';
 export {
   EXTRACT_FROM_OPTIONS,
-  EXTRACT_SCOPES,
   applyExtracts,
   emptyExtractTarget,
   filterFilledExtracts,

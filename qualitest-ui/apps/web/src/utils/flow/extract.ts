@@ -1,45 +1,43 @@
 /**
- * HTTP 响应提取：从 body/header/status/setCookie 取值并写入 flow / env / asset。
- * http 节点 data.extracts[] 的配置与执行均经此模块。
+ * HTTP 响应提取（调试台 / 前端试跑）：从 body/header/status/setCookie 取值，
+ * 写入运行时 ctx 的 flow / env / asset。
+ * 写入目标 name 必须是完整路径 flow|env|asset.…，按点嵌套。
+ * env.baseUrl 跳过不写。
  */
 import type { FlowRunContext, HttpResponseSnapshot } from './types';
 import { unboxSingleton } from './compareRule';
 import { simpleJsonPath } from './placeholder';
+import { putDotPath } from './dotPathMaps';
+import { isReservedEnvRelativePath } from './envVariableKeys';
+import {
+  isValidExtractTarget,
+  resolveExtractTarget,
+  toDisplayExtractPath,
+} from './extractTargetPath';
 
 /** 单条提取配置（对应 http 节点 data.extracts[] 元素） */
 export interface ExtractTarget {
-  /** 提取来源：body | header | status | setCookie | regex（regex 暂未实现） */
+  /** 提取来源：body | header | status | setCookie | regex（regex 暂未实现执行） */
   from?: string;
   /** body 时为 $. 开头的 JsonPath；header 时为头名称；setCookie 时为 Cookie 名 */
   expr?: string;
-  /** 写入作用域：flow | env | asset */
-  scope?: string;
-  /** flow/env 下的变量名 */
+  /** 完整写入路径：flow|env|asset.… */
   name?: string;
-  /** scope=asset 时的素材 key */
-  entryKey?: string;
-  /** scope=asset 时写入素材条目内的字段名 */
-  fieldPath?: string;
   /**
-   * 仅 scope=asset 有意义：是否把抽取结果写回项目素材库。
-   * 缺省 true（回写）；false 时只改本次 Run 的内存 asset，不改项目 asset_variables。
+   * 目标为 asset.* / env.* 时：是否回写项目素材库 / 当前环境变量。
+   * 缺省 true；false 时只改本次 Run 内存。
    */
   persist?: boolean;
 }
 
 /** applyExtracts 返回的已应用项（步骤报告、UI 展示用） */
 export interface AppliedExtract {
+  /** 规范化完整路径 */
   name: string;
+  /** 作用域 flow / env / asset */
   scope: string;
   value: unknown;
 }
-
-/** 提取目标作用域选项（属性面板下拉） */
-export const EXTRACT_SCOPES = [
-  { value: 'flow', label: '流程运行', hint: '{{flow.name}}' },
-  { value: 'env', label: '环境变量', hint: '{{env.key.field}}' },
-  { value: 'asset', label: '项目素材', hint: '{{asset.key.field}}' },
-] as const;
 
 /** 提取来源选项（属性面板下拉） */
 export const EXTRACT_FROM_OPTIONS = [
@@ -50,41 +48,51 @@ export const EXTRACT_FROM_OPTIONS = [
   { value: 'status', label: 'Status 状态码' },
 ] as const;
 
-/** 空白提取行模板 */
+/** 空白提取行模板：默认 body → flow.，persist 开 */
 export function emptyExtractTarget(): ExtractTarget {
-  return { from: 'body', expr: '', scope: 'flow', name: '', entryKey: '', fieldPath: '', persist: true };
+  return { from: 'body', expr: '', name: 'flow.', persist: true };
 }
 
-/** 补全缺省字段 */
+/**
+ * 规范化 extracts 数组：只保留 from/expr/name/persist；
+ * name 规范为展示用完整路径形。
+ */
 export function normalizeExtractTargetsArray(
   targets: Array<Record<string, unknown>>,
 ): ExtractTarget[] {
   return targets.map((t) => {
-    const row: ExtractTarget = {
-      from: 'body',
-      expr: '',
-      scope: 'flow',
-      name: '',
-      entryKey: '',
-      fieldPath: '',
-      ...t,
-    };
-    if (!row.scope) row.scope = 'flow';
-    return row;
+    const name = toDisplayExtractPath(t)
+    const persist = t.persist === undefined ? true : Boolean(t.persist)
+    return {
+      from: String(t.from ?? 'body') || 'body',
+      expr: String(t.expr ?? ''),
+      name: name || 'flow.',
+      persist,
+    }
   });
 }
 
-/** 判断提取行是否具备执行所需的最小字段 */
+/**
+ * 判断提取行是否具备执行所需最小字段：
+ * 非 status 须有 expr；name 须能解析为合法完整路径。
+ */
 export function isFilledExtractTarget(t: ExtractTarget | Record<string, unknown>): boolean {
-  if (!String(t.expr ?? '').trim()) return false;
-  const scope = String(t.scope ?? 'flow');
-  if (scope === 'flow') return !!String(t.name ?? '').trim();
-  return !!String(t.entryKey ?? '').trim();
+  const from = String(t.from ?? 'body')
+  if (from !== 'status' && !String(t.expr ?? '').trim()) return false
+  return isValidExtractTarget(resolveExtractTarget(t as Record<string, unknown>))
 }
 
 /** 过滤掉未填完整的提取行 */
 export function filterFilledExtracts(arr: ExtractTarget[]): ExtractTarget[] {
   return arr.filter(isFilledExtractTarget);
+}
+
+/**
+ * 路径是否需要展示「回写」开关：仅 asset / env 目标需要。
+ */
+export function extractPathNeedsPersist(pathOrRow: string | Record<string, unknown>): boolean {
+  const resolved = resolveExtractTarget(pathOrRow)
+  return resolved.scope === 'asset' || resolved.scope === 'env'
 }
 
 /** 按名称取响应头，大小写不敏感 */
@@ -125,36 +133,31 @@ function resolveSetCookieValue(
   return undefined;
 }
 
-/** 按 scope 将提取值写入 ctx；未取到值时存 null */
+/**
+ * 按解析后的目标将提取值写入 ctx。
+ * env 保留键 baseUrl 跳过；按作用域取对应桶再点分写入。
+ */
 function writeExtractValue(
   ctx: FlowRunContext,
-  ex: ExtractTarget,
+  target: ReturnType<typeof resolveExtractTarget>,
   val: unknown,
 ): void {
-  const scope = ex.scope || 'flow';
-  const name = ex.name;
-  if (!name && scope === 'flow') return;
+  if (!isValidExtractTarget(target)) return
+  if (target.scope === 'env' && isReservedEnvRelativePath(target.relativePath)) return
 
   const stored = val ?? null;
-  if (scope === 'flow') {
-    ctx.flow[name!] = stored;
-    return;
-  }
-  if (scope === 'env') {
-    ctx.env[name!] = stored;
-    return;
-  }
-  if (scope === 'asset' && ex.entryKey) {
-    if (!ctx.asset[ex.entryKey]) ctx.asset[ex.entryKey] = {};
-    const root = ctx.asset[ex.entryKey] as Record<string, unknown>;
-    const fp = ex.fieldPath || name || '';
-    root[fp] = stored;
-  }
+  const root =
+    target.scope === 'flow' ? ctx.flow
+      : target.scope === 'env' ? ctx.env
+        : target.scope === 'asset' ? ctx.asset
+          : null
+  if (!root) return
+  putDotPath(root, target.relativePath, stored)
 }
 
 /**
- * 执行提取列表：从 response 取值并写入 ctx，返回本步实际应用项。
- * 调用方通常在 http 步骤成功后更新 ctx.lastResponse 再调用本函数。
+ * 执行提取列表：从 response 取值并写入 ctx，返回本步实际应用项
+ *（name 为完整路径、scope、value）。
  */
 export function applyExtracts(
   extracts: ExtractTarget[] | null | undefined,
@@ -163,9 +166,12 @@ export function applyExtracts(
 ): AppliedExtract[] {
   const applied: AppliedExtract[] = [];
   for (const ex of extracts ?? []) {
+    const target = resolveExtractTarget(ex as Record<string, unknown>)
+    if (!isValidExtractTarget(target)) continue
+    if (target.scope === 'env' && isReservedEnvRelativePath(target.relativePath)) continue
+
     let val: unknown;
     if (ex.from === 'body') {
-      // 不定路径单命中时 JsonPath 仍返回数组；与后端 ExtractApplicator 一致，解包为标量
       val = unboxSingleton(simpleJsonPath(response.body, ex.expr ?? ''));
     } else if (ex.from === 'header') {
       val = resolveHeaderValue(response.headers, ex.expr ?? '');
@@ -177,12 +183,8 @@ export function applyExtracts(
       val = undefined;
     }
 
-    const scope = ex.scope || 'flow';
-    const name = ex.name ?? '';
-    if (!name && scope === 'flow') continue;
-
-    writeExtractValue(ctx, ex, val);
-    applied.push({ name: name || ex.entryKey || '', scope, value: val ?? null });
+    writeExtractValue(ctx, target, val);
+    applied.push({ name: target.displayPath, scope: target.scope, value: val ?? null });
   }
   return applied;
 }

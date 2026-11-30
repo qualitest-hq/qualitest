@@ -6,8 +6,10 @@ import com.alibaba.fastjson2.JSON;
 import com.alibaba.fastjson2.JSONArray;
 import com.alibaba.fastjson2.JSONObject;
 import com.qualitest.flow.context.CompareRuleEvaluator;
+import com.qualitest.flow.context.ExtractTargetPath;
 import com.qualitest.flow.context.JsonPathFacade;
 import com.qualitest.flow.context.PlaceholderResolver;
+import com.qualitest.project.support.EnvVariableKeys;
 import com.qualitest.flow.delivery.EntryKind;
 import com.qualitest.flow.delivery.HttpStatusCodes;
 import com.qualitest.flow.http.FlowHttpCallMode;
@@ -885,8 +887,10 @@ public class GraphJsonValidator {
             Pattern.compile("\\[\\?\\(.*\\)\\]\\s*\\[\\d+\\]");
 
     /**
-     * 校验 HTTP extracts：from=body 时 expr 非空、须以 {@code $} 开头且 JsonPath 可解析；
-     * 过滤器后紧跟 [n] 时写入 errors。
+     * 校验 HTTP 节点 extracts。
+     * name 解析为 env 且相对路径命中保留键 baseUrl 时报错；
+     * from=body 时要求 expr 非空、以 $ 开头且 JsonPath 可解析；
+     * 过滤器后紧跟 [n] 的写法写入 errors。
      */
     private void validateHttpExtracts(
             String p,
@@ -901,6 +905,19 @@ public class GraphJsonValidator {
             Object item = extracts.get(i);
             if (!(item instanceof Map<?, ?> map)) {
                 continue;
+            }
+            JSONObject row = new JSONObject();
+            for (Map.Entry<?, ?> e : map.entrySet()) {
+                if (e.getKey() != null) {
+                    row.put(String.valueOf(e.getKey()), e.getValue());
+                }
+            }
+            ExtractTargetPath.Resolved target = ExtractTargetPath.resolve(row);
+            if (target.isValid()
+                    && "env".equals(target.scope())
+                    && EnvVariableKeys.isReservedRelativePath(target.relativePath())) {
+                errors.add(p + " HTTP 节点「" + name + "」extracts[" + i
+                        + "] 禁止写入 env.baseUrl（Base URL 请在环境管理中改 envUrl）");
             }
             Object fromObj = map.get("from");
             String from = fromObj == null ? "body" : String.valueOf(fromObj).trim().toLowerCase(Locale.ROOT);

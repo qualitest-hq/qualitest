@@ -4,6 +4,7 @@
 import { formatAssignSummary, formatAssignAssignment, getAssignAssignments } from '@/utils/flow/assign';
 import { condOpLabel, normalizeOperator, unboxSingleton } from '@/utils/flow/compareRule';
 import { filterFilledExtracts } from '@/utils/flow/extract';
+import { toDisplayExtractPath } from '@/utils/flow/extractTargetPath';
 import { formatInputSummary } from '@/utils/flow/inputFields';
 
 export { formatAssignAssignment, getAssignAssignments } from '@/utils/flow/assign';
@@ -273,10 +274,8 @@ export function getExtractChipTitle(t: Record<string, unknown>) {
 }
 
 export function formatExtractTargetDest(t: Record<string, unknown>) {
-  const scope = String(t.scope || 'flow');
-  if (scope === 'flow') return `flow.${t.name || '?'}`;
-  const key = t.entryKey || '?';
-  const path = t.fieldPath ? `.${t.fieldPath}` : '';
-  return `${scope}.${key}${path}`;
+  const display = toDisplayExtractPath(t)
+  if (display && !display.endsWith('.')) return display
+  return String(t.scope || 'flow') + '.?'
 }
 

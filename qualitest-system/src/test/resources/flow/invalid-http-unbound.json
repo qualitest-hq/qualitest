@@ -129,21 +129,17 @@
           {
             "from": "body",
             "expr": "$.data.token",
-            "scope": "flow",
-            "name": "token"
+            "name": "flow.token"
           },
           {
             "from": "body",
             "expr": "$.data.code",
-            "scope": "flow",
-            "name": "code"
+            "name": "flow.code"
           },
           {
             "from": "header",
             "expr": "X-Trace-Id",
-            "scope": "asset",
-            "entryKey": "defaults",
-            "fieldPath": "lastTraceId"
+            "name": "asset.defaults.lastTraceId"
           }
         ],
         "callMode": "project"
@@ -266,8 +262,7 @@
           {
             "from": "body",
             "expr": "$.data.status",
-            "scope": "flow",
-            "name": "status"
+            "name": "flow.status"
           }
         ],
         "callMode": "project"

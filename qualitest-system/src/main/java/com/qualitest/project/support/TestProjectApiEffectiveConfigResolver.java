@@ -3,7 +3,6 @@ package com.qualitest.project.support;
 import com.alibaba.fastjson2.JSON;
 import com.alibaba.fastjson2.JSONObject;
 import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.JsonNodeFactory;
 import com.fasterxml.jackson.databind.node.ObjectNode;
@@ -17,7 +16,6 @@ import lombok.Getter;
 
 import java.util.Iterator;
 import java.util.Map;
-import java.util.Set;
 
 /**
  * 把接口结构配置与测值合成为运行时可发出的请求/响应配置。
@@ -25,13 +23,12 @@ import java.util.Set;
  * 库中 request_config / response_config 只存结构定义；
  * test_value_config.request 存接口测值四桶（headers/query/path/body），
  * test_value_config.response.examplesById 存响应示例。
- * {@link #resolve} 叠接口测值，供调试台使用；
- * {@link #issuedRequestConfig} 叠节点测值（节点未写则回落接口测值），供跑流发请求。
+ * {@link #resolve} 叠接口测值到结构行与 {@code body.json.example}，供调试台编辑；
+ * {@link #issueForRun} 一次给出叠层 requestConfig + 四桶测值供跑流组包/门禁；
+ * JSON 正文不写回结构，组包直读四桶 {@code body}。
  * 叠正文测值时不修改 body.mode：mode=none 时不发正文。
  */
 public final class TestProjectApiEffectiveConfigResolver {
-
-    private static final ObjectMapper MAPPER = new ObjectMapper();
 
     private TestProjectApiEffectiveConfigResolver() {
     }
@@ -94,12 +91,21 @@ public final class TestProjectApiEffectiveConfigResolver {
     }
 
     /**
-     * 把四桶测值写进请求结构副本后序列化。
-     * headers 写入 declaredHeaders 行 value；query/path 写入对应参数行 value；
-     * body：urlencoded/form-data 按字段写行 value，其余写入 body.json.example。
-     * 不修改 body.mode。
+     * 把四桶测值叠进请求结构副本（调试台路径）。
+     * headers/query/path 写参数行；表单写行 value；其余写入 body.json.example。
+     * 跑流请用 {@link #issuedRequestConfig}（JSON 不写回结构）。
      */
     public static String overlayRequestValue(String rawRequestConfig, JSONObject requestValue) {
+        return overlayRequestValue(rawRequestConfig, requestValue, true);
+    }
+
+    /**
+     * 把四桶测值叠进请求结构副本。
+     * {@code writeJsonExample=true}：非表单 mode 写入 body.json.example（调试）；
+     * {@code false}：只叠表单行，JSON 正文不写回结构（跑流直读四桶 body）。
+     */
+    private static String overlayRequestValue(String rawRequestConfig, JSONObject requestValue,
+                                              boolean writeJsonExample) {
         if (RequestValueSupport.isEmpty(requestValue)) {
             return rawRequestConfig != null ? rawRequestConfig : "{}";
         }
@@ -116,7 +122,7 @@ public final class TestProjectApiEffectiveConfigResolver {
                     ? jn
                     : parseJsonNodeQuietly(JSON.toJSONString(bodyVal));
             if (bodyNode != null) {
-                applyBodyBucket(root, bodyNode);
+                applyBodyBucket(root, bodyNode, writeJsonExample);
             }
         }
         return ApiConfigJsonSupport.writeCompact(root);
@@ -146,36 +152,7 @@ public final class TestProjectApiEffectiveConfigResolver {
             rvObj = jo;
         }
         JSONObject rv = RequestValueSupport.fromRequestObject(rvObj, rawRequestConfig);
-        return overlayRequestValue(rawRequestConfig, rv);
-    }
-
-    /**
-     * 把常见形态转成 ObjectNode，无法识别则返回 null。
-     */
-    private static ObjectNode toObjectNode(Object raw) {
-        if (raw == null) {
-            return null;
-        }
-        if (raw instanceof ObjectNode on) {
-            return on;
-        }
-        if (raw instanceof JsonNode jn) {
-            return jn.isObject() ? (ObjectNode) jn : null;
-        }
-        if (raw instanceof Map<?, ?> map) {
-            ObjectNode node = JsonNodeFactory.instance.objectNode();
-            for (Map.Entry<?, ?> e : map.entrySet()) {
-                if (e.getKey() == null) {
-                    continue;
-                }
-                node.set(String.valueOf(e.getKey()), MAPPER.valueToTree(e.getValue()));
-            }
-            return node;
-        }
-        if (raw instanceof String text && !text.isBlank()) {
-            return ApiConfigJsonSupport.parseObjectOrEmpty(text);
-        }
-        return null;
+        return overlayRequestValue(rawRequestConfig, rv, true);
     }
 
     /** 按 name→value 写入参数行数组。 */
@@ -223,10 +200,11 @@ public final class TestProjectApiEffectiveConfigResolver {
 
     /**
      * 按当前 body.mode 叠正文测值：
-     * urlencoded / form-data 把对象字段写入对应行；json 整段写入 body.json.example。
-     * mode=none 时不写入、不升格。
+     * urlencoded / form-data 把对象字段写入对应行；
+     * 其余仅在 {@code writeJsonExample} 时写入 body.json.example（调试）。
+     * mode=none 或不写 JSON 槽时跳过。不升格 mode。
      */
-    private static void applyBodyBucket(ObjectNode root, JsonNode bodyVal) {
+    private static void applyBodyBucket(ObjectNode root, JsonNode bodyVal, boolean writeJsonExample) {
         if (bodyVal == null || bodyVal.isNull()) {
             return;
         }
@@ -248,7 +226,9 @@ public final class TestProjectApiEffectiveConfigResolver {
         if (mode != null && "none".equalsIgnoreCase(mode.trim())) {
             return;
         }
-        applyBodyExampleNode(root, bodyVal);
+        if (writeJsonExample) {
+            applyBodyJsonExample(bodyObj, bodyVal);
+        }
     }
 
     /** 保证 parent[field] 为数组并返回；原先非数组则新建空数组 */
@@ -310,9 +290,8 @@ public final class TestProjectApiEffectiveConfigResolver {
     }
 
     /**
-     * 去掉请求配置里 body.json.example。
-     * 结构槽里的 example 可能是导入残留或调试已烤进结构的测值；
-     * 跑流发正文前先剥掉，再由 issuedRequestConfig 叠节点/接口测值。
+     * 去掉请求配置里 body.json.example（及历史残留 wire）。
+     * example 可能是导入残留或调试已烤进结构的测值；跑流发正文前先剥掉。
      */
     public static String stripBodyExample(String rawRequestConfig) {
         ObjectNode root = ApiConfigJsonSupport.parseObjectOrEmpty(rawRequestConfig);
@@ -321,34 +300,55 @@ public final class TestProjectApiEffectiveConfigResolver {
             ObjectNode bodyObj = (ObjectNode) body;
             JsonNode json = bodyObj.get("json");
             if (json != null && json.isObject()) {
-                ((ObjectNode) json).remove("example");
+                ObjectNode jsonObj = (ObjectNode) json;
+                jsonObj.remove("example");
+                jsonObj.remove("wire");
             }
         }
         return ApiConfigJsonSupport.writeCompact(root);
     }
 
     /**
-     * 合成跑流实际发出的 requestConfig。
-     * 先剥掉结构层 body.json.example，再叠节点 data.requestValue；
-     * 节点未写 requestValue 字段时回落接口 testValueConfig 四桶（薄节点种子）。
+     * 解析跑流用的四桶测值：节点 requestValue；未写且非显式空对象时回落接口测值。
+     */
+    public static JSONObject resolveIssuedRequestValue(TestProjectApi api, Object nodeData) {
+        JSONObject nodeRv = RequestValueSupport.fromNodeData(nodeData, api);
+        if (RequestValueSupport.isEmpty(nodeRv) && !nodeHasExplicitRequestValue(nodeData)) {
+            return RequestValueSupport.fromTestValueConfig(api);
+        }
+        return nodeRv != null ? nodeRv : new JSONObject();
+    }
+
+    /**
+     * 一次算出跑流所需：叠层后的 requestConfig + 四桶测值（避免组包/门禁各解析一遍）。
      * 调试台应走 {@link #resolve}，不要用本方法。
      */
-    public static JSONObject issuedRequestConfig(TestProjectApi api, Object nodeData) {
+    public static IssuedHttpOverlay issueForRun(TestProjectApi api, Object nodeData) {
+        JSONObject requestValue = resolveIssuedRequestValue(api, nodeData);
         String base = "{}";
         if (api != null && api.getRequestConfig() != null && !api.getRequestConfig().isBlank()) {
             base = api.getRequestConfig();
         }
         base = stripBodyExample(base);
-        JSONObject nodeRv = RequestValueSupport.fromNodeData(nodeData, api);
-        if (RequestValueSupport.isEmpty(nodeRv) && !nodeHasExplicitRequestValue(nodeData)) {
-            nodeRv = RequestValueSupport.fromTestValueConfig(api);
-        }
-        String overlaid = overlayRequestValue(base, nodeRv);
-        if (overlaid == null || overlaid.isBlank()) {
+        // writeJsonExample=false：JSON 不进结构；表单仍写行 value
+        String overlaid = overlayRequestValue(base, requestValue, false);
+        JSONObject requestConfig = parseObjectOrEmpty(overlaid);
+        return new IssuedHttpOverlay(requestConfig, requestValue);
+    }
+
+    /**
+     * 合成跑流用的 requestConfig 副本（内部走 {@link #issueForRun}）。
+     */
+    public static JSONObject issuedRequestConfig(TestProjectApi api, Object nodeData) {
+        return issueForRun(api, nodeData).requestConfig();
+    }
+
+    private static JSONObject parseObjectOrEmpty(String json) {
+        if (json == null || json.isBlank()) {
             return new JSONObject();
         }
         try {
-            JSONObject parsed = JSON.parseObject(overlaid);
+            JSONObject parsed = JSON.parseObject(json);
             return parsed != null ? parsed : new JSONObject();
         } catch (Exception e) {
             return new JSONObject();
@@ -356,21 +356,11 @@ public final class TestProjectApiEffectiveConfigResolver {
     }
 
     /**
-     * 非 form 模式下把 body 桶整段写入 body.json.example（urlencoded 已在上层分流）。
-     * 不修改 mode。
+     * 把 body 桶整段写入已定位的 body 对象上的 json.example。
+     * 调用方须已排除 urlencoded / form-data / none。
      */
-    private static void applyBodyExampleNode(ObjectNode root, JsonNode bodyVal) {
-        if (bodyVal == null || bodyVal.isNull()) {
-            return;
-        }
-        JsonNode body = root.get("body");
-        if (body == null || !body.isObject()) {
-            return;
-        }
-        ObjectNode bodyObj = (ObjectNode) body;
-        String mode = ApiConfigJsonSupport.textField(bodyObj, "mode");
-        if (ApiConfigBodyModes.isUrlencoded(mode)) {
-            applyBodyBucketToUrlencoded(bodyObj, bodyVal);
+    private static void applyBodyJsonExample(ObjectNode bodyObj, JsonNode bodyVal) {
+        if (bodyVal == null || bodyVal.isNull() || bodyObj == null) {
             return;
         }
         ObjectNode jsonPart = bodyObj.has("json") && bodyObj.get("json").isObject()
@@ -380,6 +370,25 @@ public final class TestProjectApiEffectiveConfigResolver {
                 ? JsonNodeFactory.instance.textNode(bodyVal.asText())
                 : bodyVal.deepCopy());
         bodyObj.set("json", jsonPart);
+    }
+
+    /**
+     * 跑流组包/门禁共用的 issued 快照：结构叠层结果 + 四桶测值。
+     */
+    public record IssuedHttpOverlay(JSONObject requestConfig, JSONObject requestValue) {
+        public IssuedHttpOverlay {
+            if (requestConfig == null) {
+                requestConfig = new JSONObject();
+            }
+            if (requestValue == null) {
+                requestValue = new JSONObject();
+            }
+        }
+
+        /** 四桶 body；无则 null */
+        public Object bodyBucket() {
+            return requestValue.get(RequestValueSupport.KEY_BODY);
+        }
     }
 
     /** 对象型 body 桶按字段写入 urlencoded 行 value。 */

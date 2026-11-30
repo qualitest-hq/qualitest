@@ -64,8 +64,7 @@
           {
             "from": "body",
             "expr": "$.data.token",
-            "scope": "flow",
-            "name": "tokenA"
+            "name": "flow.tokenA"
           }
         ]
       }
@@ -96,8 +95,7 @@
           {
             "from": "body",
             "expr": "$.data.token",
-            "scope": "flow",
-            "name": "tokenB"
+            "name": "flow.tokenB"
           }
         ]
       }

@@ -7,7 +7,8 @@
     "flow": {
       "token": "abc",
       "loginUser": "admin",
-      "count": 5
+      "count": 5,
+      "balanceBefore": 1000
     },
     "asset": {
       "defaults": {
@@ -42,7 +43,11 @@
               "cartId": 5002,
               "skuId": "SKU-B"
             }
-          ]
+          ],
+          "payAmount": 195,
+          "balance": 805,
+          "emptyStr": "",
+          "msg": "hello-world"
         }
       }
     }
@@ -263,6 +268,150 @@
         "right": ""
       },
       "expected": false
+    },
+    {
+      "id": "eq-pay-amount-double-int",
+      "rule": {
+        "left": "http.body.data.payAmount",
+        "operator": "eq",
+        "right": "195"
+      },
+      "expected": true
+    },
+    {
+      "id": "lt-bare-flow-right",
+      "rule": {
+        "left": "http.body.data.balance",
+        "operator": "lt",
+        "right": "flow.balanceBefore"
+      },
+      "expected": true
+    },
+    {
+      "id": "op-alias-eq-double-equals",
+      "rule": {
+        "left": "http.body.data.code",
+        "operator": "==",
+        "right": "0"
+      },
+      "expected": true
+    },
+    {
+      "id": "op-alias-ne-bang",
+      "rule": {
+        "left": "flow.token",
+        "operator": "!=",
+        "right": "xyz"
+      },
+      "expected": true
+    },
+    {
+      "id": "op-alias-gt-symbol",
+      "rule": {
+        "left": "flow.count",
+        "operator": ">",
+        "right": "3"
+      },
+      "expected": true
+    },
+    {
+      "id": "op-alias-gte-symbol",
+      "rule": {
+        "left": "flow.count",
+        "operator": ">=",
+        "right": "5"
+      },
+      "expected": true
+    },
+    {
+      "id": "op-alias-lte-symbol",
+      "rule": {
+        "left": "flow.count",
+        "operator": "<=",
+        "right": "5"
+      },
+      "expected": true
+    },
+    {
+      "id": "right-mustache-flow",
+      "rule": {
+        "left": "flow.token",
+        "operator": "eq",
+        "right": "{{flow.token}}"
+      },
+      "expected": true
+    },
+    {
+      "id": "status-eq",
+      "rule": {
+        "left": "http.status",
+        "operator": "eq",
+        "right": "200"
+      },
+      "expected": true
+    },
+    {
+      "id": "header-eq",
+      "rule": {
+        "left": "http.headers.X-Request-Id",
+        "operator": "eq",
+        "right": "req-99"
+      },
+      "expected": true
+    },
+    {
+      "id": "contains-scalar-msg",
+      "rule": {
+        "left": "http.body.data.msg",
+        "operator": "contains",
+        "right": "hello"
+      },
+      "expected": true
+    },
+    {
+      "id": "exists-zero-code",
+      "rule": {
+        "left": "http.body.data.code",
+        "operator": "exists",
+        "right": ""
+      },
+      "expected": true
+    },
+    {
+      "id": "exists-empty-string",
+      "rule": {
+        "left": "http.body.data.emptyStr",
+        "operator": "exists",
+        "right": ""
+      },
+      "expected": false
+    },
+    {
+      "id": "ne-code",
+      "rule": {
+        "left": "http.body.data.code",
+        "operator": "ne",
+        "right": "1"
+      },
+      "expected": true
+    },
+    {
+      "id": "not-contains-list",
+      "rule": {
+        "left": "http.body.data.items[*]",
+        "operator": "not_contains",
+        "right": "9"
+      },
+      "expected": true
+    },
+    {
+      "id": "gte-count-equal",
+      "rule": {
+        "left": "flow.count",
+        "operator": "gte",
+        "right": "5"
+      },
+      "expected": true
     }
   ],
   "extractCases": [
@@ -272,13 +421,12 @@
         {
           "from": "body",
           "expr": "$.data.token",
-          "scope": "flow",
-          "name": "token"
+          "name": "flow.token"
         }
       ],
       "expected": [
         {
-          "name": "token",
+          "name": "flow.token",
           "scope": "flow",
           "value": "body-token"
         }
@@ -293,13 +441,12 @@
         {
           "from": "body",
           "expr": "$.data.code",
-          "scope": "flow",
-          "name": "code"
+          "name": "flow.code"
         }
       ],
       "expected": [
         {
-          "name": "code",
+          "name": "flow.code",
           "scope": "flow",
           "value": 0
         }
@@ -314,13 +461,12 @@
         {
           "from": "header",
           "expr": "X-Request-Id",
-          "scope": "env",
-          "name": "lastReqId"
+          "name": "env.lastReqId"
         }
       ],
       "expected": [
         {
-          "name": "lastReqId",
+          "name": "env.lastReqId",
           "scope": "env",
           "value": "req-99"
         }
@@ -335,13 +481,12 @@
         {
           "from": "status",
           "expr": "",
-          "scope": "flow",
-          "name": "lastStatus"
+          "name": "flow.lastStatus"
         }
       ],
       "expected": [
         {
-          "name": "lastStatus",
+          "name": "flow.lastStatus",
           "scope": "flow",
           "value": 200
         }
@@ -356,15 +501,12 @@
         {
           "from": "body",
           "expr": "$.data.token",
-          "scope": "asset",
-          "name": "tok",
-          "entryKey": "defaults",
-          "fieldPath": "lastToken"
+          "name": "asset.defaults.lastToken"
         }
       ],
       "expected": [
         {
-          "name": "tok",
+          "name": "asset.defaults.lastToken",
           "scope": "asset",
           "value": "body-token"
         }
@@ -385,13 +527,12 @@
         {
           "from": "regex",
           "expr": "token",
-          "scope": "flow",
-          "name": "rx"
+          "name": "flow.rx"
         }
       ],
       "expected": [
         {
-          "name": "rx",
+          "name": "flow.rx",
           "scope": "flow",
           "value": null
         }
@@ -406,13 +547,12 @@
         {
           "from": "body",
           "expr": "$.data.cart[?(@.cartId==5001)].skuId",
-          "scope": "flow",
-          "name": "sku"
+          "name": "flow.sku"
         }
       ],
       "expected": [
         {
-          "name": "sku",
+          "name": "flow.sku",
           "scope": "flow",
           "value": "SKU-A"
         }
@@ -427,13 +567,12 @@
         {
           "from": "body",
           "expr": "$.data.cart[*].skuId",
-          "scope": "flow",
-          "name": "skus"
+          "name": "flow.skus"
         }
       ],
       "expected": [
         {
-          "name": "skus",
+          "name": "flow.skus",
           "scope": "flow",
           "value": [
             "SKU-A",
@@ -454,13 +593,12 @@
         {
           "from": "body",
           "expr": "$.data.items[0]",
-          "scope": "flow",
-          "name": "firstItem"
+          "name": "flow.firstItem"
         }
       ],
       "expected": [
         {
-          "name": "firstItem",
+          "name": "flow.firstItem",
           "scope": "flow",
           "value": 1
         }
@@ -468,6 +606,66 @@
       "flowAfter": {
         "firstItem": 1
       }
+    },
+    {
+      "id": "flow-nested-full-path",
+      "extracts": [
+        {
+          "from": "body",
+          "expr": "$.data.token",
+          "name": "flow.order.id"
+        }
+      ],
+      "expected": [
+        {
+          "name": "flow.order.id",
+          "scope": "flow",
+          "value": "body-token"
+        }
+      ],
+      "flowAfter": {
+        "order": {
+          "id": "body-token"
+        }
+      }
+    },
+    {
+      "id": "asset-nested-path",
+      "extracts": [
+        {
+          "from": "body",
+          "expr": "$.data.token",
+          "name": "asset.defaults.nested.token"
+        }
+      ],
+      "expected": [
+        {
+          "name": "asset.defaults.nested.token",
+          "scope": "asset",
+          "value": "body-token"
+        }
+      ],
+      "assetAfter": {
+        "defaults": {
+          "apiKey": "sk-demo",
+          "nested": {
+            "x": 1,
+            "token": "body-token"
+          }
+        }
+      }
+    },
+    {
+      "id": "env-baseurl-skipped",
+      "extracts": [
+        {
+          "from": "body",
+          "expr": "$.data.token",
+          "name": "env.baseUrl"
+        }
+      ],
+      "expected": [],
+      "envAfter": {}
     }
   ],
   "jsonPathContractCases": [
@@ -522,7 +720,11 @@
     {
       "id": "filter-multi-keep-array",
       "left": "http.body.data.items[*]",
-      "expectedTrialValue": [1, 2, 3],
+      "expectedTrialValue": [
+        1,
+        2,
+        3
+      ],
       "compare": {
         "operator": "eq",
         "right": "1",
@@ -546,6 +748,60 @@
       "compare": {
         "operator": "eq",
         "right": "0",
+        "expected": true
+      }
+    },
+    {
+      "id": "index-item0-trial",
+      "left": "http.body.data.items[0]",
+      "expectedTrialValue": 1,
+      "compare": {
+        "operator": "eq",
+        "right": "1",
+        "expected": true
+      }
+    },
+    {
+      "id": "length-items-trial",
+      "left": "http.body.data.items.length()",
+      "expectedTrialValue": 3,
+      "compare": {
+        "operator": "eq",
+        "right": "3",
+        "expected": true
+      }
+    },
+    {
+      "id": "dollar-left-trial",
+      "left": "$.data.code",
+      "expectedTrialValue": 0,
+      "compare": {
+        "operator": "eq",
+        "right": "0",
+        "expected": true
+      }
+    },
+    {
+      "id": "pay-amount-trial",
+      "left": "http.body.data.payAmount",
+      "expectedTrialValue": 195,
+      "compare": {
+        "operator": "eq",
+        "right": "195",
+        "expected": true
+      }
+    },
+    {
+      "id": "contains-list-trial",
+      "left": "http.body.data.items[*]",
+      "expectedTrialValue": [
+        1,
+        2,
+        3
+      ],
+      "compare": {
+        "operator": "contains",
+        "right": "2",
         "expected": true
       }
     }

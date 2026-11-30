@@ -35,7 +35,7 @@ export function condOpLabel(op: string | undefined): string {
 
 /**
  * 运算符别名归一：equals/== → eq；不等别名 → ne；
- * notempty/not_empty/isNotEmpty → exists；空 → eq。
+ * notempty → exists；&lt;/&gt;/&lt;=/&gt;= 与英文别名 → lt/gt/lte/gte；空 → eq。
  */
 export function normalizeOperator(raw: string | undefined | null): string {
   if (raw == null || String(raw).trim() === '') return 'eq';
@@ -55,6 +55,24 @@ export function normalizeOperator(raw: string | undefined | null): string {
     case 'isnotempty':
     case 'is_not_empty':
       return 'exists';
+    case 'lessthan':
+    case 'less_than':
+    case '<':
+      return 'lt';
+    case 'lessthanorequal':
+    case 'less_than_or_equal':
+    case 'ltequal':
+    case '<=':
+      return 'lte';
+    case 'greaterthan':
+    case 'greater_than':
+    case '>':
+      return 'gt';
+    case 'greaterthanorequal':
+    case 'greater_than_or_equal':
+    case 'gtequal':
+    case '>=':
+      return 'gte';
     default:
       return lower;
   }
@@ -69,9 +87,52 @@ export function coerceComparable(val: unknown): unknown {
   if (Array.isArray(val)) return val;
   const s = String(val).trim();
   if (s === '') return '';
+  if (!/^-?\d+(\.\d+)?([eE][+-]?\d+)?$/.test(s)) return s;
   const n = Number(s);
-  if (!Number.isNaN(n) && String(n) === s) return n;
-  return s;
+  if (Number.isNaN(n)) return s;
+  if (Number.isInteger(n) || n === Math.floor(n)) return Math.trunc(n);
+  return n;
+}
+
+/** 是否像可解析的作用域路径（裸写右值场景，与后端一致）。 */
+function looksLikeScopePath(path: string): boolean {
+  const p = path.trim();
+  return (
+    p.startsWith('flow.') ||
+    p.startsWith('env.') ||
+    p.startsWith('asset.') ||
+    p.startsWith('http.') ||
+    p.startsWith('$')
+  );
+}
+
+/**
+ * 右值解析：支持 {{flow.x}}，也支持裸写 flow.x / env.x / asset.x / http… / $…。
+ */
+function resolveRightValue(rightRaw: unknown, ctx: FlowRunContext): unknown {
+  if (rightRaw == null) return '';
+  const trimmed = String(rightRaw).trim();
+  if (trimmed === '') return '';
+  let asPath = trimmed;
+  if (asPath.startsWith('{{') && asPath.endsWith('}}') && asPath.length >= 4) {
+    asPath = asPath.slice(2, -2).trim();
+  }
+  if (looksLikeScopePath(asPath)) {
+    const pathValue = resolvePathSegment(ctx, asPath);
+    if (pathValue != null) return pathValue;
+  }
+  return resolvePlaceholderString(trimmed, ctx, 'lenient');
+}
+
+/** 相等比较：数字按数值比（避免 195.0 与 195 字符串不相等）。 */
+function compareEquals(left: unknown, right: unknown): boolean {
+  if (left == null && right == null) return true;
+  if (left == null || right == null) return false;
+  if (left === right) return true;
+  if (typeof left === 'number' || typeof right === 'number') {
+    return Number(left) === Number(right);
+  }
+  return String(left) === String(right);
 }
 
 /** 求值明细：是否通过 + 左值实测 */
@@ -136,15 +197,15 @@ export function evalCompareRuleDetailed(rule: CompareRule, ctx: FlowRunContext):
 
   const leftUnboxed = unboxSingleton(leftRaw);
   const left = coerceComparable(leftUnboxed);
-  const right = coerceComparable(resolvePlaceholderString(rule.right, ctx, 'lenient'));
+  const right = coerceComparable(resolveRightValue(rule.right, ctx));
 
   let passed = false;
   switch (op) {
     case 'eq':
-      passed = left == right;
+      passed = compareEquals(left, right);
       break;
     case 'ne':
-      passed = left != right;
+      passed = !compareEquals(left, right);
       break;
     case 'gt':
       passed = Number(left) > Number(right);

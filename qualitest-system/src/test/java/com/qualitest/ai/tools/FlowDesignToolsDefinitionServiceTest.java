@@ -318,7 +318,7 @@ class FlowDesignToolsDefinitionServiceTest {
     /**
      * 前提：Web 与协议两份工具定义文件均存在。
      * 期望：交集工具的 parameters 深度一致；跑流与读失败现场允许参数形状不同；
-     * HTTP 节点 data 含 alwaysRun、authProfileId 与 extracts.entryKey。
+     * HTTP 节点 data 含 alwaysRun、authProfileId；extracts 仅完整路径 name。
      */
     @Test
     @Order(11)
@@ -356,10 +356,18 @@ class FlowDesignToolsDefinitionServiceTest {
         assertFalse(httpData.containsKey("summary"));
         assertTrue(httpData.containsKey("alwaysRun"));
         assertTrue(httpData.containsKey("authProfileId"));
-        assertTrue(httpData.getJSONObject("extracts")
+        assertFalse(httpData.getJSONObject("extracts")
                 .getJSONObject("items")
                 .getJSONObject("properties")
                 .containsKey("entryKey"));
+        assertFalse(httpData.getJSONObject("extracts")
+                .getJSONObject("items")
+                .getJSONObject("properties")
+                .containsKey("scope"));
+        assertFalse(httpData.getJSONObject("extracts")
+                .getJSONObject("items")
+                .getJSONObject("properties")
+                .containsKey("fieldPath"));
     }
 
     /**

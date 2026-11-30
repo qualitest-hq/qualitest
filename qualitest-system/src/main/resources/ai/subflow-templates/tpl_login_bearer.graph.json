@@ -54,8 +54,7 @@
           {
             "from": "body",
             "expr": "$.data.token",
-            "scope": "flow",
-            "name": "token"
+            "name": "flow.token"
           }
         ]
       }

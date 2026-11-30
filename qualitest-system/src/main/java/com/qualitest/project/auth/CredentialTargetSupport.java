@@ -4,6 +4,7 @@ import cn.hutool.core.util.StrUtil;
 import com.alibaba.fastjson2.JSONArray;
 import com.alibaba.fastjson2.JSONObject;
 import com.qualitest.api.model.ProjectAuthConfig.ProjectAuthProfile;
+import com.qualitest.flow.context.ExtractTargetPath;
 import com.qualitest.flow.context.MustacheScan;
 
 import java.util.ArrayList;
@@ -15,18 +16,23 @@ import java.util.Objects;
 import java.util.Set;
 
 /**
- * 从 Profile 托管头 / extract 行解析占位目标（{{asset.*}} / {{flow.*}}），供造流建议等使用。
- * 开跑认票硬拦已移除；认票路径比对见 {@link ManagedAuthHeaderApplier}。
+ * 解析鉴权凭证写入/引用目标。
+ * <p>
+ * 支持两类完整路径：{@code flow.…}（相对路径可多段）与 {@code asset.入口.字段…}。
+ * 用于：从 Profile 托管头模板拆占位、从 extract 行读写出目标、拼托管 Authorization/Cookie 模板、
+ * 判断 extracts 是否已产出某凭证。{@code env.*} 不是凭证目标。
  */
 public final class CredentialTargetSupport {
 
     private CredentialTargetSupport() {}
 
     /**
-     * 一条凭证目标：flow 变量或 asset.entry.field。
+     * 一条凭证目标。
+     * flow：flowKey 为作用域后整段相对路径；asset：entryKey 为入口，fieldPath 为字段点分路径。
      */
     public record CredentialTarget(String scope, String flowKey, String entryKey, String fieldPath) {
 
+        /** 构造 flow 凭证；空白 flowKey 返回 null。 */
         public static CredentialTarget flow(String flowKey) {
             String key = StrUtil.trimToNull(flowKey);
             if (key == null) {
@@ -35,6 +41,7 @@ public final class CredentialTargetSupport {
             return new CredentialTarget("flow", key, null, null);
         }
 
+        /** 构造 asset 凭证；入口或字段空白返回 null。 */
         public static CredentialTarget asset(String entryKey, String fieldPath) {
             String entry = StrUtil.trimToNull(entryKey);
             String field = StrUtil.trimToNull(fieldPath);
@@ -44,7 +51,7 @@ public final class CredentialTargetSupport {
             return new CredentialTarget("asset", null, entry, field);
         }
 
-        /** 展示路径，如 asset.adminAuth.token / flow.token。 */
+        /** 完整展示路径，如 {@code asset.adminAuth.token}、{@code flow.token}。 */
         public String displayPath() {
             if ("asset".equals(scope)) {
                 return "asset." + entryKey + "." + fieldPath;
@@ -52,7 +59,7 @@ public final class CredentialTargetSupport {
             return "flow." + flowKey;
         }
 
-        /** 碰撞/去重用的稳定键。 */
+        /** 小写展示路径，用于去重与碰撞比较。 */
         public String identityKey() {
             return displayPath().toLowerCase(Locale.ROOT);
         }
@@ -66,15 +73,15 @@ public final class CredentialTargetSupport {
         }
     }
 
-    /** 登录流 extract 行：目标 + from/expr。 */
+    /** 登录 extract 一行：凭证目标 + 抽取来源 from + 表达式 expr。 */
     public record CredentialExtract(CredentialTarget target, String from, String expr) {}
 
-    /** 由凭证目标拼出的托管头名与值模板。 */
+    /** 由凭证目标拼出的托管请求头：头名 + 值模板（含占位符）。 */
     public record ManagedHeaderTemplate(String headerName, String headerValueTemplate) {}
 
     /**
-     * 从 extracts 取第一条可用于凭证的行。
-     * 优先 scope=asset（须 entryKey+fieldPath）；其次 scope=flow（须 name）。
+     * 从 extracts 取第一条可用作凭证的行。
+     * 优先返回 asset 目标；若没有 asset 则返回第一条 flow 目标。
      */
     public static CredentialExtract firstCredentialExtract(JSONArray extracts) {
         if (extracts == null || extracts.isEmpty()) {
@@ -105,7 +112,10 @@ public final class CredentialTargetSupport {
         return flowFallback;
     }
 
-    /** 按 extract 目标与 from/expr 拼托管 Authorization 或 Cookie 头模板。 */
+    /**
+     * 按凭证目标与 from/expr 拼托管头。
+     * setCookie 来源 → Cookie 头（名=占位）；其它 → Authorization: Bearer 占位。
+     */
     public static ManagedHeaderTemplate managedHeaderFor(CredentialTarget target, String from, String expr) {
         if (target == null) {
             return null;
@@ -120,10 +130,10 @@ public final class CredentialTargetSupport {
     }
 
     /**
-     * 从头值模板解析全部凭证占位（保序去重）。
-     * 只认内层为 flow.… 或 asset.… 的占位；其它花括号忽略。
+     * 从头值模板中的双花括号占位解析凭证目标（保序去重）。
+     * 只认 flow.… / asset.…；其它占位忽略。
      *
-     * @param headerValueTemplate 头值模板，如 Bearer {{flow.token}}
+     * @param headerValueTemplate 头值模板，如 {@code Bearer {{flow.token}}}
      * @return 凭证目标列表；无命中则为空列表
      */
     public static List<CredentialTarget> parseFromHeaderTemplate(String headerValueTemplate) {
@@ -133,16 +143,7 @@ public final class CredentialTargetSupport {
             return out;
         }
         for (String inner : MustacheScan.listInners(headerValueTemplate)) {
-            int dot = inner.indexOf('.');
-            if (dot <= 0 || dot >= inner.length() - 1) {
-                continue;
-            }
-            String scope = inner.substring(0, dot).trim().toLowerCase(Locale.ROOT);
-            String rest = inner.substring(dot + 1).trim();
-            if (!"flow".equals(scope) && !"asset".equals(scope)) {
-                continue;
-            }
-            CredentialTarget target = parseRest(scope, rest);
+            CredentialTarget target = fromDisplayPath(inner);
             if (target == null || !seen.add(target.identityKey())) {
                 continue;
             }
@@ -152,20 +153,27 @@ public final class CredentialTargetSupport {
     }
 
     /**
-     * 按 scope 与点号后路径组装凭证目标。
-     * flow：取第一段为变量名；asset：第一段为入口名，其余为字段路径。
-     *
-     * @param scope flow 或 asset
-     * @param rest  点号后的路径
-     * @return 目标；无法解析则为 null
+     * 从完整展示路径解析凭证目标（可带一层 {@code {{…}}}）。
+     * flow：相对路径整段作为 flowKey；asset：第一段为入口、其余为字段；env 返回 null。
      */
+    public static CredentialTarget fromDisplayPath(String path) {
+        ExtractTargetPath.Resolved target = ExtractTargetPath.parse(path);
+        if (!target.isValid()) {
+            return null;
+        }
+        return parseRest(target.scope(), target.relativePath());
+    }
+
+    /** 按已拆好的作用域与相对路径组装凭证目标。 */
     private static CredentialTarget parseRest(String scope, String rest) {
         if (StrUtil.isBlank(rest)) {
             return null;
         }
         if ("flow".equals(scope)) {
-            String flowKey = rest.contains(".") ? rest.substring(0, rest.indexOf('.')) : rest;
-            return CredentialTarget.flow(flowKey);
+            return CredentialTarget.flow(rest);
+        }
+        if (!"asset".equals(scope)) {
+            return null;
         }
         int dot = rest.indexOf('.');
         if (dot <= 0 || dot >= rest.length() - 1) {
@@ -174,7 +182,7 @@ public final class CredentialTargetSupport {
         return CredentialTarget.asset(rest.substring(0, dot), rest.substring(dot + 1));
     }
 
-    /** Profile 托管头上的凭证目标。 */
+    /** 读取 Profile 托管头值模板上的全部凭证目标。 */
     public static List<CredentialTarget> targetsOnProfile(ProjectAuthProfile profile) {
         if (profile == null) {
             return List.of();
@@ -182,14 +190,15 @@ public final class CredentialTargetSupport {
         return parseFromHeaderTemplate(profile.getHeaderValueTemplate());
     }
 
-    /** 取 Profile 托管头上的第一条凭证目标（门禁主路径）。 */
+    /** 取 Profile 托管头上的第一条凭证目标；无则 null。 */
     public static CredentialTarget primaryTarget(ProjectAuthProfile profile) {
         List<CredentialTarget> targets = targetsOnProfile(profile);
         return targets.isEmpty() ? null : targets.get(0);
     }
 
     /**
-     * Cookie 托管头时，尝试从「名={{…}}」解析 Cookie 名，供 setCookie extract。
+     * 当头名为 Cookie 时，从「Cookie名={{占位}}」形态解析 Cookie 名；
+     * 非 Cookie 头或解析失败返回 null。
      */
     public static String cookieNameFromHeader(String headerName, String headerValueTemplate) {
         if (headerName == null || !"cookie".equalsIgnoreCase(headerName.trim())) {
@@ -205,12 +214,12 @@ public final class CredentialTargetSupport {
         return StrUtil.trimToNull(headerValueTemplate.substring(0, eq));
     }
 
-    /** extracts 是否已产出该凭证目标。 */
+    /** extracts 中是否已有写出该凭证目标的行。 */
     public static boolean extractsContainTarget(Object rawExtracts, CredentialTarget target) {
         return findExtractRow(rawExtracts, target) != null;
     }
 
-    /** 指定目标 extract 行的 expr。 */
+    /** 查找写出指定凭证目标的 extract 行上的 expr；找不到返回 null。 */
     public static String extractExprForTarget(Object rawExtracts, CredentialTarget target) {
         Map<?, ?> row = findExtractRow(rawExtracts, target);
         if (row == null) {
@@ -220,7 +229,7 @@ public final class CredentialTargetSupport {
         return expr != null && !String.valueOf(expr).isBlank() ? String.valueOf(expr).trim() : null;
     }
 
-    /** 列出 extracts 中产出的凭证目标（flow + asset）。 */
+    /** 列出 extracts 中全部可解析的凭证目标（flow + asset，保序去重）。 */
     public static List<CredentialTarget> listProducedTargets(Object rawExtracts) {
         List<CredentialTarget> out = new ArrayList<>();
         Set<String> seen = new LinkedHashSet<>();
@@ -240,6 +249,7 @@ public final class CredentialTargetSupport {
         return out;
     }
 
+    /** 按凭证 identityKey 查找 extracts 中对应行。 */
     private static Map<?, ?> findExtractRow(Object rawExtracts, CredentialTarget target) {
         if (target == null || !(rawExtracts instanceof Iterable<?> list)) {
             return null;
@@ -256,27 +266,15 @@ public final class CredentialTargetSupport {
         return null;
     }
 
+    /**
+     * 从 extract 行的 {@code name} 解析凭证目标。
+     * name 须为 flow.… 或 asset.… 完整路径；否则返回 null。
+     */
     public static CredentialTarget targetFromExtractRow(Map<?, ?> row) {
         if (row == null) {
             return null;
         }
-        String scope = row.get("scope") == null || String.valueOf(row.get("scope")).isBlank()
-                ? "flow"
-                : String.valueOf(row.get("scope")).trim().toLowerCase(Locale.ROOT);
-        if ("asset".equals(scope)) {
-            Object entry = row.get("entryKey");
-            Object field = row.get("fieldPath");
-            if (field == null || String.valueOf(field).isBlank()) {
-                field = row.get("name");
-            }
-            return CredentialTarget.asset(
-                    entry != null ? String.valueOf(entry) : null,
-                    field != null ? String.valueOf(field) : null);
-        }
-        if ("flow".equals(scope)) {
-            Object name = row.get("name");
-            return CredentialTarget.flow(name != null ? String.valueOf(name) : null);
-        }
-        return null;
+        Object name = row.get("name");
+        return fromDisplayPath(name == null ? null : String.valueOf(name));
     }
 }

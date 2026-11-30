@@ -76,7 +76,7 @@ Managed headers apply at Run only; design-time normalize / “Clear managed head
 
 AUTH / login extract / HTTP-required join **canvas graph errors** (`validate?stage=canvas`; do not block ✓ / Save). The next design request may filter those codes into `runRiskWarnings` in the user context. Unit `submit_*`: **floor only** (missing id / unknown refs) rejects; structure / AUTH / assert do not block accept—fix via canvas and Run.
 
-Assistants may call `list_project_auth_profiles` and `upsert_auth_profile`. Dotted extract names like `adminAuth.token` without `entryKey` are split server-side.
+Assistants may call `list_project_auth_profiles` and `upsert_auth_profile`. Login extract `name` must be a full path such as `asset.adminAuth.token`.
 
 Before hydrate, the Web also soft-gates the patch: missing id / unknown type / update·delete target absent / **addEdge endpoints not in canvas ∪ batch addNodes** → skip that unit (toast).
 

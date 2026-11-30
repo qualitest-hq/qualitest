@@ -236,9 +236,9 @@ export function flowKeyFromPath(path: string | null | undefined): string | null 
 
 /**
  * 从失败步收集关联 flow 变量：键 → 原值。
- * 来源包括 extracts（scope 为 flow 或缺省）、assigns、script.writes、
- * 以及断言规则 left 上的 flow. 路径；断言若带 leftActual 则优先用实测值，
- * 否则从 flowAfter 取值。不读取 right，不回退整份快照。
+ * 来源：extracts（name 为 flow.… 完整路径，取相对路径首段）、assigns、script.writes、
+ * 断言规则 left 上的 flow. 路径；断言带 leftActual 时优先用实测值，否则从 flowAfter 取。
+ * 不读 right，不回退整份快照。
  */
 export function pickRelatedFlowVars(step: SummarizeStepInput | null | undefined): RelatedFlowVar[] {
   if (!step) return [];
@@ -253,8 +253,9 @@ export function pickRelatedFlowVars(step: SummarizeStepInput | null | undefined)
 
   for (const e of step.extracts || []) {
     if (!e?.name) continue;
-    const scope = (e.scope || 'flow').trim().toLowerCase();
-    if (scope === 'flow') takeFromFlowAfter(e.name);
+    const rel = flowKeyFromPath(e.name);
+    if (!rel) continue;
+    takeFromFlowAfter(rel.split('.')[0] || rel);
   }
   for (const a of step.assigns || []) {
     if (a?.name) takeFromFlowAfter(a.name);

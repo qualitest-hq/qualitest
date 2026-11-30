@@ -45,14 +45,12 @@
           {
             "from": "body",
             "expr": "$.img",
-            "scope": "flow",
-            "name": "captchaImageBase64"
+            "name": "flow.captchaImageBase64"
           },
           {
             "from": "body",
             "expr": "$.uuid",
-            "scope": "flow",
-            "name": "captchaUuid"
+            "name": "flow.captchaUuid"
           }
         ]
       }
@@ -106,8 +104,7 @@
           {
             "from": "body",
             "expr": "$.data.token",
-            "scope": "flow",
-            "name": "token"
+            "name": "flow.token"
           }
         ]
       }

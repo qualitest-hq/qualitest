@@ -216,10 +216,7 @@ class FlowDesignPatchNormalizerTest {
                         "requestConfig", Map.of("method", "POST"),
                         "apiPath", "/api/account/auth/login",
                         "extracts", List.of(Map.of(
-                                "name", "token",
-                                "scope", "asset",
-                                "entryKey", "clientAuth",
-                                "fieldPath", "token",
+                                "name", "asset.clientAuth.token",
                                 "expr", "$.data.token",
                                 "from", "body")))))
                 .build();

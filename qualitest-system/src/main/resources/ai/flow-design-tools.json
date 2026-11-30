@@ -534,12 +534,13 @@
                 "items": {
                   "type": "object",
                   "required": [
+                    "name",
                     "expr"
                   ],
                   "properties": {
                     "name": {
                       "type": "string",
-                      "description": "写入变量名，如 token"
+                      "description": "完整写入路径，如 flow.token / env.login.token / asset.adminAuth.token（可带 {{ }}）"
                     },
                     "expr": {
                       "type": "string",
@@ -554,25 +555,13 @@
                       ],
                       "description": "抽取来源；省略默认 body"
                     },
-                    "scope": {
-                      "type": "string",
-                      "enum": [
-                        "flow",
-                        "asset"
-                      ],
-                      "description": "写入作用域；flow=流变量；asset=素材库。登录 token 常用 asset"
-                    },
-                    "entryKey": {
-                      "type": "string",
-                      "description": "scope=asset 时素材入口键，如 adminAuth；可与 fieldPath 合用"
-                    },
-                    "fieldPath": {
-                      "type": "string",
-                      "description": "scope=asset 时入口内字段路径，如 token；与 entryKey 配对"
+                    "persist": {
+                      "type": "boolean",
+                      "description": "asset.* / env.* 是否回写项目素材或当前环境；缺省 true；禁止写入 env.baseUrl"
                     }
                   }
                 },
-                "description": "响应抽取；交完整数组。scope=asset 时建议写 entryKey+fieldPath（或 name 写成 entry.field 由服务端拆分）"
+                "description": "响应抽取；交完整数组。name 必须为 flow|env|asset.… 完整路径（按点嵌套）"
               },
               "statusCheck": {
                 "type": "object",

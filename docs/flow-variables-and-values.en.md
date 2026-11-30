@@ -55,7 +55,7 @@ HTTP **extracts**, **Assign**, child-graph extracts (shared `asset`), scenario *
 Debug console uses API `testValueConfig.request` (buckets: `headers` / `query` / `path` / `body`).
 Flow run uses only the node’s **`requestValue`** (same four buckets) → resolve `{{…}}` → send.
 
-`body.mode` decides whether a body is sent.
+`body.mode` decides whether a body is sent. Structural `json.example` is sample / debug edit scratch (cleared on peel); flow run JSON body is read straight from the four-bucket `body` (not written back into structure).
 
 ---
 
