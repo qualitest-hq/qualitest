@@ -19,7 +19,7 @@
   </div>
 </template>
 
-<script setup>
+<script setup lang="ts">
 /** 左栏节点库：拖拽或双击向画布添加节点；入口类节点可重复添加，返回类节点仅在存在对应入口时出现 */
 import { computed } from 'vue'
 

@@ -19,7 +19,7 @@
   </div>
 </template>
 
-<script setup>
+<script setup lang="ts">
 /** 未选中节点时的空态；选中后按类型渲染 property section；Staging 态展示原/现对照 */
 import { computed } from 'vue';
 

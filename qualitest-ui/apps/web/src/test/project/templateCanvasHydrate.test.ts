@@ -146,6 +146,7 @@ describe('hydrateTemplateFlowGraph', () => {
         {
           id: 'login_http',
           type: 'http',
+          name: '登录',
           position: { x: 680, y: 440 },
           data: {
             name: '登录',

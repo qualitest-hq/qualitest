@@ -303,7 +303,7 @@
   </template>
 </template>
 
-<script setup>
+<script setup lang="ts">
 /**
  * 右栏运行详情。
  * 含：Run 页眉、失败摘要、暂停续跑 / 人工输入、步骤时间线、摘要 / HTTP / 流程变量 Inspector。

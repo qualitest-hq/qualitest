@@ -20,13 +20,13 @@ describe('patchHttpNodeNormalize', () => {
   });
 
   it('normalizeHttpNodeExtracts 规范化 expr', () => {
-    // 前提：extracts.expr 为 responses.mobile
-    // 期望：转为 $.mobile，保留 name
+    // 前提：extracts.expr 为 responses.mobile，name 为完整写入路径
+    // 期望：expr 转为 $.mobile，保留完整 name
     const extracts = normalizeHttpNodeExtracts([
-      { name: 'mobile', expr: 'responses.mobile' },
+      { name: 'flow.mobile', expr: 'responses.mobile' },
     ]);
     expect(extracts).toHaveLength(1);
     expect(extracts[0].expr).toBe('$.mobile');
-    expect(extracts[0].name).toBe('mobile');
+    expect(extracts[0].name).toBe('flow.mobile');
   });
 });

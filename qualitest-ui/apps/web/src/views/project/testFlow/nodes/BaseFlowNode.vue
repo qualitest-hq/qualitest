@@ -28,7 +28,7 @@
   </div>
 </template>
 
-<script setup>
+<script setup lang="ts">
 /** 节点卡片外壳：顶栏色条、标题、运行高亮、校验描边、Staging 角标、连接锚点 */
 import { Handle, Position, useNode, useVueFlow } from '@vue-flow/core'
 import { computed, inject, onBeforeUnmount, onMounted, ref, toRef, watch } from 'vue'

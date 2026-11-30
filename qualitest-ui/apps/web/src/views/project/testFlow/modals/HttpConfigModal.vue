@@ -102,7 +102,7 @@
   </Teleport>
 </template>
 
-<script setup>
+<script setup lang="ts">
 /**
  * HTTP 节点接口配置弹窗。
  * 编辑时展示完整有效请求；保存时落盘整份 requestValue（四桶），不写 requestConfig / apiPath。
