@@ -7,8 +7,6 @@
 import { describe, expect, it } from 'vitest';
 
 import {
-  COMPOSER_DOC_VERSION,
-  MENTION_CATEGORY_TAGS,
   MENTION_TABS,
   buildComposerSendPayload,
   candidateToMentionNode,
@@ -16,6 +14,10 @@ import {
   docToPrompt,
   mentionDedupeKey,
 } from '@/views/project/testFlow/composables/mentionComposer';
+import {
+  COMPOSER_DOC_VERSION,
+  MENTION_CATEGORY_TAGS,
+} from '@/views/project/testFlow/types/mentionTypes';
 
 describe('docToPrompt', () => {
   it('文本与 chip 线性化为 @label', () => {

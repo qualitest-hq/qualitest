@@ -120,24 +120,24 @@ export function flowOnlyCheckKey(testFlowId: string): string {
 }
 
 /**
- * 在树中按流 + 场景 id 找回勾选键（兼容旧套件项未存 entryNodeId）。
+ * 在树中按流 + 入口 + 场景 id 找回勾选键。
  */
 export function findScenarioCheckKey(
   tree: BatchFlowTreeNode[],
   testFlowId: string,
   runScenarioId: string,
-  entryNodeId?: string | null,
+  entryNodeId: string | null,
 ): string | null {
   const flowId = String(testFlowId ?? '').trim();
   const scenarioId = String(runScenarioId ?? '').trim();
-  if (!flowId || !scenarioId) return null;
   const preferredEntry = String(entryNodeId ?? '').trim();
+  if (!flowId || !scenarioId || !preferredEntry) return null;
   for (const flow of tree) {
     if (flow.testFlowId !== flowId) continue;
     for (const sc of flow.scenarios) {
-      if (sc.scenarioId !== scenarioId) continue;
-      if (preferredEntry && sc.entryNodeId !== preferredEntry) continue;
-      return scenarioCheckKey(flow.testFlowId, sc.entryNodeId, sc.scenarioId);
+      if (sc.scenarioId === scenarioId && sc.entryNodeId === preferredEntry) {
+        return scenarioCheckKey(flow.testFlowId, sc.entryNodeId, sc.scenarioId);
+      }
     }
   }
   return null;

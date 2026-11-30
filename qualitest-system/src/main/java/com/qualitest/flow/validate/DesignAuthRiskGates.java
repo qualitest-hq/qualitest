@@ -24,15 +24,12 @@ public final class DesignAuthRiskGates {
      * @param graph           待检查的图；null 则返回空列表
      * @param projectAuthJson 项目鉴权配置 JSON；null 时部分检查会跳过
      * @param apiResolver     按接口 id 查项目接口；null 当作查不到
-     * @param subflowResolver 按子流 id 加载子流图；保留参数以兼容调用方，本门不再展开认票
      * @return 错误文案列表
      */
     public static List<String> collect(
             GraphJson graph,
             String projectAuthJson,
-            Function<Long, TestProjectApi> apiResolver,
-            Function<Long, GraphJson> subflowResolver
-    ) {
+            Function<Long, TestProjectApi> apiResolver) {
         List<String> errors = new ArrayList<>();
         if (graph == null) {
             return errors;

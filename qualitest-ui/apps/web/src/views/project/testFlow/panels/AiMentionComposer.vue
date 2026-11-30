@@ -91,12 +91,10 @@ import {
   renderDocToDom,
   searchMentionCandidates,
   useMentionEditor,
-  type ComposerDoc,
   type ComposerSendPayload,
   type MentionCandidate,
-  type MentionCategory,
-  type VarSubtype,
 } from '../composables/mentionComposer';
+import type { ComposerDoc, MentionCategory, VarSubtype } from '../types/mentionTypes';
 
 const VAR_SUBTYPES: { id: VarSubtype; label: string }[] = [
   { id: 'flow', label: 'flow' },

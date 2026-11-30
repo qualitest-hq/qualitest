@@ -34,24 +34,6 @@ import {
   MENTION_CHIP_CLASS,
 } from '../types/mentionTypes';
 
-// ── 类型再导出（兼容既有 import 路径）──────────────────────────────
-export type {
-  AiDesignMention,
-  ComposerDoc,
-  ComposerMentionNode,
-  ComposerNode,
-  ComposerTextNode,
-  MentionCategory,
-  MentionType,
-  VarSubtype,
-};
-export {
-  COMPOSER_DOC_VERSION,
-  MAX_MENTIONS_PER_MESSAGE,
-  MENTION_CATEGORY_TAGS,
-  MENTION_CHIP_CLASS,
-};
-
 // ── 编辑器逻辑 ─────────────────────────────────────────────
 
 const MENTION_ZWSP = '\u200B';

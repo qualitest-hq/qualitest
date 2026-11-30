@@ -77,7 +77,7 @@ class FlowGraphValidateServiceTest {
                  ],"edges":[]}
                 """;
         FlowGraphValidateResult result =
-                service.validate(json, FlowIssue.Stage.SAVE, 1L, 10L);
+                service.validate(json, FlowIssue.Stage.SAVE, 1L, 10L, false);
         assertFalse(result.hasErrors());
         assertTrue(result.getIssues().isEmpty());
     }

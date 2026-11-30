@@ -40,7 +40,7 @@ class DesignAuthRiskGatesTest {
                 .nodes(List.of(httpNode("n1", 101L)))
                 .build();
         List<String> errors = DesignAuthRiskGates.collect(
-                graph, PROJECT_AUTH, id -> api(id, "/api/account/auth/profile", "inherit"), null);
+                graph, PROJECT_AUTH, id -> api(id, "/api/account/auth/profile", "inherit"));
         assertTrue(errors.stream().noneMatch(e -> e.startsWith("AUTH_TOKEN_MISSING:")),
                 () -> "unexpected: " + errors);
     }

@@ -49,7 +49,7 @@ class FlowDesignPatchMergerTest {
     void setUp() {
         merger = new FlowDesignPatchMerger();
         validator = new GraphJsonValidator(null);
-        normalizer = new FlowDesignPatchNormalizer(null, null, null, validator, merger, null);
+        normalizer = new FlowDesignPatchNormalizer(null, null, validator, merger, null);
     }
 
     /**

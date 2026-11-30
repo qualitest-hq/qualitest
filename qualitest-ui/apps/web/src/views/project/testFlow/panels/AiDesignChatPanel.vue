@@ -206,8 +206,10 @@ import AiAuthProfileProposalCard from '../components/AiAuthProfileProposalCard.v
 import { useAiDesign } from '../composables/useAiDesign';
 import { useFlowGraph } from '../composables/useFlowGraph';
 import { isAutopilotEnabled, setAutopilotEnabled } from '../utils/aiDesignPreferences';
-import type { ComposerDoc, ComposerSendPayload } from '../composables/mentionComposer';
-import { isComposerDocEmpty, MENTION_CATEGORY_TAGS } from '../composables/mentionComposer';
+import type { ComposerSendPayload } from '../composables/mentionComposer';
+import { isComposerDocEmpty } from '../composables/mentionComposer';
+import type { ComposerDoc } from '../types/mentionTypes';
+import { MENTION_CATEGORY_TAGS } from '../types/mentionTypes';
 import AiMentionComposer from './AiMentionComposer.vue';
 import AiPromptTemplateStrip from '@/components/ai/AiPromptTemplateStrip.vue';
 import { useAiStagingStore } from '../stores/aiStagingStore';

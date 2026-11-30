@@ -66,7 +66,7 @@ public class FlowRunReadinessGate {
             return issues;
         }
         Function<Long, TestProjectApi> apiResolver = testProjectApiMapper::selectTestProjectApiById;
-        for (String err : AssertPathDesignGate.validate(graph, apiResolver).errors()) {
+        for (String err : AssertPathDesignGate.validate(graph, apiResolver, null).errors()) {
             issues.add(FlowIssue.error(FlowIssueCodes.ASSERT_PATH, effective, null, err));
         }
         return issues;

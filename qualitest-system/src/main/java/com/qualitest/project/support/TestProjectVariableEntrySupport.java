@@ -213,11 +213,7 @@ public final class TestProjectVariableEntrySupport {
     }
 
     /**
-     * 从变量条目 JSON 提取键名列表（不含字段值）。
-     * <ul>
-     *   <li>标准形态：JSON 数组，元素含 {@code key} 字段</li>
-     *   <li>旧数据：若根为对象，则取其自身 keySet</li>
-     * </ul>
+     * 从变量条目 JSON 提取键名列表（不含字段值）：JSON 数组，元素含 {@code key} 字段。
      * 解析失败返回空列表，不抛异常（供列举/回执使用）。
      *
      * @param variablesJson 素材库或环境变量 JSON 文本，可空
@@ -238,12 +234,6 @@ public final class TestProjectVariableEntrySupport {
                         if (StrUtil.isNotBlank(key)) {
                             keys.add(key.trim());
                         }
-                    }
-                }
-            } else if (parsed instanceof JSONObject obj) {
-                for (String key : obj.keySet()) {
-                    if (StrUtil.isNotBlank(key)) {
-                        keys.add(key);
                     }
                 }
             }

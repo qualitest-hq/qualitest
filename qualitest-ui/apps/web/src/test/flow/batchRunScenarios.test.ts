@@ -110,9 +110,9 @@ describe('batchRunScenarios', () => {
     expect(queue.map((q) => q.entryNodeId)).toEqual(['e1', 'e2'])
   })
 
-  it('findScenarioCheckKey 可按场景找回含入口的勾选键', () => {
-    // 前提：树含 e2/sc-b；旧套件项仅有 scenarioId
-    // 期望：找回 7::e2::sc-b
+  it('findScenarioCheckKey 须带入口 id，缺入口不再按场景兜底', () => {
+    // 前提：树含 e2/sc-b
+    // 期望：带 e2 找回 7::e2::sc-b；缺入口 id 返回 null
     const tree = buildBatchFlowTree([
       {
         testFlowId: '7',
@@ -128,6 +128,7 @@ describe('batchRunScenarios', () => {
         }),
       },
     ])
-    expect(findScenarioCheckKey(tree, '7', 'sc-b')).toBe(scenarioCheckKey('7', 'e2', 'sc-b'))
+    expect(findScenarioCheckKey(tree, '7', 'sc-b', 'e2')).toBe(scenarioCheckKey('7', 'e2', 'sc-b'))
+    expect(findScenarioCheckKey(tree, '7', 'sc-b', null)).toBeNull()
   })
 })

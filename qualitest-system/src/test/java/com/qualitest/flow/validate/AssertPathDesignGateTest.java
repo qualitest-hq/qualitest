@@ -43,7 +43,7 @@ class AssertPathDesignGateTest {
     void validate_rejectsLegacyItemsPath() {
         GraphJson graph = cartFlow("http.body.data.items[?(@.cartId=='5001')].quantity");
         AssertPathDesignGate.AssertPathGateResult result =
-                AssertPathDesignGate.validate(graph, id -> cartApi());
+                AssertPathDesignGate.validate(graph, id -> cartApi(), null);
         assertFalse(result.errors().isEmpty());
         assertTrue(result.errors().get(0).contains(".items"));
     }
@@ -54,7 +54,7 @@ class AssertPathDesignGateTest {
     void validate_acceptsArrayFilterPathDespitePlaceholderExample() {
         GraphJson graph = cartFlow("http.body.data[?(@.cartId=='5001')].quantity");
         AssertPathDesignGate.AssertPathGateResult result =
-                AssertPathDesignGate.validate(graph, id -> cartApi());
+                AssertPathDesignGate.validate(graph, id -> cartApi(), null);
         assertEquals(List.of(), result.errors());
     }
 
@@ -68,7 +68,7 @@ class AssertPathDesignGateTest {
         AssertPathDesignGate.AssertPathGateResult result = AssertPathDesignGate.validate(graph, id -> TestProjectApi.builder()
                 .testProjectApiId(1L)
                 .responseConfig("{\"responses\":[{\"example\":{\"code\":0}}]}")
-                .build());
+                .build(), null);
         assertEquals(List.of(), result.errors());
     }
 
@@ -111,7 +111,7 @@ class AssertPathDesignGateTest {
                 .build();
 
         AssertPathDesignGate.AssertPathGateResult result =
-                AssertPathDesignGate.validate(graph, id -> cartApi());
+                AssertPathDesignGate.validate(graph, id -> cartApi(), null);
         assertFalse(result.errors().isEmpty());
         assertTrue(result.errors().get(0).contains("条件节点"));
         assertTrue(result.errors().get(0).contains("conditions[0]"));
@@ -174,7 +174,7 @@ class AssertPathDesignGateTest {
                 .build();
 
         AssertPathDesignGate.AssertPathGateResult fullSkip =
-                AssertPathDesignGate.validate(graph, id -> cartApi());
+                AssertPathDesignGate.validate(graph, id -> cartApi(), null);
         assertEquals(List.of(), fullSkip.errors());
 
         AssertPathDesignGate.AssertPathGateResult scoped =
@@ -192,7 +192,7 @@ class AssertPathDesignGateTest {
         // 期望：errors 为空
         GraphJson graph = cartFlow("http.body.data[0].notAField");
         AssertPathDesignGate.AssertPathGateResult result =
-                AssertPathDesignGate.validate(graph, id -> cartApi());
+                AssertPathDesignGate.validate(graph, id -> cartApi(), null);
         assertEquals(List.of(), result.errors());
     }
 
@@ -206,7 +206,7 @@ class AssertPathDesignGateTest {
         AssertPathDesignGate.AssertPathGateResult result = AssertPathDesignGate.validate(graph, id -> TestProjectApi.builder()
                 .testProjectApiId(1L)
                 .responseConfig(SPARSE_GET_INFO)
-                .build());
+                .build(), null);
         assertEquals(List.of(), result.errors());
     }
 

@@ -133,7 +133,7 @@
 
 ## Subflow Entry（`subflow-entry`）
 
-被父流 `subflow` 节点调起时的入口。入参用扁平 **`inputDecl`**（不用 HTTP 三节表）；须一份**业务对象** `fallbackOut`（引擎收束包成 `out.body` 再挂父；存量完整 out 形兼容）。
+被父流 `subflow` 节点调起时的入口。入参用扁平 **`inputDecl`**（不用 HTTP 三节表）；须一份**业务对象** `fallbackOut`（引擎收束包成 `out.body` 再挂父）。
 
 ```jsonc
 {

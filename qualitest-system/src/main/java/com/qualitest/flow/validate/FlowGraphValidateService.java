@@ -64,12 +64,6 @@ public class FlowGraphValidateService {
         };
     }
 
-    /** 旧调用入口：画布不推迟拓扑、不带环境 */
-    public FlowGraphValidateResult validate(
-            String graphJson, FlowIssue.Stage stage, Long testProjectId, Long testFlowId) {
-        return validate(graphJson, stage, testProjectId, testFlowId, false, null);
-    }
-
     /** 带拓扑推迟开关、不带环境的入口 */
     public FlowGraphValidateResult validate(
             String graphJson,

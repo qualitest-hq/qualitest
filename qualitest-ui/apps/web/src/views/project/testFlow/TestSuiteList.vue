@@ -379,7 +379,7 @@ async function openEdit(row) {
           editTree.value,
           String(it.testFlowId),
           String(it.runScenarioId),
-          it.entryNodeId != null ? String(it.entryNodeId) : undefined,
+          String(it.entryNodeId ?? ''),
         )
         if (key) keys.push(key)
       } else {

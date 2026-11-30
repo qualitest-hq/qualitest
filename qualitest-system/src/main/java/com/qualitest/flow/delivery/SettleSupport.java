@@ -60,7 +60,7 @@ public final class SettleSupport {
             }
             return StepError.of(FlowErrorCode.TF_RETURN_MISSING, "未执行到返回节点，已用入口兜底出参交付");
         }
-        // 子流：整包挂父（业务对象规范成 {body: …}；存量完整 out 形照挂）
+        // 子流：业务对象规范成 {body: …} 后整包挂父
         delivery.deliverSubflow(ctx, resolveSubflowFallbackPackage(ctx, graph), false);
         return StepError.of(FlowErrorCode.TF_RETURN_MISSING, "未执行到返回节点，已用入口兜底出参交付");
     }
@@ -68,8 +68,7 @@ public final class SettleSupport {
     /**
      * 子流兜底出参的挂父形态：
      * <ul>
-     *   <li>入口 {@code fallbackOut} 是业务对象（无 status/headers/body 完整形）→ {@code {body: <该对象>}}</li>
-     *   <li>存量完整 out 形（含可解析 status + body 键）→ 原样整包挂</li>
+     *   <li>入口 {@code fallbackOut} 是业务对象 → {@code {body: <该对象>}}</li>
      *   <li>未配置 → {@code {body: {code: NO_RETURN, message: 未执行到返回节点}}}</li>
      * </ul>
      */
@@ -79,10 +78,6 @@ public final class SettleSupport {
             return defaultSubflowFallbackPackage();
         }
         Map<String, Object> packageMap = new LinkedHashMap<>();
-        if (isFullOutShape(raw)) {
-            packageMap.putAll(raw);
-            return packageMap;
-        }
         packageMap.put("body", new LinkedHashMap<>(raw));
         return packageMap;
     }
@@ -136,10 +131,8 @@ public final class SettleSupport {
     }
 
     /**
-     * 判断 Map 是否已是完整出参形。
-     * 须同时具备可解析的 HTTP status 与 {@code body} 键，避免子流业务对象里的数值
-     * {@code status}（如业务码 200）被误判为完整 out 而不再包进 body。
-     * 旧子流图若仍存完整形（含 status + body），走此分支照挂。
+     * 判断 Map 是否已是 HTTP 完整出参形：须同时具备可解析的 HTTP status 与 {@code body} 键。
+     * 仅用于 HTTP 入口 {@code fallbackOut} 解析；子流入口的业务对象不按此形处理。
      */
     private static boolean isFullOutShape(Map<String, Object> map) {
         if (map == null || map.isEmpty()) {

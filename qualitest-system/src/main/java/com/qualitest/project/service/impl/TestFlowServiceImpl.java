@@ -210,8 +210,7 @@ public class TestFlowServiceImpl implements ITestFlowService {
         validateFlowGroupAssignment(testFlow);
         return withOpenHttpRoutePersistLock(testFlow.getTestProjectId(), () -> {
             testFlow.setGraphJson(applyGraphSaveDefaults(testFlow.getGraphJson()));
-            validateGraphJsonForPersist(
-                    testFlow.getGraphJson(), testFlow.getTestProjectId(), testFlow.getTestFlowId());
+            validateGraphJsonForPersist(testFlow.getGraphJson());
             testFlow.setCreateTime(DateUtils.getNowDate());
             int rows = testFlowMapper.insertTestFlow(testFlow);
             if (rows > 0 && testFlow.getTestFlowId() != null) {
@@ -253,8 +252,7 @@ public class TestFlowServiceImpl implements ITestFlowService {
         final Long routeProjectId = projectIdForGate;
         return withOpenHttpRoutePersistLock(routeProjectId, () -> {
         testFlow.setGraphJson(applyGraphSaveDefaults(testFlow.getGraphJson()));
-        validateGraphJsonForPersist(
-                testFlow.getGraphJson(), routeProjectId, testFlow.getTestFlowId());
+        validateGraphJsonForPersist(testFlow.getGraphJson());
         boolean writingGraph = StrUtil.isNotBlank(testFlow.getGraphJson());
         FlowEditLeaseService.LeaseHandle lease = null;
         try {
@@ -364,10 +362,8 @@ public class TestFlowServiceImpl implements ITestFlowService {
 
             List<String> errors = new ArrayList<>();
             GraphJson merged = flowDesignPatchNormalizer.mergeOnto(base, patch, errors);
-            // 项目 id 优先取入参，缺省时取已锁定流记录的项目 id
-            Long projectId = testProjectId != null ? testProjectId : locked.getTestProjectId();
             // 写库不硬拦：只收 persistMinimal 地板软文案；结构/断言交给画布与开跑
-            validatePersistFloor(merged, errors, projectId, locked.getTestFlowId());
+            validatePersistFloor(merged, errors);
 
             return persistGraphIncrement(
                     locked,
@@ -435,13 +431,10 @@ public class TestFlowServiceImpl implements ITestFlowService {
     /**
      * 持久化前的轻校验：落盘不硬拦；地板问题并入 errors 列表。
      *
-     * @param graph         待写库的图
-     * @param errors        不拦写库的问题收集列表
-     * @param testProjectId 项目 id（保留参数以兼容调用点）
-     * @param testFlowId    当前流 id（保留参数以兼容调用点）
+     * @param graph  待写库的图
+     * @param errors 不拦写库的问题收集列表
      */
-    private void validatePersistFloor(
-            GraphJson graph, List<String> errors, Long testProjectId, Long testFlowId) {
+    private void validatePersistFloor(GraphJson graph, List<String> errors) {
         GraphValidationResult floor =
                 graphJsonValidator.validate(graph, GraphValidationOptions.persistMinimal());
         addAllNonBlank(errors, floor.getErrors());
@@ -668,11 +661,9 @@ public class TestFlowServiceImpl implements ITestFlowService {
      * 保存地板：只要求 graph_json 可解析；结构/鉴权/开跑硬拦不在此拦截。
      * 完整校验委托 {@link FlowGraphValidateService}（{@code validateGraph}）。
      *
-     * @param graphJson     待写库的图 JSON
-     * @param testProjectId 项目 id（保留参数以兼容调用点）
-     * @param testFlowId    当前流 id（保留参数以兼容调用点）
+     * @param graphJson 待写库的图 JSON
      */
-    private void validateGraphJsonForPersist(String graphJson, Long testProjectId, Long testFlowId) {
+    private void validateGraphJsonForPersist(String graphJson) {
         if (StrUtil.isBlank(graphJson)) {
             return;
         }

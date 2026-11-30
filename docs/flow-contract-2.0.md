@@ -415,7 +415,7 @@ HTTP `inputShape` 怎么拆（**仅** HTTP）：
 |------|------|
 | **谁要配** | **HTTP 入口、子流入口必配**一份；场景入口不要 |
 | **有几份** | **恰好一份**（`data.fallbackOut` 或等价）；禁止多套失败模板 / 按错误码选型 |
-| **形状（分治）** | **HTTP**：完整 `{ status, headers, body }`；**子流**：仅业务兜底对象（引擎收束规范成 `{ body: <该对象> }` 再挂父；存量完整 out 形兼容照挂） |
+| **形状（分治）** | **HTTP**：完整 `{ status, headers, body }`；**子流**：仅业务兜底对象（引擎收束规范成 `{ body: <该对象> }` 再挂父） |
 | **何时交付** | 仅当整次 `return` 执行次数 = **0**；在**收束**交付（这是「收束默认不写」的**唯一例外**） |
 | **命中过 return** | 收束**绝不**再写第二遍（不覆盖已交付内容） |
 | **成败** | 用了兜底 → 对外/对父**有包**，本 Run / 父步仍记失败（未定稿 / 缺 return） |
@@ -470,7 +470,7 @@ HTTP `inputShape` 怎么拆（**仅** HTTP）：
 ### 5.2 子流入口
 
 - **`data.inputDecl`**：扁平 `[{ name, type?, required? }]`，对齐父 `subflow.inputs` 的键清单；**不**用 HTTP 三节 `inputShape`。  
-- **一份 `fallbackOut`**：**业务兜底对象**（无 status/headers）；引擎零次 return 收束时规范成 `{ body: <该对象> }` 再挂父；存量完整 `{ status, headers, body }` 兼容照挂。**不**声明回法表。  
+- **一份 `fallbackOut`**：**业务兜底对象**（无 status/headers）；引擎零次 return 收束时规范成 `{ body: <该对象> }` 再挂父。**不**声明回法表。
 - **`data.maxSteps`**：同入口壳约定（缺省开跑补默认）。  
 - 父节点 `inputs` 映射灌入后从该入口起步。  
 - 图校验：整次 Run **至多一次** `return`（IF 各臂可各画一个；真并行域至多一臂带 return）；须有兜底。  

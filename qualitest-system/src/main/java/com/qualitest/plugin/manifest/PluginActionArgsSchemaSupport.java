@@ -11,8 +11,7 @@ import java.util.Map;
 /**
  * 按插件 palette 贡献上的 argsSchema 校验 pluginAction 节点的 data.config。
  * <p>
- * 画布图校验与 AI 造流提交共用：有 contributionId 且说明书声明了 argsSchema 时才校验；
- * 找不到说明书、贡献不存在或未声明 schema 时不追加错误（兼容手工旧节点）。
+ * 画布图校验与 AI 造流提交共用：插件未登记/未启用、贡献不存在或未声明 schema 均记错误；
  * 环境启用配置用的说明书顶层 configSchema 不在本类处理范围。
  */
 @Component
@@ -40,12 +39,20 @@ public class PluginActionArgsSchemaSupport {
         if (pluginId.isEmpty() || contributionId.isEmpty()) {
             return;
         }
-        PluginManifest manifest = findManifestQuiet(pluginId);
-        if (manifest == null) {
+        PluginManifest manifest;
+        try {
+            manifest = pluginEnableService.requireManifest(pluginId);
+        } catch (Exception e) {
+            errors.add(pathPrefix + " 插件步骤「" + displayName + "」插件 " + pluginId + " 未登记或未启用");
             return;
         }
         PluginPaletteNode node = PluginPaletteSupport.findByContributionId(manifest, contributionId);
-        if (node == null || !node.hasArgsSchema()) {
+        if (node == null) {
+            errors.add(pathPrefix + " 插件步骤「" + displayName + "」贡献 " + contributionId + " 在插件 " + pluginId + " 中不存在");
+            return;
+        }
+        if (!node.hasArgsSchema()) {
+            errors.add(pathPrefix + " 插件步骤「" + displayName + "」贡献 " + contributionId + " 未声明 argsSchema");
             return;
         }
         Object config = data.get("config");
@@ -75,15 +82,6 @@ public class PluginActionArgsSchemaSupport {
                     ? "config 不符合 argsSchema: "
                     : errorPrefix;
             throw new IllegalArgumentException(prefix + e.getMessage());
-        }
-    }
-
-    /** 读已登记说明书；未登记或解析失败返回 null，不向外抛 */
-    private PluginManifest findManifestQuiet(String pluginId) {
-        try {
-            return pluginEnableService.requireManifest(pluginId);
-        } catch (Exception e) {
-            return null;
         }
     }
 

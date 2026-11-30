@@ -22,10 +22,8 @@ import com.qualitest.flow.validate.FlowIssue;
 import com.qualitest.flow.validate.GraphJsonValidator;
 import com.qualitest.flow.validate.GraphValidationOptions;
 import com.qualitest.flow.validate.GraphValidationResult;
-import com.qualitest.project.domain.TestFlow;
 import com.qualitest.project.domain.TestProject;
 import com.qualitest.project.domain.TestProjectApi;
-import com.qualitest.project.mapper.TestFlowMapper;
 import com.qualitest.project.mapper.TestProjectApiMapper;
 import com.qualitest.project.mapper.TestProjectMapper;
 import lombok.RequiredArgsConstructor;
@@ -62,7 +60,6 @@ public class FlowDesignPatchNormalizer {
 
     private final TestProjectApiMapper testProjectApiMapper;
     private final TestProjectMapper testProjectMapper;
-    private final TestFlowMapper testFlowMapper;
     private final GraphJsonValidator graphJsonValidator;
     private final FlowDesignPatchMerger patchMerger;
     /** 生产注入；单测可传 null，此时走下方无 finalize 的对照路径 */
@@ -139,10 +136,10 @@ public class FlowDesignPatchNormalizer {
 
         Function<Long, TestProjectApi> apiResolver = apiResolver();
         AssertPathDesignGate.AssertPathGateResult assertPath =
-                AssertPathDesignGate.validate(merged, apiResolver);
+                AssertPathDesignGate.validate(merged, apiResolver, null);
         errors.addAll(assertPath.errors());
         errors.addAll(DesignAuthRiskGates.collect(
-                merged, loadProjectAuthConfig(testProjectId), apiResolver, subflowGraphResolver()));
+                merged, loadProjectAuthConfig(testProjectId), apiResolver));
 
         return new NormalizeResult(patch, GraphValidationResult.of(errors));
     }
@@ -180,24 +177,6 @@ public class FlowDesignPatchNormalizer {
             }
         }
         return out;
-    }
-
-    /** 按子流 id 加载 graph_json；mapper 未注入或解析失败时返回 null。 */
-    private Function<Long, GraphJson> subflowGraphResolver() {
-        if (testFlowMapper == null) {
-            return id -> null;
-        }
-        return id -> {
-            TestFlow sub = testFlowMapper.selectTestFlowById(id);
-            if (sub == null || sub.getGraphJson() == null || sub.getGraphJson().isBlank()) {
-                return null;
-            }
-            try {
-                return GraphJson.parse(sub.getGraphJson());
-            } catch (Exception e) {
-                return null;
-            }
-        };
     }
 
     /** 按接口 id 查项目接口；mapper 未注入时一律返回 null */

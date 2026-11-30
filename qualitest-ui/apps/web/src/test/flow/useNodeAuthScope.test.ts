@@ -24,15 +24,11 @@ vi.mock('@/views/project/testFlow/composables/useFlowValidation', () => ({
   },
 }))
 
-import {
-  clearNodeAuthApiPathCache,
-  useNodeAuthScope,
-} from '@/views/project/testFlow/composables/useNodeAuthScope'
+import { useNodeAuthScope } from '@/views/project/testFlow/composables/useNodeAuthScope'
 
 describe('useNodeAuthScope', () => {
   beforeEach(() => {
     setupFreshPinia()
-    clearNodeAuthApiPathCache()
     issuesRef.value = []
     const store = useFlowCanvasStore()
     store.projectAuthConfig = JSON.stringify({

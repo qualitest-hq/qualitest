@@ -54,23 +54,12 @@ public final class AssertPathDesignGate {
     }
 
     /**
-     * 扫描图中全部 assert、condition 节点的 body 类左值写法。
-     *
-     * @param graph       待检查的图
-     * @param apiResolver 兼容旧调用；本门禁不再按 schema 验字段
-     * @return 仅含静态可断定错误；不确定项不进结果
-     */
-    public static AssertPathGateResult validate(GraphJson graph, Function<Long, TestProjectApi> apiResolver) {
-        return validate(graph, apiResolver, null);
-    }
-
-    /**
      * 校验 body 类左值写法，可按节点 id 收窄范围。
      * {@code onlyNodeIds == null}：全图扫描；无上游且无 nodes 引用则跳过该节点。
      * {@code onlyNodeIds} 非空：只校验这些 assert/condition；无上游且无 nodes 引用则记 errors。
      *
      * @param graph        待检查的图
-     * @param apiResolver  兼容旧调用；本门禁不再按 schema 验字段
+     * @param apiResolver  按接口 id 查项目接口
      * @param onlyNodeIds  仅校验这些节点 id；null 表示全图
      * @return 仅含静态可断定错误；不确定项不进结果
      */

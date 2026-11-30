@@ -34,11 +34,3 @@ export function useNodeAuthScope(
   const authLabel = computed(() => authScope.value.label || '')
   return { authScope, authLabel }
 }
-
-/**
- * 历史上曾缓存按 path 推演鉴权的结果；推演已删除后此函数为空操作。
- * 保留导出，避免仍 import 它的测试或旧调用报错。
- */
-export function clearNodeAuthApiPathCache() {
-  // no-op
-}
