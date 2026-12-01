@@ -136,7 +136,6 @@ const SOURCE_LABEL = {
 
 const KIND_LABEL = {
   flow: '单流',
-  suite: '套件',
   queue: '排队',
 }
 
@@ -158,9 +157,9 @@ function sourceLabel(source) {
   return SOURCE_LABEL[source] || source
 }
 
-/** 主标题：流名 / 套件名 */
+/** 主标题：流名 / 排队说明 */
 function displayTitle(row) {
-  return String(row?.title || row?.flowName || row?.suiteName || row?.itemId || '').trim()
+  return String(row?.title || row?.flowName || row?.itemId || '').trim()
 }
 
 /**

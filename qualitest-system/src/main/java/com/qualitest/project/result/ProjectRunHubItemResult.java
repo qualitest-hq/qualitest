@@ -36,7 +36,7 @@ public class ProjectRunHubItemResult implements Serializable {
     /** 来源短名：ui / mcp / suite / http / subflow */
     private String source;
 
-    /** flow / suite / queue */
+    /** flow / queue */
     private String kind;
 
     @JsonFormat(shape = JsonFormat.Shape.STRING)
@@ -54,14 +54,6 @@ public class ProjectRunHubItemResult implements Serializable {
 
     @JsonFormat(shape = JsonFormat.Shape.STRING)
     private Long testFlowRunId;
-
-    @JsonFormat(shape = JsonFormat.Shape.STRING)
-    private Long testSuiteId;
-
-    @JsonFormat(shape = JsonFormat.Shape.STRING)
-    private Long testSuiteRunId;
-
-    private String suiteName;
 
     /** 本次运行选用的场景 id；无场景时为空 */
     private String runScenarioId;
