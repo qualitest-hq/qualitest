@@ -158,10 +158,9 @@ function sourceLabel(source) {
   return SOURCE_LABEL[source] || source
 }
 
-/** 主标题：流名 / 套件名，去掉旧版状态后缀 */
+/** 主标题：流名 / 套件名 */
 function displayTitle(row) {
-  const raw = String(row?.title || row?.flowName || row?.suiteName || row?.itemId || '').trim()
-  return raw.replace(/\s*·\s*(passed|failed|running|queued|paused|aborted|cancelled)\s*$/i, '')
+  return String(row?.title || row?.flowName || row?.suiteName || row?.itemId || '').trim()
 }
 
 /**

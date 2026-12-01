@@ -420,7 +420,6 @@
       "y": 0,
       "zoom": 1
     },
-    "layout": "manual",
-    "startNodeId": "2040354743931883499"
+    "layout": "default"
   }
 }

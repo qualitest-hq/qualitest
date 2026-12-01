@@ -825,7 +825,7 @@ CREATE TABLE `test_project_member_role` (
   KEY `idx_tpmr_enable_del_sort` (`enable_status`,`del_status`,`sort_num`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci ROW_FORMAT=DYNAMIC COMMENT='测试项目成员角色';
 
-INSERT INTO `test_project_member_role` VALUES (1,'owner','所有者',1,1,'默认种子',0,'2026-11-24 15:56:56',NULL),(2,'admin','管理员',2,1,'默认种子',0,'2026-11-24 15:56:56',NULL),(3,'backend','后端开发者',3,1,'默认种子；原 developer',0,'2026-11-24 15:56:56',NULL),(4,'frontend','前端开发者',4,1,'默认种子',0,'2026-11-24 15:56:56',NULL),(5,'tester','测试员',5,1,'默认种子',0,'2026-11-24 15:56:56',NULL);
+INSERT INTO `test_project_member_role` VALUES (1,'owner','所有者',1,1,'默认种子',0,'2026-11-24 15:56:56',NULL),(2,'admin','管理员',2,1,'默认种子',0,'2026-11-24 15:56:56',NULL),(3,'backend','后端开发者',3,1,'默认种子',0,'2026-11-24 15:56:56',NULL),(4,'frontend','前端开发者',4,1,'默认种子',0,'2026-11-24 15:56:56',NULL),(5,'tester','测试员',5,1,'默认种子',0,'2026-11-24 15:56:56',NULL);
 DROP TABLE IF EXISTS `test_project_member_role_perm`;
 CREATE TABLE `test_project_member_role_perm` (
   `test_project_member_role_perm_id` bigint NOT NULL COMMENT '角色权限ID',

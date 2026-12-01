@@ -57,8 +57,7 @@
         "y": 0,
         "zoom": 1
       },
-      "layout": "manual",
-      "startNodeId": "scn_entry_1795425561390"
+      "layout": "default"
     }
   },
   "patch": {

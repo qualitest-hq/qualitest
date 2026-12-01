@@ -124,7 +124,6 @@
       "y": 40,
       "zoom": 1
     },
-    "layout": "manual",
-    "startNodeId": "scn_entry_1795425561320"
+    "layout": "default"
   }
 }

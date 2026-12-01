@@ -14,7 +14,7 @@ import java.util.List;
 /**
  * 测试流图持久化根对象，对应 {@code test_flow.graph_json} 列及导入导出 JSON。
  * <p>
- * 含节点列表、边列表与元数据（画布状态 + 运行场景）。
+ * 含节点列表、边列表与元数据（schema 版本 / 视口 / 排版）。
  */
 @Getter
 @Setter

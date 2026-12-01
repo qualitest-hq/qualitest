@@ -27,7 +27,7 @@ public class InspectionSeverityResolver {
             String code,
             FlowInspectionDef def,
             Map<String, InspectionConfiguredSeverity> overrides) {
-        // 解析地板：不进流检查目录，也不允许历史 profile OFF
+        // 解析地板：不进流检查目录，也不允许项目覆盖为 OFF
         if (FlowIssueCodes.GRAPH_JSON_INVALID.equals(code)) {
             return InspectionConfiguredSeverity.ERROR;
         }
