@@ -399,7 +399,7 @@ qualitest.sut-db-archive-point-1.0.0.zip
 | `id` | 短贡献 id → 图 `contributionId` |
 | `label` | 展示名 |
 | `capability` | ∈ 本包 `capabilities[].name` |
-| `argsSchema` | 该步骤 `config` 的 JSON Schema（AI tool parameters 与图校验共用；草稿可用 `configSchema` 别名，平台解析时等同 `argsSchema`） |
+| `argsSchema` | 该步骤 `config` 的 JSON Schema（AI tool parameters 与图校验共用；只认 `argsSchema`，不收 `configSchema` 别名） |
 
 `ui.palette.nodes` = 可落图步骤的**唯一声明**（人拖）；图实例引擎类型固定为 `pluginAction`。  
 AI / MCP 工具带 `toolKind`：`builtin`（平台 `flow-design-tools.json`）与 `plugin`（**插件说明书自声明**）。  
@@ -421,7 +421,7 @@ AI / MCP 工具带 `toolKind`：`builtin`（平台 `flow-design-tools.json`）�
 
 - `capability` **必须** ∈ 该 `pluginId` 说明书的 `capabilities[].name`。
 - 规范化：`canonicalContributionId = pluginId + "/" + contributionId`（说明书写短 id；图存储**必须**存 `pluginId` + `contributionId` 两个字段）。
-- 有 `argsSchema` 时图校验对 `config` 做 JSON Schema 校验；无 schema 的旧节点不因缺 schema 硬拦开跑。
+- 贡献须声明 `argsSchema`；图校验按它对 `config` 做 JSON Schema 校验，未声明记错误。
 - **可用 / 失效（启用态）即时算，禁止落图**：打开画布、切换环境、图校验、跑流时，按**当前环境**启用集 + 包登记 + 说明书推导（§2.6 算法）。
   - 插件未启用 / 未登记 / 贡献 id 未知 / 能力不在说明书 → UI **必须**标失效（可复用节点既有启用/禁用呈现）；跑流 **禁止**静默跳过（`NODE_CAPABILITY_UNAVAILABLE`）。
   - **禁止**把这种瞬时状态写成节点上的持久 `enabled`/`disabled` 并随流程图保存；换环境后必须重算。
