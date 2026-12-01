@@ -160,11 +160,12 @@ class FlowContract1aTest {
 
     /**
      * 前提：子流缺 return，有 fallbackOut；父挂载。
-     * 期望：Outcome 失败；父仍可读兜底 out。
+     * 期望：Outcome 失败；父仍可读兜底 out.body。
      */
     @Test
     @Order(4)
     @DisplayName("子流零次 subflow-return 仍挂兜底且失败")
+    @SuppressWarnings("unchecked")
     void subflowZeroReturn_fallbackReadableOnParent() {
         FlowRunContext parent = FlowRunContext.builder().entryKind(EntryKind.SCENARIO.getCode()).build();
         GraphJson child = subflowGraphNoReturn();
@@ -179,7 +180,10 @@ class FlowContract1aTest {
         assertFalse(outcome.isPassed());
         Map<String, Object> mounted = parent.getNodeOut("sf1");
         assertNotNull(mounted);
-        assertEquals(500, ((Number) mounted.get("status")).intValue());
+        assertFalse(mounted.containsKey("status"));
+        Map<String, Object> body = (Map<String, Object>) mounted.get("body");
+        assertNotNull(body);
+        assertEquals(500, ((Number) body.get("status")).intValue());
     }
 
     /**

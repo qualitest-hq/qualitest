@@ -290,7 +290,7 @@ public final class TestProjectApiEffectiveConfigResolver {
     }
 
     /**
-     * 去掉请求配置里 body.json.example（及历史残留 wire）。
+     * 去掉请求配置里 body.json.example。
      * example 可能是导入残留或调试已烤进结构的测值；跑流发正文前先剥掉。
      */
     public static String stripBodyExample(String rawRequestConfig) {
@@ -302,7 +302,6 @@ public final class TestProjectApiEffectiveConfigResolver {
             if (json != null && json.isObject()) {
                 ObjectNode jsonObj = (ObjectNode) json;
                 jsonObj.remove("example");
-                jsonObj.remove("wire");
             }
         }
         return ApiConfigJsonSupport.writeCompact(root);

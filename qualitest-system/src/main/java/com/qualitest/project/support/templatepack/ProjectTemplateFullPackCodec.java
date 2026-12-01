@@ -50,12 +50,11 @@ public class ProjectTemplateFullPackCodec {
     }
 
     /**
-     * 校验 formatVersion。
-     * 缺省或 null 视为可接受；非数字、小于 1、或大于当前最高版本则失败。
+     * 校验 formatVersion：必填，须为 1 到当前最高版本之间的整数。
      */
     public void assertFormatVersion(JsonNode node) {
         if (node == null || !node.has("formatVersion") || node.get("formatVersion").isNull()) {
-            return;
+            throw new ServiceException("formatVersion 必填");
         }
         JsonNode v = node.get("formatVersion");
         if (!v.isNumber()) {

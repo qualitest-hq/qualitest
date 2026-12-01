@@ -45,7 +45,7 @@ public class RunSnapshotPolicy {
      * 从入口步数上限与存档失败策略合成。
      *
      * @param entryMaxSteps     入口 {@code data.maxSteps}，可空（补默认）
-     * @param onSnapshotFailure 存档点插件环境 config，可空（abort）；非法值（含历史 prompt）→ abort
+     * @param onSnapshotFailure 存档点插件环境 config，可空（abort）；非法值 → abort
      */
     public static RunSnapshotPolicy compose(Integer entryMaxSteps, String onSnapshotFailure) {
         return RunSnapshotPolicy.builder()
@@ -90,7 +90,7 @@ public class RunSnapshotPolicy {
         return normalizeSnapshotFailure(onSnapshotFailure);
     }
 
-    /** 仅认 abort | continue；其余（含历史 prompt、空）→ abort */
+    /** 仅认 abort | continue；其余（含空）→ abort */
     static String normalizeSnapshotFailure(String value) {
         String n = normalize(value, ON_SNAPSHOT_FAILURE_ABORT);
         if (ON_SNAPSHOT_FAILURE_CONTINUE.equals(n)) {

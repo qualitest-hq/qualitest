@@ -250,7 +250,7 @@ public class ProjectTemplateSlimExpander {
         return out;
     }
 
-    /** syncProtected 缺省为 1（保护）；兼容布尔 / 数字 / 字符串。 */
+    /** syncProtected 缺省为 1（保护）；只接受布尔或数字。 */
     private static int resolveSyncProtected(Object raw) {
         if (raw == null) {
             return 1;
@@ -260,10 +260,6 @@ public class ProjectTemplateSlimExpander {
         }
         if (raw instanceof Number n) {
             return n.intValue() != 0 ? 1 : 0;
-        }
-        String s = String.valueOf(raw).trim();
-        if ("0".equals(s) || "false".equalsIgnoreCase(s)) {
-            return 0;
         }
         return 1;
     }

@@ -108,8 +108,8 @@ class TestFlowExecutionServiceImplResumeTest {
     }
 
     /**
-     * 前提：Run 状态 paused，executionState 含 pauseNode=n2 与 snap-1（历史 node_failure）。
-     * 期望：pauseInfo 含节点、栈、pausedAt；旧失败暂停仅暴露 abort。
+     * 前提：Run 状态 paused，executionState 含 pauseNode=n2 与 snap-1，暂停原因为未知值。
+     * 期望：pauseInfo 含节点、栈、pausedAt；未知暂停仅暴露 abort。
      */
     @Test
     @Order(1)
@@ -117,7 +117,7 @@ class TestFlowExecutionServiceImplResumeTest {
     void getRunDetail_buildsPauseInfoWithSnapshotStackItems() {
         Date pausedAt = DateUtils.getNowDate();
         RunExecutionState state = RunExecutionState.builder()
-                .pauseReason(RunExecutionState.PAUSE_REASON_NODE_FAILURE)
+                .pauseReason("node_failure")
                 .pauseNodeId("n2")
                 .currentNodeId("n2")
                 .snapshotStack(List.of(new SnapshotStackEntry("n1", "snap-1")))

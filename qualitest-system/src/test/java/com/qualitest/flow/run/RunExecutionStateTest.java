@@ -32,7 +32,7 @@ class RunExecutionStateTest {
         RunExecutionState state = RunExecutionState.builder()
                 .nextStepIndex(5)
                 .pauseNodeId("n2")
-                .pauseReason(RunExecutionState.PAUSE_REASON_NODE_FAILURE)
+                .pauseReason(RunExecutionState.PAUSE_REASON_AWAIT_INPUT)
                 .snapshotStack(List.of(new SnapshotStackEntry("n1", "snap-1")))
                 .context(Map.of("flow", Map.of("code", 0)))
                 .build();

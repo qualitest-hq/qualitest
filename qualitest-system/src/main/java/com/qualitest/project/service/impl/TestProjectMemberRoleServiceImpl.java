@@ -242,21 +242,20 @@ public class TestProjectMemberRoleServiceImpl implements ITestProjectMemberRoleS
     @Override
     @SuppressWarnings("unchecked")
     public Set<String> listPermCodesByRoleKey(String roleKey) {
-        String normalized = com.qualitest.project.enums.TestProjectMemberRole.normalizeCode(roleKey);
-        if (StrUtil.isBlank(normalized)) {
+        if (StrUtil.isBlank(roleKey)) {
             return Collections.emptySet();
         }
-        if (com.qualitest.project.enums.TestProjectMemberRole.isSysAdmin(normalized)) {
+        if (com.qualitest.project.enums.TestProjectMemberRole.isSysAdmin(roleKey)) {
             return new LinkedHashSet<>(TestProjectMemberPerm.allCodes());
         }
-        String cacheKey = CACHE_KEY_PREFIX + normalized;
+        String cacheKey = CACHE_KEY_PREFIX + roleKey;
         Object cached = redisCache.getCacheObject(cacheKey);
         if (cached instanceof Set) {
             return new LinkedHashSet<>((Set<String>) cached);
         }
         TestProjectMemberRole role = testProjectMemberRoleMapper.selectTestProjectMemberRoleOne(
                 TestProjectMemberRoleParams.builder()
-                        .roleKey(normalized)
+                        .roleKey(roleKey)
                         .enableStatus(1L)
                         .delStatus(0L)
                         .build());
@@ -467,7 +466,6 @@ public class TestProjectMemberRoleServiceImpl implements ITestProjectMemberRoleS
         if (StrUtil.isBlank(roleKey)) {
             return;
         }
-        redisCache.deleteObject(
-                CACHE_KEY_PREFIX + com.qualitest.project.enums.TestProjectMemberRole.normalizeCode(roleKey));
+        redisCache.deleteObject(CACHE_KEY_PREFIX + roleKey);
     }
 }

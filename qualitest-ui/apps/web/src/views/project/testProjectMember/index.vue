@@ -162,7 +162,7 @@
  * 单个测试项目的成员列表与增删改。
  * 工具栏与行操作按查看/添加/编辑/移除成员及转让所有者权限控制显隐；
  * 非所有者不能操作所有者行，也不能操作其他管理员行。
- * 成员角色下拉加载启用中的角色；历史角色标识 developer 在表格中显示为「后端开发者」。
+ * 成员角色下拉加载启用中的角色；表格按 roleKey 查展示名。
  */
 import {
   addTestProjectMember,
@@ -340,11 +340,10 @@ function loadMemberRoleOptions() {
   })
 }
 
-/** 将 memberRole（roleKey）转为展示名；旧 key developer 映射为后端开发者 */
+/** 将 memberRole（roleKey）转为展示名 */
 function formatMemberRole(memberRole) {
   const role = memberRoleOptions.value.find(item => item.value === memberRole)
   if (role) return role.label
-  if (memberRole === 'developer') return '后端开发者'
   return memberRole
 }
 

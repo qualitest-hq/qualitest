@@ -239,9 +239,6 @@ public class PluginHostController extends BaseController {
             JSONObject mountJson = body.getMountJson() != null
                     ? new JSONObject(body.getMountJson())
                     : new JSONObject();
-            if (body.getBindAlias() != null) {
-                mountJson.put("bindAlias", body.getBindAlias());
-            }
             if (body.getStoreKeys() != null) {
                 mountJson.put("storeKeys", body.getStoreKeys());
             }
@@ -461,8 +458,6 @@ public class PluginHostController extends BaseController {
         private String pluginId;
         /** 完整挂载 JSON（优先）；也可只传常用字段 */
         private Map<String, Object> mountJson;
-        /** 兼容：被测机 bind 文件别名 */
-        private String bindAlias;
         /** 可选：限定存档的 storeKey 列表 */
         private List<String> storeKeys;
     }

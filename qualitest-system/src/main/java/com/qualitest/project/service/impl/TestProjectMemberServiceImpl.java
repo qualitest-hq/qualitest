@@ -161,8 +161,7 @@ public class TestProjectMemberServiceImpl implements ITestProjectMemberService {
             throw new ServiceException("创建默认环境失败");
         }
         // 生成 projectToken（按角色权限 token:use）
-        String roleKey = TestProjectMemberRole.normalizeCode(testProjectMember.getMemberRole());
-        testProjectMember.setMemberRole(roleKey);
+        String roleKey = testProjectMember.getMemberRole();
         boolean canToken = testProjectMemberRoleService.listPermCodesByRoleKey(roleKey)
                 .contains(TestProjectMemberPerm.TOKEN_USE.getCode());
         String projectToken = canToken
@@ -210,8 +209,6 @@ public class TestProjectMemberServiceImpl implements ITestProjectMemberService {
         Long userId = existing.getUserId();
         testProjectMember.setTestProjectId(testProjectId);
         testProjectMember.setUserId(userId);
-        newRole = TestProjectMemberRole.normalizeCode(newRole);
-        testProjectMember.setMemberRole(newRole);
         transferProjectOwner(testProjectId, userId, newRole);
         testProjectMember.setUpdateTime(DateUtils.getNowDate());
         int flag = testProjectMemberMapper.updateTestProjectMember(testProjectMember);
@@ -401,7 +398,7 @@ public class TestProjectMemberServiceImpl implements ITestProjectMemberService {
         if (self == null) {
             throw new ServiceException("您不是该项目成员，无权限访问");
         }
-        return TestProjectMemberRole.normalizeCode(self.getMemberRole());
+        return self.getMemberRole();
     }
 
     /**

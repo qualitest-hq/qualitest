@@ -54,21 +54,21 @@ class FlowContractDefaultsTest {
     }
 
     /**
-     * 前提：meta.schemaVersion 已为 1。
+     * 前提：meta.schemaVersion 已有显式值。
      * 期望：不覆盖、无改动。
      */
     @Test
     @Order(2)
-    @DisplayName("不覆盖显式旧 schemaVersion")
-    void applySaveDefaults_doesNotOverwriteExplicitOldSchemaVersion() {
+    @DisplayName("不覆盖已显式写入的 schemaVersion")
+    void applySaveDefaults_doesNotOverwriteExplicitSchemaVersion() {
         GraphJson graph = new GraphJson();
         GraphMeta meta = new GraphMeta();
-        meta.setSchemaVersion(1);
+        meta.setSchemaVersion(99);
         graph.setMeta(meta);
         graph.setNodes(List.of());
 
         assertFalse(FlowContractDefaults.applySaveDefaults(graph));
-        assertEquals(1, graph.getMeta().getSchemaVersion());
+        assertEquals(99, graph.getMeta().getSchemaVersion());
     }
 
     /**

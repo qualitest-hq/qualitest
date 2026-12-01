@@ -24,15 +24,7 @@ import java.util.Map;
 public class RunExecutionState {
 
     /**
-     * 业务节点失败导致暂停（旧记录可能仍带此值；新开跑不再写入）。
-     */
-    public static final String PAUSE_REASON_NODE_FAILURE = "node_failure";
-    /**
-     * checkpoint 失败导致暂停（旧记录可能仍带此值；新开跑不再写入）。
-     */
-    public static final String PAUSE_REASON_SNAPSHOT_FAILURE = "snapshot_failure";
-    /**
-     * Input 节点等待填表（新开跑会写入的暂停原因）。
+     * Input 节点等待填表（唯一的暂停原因）。
      * 可用决策仅为 continueWithInput（提交字段值）与 abort。
      */
     public static final String PAUSE_REASON_AWAIT_INPUT = "await_input";
@@ -47,9 +39,7 @@ public class RunExecutionState {
     private String incomingEdgeId;
 
     /**
-     * 暂停原因字符串。
-     * 新开跑写入 {@link #PAUSE_REASON_AWAIT_INPUT}；
-     * 读库时仍可能遇到旧的 node_failure / snapshot_failure。
+     * 暂停原因字符串，恒为 {@link #PAUSE_REASON_AWAIT_INPUT}。
      */
     private String pauseReason;
 

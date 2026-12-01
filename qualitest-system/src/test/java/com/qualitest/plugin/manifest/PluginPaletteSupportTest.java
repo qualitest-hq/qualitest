@@ -12,17 +12,17 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * 测说明书 palette.nodes 解析：优先 argsSchema，无则回退 configSchema。
+ * 测说明书 palette.nodes 解析：只认 argsSchema，configSchema 不再当别名。
  */
 class PluginPaletteSupportTest {
 
     /**
-     * 前提：两项分别写 argsSchema 与 configSchema。
-     * 期望：都能解析出非空 schema；按 id 能查到第二项。
+     * 前提：一项写 argsSchema，另一项只写 configSchema。
+     * 期望：只有 argsSchema 生效；configSchema 不被当作 argsSchema。
      */
     @Test
-    @DisplayName("解析 argsSchema 与 configSchema 别名")
-    void listNodes_prefersArgsSchema_fallsBackConfigSchema() {
+    @DisplayName("解析 argsSchema，configSchema 不再回退")
+    void listNodes_readsArgsSchemaOnly() {
         PluginManifest manifest = PluginManifest.builder()
                 .id("qualitest.demo")
                 .ui(Map.of(
@@ -52,8 +52,8 @@ class PluginPaletteSupportTest {
         assertEquals(2, nodes.size());
         assertTrue(nodes.get(0).hasArgsSchema());
         assertEquals("object", nodes.get(0).getArgsSchema().get("type"));
-        assertTrue(nodes.get(1).hasArgsSchema());
-        assertEquals(List.of("x"), nodes.get(1).getArgsSchema().get("required"));
+        assertFalse(nodes.get(1).hasArgsSchema());
+        assertTrue(nodes.get(1).getArgsSchema().isEmpty());
 
         PluginPaletteNode found = PluginPaletteSupport.findByContributionId(manifest, "b1");
         assertNotNull(found);

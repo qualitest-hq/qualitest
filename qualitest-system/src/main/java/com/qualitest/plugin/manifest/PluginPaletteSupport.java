@@ -10,7 +10,7 @@ import java.util.Map;
  * 从插件说明书 ui 段解析画布 palette 贡献列表。
  * <p>
  * 读取路径：manifest.ui.palette.nodes。缺 ui / palette / nodes 时返回空列表。
- * 单项缺 id 或 capability 则跳过。argsSchema 为空时回退读取同项上的 configSchema。
+ * 单项缺 id 或 capability 则跳过；`argsSchema` 缺省时该项无可校验 schema。
  */
 public final class PluginPaletteSupport {
 
@@ -51,10 +51,6 @@ public final class PluginPaletteSupport {
                 label = id;
             }
             Map<String, Object> argsSchema = coerceSchema(m.get("argsSchema"));
-            if (argsSchema.isEmpty()) {
-                // 旧草稿字段名：与 argsSchema 同义
-                argsSchema = coerceSchema(m.get("configSchema"));
-            }
             out.add(PluginPaletteNode.builder()
                     .id(id)
                     .label(label)

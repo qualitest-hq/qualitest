@@ -32,54 +32,21 @@ public enum TestProjectMemberRole {
     private final String name;
 
     /**
-     * 规范化角色 code：旧值 developer 视为 backend；未知自定义 code 原样返回。
-     *
-     * @param code 原始 role_key
-     * @return 规范化后的 role_key
-     */
-    public static String normalizeCode(String code) {
-        if (code == null || code.isEmpty()) {
-            return code;
-        }
-        if ("developer".equals(code)) {
-            return BACKEND.code;
-        }
-        return code;
-    }
-
-    /**
      * 按 code 解析内置或虚拟角色；未知 code 返回 null。
      *
      * @param code 角色标识
      * @return 匹配枚举或 null
      */
     public static TestProjectMemberRole getByCodeOrNull(String code) {
-        String normalized = normalizeCode(code);
-        if (normalized == null) {
+        if (code == null) {
             return null;
         }
         for (TestProjectMemberRole memberRole : values()) {
-            if (memberRole.code.equals(normalized)) {
+            if (memberRole.code.equals(code)) {
                 return memberRole;
             }
         }
         return null;
-    }
-
-    /**
-     * 按 code 解析内置或虚拟角色；未知 code 抛出非法参数异常。
-     *
-     * @param code 角色标识
-     * @return 枚举常量
-     * @deprecated 未知自定义 role_key 时请改用可空解析
-     */
-    @Deprecated
-    public static TestProjectMemberRole getByCode(String code) {
-        TestProjectMemberRole role = getByCodeOrNull(code);
-        if (role == null) {
-            throw new IllegalArgumentException("Invalid member role code: " + code);
-        }
-        return role;
     }
 
     /**
@@ -89,7 +56,7 @@ public enum TestProjectMemberRole {
      * @return code 为 owner 时为 true
      */
     public static boolean isOwner(String memberRoleCode) {
-        return OWNER.code.equals(normalizeCode(memberRoleCode));
+        return OWNER.code.equals(memberRoleCode);
     }
 
     /**
@@ -99,7 +66,7 @@ public enum TestProjectMemberRole {
      * @return code 为 admin 时为 true
      */
     public static boolean isAdmin(String memberRoleCode) {
-        return ADMIN.code.equals(normalizeCode(memberRoleCode));
+        return ADMIN.code.equals(memberRoleCode);
     }
 
     /**

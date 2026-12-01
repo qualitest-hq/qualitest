@@ -11,7 +11,6 @@ import com.qualitest.project.domain.TestProjectEnv;
 import com.qualitest.project.domain.TestProjectMember;
 import com.qualitest.project.domain.TestProjectUserSetting;
 import com.qualitest.project.enums.TestProjectMemberPerm;
-import com.qualitest.project.enums.TestProjectMemberRole;
 import com.qualitest.project.mapper.TestProjectUserSettingMapper;
 import com.qualitest.project.params.TestProjectMemberParams;
 import com.qualitest.project.params.TestProjectUserSettingParams;
@@ -231,8 +230,7 @@ public class TestProjectUserSettingServiceImpl implements ITestProjectUserSettin
         }
         // 补建用户设置时：仅 token:use 角色预生成 Project Token；平台超管无成员记录时也生成
         boolean allowProjectToken = member != null
-                ? testProjectMemberRoleService.listPermCodesByRoleKey(
-                        TestProjectMemberRole.normalizeCode(member.getMemberRole()))
+                ? testProjectMemberRoleService.listPermCodesByRoleKey(member.getMemberRole())
                 .contains(TestProjectMemberPerm.TOKEN_USE.getCode())
                 : SecurityUtils.isAdmin(userId);
         TestProjectUserSetting setting = TestProjectUserSetting.builder()

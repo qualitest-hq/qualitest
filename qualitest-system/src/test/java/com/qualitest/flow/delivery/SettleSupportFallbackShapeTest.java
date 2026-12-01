@@ -21,7 +21,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
 /**
- * 测谁：SettleSupport 的兜底形态——子流业务对象包成 {body: …}、存量完整 out 形照挂；HTTP 完整形解析。
+ * 测谁：SettleSupport 的兜底形态——子流业务对象与完整出参形都包成 {body: …}；HTTP 完整形解析。
  * 边界：纯 Map 形态判定，不跑图。
  * 单跑：mvn test -DskipTests=false -pl qualitest-system -am -Dtest=SettleSupportFallbackShapeTest
  */
@@ -55,13 +55,14 @@ class SettleSupportFallbackShapeTest {
     }
 
     /**
-     * 前提：子流入口 fallbackOut 是存量完整 out 形（status + headers + body）。
-     * 期望：原样整包挂，不再包 body。
+     * 前提：子流入口 fallbackOut 带 status + headers + body。
+     * 期望：不做完整出参特殊照挂，同样整包收进 {body: …}。
      */
     @Test
     @Order(2)
-    @DisplayName("子流存量完整 out 形照挂")
-    void subflowFullOutFallback_keptAsIs() {
+    @DisplayName("子流完整出参形也包成 {body: …}")
+    @SuppressWarnings("unchecked")
+    void subflowFullOutFallback_wrapsAsBodyPackage() {
         Map<String, Object> fallback = new LinkedHashMap<>();
         fallback.put("status", 500);
         fallback.put("headers", Map.of("Content-Type", "application/json;charset=UTF-8"));
@@ -71,8 +72,11 @@ class SettleSupportFallbackShapeTest {
         Map<String, Object> packageMap = SettleSupport.resolveSubflowFallbackPackage(
                 ctx, graph("e1", FlowNodeType.SUBFLOW_ENTRY, fallback));
 
-        assertEquals(500, packageMap.get("status"));
-        assertInstanceOf(Map.class, packageMap.get("body"));
+        assertNull(packageMap.get("status"));
+        assertFalse(packageMap.containsKey("headers"));
+        Map<String, Object> body = (Map<String, Object>) packageMap.get("body");
+        assertEquals(500, body.get("status"));
+        assertInstanceOf(Map.class, body.get("headers"));
     }
 
     /**

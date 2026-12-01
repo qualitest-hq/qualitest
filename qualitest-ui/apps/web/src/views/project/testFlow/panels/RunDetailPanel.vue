@@ -440,8 +440,6 @@ watch(
 )
 
 function pauseReasonLabel(reason) {
-  if (reason === 'node_failure') return '节点失败'
-  if (reason === 'snapshot_failure') return '快照失败'
   if (reason === 'await_input') return '等待人工输入'
   return reason || '未知'
 }

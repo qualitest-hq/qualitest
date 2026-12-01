@@ -24,8 +24,7 @@ import java.util.Map;
 public class RunPauseInfo implements Serializable {
 
     /**
-     * 暂停原因：await_input（等待填表）；
-     * 旧记录还可能是 node_failure（步骤失败）、snapshot_failure（checkpoint 失败）。
+     * 暂停原因：恒为 await_input（等待填表）。
      */
     private String pauseReason;
     /** 触发暂停的节点 id */

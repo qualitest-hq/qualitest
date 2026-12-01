@@ -23,8 +23,7 @@ public class PluginPaletteNode {
     /** 本插件可 Invoke 的能力短名，须属于说明书 capabilities 列表 */
     private final String capability;
     /**
-     * 本步骤 data.config 的 JSON Schema。
-     * 说明书优先写 argsSchema；若只有 configSchema 字段，解析时也会收成 argsSchema。
+     * 本步骤 data.config 的 JSON Schema，只认说明书里的 `argsSchema` 字段。
      */
     private final Map<String, Object> argsSchema;
 

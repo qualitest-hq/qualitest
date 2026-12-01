@@ -628,8 +628,7 @@ public class TestFlowExecutionServiceImpl implements ITestFlowExecutionService {
 
     /**
      * 组装 paused Run 的 pauseInfo，供前端展示原因与可点决策。
-     * pauseReason=await_input：仅开放 continueWithInput / abort，并带上节点 prompt、fields 供填表；
-     * 其它历史暂停原因：新跑已不再写入，旧记录仅开放 abort，避免出现无法完成的重试入口。
+     * 唯一暂停原因 await_input：开放 continueWithInput / abort，并带上节点 prompt、fields 供填表；
      * 非 paused 返回 null。
      */
     private RunPauseInfo buildPauseInfo(TestFlowRunResult run) {
@@ -661,7 +660,7 @@ public class TestFlowExecutionServiceImpl implements ITestFlowExecutionService {
             ));
             fillAwaitInputFields(builder, run, state.getPauseNodeId());
         } else {
-            // 新跑不再写入失败类暂停；旧记录仅允许中止，避免半死决策入口
+            // 防御：记录损坏时只允许中止，避免出现无法完成的重试入口
             builder.availableDecisions(List.of(ResumeDecision.ABORT));
         }
         return builder.build();

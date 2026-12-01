@@ -12,41 +12,27 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * 测谁：TestProjectMemberRole 角色 code 规范化与身份判定。
- * 边界：developer→backend、owner/admin/sysAdmin、自定义 code、null。
+ * 测谁：TestProjectMemberRole 角色 code 解析与身份判定。
+ * 边界：owner/admin/sysAdmin、自定义 code、null。
  * 单跑：mvn test -DskipTests=false -pl qualitest-system -am -Dtest=TestProjectMemberRoleTest
  */
 @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
 class TestProjectMemberRoleTest {
 
     /**
-     * 前提：历史角色 code 为 developer。
-     * 期望：normalizeCode 映射为 backend。
+     * 前提：种子角色与未知自定义 code。
+     * 期望：已知可解析；未知自定义返回 null；空值返回 null。
      */
     @Test
     @Order(1)
-    @DisplayName("normalizeCode 将 developer 规范为 backend")
-    void normalizeCode_developerToBackend() {
-        assertEquals(TestProjectMemberRole.BACKEND.getCode(),
-                TestProjectMemberRole.normalizeCode("developer"));
-        assertEquals(TestProjectMemberRole.BACKEND,
-                TestProjectMemberRole.getByCodeOrNull("developer"));
-    }
-
-    /**
-     * 前提：种子角色与未知自定义 code。
-     * 期望：已知原样返回；未知自定义原样保留；空值原样。
-     */
-    @Test
-    @Order(2)
-    @DisplayName("normalizeCode 保留已知与自定义 code")
-    void normalizeCode_keepsKnownAndCustom() {
-        assertEquals("owner", TestProjectMemberRole.normalizeCode("owner"));
-        assertEquals("backend", TestProjectMemberRole.normalizeCode("backend"));
-        assertEquals("frontend", TestProjectMemberRole.normalizeCode("frontend"));
-        assertEquals("custom_role", TestProjectMemberRole.normalizeCode("custom_role"));
-        assertNull(TestProjectMemberRole.normalizeCode(null));
-        assertEquals("", TestProjectMemberRole.normalizeCode(""));
+    @DisplayName("getByCodeOrNull 保留已知并拒绝未知 code")
+    void getByCodeOrNull_keepsKnownAndRejectsUnknown() {
+        assertEquals(TestProjectMemberRole.OWNER, TestProjectMemberRole.getByCodeOrNull("owner"));
+        assertEquals(TestProjectMemberRole.BACKEND, TestProjectMemberRole.getByCodeOrNull("backend"));
+        assertEquals(TestProjectMemberRole.FRONTEND, TestProjectMemberRole.getByCodeOrNull("frontend"));
+        assertNull(TestProjectMemberRole.getByCodeOrNull("custom_role"));
+        assertNull(TestProjectMemberRole.getByCodeOrNull(null));
+        assertNull(TestProjectMemberRole.getByCodeOrNull(""));
     }
 
     /**

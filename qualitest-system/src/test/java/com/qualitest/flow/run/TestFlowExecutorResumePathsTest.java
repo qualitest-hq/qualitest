@@ -253,7 +253,7 @@ class TestFlowExecutorResumePathsTest {
         RunExecutionState state = RunExecutionState.builder()
                 .nextStepIndex(5)
                 .pauseNodeId(pauseNodeId)
-                .pauseReason(RunExecutionState.PAUSE_REASON_NODE_FAILURE)
+                .pauseReason("node_failure")
                 .context(FlowRunContextPersistence.toMap(
                         FlowRunContext.builder().flow(new HashMap<>(Map.of("code", 0))).build()))
                 .build();

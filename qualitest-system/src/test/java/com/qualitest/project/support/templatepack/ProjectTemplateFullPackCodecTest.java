@@ -23,7 +23,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * 完整包编解码单测。
- * 覆盖：往返保留 flows、空 flows、精简包仍可展开、formatVersion 过大拒绝、缺省版本可导入。
+ * 覆盖：往返保留 flows、空 flows、精简包仍可展开、formatVersion 过大拒绝、缺省版本拒绝。
  */
 @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
 class ProjectTemplateFullPackCodecTest {
@@ -129,21 +129,19 @@ class ProjectTemplateFullPackCodecTest {
 
     @Test
     @Order(5)
-    @DisplayName("缺 formatVersion 视为可导入")
-    void formatVersion_missing_ok() throws Exception {
+    @DisplayName("缺 formatVersion 则拒绝")
+    void formatVersion_missing_fails() throws Exception {
         // 前提：无 formatVersion 的完整包
         String json = """
                 {
-                  "templateName": "Legacy Pack",
+                  "templateName": "No Version",
                   "templateApis": [{"apiName":"登录","apiPath":"/login"}]
                 }
                 """;
         JsonNode node = mapper.readTree(json);
 
-        TestProjectTemplate entity = codec.fromPack(node);
-
-        // 期望：成功
-        assertEquals("Legacy Pack", entity.getTemplateName());
-        assertEquals(0, codec.summaryOf(entity).get("flowCount"));
+        // 期望：抛业务异常
+        assertThrows(ServiceException.class, () -> codec.assertFormatVersion(node));
+        assertThrows(ServiceException.class, () -> codec.fromPack(node));
     }
 }
