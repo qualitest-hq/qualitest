@@ -45,29 +45,33 @@ class FlowGraphRunnerTest {
     }
 
     /**
-     * 前提：单 delay 节点图，registry 全部通过。
-     * 期望：run 返回 passed，执行 1 步。
+     * 前提：入口 + 单 delay 节点图，registry 全部通过。
+     * 期望：run 返回 passed，入口与 delay 各 1 步。
      */
     @Test
     @Order(1)
-    @DisplayName("单 delay 节点图执行通过")
+    @DisplayName("入口 + 单 delay 节点图执行通过")
     void run_singleDelayNode_passes() {
         String json = """
                 {
-                  "nodes":[{"id":"d1","type":"delay","position":{"x":0,"y":0},"data":{"name":"等待","ms":1}}],
-                  "edges":[],
+                  "nodes":[
+                    {"id":"e0","type":"scenario-entry","position":{"x":0,"y":0},"data":{}},
+                    {"id":"d1","type":"delay","position":{"x":200,"y":0},"data":{"name":"等待","ms":1}}
+                  ],
+                  "edges":[{"id":"e0d1","source":"e0","target":"d1"}],
                   "meta":{}
                 }
                 """;
         GraphJson graph = GraphJson.parse(json);
         FlowGraphRunner.Outcome outcome = runner.run(graph, ctx, registry);
         assertTrue(outcome.isPassed());
-        assertEquals(1, outcome.getSteps().size());
+        assertEquals(2, outcome.getSteps().size());
+        assertEquals("d1", outcome.getSteps().get(1).getNodeId());
     }
 
     /**
      * 前提：线性两 delay 节点图，registry 全部通过。
-     * 期望：run 返回 passed，按边顺序执行 d1→d2 两步。
+     * 期望：run 返回 passed，入口后按边顺序执行 d1→d2。
      */
     @Test
     @Order(2)
@@ -76,9 +80,9 @@ class FlowGraphRunnerTest {
         GraphJson graph = GraphJson.parse(loadResource("flow/runner-linear-two-delay.json"));
         FlowGraphRunner.Outcome outcome = runner.run(graph, ctx, registry);
         assertTrue(outcome.isPassed());
-        assertEquals(2, outcome.getSteps().size());
-        assertEquals("d1", outcome.getSteps().get(0).getNodeId());
-        assertEquals("d2", outcome.getSteps().get(1).getNodeId());
+        assertEquals(3, outcome.getSteps().size());
+        assertEquals("d1", outcome.getSteps().get(1).getNodeId());
+        assertEquals("d2", outcome.getSteps().get(2).getNodeId());
     }
 
     /**
@@ -110,10 +114,10 @@ class FlowGraphRunnerTest {
         GraphJson graph = GraphJson.parse(loadResource("flow/runner-linear-two-delay.json"));
         FlowGraphRunner.Outcome outcome = runner.run(graph, ctx, registry);
         assertFalse(outcome.isPassed());
-        assertEquals(2, outcome.getSteps().size());
-        assertEquals(RunStatus.FAILED.getCode(), outcome.getSteps().get(0).getStatus());
-        assertEquals(RunStatus.BYPASSED.getCode(), outcome.getSteps().get(1).getStatus());
-        assertEquals("d2", outcome.getSteps().get(1).getNodeId());
+        assertEquals(3, outcome.getSteps().size());
+        assertEquals(RunStatus.FAILED.getCode(), outcome.getSteps().get(1).getStatus());
+        assertEquals(RunStatus.BYPASSED.getCode(), outcome.getSteps().get(2).getStatus());
+        assertEquals("d2", outcome.getSteps().get(2).getNodeId());
         assertNotNull(outcome.getError());
         assertEquals("首步失败", outcome.getError().getMessage());
     }
@@ -158,7 +162,7 @@ class FlowGraphRunnerTest {
     @DisplayName("超过 maxSteps 时合成失败步并指出节点")
     void run_exceedsMaxSteps_failsWithSyntheticStep() {
         GraphJson graph = GraphJson.parse(loadResource("flow/runner-linear-two-delay.json"));
-        RunSnapshotPolicy policy = RunSnapshotPolicy.builder().maxSteps(1).build();
+        RunSnapshotPolicy policy = RunSnapshotPolicy.builder().maxSteps(2).build();
         FlowGraphRunner.Outcome outcome = runner.run(
                 graph, ctx, registry,
                 FlowNodePreExecuteHook.NONE,
@@ -166,13 +170,13 @@ class FlowGraphRunnerTest {
                 policy,
                 null);
         assertFalse(outcome.isPassed());
-        assertEquals(2, outcome.getSteps().size());
-        StepResult limitStep = outcome.getSteps().get(1);
+        assertEquals(3, outcome.getSteps().size());
+        StepResult limitStep = outcome.getSteps().get(2);
         assertEquals("d2", limitStep.getNodeId());
         assertEquals(RunStatus.FAILED.getCode(), limitStep.getStatus());
         assertNotNull(limitStep.getError());
         assertEquals(FlowErrorCode.TF_RUN_STEP_LIMIT.getCode(), limitStep.getError().getCode());
-        assertTrue(limitStep.getError().getMessage().contains("超过单次运行步数上限（1）"));
+        assertTrue(limitStep.getError().getMessage().contains("超过单次运行步数上限（2）"));
         assertTrue(limitStep.getError().getMessage().contains("d2"));
         assertEquals(FlowErrorCode.TF_RUN_STEP_LIMIT.getCode(), outcome.getError().getCode());
     }
@@ -198,8 +202,8 @@ class FlowGraphRunnerTest {
                     }
                 });
         assertTrue(outcome.isPassed());
-        assertEquals(List.of("d1", "d2"), seen);
-        assertEquals(2, outcome.getSteps().size());
+        assertEquals(List.of("e0", "d1", "d2"), seen);
+        assertEquals(3, outcome.getSteps().size());
     }
 
     /**
@@ -214,11 +218,13 @@ class FlowGraphRunnerTest {
         String json = """
                 {
                   "nodes":[
+                    {"id":"e0","type":"scenario-entry","position":{"x":-100,"y":0},"data":{}},
                     {"id":"d1","type":"delay","position":{"x":0,"y":0},"data":{"name":"业务","ms":1}},
                     {"id":"mid","type":"delay","position":{"x":100,"y":0},"data":{"name":"中间","ms":1}},
                     {"id":"clean","type":"delay","position":{"x":200,"y":0},"data":{"name":"清理","ms":1,"alwaysRun":true}}
                   ],
                   "edges":[
+                    {"id":"e0d1","source":"e0","target":"d1"},
                     {"id":"e1","source":"d1","target":"mid"},
                     {"id":"e2","source":"mid","target":"clean"}
                   ],
@@ -227,12 +233,12 @@ class FlowGraphRunnerTest {
                 """;
         FlowGraphRunner.Outcome outcome = runner.run(GraphJson.parse(json), ctx, registry);
         assertFalse(outcome.isPassed());
-        assertEquals(3, outcome.getSteps().size());
-        assertEquals(RunStatus.FAILED.getCode(), outcome.getSteps().get(0).getStatus());
-        assertEquals(RunStatus.BYPASSED.getCode(), outcome.getSteps().get(1).getStatus());
-        assertEquals("mid", outcome.getSteps().get(1).getNodeId());
-        assertEquals(RunStatus.CONTINUED.getCode(), outcome.getSteps().get(2).getStatus());
-        assertEquals("clean", outcome.getSteps().get(2).getNodeId());
+        assertEquals(4, outcome.getSteps().size());
+        assertEquals(RunStatus.FAILED.getCode(), outcome.getSteps().get(1).getStatus());
+        assertEquals(RunStatus.BYPASSED.getCode(), outcome.getSteps().get(2).getStatus());
+        assertEquals("mid", outcome.getSteps().get(2).getNodeId());
+        assertEquals(RunStatus.CONTINUED.getCode(), outcome.getSteps().get(3).getStatus());
+        assertEquals("clean", outcome.getSteps().get(3).getNodeId());
         assertEquals("首步失败", outcome.getError().getMessage());
     }
 
@@ -245,6 +251,7 @@ class FlowGraphRunnerTest {
     @DisplayName("continued_failed 不掩盖首错且继续后续 alwaysRun")
     void run_alwaysRun_continuedFailedKeepsPrimaryError() {
         registry = new NodeHandlerRegistry(List.of(
+                new EntryNodeHandler(),
                 new AbstractStubNodeHandler(FlowNodeType.DELAY) {
                     @Override
                     public StepResult execute(FlowRunContext ctx, GraphNode node, String incomingEdgeId) {
@@ -265,11 +272,13 @@ class FlowGraphRunnerTest {
         String json = """
                 {
                   "nodes":[
+                    {"id":"e0","type":"scenario-entry","position":{"x":-100,"y":0},"data":{}},
                     {"id":"d1","type":"delay","position":{"x":0,"y":0},"data":{"name":"业务","ms":1}},
                     {"id":"c1","type":"delay","position":{"x":100,"y":0},"data":{"name":"清1","ms":1,"alwaysRun":true}},
                     {"id":"c2","type":"delay","position":{"x":200,"y":0},"data":{"name":"清2","ms":1,"alwaysRun":true}}
                   ],
                   "edges":[
+                    {"id":"e0d1","source":"e0","target":"d1"},
                     {"id":"e1","source":"d1","target":"c1"},
                     {"id":"e2","source":"c1","target":"c2"}
                   ],
@@ -279,12 +288,12 @@ class FlowGraphRunnerTest {
         FlowGraphRunner.Outcome outcome = runner.run(GraphJson.parse(json), ctx, registry);
         assertFalse(outcome.isPassed());
         assertFalse(outcome.isPaused());
-        assertEquals(3, outcome.getSteps().size());
+        assertEquals(4, outcome.getSteps().size());
         assertEquals("业务失败", outcome.getError().getMessage());
-        assertEquals(RunStatus.CONTINUED_FAILED.getCode(), outcome.getSteps().get(1).getStatus());
-        assertEquals("c1", outcome.getSteps().get(1).getNodeId());
-        assertEquals(RunStatus.CONTINUED.getCode(), outcome.getSteps().get(2).getStatus());
-        assertEquals("c2", outcome.getSteps().get(2).getNodeId());
+        assertEquals(RunStatus.CONTINUED_FAILED.getCode(), outcome.getSteps().get(2).getStatus());
+        assertEquals("c1", outcome.getSteps().get(2).getNodeId());
+        assertEquals(RunStatus.CONTINUED.getCode(), outcome.getSteps().get(3).getStatus());
+        assertEquals("c2", outcome.getSteps().get(3).getNodeId());
     }
 
     /**
@@ -299,6 +308,7 @@ class FlowGraphRunnerTest {
         String json = """
                 {
                   "nodes":[
+                    {"id":"e_ent","type":"scenario-entry","position":{"x":-100,"y":0},"data":{}},
                     {"id":"d1","type":"delay","position":{"x":0,"y":0},"data":{"name":"业务","ms":1}},
                     {"id":"cond","type":"condition","position":{"x":100,"y":0},"data":{"name":"分支","branches":[
                       {"id":"b_a","kind":"if","target":"a","conditions":[{"left":"1","operator":"eq","right":"1"}]},
@@ -309,6 +319,7 @@ class FlowGraphRunnerTest {
                     {"id":"clean","type":"delay","position":{"x":300,"y":0},"data":{"name":"清理","ms":1,"alwaysRun":true}}
                   ],
                   "edges":[
+                    {"id":"e_entry","source":"e_ent","target":"d1"},
                     {"id":"e0","source":"d1","target":"cond"},
                     {"id":"ea","source":"cond","target":"a"},
                     {"id":"eb","source":"cond","target":"b"},
@@ -342,6 +353,7 @@ class FlowGraphRunnerTest {
     @DisplayName("分支内失败只清理本支后续")
     void run_alwaysRun_failureInsideBranch_onlyCleansThatBranch() {
         registry = new NodeHandlerRegistry(List.of(
+                new EntryNodeHandler(),
                 new AbstractStubNodeHandler(FlowNodeType.DELAY) {
                     @Override
                     public StepResult execute(FlowRunContext ctx, GraphNode node, String incomingEdgeId) {
@@ -378,6 +390,7 @@ class FlowGraphRunnerTest {
         String json = """
                 {
                   "nodes":[
+                    {"id":"e_ent","type":"scenario-entry","position":{"x":-100,"y":0},"data":{}},
                     {"id":"start","type":"delay","position":{"x":0,"y":0},"data":{"name":"开始","ms":1}},
                     {"id":"cond","type":"condition","position":{"x":100,"y":0},"data":{"name":"分支","branches":[
                       {"id":"b_a","kind":"if","target":"a","conditions":[{"left":"1","operator":"eq","right":"1"}]},
@@ -388,6 +401,7 @@ class FlowGraphRunnerTest {
                     {"id":"clean","type":"delay","position":{"x":300,"y":0},"data":{"name":"清理","ms":1,"alwaysRun":true}}
                   ],
                   "edges":[
+                    {"id":"e_entry","source":"e_ent","target":"start"},
                     {"id":"e0","source":"start","target":"cond"},
                     {"id":"ea","source":"cond","target":"a"},
                     {"id":"eb","source":"cond","target":"b"},
@@ -403,7 +417,7 @@ class FlowGraphRunnerTest {
         assertTrue(outcome.getSteps().stream().noneMatch(s -> "b".equals(s.getNodeId())));
         assertTrue(outcome.getSteps().stream().anyMatch(s ->
                 "clean".equals(s.getNodeId()) && RunStatus.CONTINUED.matches(s.getStatus())));
-        assertEquals(4, outcome.getSteps().size());
+        assertEquals(5, outcome.getSteps().size());
     }
 
     /**
@@ -418,10 +432,12 @@ class FlowGraphRunnerTest {
         String json = """
                 {
                   "nodes":[
+                    {"id":"e_ent","type":"scenario-entry","position":{"x":-100,"y":0},"data":{}},
                     {"id":"d1","type":"delay","position":{"x":0,"y":0},"data":{"name":"业务","ms":1}},
                     {"id":"clean","type":"delay","position":{"x":100,"y":0},"data":{"name":"清理","ms":1,"alwaysRun":true}}
                   ],
                   "edges":[
+                    {"id":"e_entry","source":"e_ent","target":"d1"},
                     {"id":"e1","source":"d1","target":"clean"},
                     {"id":"eloop","source":"clean","target":"clean"}
                   ],
@@ -430,9 +446,9 @@ class FlowGraphRunnerTest {
                 """;
         FlowGraphRunner.Outcome outcome = runner.run(GraphJson.parse(json), ctx, registry);
         assertFalse(outcome.isPassed());
-        assertEquals(2, outcome.getSteps().size());
-        assertEquals("clean", outcome.getSteps().get(1).getNodeId());
-        assertEquals(RunStatus.CONTINUED.getCode(), outcome.getSteps().get(1).getStatus());
+        assertEquals(3, outcome.getSteps().size());
+        assertEquals("clean", outcome.getSteps().get(2).getNodeId());
+        assertEquals(RunStatus.CONTINUED.getCode(), outcome.getSteps().get(2).getStatus());
     }
 
     /** delay 桩：指定节点 id 返回失败「首步失败」，其余通过 */

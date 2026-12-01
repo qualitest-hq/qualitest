@@ -130,7 +130,7 @@ class GraphJsonValidatorTest {
             if (spec.containsKey("expectIssueCodes")) {
                 // 走 canvas 收口：validateJson(raw) → FlowIssues 投影，断言真实 code 多重集
                 FlowGraphValidateResult canvas =
-                        validateService.validate(json, FlowIssue.Stage.CANVAS, null, null);
+                        validateService.validate(json, FlowIssue.Stage.CANVAS, null, null, false);
                 java.util.List<String> actualCodes = canvas.getIssues().stream()
                         .filter(issue -> issue.getSeverity() == FlowIssue.Severity.ERROR)
                         .map(FlowIssue::getCode)

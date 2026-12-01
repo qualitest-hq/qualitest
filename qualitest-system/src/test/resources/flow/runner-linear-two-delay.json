@@ -1,10 +1,30 @@
 {
   "nodes": [
     {
+      "id": "e0",
+      "type": "scenario-entry",
+      "name": "默认场景入口",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "data": {
+        "doc": "",
+        "scenarios": [
+          {
+            "id": "sc1",
+            "name": "默认",
+            "envId": "",
+            "inSeed": {}
+          }
+        ]
+      }
+    },
+    {
       "id": "d1",
       "type": "delay",
       "position": {
-        "x": 0,
+        "x": 200,
         "y": 0
       },
       "data": {
@@ -16,7 +36,7 @@
       "id": "d2",
       "type": "delay",
       "position": {
-        "x": 200,
+        "x": 400,
         "y": 0
       },
       "data": {
@@ -26,6 +46,11 @@
     }
   ],
   "edges": [
+    {
+      "id": "e0d1",
+      "source": "e0",
+      "target": "d1"
+    },
     {
       "id": "e1",
       "source": "d1",

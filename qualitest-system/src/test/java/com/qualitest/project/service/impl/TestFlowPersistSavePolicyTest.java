@@ -71,15 +71,15 @@ class TestFlowPersistSavePolicyTest {
         FlowGraphValidateService validateService = FlowGraphValidateServiceTestSupport.create(
                 validator, mock(FlowRunReadinessGate.class));
         FlowGraphValidateResult save =
-                validateService.validate(DIRTY_GRAPH, FlowIssue.Stage.SAVE, 1L, 10L);
+                validateService.validate(DIRTY_GRAPH, FlowIssue.Stage.SAVE, 1L, 10L, false);
         assertFalse(save.hasErrors());
         assertTrue(save.getIssues().isEmpty());
 
         Method method = TestFlowServiceImpl.class.getDeclaredMethod(
-                "validateGraphJsonForPersist", String.class, Long.class, Long.class);
+                "validateGraphJsonForPersist", String.class);
         method.setAccessible(true);
         TestFlowServiceImpl service = new TestFlowServiceImpl();
-        assertDoesNotThrow(() -> method.invoke(service, DIRTY_GRAPH, 1L, 10L));
+        assertDoesNotThrow(() -> method.invoke(service, DIRTY_GRAPH));
     }
 
     /**
@@ -91,11 +91,11 @@ class TestFlowPersistSavePolicyTest {
     @DisplayName("非法 JSON 仍拦保存")
     void persistRejectsUnparseableJson() throws Exception {
         Method method = TestFlowServiceImpl.class.getDeclaredMethod(
-                "validateGraphJsonForPersist", String.class, Long.class, Long.class);
+                "validateGraphJsonForPersist", String.class);
         method.setAccessible(true);
         TestFlowServiceImpl service = new TestFlowServiceImpl();
         Exception ex = assertThrows(Exception.class,
-                () -> method.invoke(service, "{not-json", 1L, 10L));
+                () -> method.invoke(service, "{not-json"));
         Throwable cause = ex.getCause() != null ? ex.getCause() : ex;
         assertTrue(cause instanceof ServiceException);
         assertTrue(cause.getMessage().contains("无法解析"));
@@ -103,7 +103,7 @@ class TestFlowPersistSavePolicyTest {
         FlowGraphValidateService validateService = FlowGraphValidateServiceTestSupport.create(
                 new GraphJsonValidator(null), mock(FlowRunReadinessGate.class));
         FlowGraphValidateResult save =
-                validateService.validate("{not-json", FlowIssue.Stage.SAVE, 1L, 10L);
+                validateService.validate("{not-json", FlowIssue.Stage.SAVE, 1L, 10L, false);
         assertTrue(save.hasErrors());
         assertTrue(save.getIssues().stream()
                 .anyMatch(i -> FlowIssueCodes.GRAPH_JSON_INVALID.equals(i.getCode())));

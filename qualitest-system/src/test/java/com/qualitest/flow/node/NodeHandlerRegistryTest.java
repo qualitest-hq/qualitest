@@ -101,7 +101,8 @@ class NodeHandlerRegistryTest {
             GraphNode node = GraphNode.builder()
                     .id("n-" + type)
                     .type(type)
-                    .data(Map.of("name", "测试-" + type))
+                    .name("测试-" + type)
+                    .data(Map.of())
                     .build();
             StepResult result = registry.execute(ctx, node, "e1");
             assertEquals("n-" + type, result.getNodeId());

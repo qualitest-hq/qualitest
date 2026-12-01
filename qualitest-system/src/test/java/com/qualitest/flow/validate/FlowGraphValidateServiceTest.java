@@ -91,7 +91,7 @@ class FlowGraphValidateServiceTest {
     @DisplayName("RUN 阶段返回结构化路由冲突")
     void runStageReturnsRouteConflictCode() {
         FlowGraphValidateResult result = service.validate(
-                "{\"nodes\":[],\"edges\":[]}", FlowIssue.Stage.RUN, 1L, 10L);
+                "{\"nodes\":[],\"edges\":[]}", FlowIssue.Stage.RUN, 1L, 10L, false);
         assertTrue(result.hasErrors());
         assertEquals(FlowIssueCodes.ENTRY_ROUTE_CONFLICT, result.getIssues().get(0).getCode());
         assertEquals(FlowIssue.Stage.RUN, result.getIssues().get(0).getStage());
@@ -190,7 +190,7 @@ class FlowGraphValidateServiceTest {
     @DisplayName("空 graphJson 返回 GRAPH_JSON_INVALID")
     void blankGraphJsonInvalid() {
         FlowGraphValidateResult result =
-                service.validate("  ", FlowIssue.Stage.CANVAS, null, null);
+                service.validate("  ", FlowIssue.Stage.CANVAS, null, null, false);
         assertTrue(result.hasErrors());
         assertEquals(FlowIssueCodes.GRAPH_JSON_INVALID, result.getIssues().get(0).getCode());
         assertTrue(result.getIssues().get(0).isError());
@@ -205,17 +205,17 @@ class FlowGraphValidateServiceTest {
     @DisplayName("坏 JSON 各 stage 短路为 GRAPH_JSON_INVALID")
     void malformedJsonShortCircuitsAllStages() {
         String bad = "{not-json";
-        FlowGraphValidateResult save = service.validate(bad, FlowIssue.Stage.SAVE, 1L, 10L);
+        FlowGraphValidateResult save = service.validate(bad, FlowIssue.Stage.SAVE, 1L, 10L, false);
         assertEquals(1, save.getIssues().size());
         assertEquals(FlowIssueCodes.GRAPH_JSON_INVALID, save.getIssues().get(0).getCode());
         assertTrue(save.getIssues().get(0).isError());
 
-        FlowGraphValidateResult canvas = service.validate(bad, FlowIssue.Stage.CANVAS, 1L, 10L);
+        FlowGraphValidateResult canvas = service.validate(bad, FlowIssue.Stage.CANVAS, 1L, 10L, false);
         assertEquals(1, canvas.getIssues().size());
         assertEquals(FlowIssueCodes.GRAPH_JSON_INVALID, canvas.getIssues().get(0).getCode());
         assertTrue(canvas.getIssues().get(0).isError());
 
-        FlowGraphValidateResult run = service.validate(bad, FlowIssue.Stage.RUN, 1L, 10L);
+        FlowGraphValidateResult run = service.validate(bad, FlowIssue.Stage.RUN, 1L, 10L, false);
         assertEquals(1, run.getIssues().size());
         assertEquals(FlowIssueCodes.GRAPH_JSON_INVALID, run.getIssues().get(0).getCode());
         assertTrue(run.getIssues().get(0).isError());
@@ -261,12 +261,12 @@ class FlowGraphValidateServiceTest {
     @DisplayName("INGRESS / SUBFLOW 走 run-like 并保留 stage")
     void ingressAndSubflowStages() {
         FlowGraphValidateResult ingress = service.validate(
-                "{\"nodes\":[],\"edges\":[]}", FlowIssue.Stage.INGRESS, 1L, 10L);
+                "{\"nodes\":[],\"edges\":[]}", FlowIssue.Stage.INGRESS, 1L, 10L, false);
         assertEquals(FlowIssue.Stage.INGRESS, ingress.getIssues().get(0).getStage());
         assertEquals(FlowIssueCodes.ENTRY_ROUTE_CONFLICT, ingress.getIssues().get(0).getCode());
 
         FlowGraphValidateResult subflow = service.validate(
-                "{\"nodes\":[],\"edges\":[]}", FlowIssue.Stage.SUBFLOW_CALL, 1L, 10L);
+                "{\"nodes\":[],\"edges\":[]}", FlowIssue.Stage.SUBFLOW_CALL, 1L, 10L, false);
         assertEquals(FlowIssue.Stage.SUBFLOW_CALL, subflow.getIssues().get(0).getStage());
         assertEquals(FlowIssueCodes.GRAPH_STRUCTURE, subflow.getIssues().get(0).getCode());
     }

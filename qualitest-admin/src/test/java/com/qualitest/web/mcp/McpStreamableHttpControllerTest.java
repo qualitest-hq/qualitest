@@ -68,7 +68,7 @@ class McpStreamableHttpControllerTest {
         String responseBody = """
                 {"jsonrpc":"2.0","id":1,"result":{"protocolVersion":"2024-11-05"}}
                 """;
-        when(jsonRpcDispatcher.dispatch(any(), eq(TEST_PROJECT_ID), eq(OPERATOR_USER_ID)))
+        when(jsonRpcDispatcher.dispatch(any(), eq(TEST_PROJECT_ID), eq(OPERATOR_USER_ID), any()))
                 .thenReturn(McpJsonRpcDispatcher.DispatchResult.withSession(responseBody, "session-abc"));
 
         mockMvc().perform(post(ProjectConstants.MCP_ENDPOINT)
@@ -91,7 +91,7 @@ class McpStreamableHttpControllerTest {
         String responseBody = """
                 {"jsonrpc":"2.0","id":2,"result":{"tools":[]}}
                 """;
-        when(jsonRpcDispatcher.dispatch(any(), eq(TEST_PROJECT_ID), eq(OPERATOR_USER_ID)))
+        when(jsonRpcDispatcher.dispatch(any(), eq(TEST_PROJECT_ID), eq(OPERATOR_USER_ID), any()))
                 .thenReturn(McpJsonRpcDispatcher.DispatchResult.response(responseBody));
 
         mockMvc().perform(post(ProjectConstants.MCP_ENDPOINT)
