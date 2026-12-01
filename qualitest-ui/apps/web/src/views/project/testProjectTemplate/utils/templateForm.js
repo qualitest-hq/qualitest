@@ -390,15 +390,23 @@ export function validateApis(apis) {
   return withIds
 }
 
-/** 校验预制参数：只保留 kind=asset 的合法行。 */
+/**
+ * 校验预制参数：只保留 kind=asset 的合法行。
+ * 出现其它非空 kind（历史的 env / flow / extract / assert）直接报错，不再静默丢弃。
+ */
 export function validateParams(params) {
   return parseParams(params)
-    .map((row) => cloneJson(row))
-    .filter((row) => {
+    .map((row, index) => ({ row: cloneJson(row), index }))
+    .filter(({ row, index }) => {
       const kind = String(row?.kind || '').trim()
+      if (kind && kind !== 'asset') {
+        throw new Error(
+          `预制参数仅支持 kind=asset；第 ${index + 1} 行 kind=${kind} 已废弃（环境变量请放进「预制环境」）`
+        )
+      }
       return kind === 'asset' && String(row?.name || '').trim()
     })
-    .map((row) => {
+    .map(({ row }) => {
       let value = row.value != null ? row.value : ''
       if (typeof value === 'string') {
         const text = value.trim()

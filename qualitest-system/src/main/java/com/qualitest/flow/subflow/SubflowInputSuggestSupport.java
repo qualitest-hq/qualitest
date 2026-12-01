@@ -2,21 +2,17 @@ package com.qualitest.flow.subflow;
 
 import com.alibaba.fastjson2.JSONArray;
 import com.alibaba.fastjson2.JSONObject;
-import com.qualitest.flow.context.EntryScenarioSupport;
+import com.qualitest.flow.model.FlowNodeType;
 import com.qualitest.flow.model.GraphJson;
 import com.qualitest.flow.model.GraphNode;
-import com.qualitest.flow.model.GraphRunScenario;
-import com.qualitest.flow.model.FlowNodeType;
 
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
 /**
- * 子流输入映射建议：优先子流入口 {@code inputDecl} 的扁平键名；没有子流入口时
- * 回落到唯一场景入口首条场景的 inSeed 键名。
+ * 子流输入映射建议：按子流入口 {@code inputDecl} 的扁平键名给出建议行。
  */
 public final class SubflowInputSuggestSupport {
 
@@ -63,39 +59,15 @@ public final class SubflowInputSuggestSupport {
     }
 
     /**
-     * 唯一场景入口下首条场景的 inSeed 键值（用于子流输入建议）；多入口无法唯一解析时为空。
-     */
-    public static Map<String, Object> primaryEntryFirstInSeed(GraphJson graph) {
-        GraphNode entry = EntryScenarioSupport.findScenarioEntry(graph, null);
-        if (entry == null) {
-            return Map.of();
-        }
-        List<GraphRunScenario> scenarios = EntryScenarioSupport.scenariosOf(entry);
-        if (scenarios.isEmpty()) {
-            return Map.of();
-        }
-        GraphRunScenario first = scenarios.get(0);
-        Map<String, Object> inSeed = first.getInSeed();
-        if (inSeed == null || inSeed.isEmpty()) {
-            return Map.of();
-        }
-        return new HashMap<>(inSeed);
-    }
-
-    /**
-     * 建议子流输入映射：优先按子流入口 {@code inputDecl} 的键名；没有可用声明时
-     * 回落到主（场景）入口首场景的 inSeed 键名。每行 name 为键名，value 为对应流程变量占位符。
+     * 建议子流输入映射：按子流入口 {@code inputDecl} 的键名。
+     * 每行 name 为键名，value 为对应流程变量占位符；无声明时返回空列表。
      *
      * @param graph 测试流图
      * @return 建议的输入映射行
      */
     public static List<Map<String, String>> suggestInputMappings(GraphJson graph) {
         List<Map<String, String>> out = new ArrayList<>();
-        List<String> declared = primarySubflowInputDeclNames(graph);
-        Iterable<String> keys = declared.isEmpty()
-                ? primaryEntryFirstInSeed(graph).keySet()
-                : declared;
-        for (String key : keys) {
+        for (String key : primarySubflowInputDeclNames(graph)) {
             if (key == null || key.isBlank()) {
                 continue;
             }

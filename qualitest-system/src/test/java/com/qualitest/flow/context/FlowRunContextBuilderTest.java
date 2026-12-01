@@ -49,17 +49,14 @@ class FlowRunContextBuilderTest {
     }
 
     /**
-     * 前提：envUrl 为多模块 JSON；host 无协议前缀。
-     * 期望：resolve 取默认模块 URL；ensureHttpScheme 补 http:// 前缀。
+     * 前提：host 无协议前缀。
+     * 期望：ensureHttpScheme 补 http:// 前缀。
      */
     @Test
     @Order(2)
-    @DisplayName("EnvUrl：多模块 JSON 解析并补 http 协议")
-    void envUrlSupport_resolvesJsonModule() {
-        String json = "{\"默认模块\":\"https://api.example.com\",\"other\":\"https://other.example.com\"}";
-        String resolved = EnvUrlSupport.resolveEnvBaseUrlForRequest(json);
+    @DisplayName("EnvUrl：无协议时补 http")
+    void envUrlSupport_addsHttpScheme() {
         String withScheme = EnvUrlSupport.ensureHttpSchemeForRequest("api.example.com");
-        assertEquals("https://api.example.com", resolved);
         assertEquals("http://api.example.com", withScheme);
     }
 }

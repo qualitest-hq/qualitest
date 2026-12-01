@@ -3,7 +3,6 @@ package com.qualitest.project.service.impl;
 import com.qualitest.common.exception.ServiceException;
 import com.qualitest.flow.run.RunStatus;
 import com.qualitest.flow.run.RunStatusUpdater;
-import com.qualitest.flow.run.StepResultWriter;
 import com.qualitest.flow.run.TestFlowExecutor;
 import com.qualitest.flow.cache.ParsedGraphCache;
 import com.qualitest.flow.validate.FlowGraphValidateService;
@@ -62,7 +61,6 @@ class TestFlowExecutionServiceImplTriggerBatchTest {
                 mock(ITestProjectMemberService.class),
                 mock(TestProjectMapper.class),
                 mock(TestFlowExecutor.class),
-                new StepResultWriter(),
                 mock(FlowGraphValidateService.class),
                 mock(ParsedGraphCache.class),
                 mock(RunStatusUpdater.class),

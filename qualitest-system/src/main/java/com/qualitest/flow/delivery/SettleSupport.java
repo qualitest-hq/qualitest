@@ -90,25 +90,17 @@ public final class SettleSupport {
     }
 
     /**
-     * 从本图入口节点 {@code data.fallbackOut} 读取兜底包，解析成 HTTP 用 {@link OutPayload}。
-     * 两种落盘形态：
-     * <ul>
-     *   <li>完整出参：含 status / headers / body 任一键 → 按完整 OutPayload 解析（HTTP 入口常用）。</li>
-     *   <li>业务对象：不含上述键 → 整包放进 {@code out.body} 再交付。</li>
-     * </ul>
+     * 从本图入口节点 {@code data.fallbackOut} 读取兜底包，按 HTTP 完整出参解析。
+     * <p>
+     * 仅接受校验要求的完整形（status / headers / body）；不完整时返回 {@code null}，
+     * 由调用方用默认 500 兜底。
      */
     public static OutPayload resolveFallbackOut(FlowRunContext ctx, GraphJson graph) {
         Map<String, Object> map = rawFallbackMap(ctx, graph);
-        if (map == null) {
+        if (map == null || !HttpEntryDefaults.isCompleteFallbackOut(map)) {
             return null;
         }
-        if (isFullOutShape(map)) {
-            return OutPayload.fromMap(map);
-        }
-        // 业务对象兜底：整包作为 body，便于父侧读 nodes.<id>.out.body
-        OutPayload p = new OutPayload();
-        p.setBody(new LinkedHashMap<>(map));
-        return p;
+        return OutPayload.fromMap(map);
     }
 
     /** 读入口 {@code data.fallbackOut} 原始 Map；无入口或不是 Map 时 null */
@@ -128,20 +120,6 @@ public final class SettleSupport {
             }
         }
         return map;
-    }
-
-    /**
-     * 判断 Map 是否已是 HTTP 完整出参形：须同时具备可解析的 HTTP status 与 {@code body} 键。
-     * 仅用于 HTTP 入口 {@code fallbackOut} 解析；子流入口的业务对象不按此形处理。
-     */
-    private static boolean isFullOutShape(Map<String, Object> map) {
-        if (map == null || map.isEmpty()) {
-            return false;
-        }
-        if (HttpStatusCodes.coerce(map.get("status")) == null) {
-            return false;
-        }
-        return map.containsKey("body");
     }
 
     /**

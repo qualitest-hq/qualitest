@@ -117,14 +117,11 @@ describe('validateApis', () => {
 })
 
 describe('validateParams', () => {
-  it('只保留 asset，丢弃 flow/env 与旧 value/extract/assert', () => {
-    // 前提：混有 asset 与其它 kind
+  it('只保留 asset；空 kind 的残行丢弃', () => {
+    // 前提：一条 asset 与一条尚未填空 kind 的残行
     const rows = [
-      { kind: 'flow', name: 'token', value: '' },
-      { kind: 'env', name: 'timeout', value: '5000' },
       { kind: 'asset', name: 'clientAuth', value: { mobile: '13800000001' } },
-      { kind: 'assert', left: 'http.body.code', operator: 'eq', right: '0' },
-      { kind: 'value', name: 'username', value: 'admin', bind: { method: 'POST', path: '/login' } },
+      { name: '残行', value: '' },
     ]
 
     const next = validateParams(rows)
@@ -132,6 +129,14 @@ describe('validateParams', () => {
     // 期望：仅 asset
     expect(next).toHaveLength(1)
     expect(next.map((r) => r.kind)).toEqual(['asset'])
+  })
+
+  it('旧 kind（env/flow/extract/assert）直接报错', () => {
+    // 前提：历史模板里的 kind=env 行
+    const rows = [{ kind: 'env', name: 'timeout', value: '5000' }]
+
+    // 期望：可读错误，不再静默丢弃
+    expect(() => validateParams(rows)).toThrow('kind=asset')
   })
 })
 
@@ -349,34 +354,19 @@ describe('templateToForm / formToPayload', () => {
     expect(payload.testProjectTemplateId).not.toBe(String(Number(snowflake)))
   })
 
-  it('formToPayload 丢弃 params 中的 kind=env/flow', () => {
-    // 前提：表单 params 误带 env/flow 行；环境在 templateEnvs
+  it('formToPayload 对 params 中的 kind=env/flow 报错', () => {
+    // 前提：表单 params 带了历史 env 行；环境应写在 templateEnvs
     const row = buildTemplateRow({
       templateParams: [
         { kind: 'asset', name: 'adminAuth', value: { username: 'admin' } },
         { kind: 'env', name: 'timeout', value: '5000', remark: '毫秒' },
-        { kind: 'flow', name: 'debugToken', value: 'x' },
-      ],
-      templateEnvs: [
-        {
-          envName: '默认环境',
-          envUrl: 'http://localhost:8801',
-          envVariables: [{ key: 'timeout', remark: '毫秒', assets: { timeout: '5000' } }],
-        },
       ],
     })
 
     const form = templateToForm(row)
-    const payload = formToPayload(form)
 
-    // 期望：params 仅 asset；env 只在 templateEnvs
-    const params = JSON.parse(payload.templateParams)
-    expect(params.map((r) => r.kind)).toEqual(['asset'])
-    expect(JSON.parse(payload.templateEnvs)[0].envVariables).toEqual(
-      expect.arrayContaining([
-        expect.objectContaining({ key: 'timeout' }),
-      ]),
-    )
+    // 期望：不再静默丢弃，直接报可读错误
+    expect(() => formToPayload(form)).toThrow('kind=asset')
   })
 
   it('round-trip 保留 templateEnvs 名称与 URL', () => {

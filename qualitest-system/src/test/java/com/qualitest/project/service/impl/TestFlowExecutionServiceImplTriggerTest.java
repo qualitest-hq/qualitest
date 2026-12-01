@@ -4,7 +4,6 @@ import com.qualitest.common.core.domain.model.LoginUser;
 import com.qualitest.flow.run.ExecutionOutcome;
 import com.qualitest.flow.run.RunStatus;
 import com.qualitest.flow.run.RunStatusUpdater;
-import com.qualitest.flow.run.StepResultWriter;
 import com.qualitest.flow.run.TestFlowExecutor;
 import com.qualitest.flow.cache.ParsedGraphCache;
 import com.qualitest.flow.validate.FlowGraphValidateService;
@@ -98,7 +97,6 @@ class TestFlowExecutionServiceImplTriggerTest {
                 testProjectMemberService,
                 testProjectMapper,
                 testFlowExecutor,
-                new StepResultWriter(),
                 flowGraphValidateService,
                 parsedGraphCache,
                 mock(RunStatusUpdater.class),

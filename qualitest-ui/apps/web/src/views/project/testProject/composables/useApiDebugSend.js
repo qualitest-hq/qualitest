@@ -2,8 +2,7 @@ import {computed} from 'vue'
 import {executeDebugRequest} from '@/transport/debugTransport'
 import {runPostScript, runPreScript} from '@/views/project/testProject/composables/useApiDebugScript'
 import {
-  ensureHttpSchemeForRequest,
-  resolveEnvBaseUrlForRequest
+  ensureHttpSchemeForRequest
 } from '@/views/project/testProject/utils/envConfigUtils'
 import {listTestProjectAsset} from '@/api/project/testProjectAsset'
 import {buildDebugFlowContext} from '@/utils/flow/flowContextBuilder'
@@ -57,7 +56,7 @@ export function useApiDebugSend(props, draft, bodyJson, proxy, script) {
   function buildSendUrlAndOptions() {
     const envId = props.testProjectEnvId
     const env = props.envList.find((e) => String(e.testProjectEnvId) === String(envId))
-    const envBase = resolveEnvBaseUrlForRequest(env?.envUrl)
+    const envBase = (env?.envUrl || '').trim()
     if (!envBase) {
       return {error: '请先选择环境'}
     }

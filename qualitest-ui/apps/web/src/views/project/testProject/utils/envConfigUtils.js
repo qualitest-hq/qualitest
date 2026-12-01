@@ -1,87 +1,5 @@
 import { parseVariableEntries } from './variableEntryUtils'
 
-/** 环境 URL 行未指定模块名时使用的默认模块名 */
-export const DEFAULT_ENV_MODULE_NAME = '默认模块'
-
-/**
- * 从存储的 envUrl 解析出「模块 → 前置 URL」行列表
- * @param {string|null|undefined} raw
- * @returns {{ moduleName: string, url: string }[]}
- */
-export function parseEnvUrlRows(raw) {
-  const s = (raw || '').trim()
-  if (!s) {
-    return [{ moduleName: DEFAULT_ENV_MODULE_NAME, url: '' }]
-  }
-  if (s.startsWith('{')) {
-    try {
-      const o = JSON.parse(s)
-      if (o && typeof o === 'object' && !Array.isArray(o)) {
-        const keys = Object.keys(o)
-        if (keys.length) {
-          return keys.map((k) => ({
-            moduleName: k,
-            url: String(o[k] ?? '')
-          }))
-        }
-      }
-    } catch {
-      /* 回落为整串作为默认模块 URL */
-    }
-  }
-  return [{ moduleName: DEFAULT_ENV_MODULE_NAME, url: s }]
-}
-
-/**
- * 将模块行保存为 envUrl 字符串（兼容仅「默认模块」单行 → 存纯 URL）
- * @param {{ moduleName: string, url: string }[]} rows
- */
-export function serializeEnvUrlRows(rows) {
-  const cleaned = (rows || [])
-    .map((r) => ({
-      moduleName: (r.moduleName || '').trim() || DEFAULT_ENV_MODULE_NAME,
-      url: (r.url || '').trim()
-    }))
-    .filter((r) => r.moduleName || r.url)
-
-  if (!cleaned.length) {
-    return ''
-  }
-  const map = {}
-  for (const r of cleaned) {
-    map[r.moduleName] = r.url
-  }
-  const keys = Object.keys(map)
-  if (keys.length === 1 && keys[0] === DEFAULT_ENV_MODULE_NAME) {
-    return map[DEFAULT_ENV_MODULE_NAME]
-  }
-  return JSON.stringify(map)
-}
-
-/**
- * 调试请求使用的 Base URL：支持纯字符串与多模块 JSON 对象两种存储
- */
-export function resolveEnvBaseUrlForRequest(envUrl) {
-  const raw = (envUrl || '').trim()
-  if (!raw) return ''
-  if (raw.startsWith('{')) {
-    try {
-      const o = JSON.parse(raw)
-      if (o && typeof o === 'object' && !Array.isArray(o)) {
-        const preferred = o[DEFAULT_ENV_MODULE_NAME]
-        if (typeof preferred === 'string' && preferred.trim()) {
-          return preferred.trim()
-        }
-        const first = Object.values(o).find((v) => typeof v === 'string' && v.trim())
-        return first ? first.trim() : ''
-      }
-    } catch {
-      return ''
-    }
-  }
-  return raw
-}
-
 /** 调试/转发请求用：无协议时补 http://，避免 URI 解析失败 */
 export function ensureHttpSchemeForRequest(baseUrl) {
   const u = (baseUrl || '').trim()
@@ -100,12 +18,8 @@ export function isLikelyValidHttpUrl() {
 
 /** 列表页「环境 URL」列简短展示 */
 export function previewEnvUrlLabel(envUrl) {
-  const base = resolveEnvBaseUrlForRequest(envUrl)
-  if (!base) {
-    const rows = parseEnvUrlRows(envUrl)
-    const first = rows[0]
-    return (first?.url || '').trim() || '—'
-  }
+  const base = (envUrl || '').trim()
+  if (!base) return '—'
   return base.length > 48 ? `${base.slice(0, 45)}…` : base
 }
 

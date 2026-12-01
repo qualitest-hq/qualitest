@@ -50,7 +50,7 @@ public final class FlowRunContextBuilder {
         if (env != null) {
             List<TestProjectAsset> envEntries = TestProjectVariableEntrySupport.parseEntries(env.getEnvVariables());
             envMap.putAll(entriesToScopeMap(envEntries));
-            String baseUrl = EnvUrlSupport.resolveEnvBaseUrlForRequest(env.getEnvUrl());
+            String baseUrl = env.getEnvUrl() == null ? "" : env.getEnvUrl().trim();
             if (!baseUrl.isEmpty()) {
                 envMap.put("baseUrl", baseUrl);
             }

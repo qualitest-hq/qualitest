@@ -5,6 +5,7 @@ import cn.hutool.core.util.StrUtil;
 import com.alibaba.fastjson2.JSON;
 import com.alibaba.fastjson2.JSONArray;
 import com.alibaba.fastjson2.JSONObject;
+import com.qualitest.common.exception.ServiceException;
 import com.qualitest.project.auth.CredentialTargetSupport;
 import com.qualitest.project.auth.CredentialTargetSupport.CredentialExtract;
 import com.qualitest.project.auth.CredentialTargetSupport.ManagedHeaderTemplate;
@@ -155,40 +156,47 @@ public final class PrefabricatedTemplateExtrasSupport {
 
     /**
      * 解析预制参数 JSON。
-     * 只认 kind=asset；其它形态整行跳过。
+     * <p>
+     * 只认 {@code kind=asset}；出现其它非空 kind（如历史的 env / flow / extract / assert）直接报错，
+     * 不再静默丢弃——环境变量请写进「预制环境」的 {@code envVariables}。
+     *
+     * @param paramsJson 模板 template_params 列
+     * @return 素材类预制参数
      */
     public static List<PrefabParam> parseParams(String paramsJson) {
         List<PrefabParam> out = new ArrayList<>();
         if (StrUtil.isBlank(paramsJson)) {
             return out;
         }
+        JSONArray arr;
         try {
-            JSONArray arr = JSON.parseArray(paramsJson);
-            if (arr == null) {
-                return out;
+            arr = JSON.parseArray(paramsJson);
+        } catch (Exception e) {
+            throw new ServiceException("模板预制参数不是合法 JSON 数组");
+        }
+        if (arr == null) {
+            return out;
+        }
+        for (int i = 0; i < arr.size(); i++) {
+            JSONObject row = arr.getJSONObject(i);
+            if (row == null) {
+                continue;
             }
-            for (int i = 0; i < arr.size(); i++) {
-                JSONObject row = arr.getJSONObject(i);
-                if (row == null) {
-                    continue;
-                }
-                String kind = StrUtil.blankToDefault(row.getString("kind"), "").trim().toLowerCase(Locale.ROOT);
-                if (!"asset".equals(kind)) {
-                    continue;
-                }
-                String name = StrUtil.trimToNull(row.getString("name"));
-                if (name == null) {
-                    continue;
-                }
-                out.add(PrefabParam.builder()
-                        .kind(kind)
-                        .name(name)
-                        .value(normalizeParamValue(row.get("value")))
-                        .remark(StrUtil.trimToNull(row.getString("remark")))
-                        .build());
+            String kind = StrUtil.blankToDefault(row.getString("kind"), "").trim().toLowerCase(Locale.ROOT);
+            if (!kind.isEmpty() && !"asset".equals(kind)) {
+                throw new ServiceException("模板预制参数仅支持 kind=asset；第 " + (i + 1)
+                        + " 行 kind=" + kind + " 已废弃（环境变量请放进「预制环境」）");
             }
-        } catch (Exception ignored) {
-            return List.of();
+            String name = StrUtil.trimToNull(row.getString("name"));
+            if (name == null) {
+                continue;
+            }
+            out.add(PrefabParam.builder()
+                    .kind("asset")
+                    .name(name)
+                    .value(normalizeParamValue(row.get("value")))
+                    .remark(StrUtil.trimToNull(row.getString("remark")))
+                    .build());
         }
         return out;
     }

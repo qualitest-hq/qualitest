@@ -34,8 +34,8 @@ interface CanvasSnapshot {
     sourceHandle?: string | null;
   }>;
   viewport: GraphViewport;
-  /** 运行场景；旧快照可能无此字段，回放时保留当前 runConfig */
-  runConfig?: GraphScenarioConfig;
+  /** 运行场景 */
+  runConfig: GraphScenarioConfig;
   /** 与画布同步的 Staging 单元快照；撤销时写回 store */
   stagingUnits?: Record<string, AiStagingUnit>;
 }
@@ -99,9 +99,7 @@ async function applySnapshot(store: ReturnType<typeof useFlowCanvasStore>, snap:
   store.nodes = nodes;
   store.edges = [];
   store.viewport = normalizeViewport({ ...snap.viewport });
-  if (snap.runConfig) {
-    store.runConfig = JSON.parse(JSON.stringify(snap.runConfig)) as GraphScenarioConfig;
-  }
+  store.runConfig = JSON.parse(JSON.stringify(snap.runConfig)) as GraphScenarioConfig;
   store.selected = null;
   await nextTick();
   await store.ensureEdgesHydrated();

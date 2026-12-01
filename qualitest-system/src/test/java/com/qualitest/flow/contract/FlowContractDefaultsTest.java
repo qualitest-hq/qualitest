@@ -1,9 +1,7 @@
 package com.qualitest.flow.contract;
 
 import com.qualitest.flow.model.GraphJson;
-import com.qualitest.flow.model.GraphMeta;
 import com.qualitest.flow.model.GraphNode;
-import com.qualitest.flow.model.GraphSchemaVersions;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.MethodOrderer;
 import org.junit.jupiter.api.Order;
@@ -19,20 +17,20 @@ import static org.junit.jupiter.api.Assertions.*;
 
 /**
  * 测 FlowContractDefaults：跨类型落库补写与 NO_RETURN 体。
- * 边界：显式旧 schemaVersion 不覆盖；HTTP/子流专属默认见各自测试。
+ * 边界：meta.schemaVersion 由建图端写入，本类不再补写；HTTP/子流专属默认见各自测试。
  * 单跑：mvn test -DskipTests=false -pl qualitest-system -am -Dtest=FlowContractDefaultsTest
  */
 @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
 class FlowContractDefaultsTest {
 
     /**
-     * 前提：返回缺 from、入口缺 maxSteps、meta 无 schemaVersion。
-     * 期望：三者均被补齐。
+     * 前提：返回缺 from、入口缺 maxSteps。
+     * 期望：两者均被补齐。
      */
     @Test
     @Order(1)
-    @DisplayName("落库补 from / maxSteps / schemaVersion")
-    void applySaveDefaults_stampsSchemaVersionAndFromAndMaxSteps() {
+    @DisplayName("落库补 from / maxSteps")
+    void applySaveDefaults_fillsFromAndMaxSteps() {
         GraphNode ret = new GraphNode();
         ret.setId("r1");
         ret.setType("http-return");
@@ -45,30 +43,36 @@ class FlowContractDefaultsTest {
 
         GraphJson graph = new GraphJson();
         graph.setNodes(new ArrayList<>(List.of(entry, ret)));
-        graph.setMeta(new GraphMeta());
 
         assertTrue(FlowContractDefaults.applySaveDefaults(graph));
-        assertEquals(GraphSchemaVersions.CURRENT, graph.getMeta().getSchemaVersion());
         assertEquals(FlowContractDefaults.DEFAULT_FROM, ret.getData().get("from"));
         assertEquals(FlowContractDefaults.DEFAULT_MAX_STEPS, entry.getData().get("maxSteps"));
     }
 
     /**
-     * 前提：meta.schemaVersion 已有显式值。
-     * 期望：不覆盖、无改动。
+     * 前提：返回已有 from、入口已有 maxSteps。
+     * 期望：无改动。
      */
     @Test
     @Order(2)
-    @DisplayName("不覆盖已显式写入的 schemaVersion")
-    void applySaveDefaults_doesNotOverwriteExplicitSchemaVersion() {
+    @DisplayName("已有 from / maxSteps 时不改写")
+    void applySaveDefaults_noopWhenAlreadyFilled() {
+        GraphNode ret = new GraphNode();
+        ret.setId("r1");
+        ret.setType("http-return");
+        ret.setData(new LinkedHashMap<>(Map.of("from", "flow.out")));
+
+        GraphNode entry = new GraphNode();
+        entry.setId("e1");
+        entry.setType("http-entry");
+        entry.setData(new LinkedHashMap<>(Map.of("maxSteps", 50)));
+
         GraphJson graph = new GraphJson();
-        GraphMeta meta = new GraphMeta();
-        meta.setSchemaVersion(99);
-        graph.setMeta(meta);
-        graph.setNodes(List.of());
+        graph.setNodes(new ArrayList<>(List.of(entry, ret)));
 
         assertFalse(FlowContractDefaults.applySaveDefaults(graph));
-        assertEquals(99, graph.getMeta().getSchemaVersion());
+        assertEquals("flow.out", ret.getData().get("from"));
+        assertEquals(50, entry.getData().get("maxSteps"));
     }
 
     /**

@@ -3,6 +3,7 @@ package com.qualitest.project.support;
 import com.alibaba.fastjson2.JSON;
 import com.alibaba.fastjson2.JSONArray;
 import com.alibaba.fastjson2.JSONObject;
+import com.qualitest.common.exception.ServiceException;
 import com.qualitest.flow.validate.GraphJsonValidator;
 import com.qualitest.flow.validate.GraphValidationResult;
 import com.qualitest.project.support.PrefabricatedTemplateExtrasSupport.DerivedCredential;
@@ -20,6 +21,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -66,16 +68,18 @@ class PrefabricatedTemplateExtrasSupportTest {
         assertEquals("JSESSIONID={{asset.adminAuth.jsessionId}}", derived.getHeaderValueTemplate());
     }
 
-    /** 旧 kind=extract 预制参数不再参与凭证派生。 */
+    /** 旧 kind=extract 预制参数解析直接报错，不再静默丢弃。 */
     @Test
     @Order(3)
-    @DisplayName("旧 extract 参数不派生凭证")
-    void derive_ignoresLegacyParams() {
+    @DisplayName("旧 extract 参数解析报错")
+    void parseParams_rejectsLegacyKind() {
         // 前提：仅有旧 extract 形态 JSON，无流
         String legacyParams = "[{\"kind\":\"extract\",\"name\":\"token\",\"bind\":{\"method\":\"POST\",\"path\":\"/login\"},"
                 + "\"from\":\"body\",\"expr\":\"$.data.token\",\"credential\":true}]";
 
-        assertTrue(PrefabricatedTemplateExtrasSupport.parseParams(legacyParams).isEmpty());
+        ServiceException error = assertThrows(ServiceException.class,
+                () -> PrefabricatedTemplateExtrasSupport.parseParams(legacyParams));
+        assertTrue(error.getMessage().contains("kind=asset"));
         assertNull(PrefabricatedTemplateExtrasSupport.deriveCredential("[]"));
     }
 

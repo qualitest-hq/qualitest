@@ -5,7 +5,6 @@
 import type { FlowRunContext } from './types';
 import { extractEntryInner } from '@/views/project/testProject/utils/variableEntryUtils';
 import { parseVariableEntries } from '@/views/project/testProject/utils/variableEntryUtils';
-import { resolveEnvBaseUrlForRequest } from '@/views/project/testProject/utils/envConfigUtils';
 
 /** 环境变量或素材库条目（key + assets 业务值） */
 export interface VariableEntryLike {
@@ -14,7 +13,7 @@ export interface VariableEntryLike {
 }
 
 export interface BuildDebugFlowContextOptions {
-  /** 环境 envUrl（模块 URL 或纯字符串） */
+  /** 环境 envUrl（单个前置 Base URL） */
   envUrl?: string | null;
   /** 环境变量 JSON 数组字符串 */
   envVariables?: string | null;
@@ -47,7 +46,7 @@ export function buildDebugFlowContext(options: BuildDebugFlowContextOptions = {}
   const envEntries = parseVariableEntries(options.envVariables);
   const env = entriesToScopeMap(envEntries);
 
-  const baseUrl = resolveEnvBaseUrlForRequest(options.envUrl);
+  const baseUrl = (options.envUrl || '').trim();
   if (baseUrl) env.baseUrl = baseUrl;
 
   const asset = entriesToScopeMap(options.assetEntries ?? []);

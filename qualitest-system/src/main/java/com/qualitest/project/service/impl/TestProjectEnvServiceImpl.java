@@ -2,8 +2,6 @@ package com.qualitest.project.service.impl;
 
 import cn.hutool.core.util.IdUtil;
 import cn.hutool.core.util.StrUtil;
-import com.alibaba.fastjson2.JSON;
-import com.alibaba.fastjson2.JSONObject;
 import com.qualitest.api.util.HttpEgressAllowlist;
 import com.qualitest.common.exception.ServiceException;
 import com.qualitest.flow.context.EnvUrlSupport;
@@ -159,8 +157,8 @@ public class TestProjectEnvServiceImpl implements ITestProjectEnvService {
     /**
      * 校验环境 URL 是否允许出站。
      * <p>
-     * 空串与建项占位地址不校验（便于新建项目）；纯字符串与多模块 JSON 中的每个基址都会检查。
-     * 白名单关闭时只校验协议与主机；开启时再核对 host:port。
+     * 空串与建项占位地址不校验（便于新建项目）；白名单关闭时只校验协议与主机，
+     * 开启时再核对 host:port。
      *
      * @param envUrl 环境 URL 原始值；null 表示本次未改该字段，跳过
      */
@@ -168,32 +166,13 @@ public class TestProjectEnvServiceImpl implements ITestProjectEnvService {
         if (envUrl == null || PrefabricatedTemplateExtrasSupport.isPlaceholderEnvUrl(envUrl)) {
             return;
         }
-        String raw = envUrl.trim();
-        if (raw.startsWith("{")) {
-            JSONObject modules;
-            try {
-                modules = JSON.parseObject(raw);
-            } catch (Exception e) {
-                throw new ServiceException("环境 URL 格式无效");
-            }
-            if (modules == null || modules.isEmpty()) {
-                return;
-            }
-            for (Object value : modules.values()) {
-                if (!(value instanceof String s) || s.isBlank()) {
-                    continue;
-                }
-                assertSingleEnvBaseUrlAllowed(s.trim());
-            }
-            return;
-        }
-        assertSingleEnvBaseUrlAllowed(raw);
+        assertSingleEnvBaseUrlAllowed(envUrl.trim());
     }
 
     /**
      * 校验单个基址 URL（可无协议，保存前会补 http://）。
      *
-     * @param baseUrl 单个模块或环境的基址
+     * @param baseUrl 环境的基址
      */
     private void assertSingleEnvBaseUrlAllowed(String baseUrl) {
         String url = EnvUrlSupport.ensureHttpSchemeForRequest(baseUrl);

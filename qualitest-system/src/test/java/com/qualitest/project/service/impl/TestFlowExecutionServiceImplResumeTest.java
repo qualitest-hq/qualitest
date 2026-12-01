@@ -22,6 +22,7 @@ import com.qualitest.project.result.ResumeRunResult;
 import com.qualitest.project.result.RunPauseInfo;
 import com.qualitest.project.result.TestFlowRunDetailResult;
 import com.qualitest.project.result.TestFlowRunResult;
+import com.qualitest.project.result.TestFlowRunStepResult;
 import com.qualitest.project.service.ITestFlowRunService;
 import com.qualitest.project.service.ITestFlowRunStepService;
 import com.qualitest.project.service.ITestFlowService;
@@ -65,7 +66,6 @@ class TestFlowExecutionServiceImplResumeTest {
     private ITestProjectEnvService testProjectEnvService;
     private ITestProjectMemberService testProjectMemberService;
     private TestFlowExecutor testFlowExecutor;
-    private StepResultWriter stepResultWriter;
     private TestFlowExecutionServiceImpl service;
 
     @BeforeEach
@@ -76,7 +76,6 @@ class TestFlowExecutionServiceImplResumeTest {
         testProjectEnvService = mock(ITestProjectEnvService.class);
         testProjectMemberService = mock(ITestProjectMemberService.class);
         testFlowExecutor = mock(TestFlowExecutor.class);
-        stepResultWriter = new StepResultWriter();
 
         service = new TestFlowExecutionServiceImpl(
                 testFlowService,
@@ -86,7 +85,6 @@ class TestFlowExecutionServiceImplResumeTest {
                 testProjectMemberService,
                 null,
                 testFlowExecutor,
-                stepResultWriter,
                 mock(FlowGraphValidateService.class),
                 mock(ParsedGraphCache.class),
                 mock(RunStatusUpdater.class),
@@ -117,7 +115,7 @@ class TestFlowExecutionServiceImplResumeTest {
     void getRunDetail_buildsPauseInfoWithSnapshotStackItems() {
         Date pausedAt = DateUtils.getNowDate();
         RunExecutionState state = RunExecutionState.builder()
-                .pauseReason("node_failure")
+                .pauseReason("unknown_reason")
                 .pauseNodeId("n2")
                 .currentNodeId("n2")
                 .snapshotStack(List.of(new SnapshotStackEntry("n1", "snap-1")))
@@ -134,9 +132,11 @@ class TestFlowExecutionServiceImplResumeTest {
         when(testFlowRunService.selectTestFlowRunResult(10L)).thenReturn(run);
         when(testFlowService.selectTestFlowById(1L)).thenReturn(TestFlow.builder().testProjectId(99L).build());
         when(testFlowRunStepService.selectTestFlowRunStepResultList(any(TestFlowRunStepParams.class)))
-                .thenReturn(List.of(stepResultWriter.buildFallbackRunConfigStepResult(
-                        TestFlowRunResult.builder().testFlowRunId(10L).runScenarioId("sc-default").build(),
-                        "env")));
+                .thenReturn(List.of(TestFlowRunStepResult.builder()
+                        .stepIndex(0L)
+                        .nodeType(StepResultWriter.NODE_TYPE_RUN_CONFIG)
+                        .nodeName(StepResultWriter.NODE_NAME_RUN_CONFIG)
+                        .build()));
 
         TestFlowRunDetailResult detail = service.getRunDetail(10L);
 

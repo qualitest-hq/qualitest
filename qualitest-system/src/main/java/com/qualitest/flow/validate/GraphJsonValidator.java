@@ -1406,7 +1406,7 @@ public class GraphJsonValidator {
     }
 
     /**
-     * schemaVersion：缺失不拦（落库 {@code FlowContractDefaults.stampSchemaVersion} 会补当前版）；
+     * schemaVersion：缺失不拦（建图端会写入当前版）；
      * 显式旧版本记错误（不做热升，挡开跑）。
      */
     private void appendSchemaVersionFinding(GraphJson graph, List<String> errors) {

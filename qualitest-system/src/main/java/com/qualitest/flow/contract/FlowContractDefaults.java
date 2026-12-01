@@ -2,9 +2,7 @@ package com.qualitest.flow.contract;
 
 import com.qualitest.flow.model.FlowNodeType;
 import com.qualitest.flow.model.GraphJson;
-import com.qualitest.flow.model.GraphMeta;
 import com.qualitest.flow.model.GraphNode;
-import com.qualitest.flow.model.GraphSchemaVersions;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -12,9 +10,8 @@ import java.util.Map;
 /**
  * 流图落库与运行时共用的跨节点类型默认值。
  * <p>
- * 负责：返回节点缺省 from、入口缺省 maxSteps、图 meta.schemaVersion 补写，
- * 以及零次返回时的通用业务对象。HTTP 入口完整 fallbackOut、子流入口业务兜底
- * 由各自专属类提供，不放在本类。
+ * 负责：返回节点缺省 from、入口缺省 maxSteps，以及零次返回时的通用业务对象。
+ * HTTP 入口完整 fallbackOut、子流入口业务兜底由各自专属类提供，不放在本类。
  */
 public final class FlowContractDefaults {
 
@@ -60,7 +57,6 @@ public final class FlowContractDefaults {
         boolean changed = false;
         changed |= fillMissingReturnFrom(graph);
         changed |= fillMissingEntryMaxSteps(graph);
-        changed |= stampSchemaVersion(graph);
         return changed;
     }
 
@@ -125,24 +121,4 @@ public final class FlowContractDefaults {
         return changed;
     }
 
-    /**
-     * 图 meta 缺少 schemaVersion 时写入当前平台版本号；已有值不覆盖。
-     *
-     * @return 是否新写入了 schemaVersion
-     */
-    public static boolean stampSchemaVersion(GraphJson graph) {
-        if (graph == null) {
-            return false;
-        }
-        GraphMeta meta = graph.getMeta();
-        if (meta == null) {
-            meta = new GraphMeta();
-            graph.setMeta(meta);
-        }
-        if (meta.getSchemaVersion() == null) {
-            meta.setSchemaVersion(GraphSchemaVersions.CURRENT);
-            return true;
-        }
-        return false;
-    }
 }

@@ -572,7 +572,7 @@ Script 节点 `ctx.*` 与接口前后置脚本 `api.*` 同名可用。入参出�
 
 子流整次至多一次返回；零次挂入口 `fallbackOut`；子/父仍记失败。失败后父仍可读已挂的 `out`。
 
-挂父形状：`from` 解析结果**整包**挂 `nodes.<子流节点 id>.out`（业务对象如 `{code,data}` 原样挂，不拆 status/headers/body）；零次 return 时入口 `fallbackOut` 若是业务对象，会规范成 `{body: <该对象>}` 再挂，存量完整 out 形照挂。
+挂父形状：`from` 解析结果**整包**挂 `nodes.<子流节点 id>.out`（业务对象如 `{code,data}` 原样挂，不拆 status/headers/body）；零次 return 时入口 `fallbackOut` 若是业务对象，会规范成 `{body: <该对象>}` 再挂。
 
 ---
 

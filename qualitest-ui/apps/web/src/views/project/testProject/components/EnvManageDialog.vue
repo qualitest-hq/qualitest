@@ -263,12 +263,9 @@ import {
   Rank,
 } from '@element-plus/icons-vue'
 import {
-  DEFAULT_ENV_MODULE_NAME,
-  resolveEnvBaseUrlForRequest,
   resolveEnvSwatchBackground,
   pickContrastForegroundForBg,
   softenEnvUiSurface,
-  serializeEnvUrlRows
 } from '@/views/project/testProject/utils/envConfigUtils'
 import PluginEnvSection from './PluginEnvSection.vue'
 import VariableEntrySheetSection from './VariableEntrySheetSection.vue'
@@ -467,7 +464,7 @@ function loadFromPayload(payload) {
   form.allowDestructiveReset = Number(payload?.allowDestructiveReset ?? 0)
   persistedAllowDestructiveReset.value = Number(form.allowDestructiveReset) === 1 ? 1 : 0
 
-  baseUrl.value = resolveEnvBaseUrlForRequest(payload?.envUrl) || ''
+  baseUrl.value = (payload?.envUrl || '').trim()
   loadFromEntriesJson(payload?.envVariables)
 }
 
@@ -622,9 +619,7 @@ function validateForm() {
 function handleSave(closeAfter) {
   if (!validateForm()) return
 
-  const envUrl = serializeEnvUrlRows([
-    {moduleName: DEFAULT_ENV_MODULE_NAME, url: (baseUrl.value || '').trim()}
-  ])
+  const envUrl = (baseUrl.value || '').trim()
   const entries = buildEntriesForSave()
   const envVariables = entries.length ? JSON.stringify(entries) : '[]'
 

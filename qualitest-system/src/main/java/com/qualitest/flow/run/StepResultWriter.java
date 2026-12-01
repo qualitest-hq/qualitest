@@ -5,25 +5,18 @@ import com.alibaba.fastjson2.JSONObject;
 import com.qualitest.flow.context.FlowRunContext;
 import com.qualitest.flow.context.ResolvedRunScenario;
 import com.qualitest.flow.exception.FlowErrorCode;
-import com.qualitest.flow.model.GraphJson;
-import com.qualitest.flow.model.GraphRunScenario;
 import com.qualitest.flow.node.StepError;
 import com.qualitest.flow.node.StepResult;
 import com.qualitest.project.domain.TestFlowRunStep;
-import com.qualitest.project.result.TestFlowRunResult;
-import com.qualitest.project.result.TestFlowRunStepResult;
 import com.qualitest.flow.snapshot.CheckpointAttempt;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
-import java.util.HashMap;
 import java.util.HexFormat;
 import java.util.LinkedHashMap;
-import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 
 /**
  * 步骤结果落库：把内存中的 StepResult 转为 test_flow_run_step 表行。
@@ -100,86 +93,6 @@ public class StepResultWriter {
             details.put("flowAfter", ctx.getFlow());
         }
         return JSON.toJSONString(details);
-    }
-
-    /**
-     * 步骤列表是否已含落库的 runConfig 首步。
-     */
-    public boolean hasRunConfigStep(List<TestFlowRunStepResult> steps) {
-        if (steps == null || steps.isEmpty()) {
-            return false;
-        }
-        return steps.stream().anyMatch(s ->
-                s.getStepIndex() != null
-                        && s.getStepIndex() == 0L
-                        && NODE_TYPE_RUN_CONFIG.equals(s.getNodeType())
-        );
-    }
-
-    /**
-     * 历史 Run 无 step0 时，从 Run 头与 graph 快照推导降级 runConfig 步（env 初值未冻结）。
-     */
-    public TestFlowRunStepResult buildFallbackRunConfigStepResult(TestFlowRunResult run, String envName) {
-        final String runScenarioId = run.getRunScenarioId();
-        String scenarioName = null;
-        Map<String, Object> inSeedSnapshot = new HashMap<>();
-        String scenarioId = runScenarioId;
-
-        if (run.getGraphJsonSnapshot() != null && !run.getGraphJsonSnapshot().isBlank()) {
-            try {
-                GraphJson graph = GraphJson.parse(run.getGraphJsonSnapshot());
-                List<GraphRunScenario> scenarios =
-                        com.qualitest.flow.context.EntryScenarioSupport.allEntryScenarios(graph);
-                if (!scenarios.isEmpty()) {
-                    GraphRunScenario matched = scenarios.stream()
-                            .filter(s -> Objects.equals(s.getId(), runScenarioId))
-                            .findFirst()
-                            .orElse(null);
-                    if (matched != null) {
-                        if (scenarioId == null) {
-                            scenarioId = matched.getId();
-                        }
-                        scenarioName = matched.getName();
-                        Map<String, Object> inSeed = matched.getInSeed();
-                        if (inSeed != null && !inSeed.isEmpty()) {
-                            inSeedSnapshot.putAll(inSeed);
-                        }
-                    }
-                }
-            } catch (Exception ignored) {
-                // 快照解析失败时仍返回最小 step0
-            }
-        }
-
-        Map<String, Object> scenarioLoaded = new LinkedHashMap<>();
-        scenarioLoaded.put("scenarioId", scenarioId);
-        scenarioLoaded.put("scenarioName", scenarioName);
-        if (run.getTestProjectEnvId() != null) {
-            scenarioLoaded.put("testProjectEnvId", String.valueOf(run.getTestProjectEnvId()));
-        }
-        scenarioLoaded.put("envName", envName);
-        scenarioLoaded.put("inSeed", inSeedSnapshot);
-        Map<String, Object> envSnapshot = new LinkedHashMap<>();
-        envSnapshot.put("testProjectEnvId", scenarioLoaded.get("testProjectEnvId"));
-        envSnapshot.put("envName", envName);
-        scenarioLoaded.put("envSnapshot", envSnapshot);
-
-        Map<String, Object> details = new LinkedHashMap<>();
-        details.put("scenarioLoaded", scenarioLoaded);
-        if (!inSeedSnapshot.isEmpty()) {
-            details.put("inAfter", inSeedSnapshot);
-        }
-
-        return TestFlowRunStepResult.builder()
-                .testFlowRunId(run.getTestFlowRunId())
-                .stepIndex(0L)
-                .nodeId("")
-                .nodeType(NODE_TYPE_RUN_CONFIG)
-                .nodeName(NODE_NAME_RUN_CONFIG)
-                .status(RunStatus.PASSED.getCode())
-                .durationMs(0L)
-                .stepDetails(JSON.toJSONString(details))
-                .build();
     }
 
     /**

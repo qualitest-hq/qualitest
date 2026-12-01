@@ -93,7 +93,6 @@ public class TestFlowExecutionServiceImpl implements ITestFlowExecutionService {
     private final ITestProjectMemberService testProjectMemberService;
     private final TestProjectMapper testProjectMapper;
     private final TestFlowExecutor testFlowExecutor;
-    private final StepResultWriter stepResultWriter;
     private final FlowGraphValidateService flowGraphValidateService;
     private final ParsedGraphCache parsedGraphCache;
     private final RunStatusUpdater runStatusUpdater;
@@ -567,17 +566,6 @@ public class TestFlowExecutionServiceImpl implements ITestFlowExecutionService {
                         b.getStepIndex() != null ? b.getStepIndex() : 0L
                 ))
                 .collect(Collectors.toCollection(java.util.ArrayList::new));
-
-        if (!stepResultWriter.hasRunConfigStep(steps)) {
-            String envName = null;
-            if (run.getTestProjectEnvId() != null) {
-                TestProjectEnv env = testProjectEnvService.selectTestProjectEnvById(run.getTestProjectEnvId());
-                if (env != null) {
-                    envName = env.getEnvName();
-                }
-            }
-            steps.add(0, stepResultWriter.buildFallbackRunConfigStepResult(run, envName));
-        }
 
         return TestFlowRunDetailResult.builder()
                 .run(run)
