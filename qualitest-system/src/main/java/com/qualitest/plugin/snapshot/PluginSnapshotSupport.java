@@ -15,7 +15,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * 跑流快照挂点：经 PluginHookRunner 调度已启用插件的 onCheckpoint / onRestore。
+ * 跑流快照挂点：经 PluginHookRunner 调度已启用插件的 onCheckpoint。
  */
 @Component
 @RequiredArgsConstructor
@@ -28,13 +28,6 @@ public class PluginSnapshotSupport {
      */
     public boolean isCheckpointProviderEnabled(Long envId) {
         return hookRunner.hasEnabledHook(envId, "onCheckpoint");
-    }
-
-    /**
-     * 当前环境是否有已启用的 onRestore 插件。
-     */
-    public boolean isRestoreProviderEnabled(Long envId) {
-        return hookRunner.hasEnabledHook(envId, "onRestore");
     }
 
     /**
@@ -60,22 +53,6 @@ public class PluginSnapshotSupport {
             throw new PluginException(PluginErrorCode.INVOKE_FAILED, "onCheckpoint 未返回 saveId");
         }
         return id;
-    }
-
-    /**
-     * 按 saveId 读档：调度 onRestore。
-     */
-    public void restoreSave(TestProjectEnv env, Long runId, String saveId, String nodeId) {
-        List<PluginHookRunner.HookInvokeOutcome> outcomes = hookRunner.run(
-                env, runId, "onRestore",
-                (pluginId, capability, config) -> {
-                    Map<String, Object> args = new LinkedHashMap<>();
-                    args.put("saveId", saveId);
-                    return args;
-                });
-        if (outcomes.isEmpty()) {
-            throw new PluginException(PluginErrorCode.PROVIDER_NOT_FOUND, "未启用声明 onRestore 的插件");
-        }
     }
 
     /** 最近一次 checkpoint 使用的 pluginId（供审计文案）。 */

@@ -200,7 +200,7 @@ class TestFlowExecutionServiceImplResumeTest {
                 TestFlowRunResult.builder().testFlowRunId(20L).status(RunStatus.PASSED.getCode()).build());
 
         ResumeRunResult result = service.resumeRun(20L,
-                ResumeTestFlowRunParams.builder().decision(ResumeDecision.RETRY_IN_PLACE).build());
+                ResumeTestFlowRunParams.builder().decision(ResumeDecision.CONTINUE_WITH_INPUT).build());
 
         assertTrue(result.isIdempotent());
         assertEquals(FlowErrorCode.TF_RUN_NOT_PAUSED.getCode(), result.getErrorCode());

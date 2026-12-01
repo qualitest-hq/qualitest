@@ -20,10 +20,6 @@ public class RunContinuation {
     public enum ResumeMode {
         /** 从头或从指定节点正常执行 Handler */
         NORMAL,
-        /** 从当前节点重试（会再次触发节点前 checkpoint 钩子） */
-        RETRY_NODE,
-        /** 不执行当前节点，记 skipped 后沿出边前进 */
-        SKIP_NODE,
         /**
          * 不执行 Handler：flow 已在续跑前按填表结果写好，
          * 记本步 passed（可带 assigns）后沿出边前进。用于 await_input 的 continueWithInput。

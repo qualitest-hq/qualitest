@@ -9,7 +9,6 @@ import com.qualitest.flow.node.StepError;
 import com.qualitest.flow.node.StepResult;
 import com.qualitest.flow.node.impl.AbstractStubNodeHandler;
 import com.qualitest.flow.snapshot.SnapshotCheckpointService;
-import com.qualitest.flow.snapshot.SnapshotRestoreService;
 import com.qualitest.flow.model.FlowNodeType;
 import com.qualitest.project.domain.TestFlowRun;
 import com.qualitest.project.domain.TestFlowRunStep;
@@ -48,7 +47,6 @@ class TestFlowExecutorPauseResumeTest {
     private ITestFlowRunService runService;
     private RunPersistenceService runPersistenceService;
     private SnapshotCheckpointService snapshotCheckpointService;
-    private SnapshotRestoreService snapshotRestoreService;
     private TestFlowExecutor executor;
     private List<TestFlowRunStep> persistedSteps;
     private TestFlowRun runRow;
@@ -58,7 +56,6 @@ class TestFlowExecutorPauseResumeTest {
         runService = mock(ITestFlowRunService.class);
         runPersistenceService = mock(RunPersistenceService.class);
         snapshotCheckpointService = mock(SnapshotCheckpointService.class);
-        snapshotRestoreService = mock(SnapshotRestoreService.class);
         persistedSteps = new ArrayList<>();
 
         when(snapshotCheckpointService.maybeCheckpoint(any(), any(), any(), any(), any())).thenReturn(null);
@@ -120,7 +117,7 @@ class TestFlowExecutorPauseResumeTest {
                         mock(com.qualitest.project.runhub.EnvRunSlotLifecycle.class)),
                 new StepResultWriter(),
                 new SnapshotPreExecuteHookFactory(snapshotCheckpointService, new StepResultWriter()),
-                new ResumeContinuationPlanner(snapshotRestoreService),
+                new ResumeContinuationPlanner(),
                 mock(com.qualitest.plugin.prepare.PluginRunPrepareService.class),
                 mock(com.qualitest.plugin.enable.PluginEnableService.class));
     }

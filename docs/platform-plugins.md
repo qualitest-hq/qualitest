@@ -48,7 +48,7 @@
 
 | 归核心 | 归插件 |
 | --- | --- |
-| 项目/环境/权限；核心节点执行语义；画布/时间线/报告壳；`pluginAction` 引擎类型；跑流**挂点何时触发**（如 `snapshotBefore`、续跑要不要还原） | **凡需被测特殊配合才能干的事**（接 test-support、拨钟门面、库存档点 CLI、场景种子…）的**执行**；测流主题与 UI 贡献；`ops-agent` 载荷 |
+| 项目/环境/权限；核心节点执行语义；画布/时间线/报告壳；`pluginAction` 引擎类型；跑流**挂点何时触发**（如 `snapshotBefore`） | **凡需被测特殊配合才能干的事**（接 test-support、拨钟门面、库存档点 CLI、场景种子…）的**执行**；测流主题与 UI 贡献；`ops-agent` 载荷 |
 | MCP/AI 骨架、出站 HTTP、Webhook 门面、串行调度、质衡自身存储 | 渠道签验等（有插件实现再做，**不**先占质衡开放能力名） |
 
 **核心只给架子**：宿主挂点、按 `pluginId` 调用、总闸、串行、冲突、审计、UI 槽、`pluginAction`。  
@@ -60,7 +60,7 @@
 | --- | --- |
 | 被测必须接专用 HTTP / agent / 脚本 / 本机 dump 目录才干得成？ | **必须**做成插件；执行不得留在核心 |
 | 说明书里的 `capabilities` | **该插件私有**；质衡**禁止**维护「开放能力名录」供任意包认领 |
-| 质衡开放的是什么 | 宿主挂点名（`onCheckpoint` / `onRestore` / `onRunPrepare` / …）、Invoker、总闸、isolation——**不是** `archive.create` / `seed.apply` / `clock.set` 这类业务能力名 |
+| 质衡开放的是什么 | 宿主挂点名（`onCheckpoint` / `onRunPrepare` / …）、Invoker、总闸、isolation——**不是** `archive.create` / `seed.apply` / `clock.set` 这类业务能力名 |
 
 今日主仓直调 test-support 的 snapshot/restore：**必须**拆进存档点插件。拆完后分工如下：
 
@@ -127,7 +127,7 @@
 例子（存档点 CLI，私有能力 `archive.restore`，`gate=destructive`）：
 
 1. 被测机已 `install` CLI 并写好 `{etc}/bind/{bindAlias}.json`；质衡**项目**挂上同名 `bindAlias`，环境启用并开破坏性总闸 → `ping` 成功（项目只能调自己的 bind 文件）。
-2. 挂点 `onCheckpoint` → `invoke(…, "archive.create", { saveId })`（连接以**本地 bind**为准；存档按项目+环境分目录）；出问题或续跑 → `archive.restore`。
+2. 挂点 `onCheckpoint` → `invoke(…, "archive.create", { saveId })`（连接以**本地 bind**为准；存档按项目+环境分目录）。
 3. 不想用了 → 环境停用 + 被测机 `uninstall.sh`，没有常驻进程要杀。
 4. 中途关总闸 → 之后的 **restore** Invoke **必须** `GATE_DENIED`。
 
@@ -344,8 +344,7 @@ qualitest.sut-db-archive-point-1.0.0.zip
   ],
   "isolation": ["ui-slot:flow.badge.db-archive-point"],
   "hooks": [
-    { "name": "onCheckpoint", "order": 50, "actions": ["archive.create"] },
-    { "name": "onRestore", "order": 50, "actions": ["archive.restore"] }
+    { "name": "onCheckpoint", "order": 50, "actions": ["archive.create"] }
   ],
   "runtime": {
     "kind": "ops-agent",
@@ -552,7 +551,7 @@ AI / MCP 工具带 `toolKind`：`builtin`（平台 `flow-design-tools.json`）�
 
 | 是 | 否 |
 | --- | --- |
-| 宿主挂点：`onRunPrepare` / `onCheckpoint` / `onRestore` / `onRunFinalize` / `onAwaitInput` … | ~~`sut.data.checkpoint` 等写进质衡开放 API~~ |
+| 宿主挂点：`onRunPrepare` / `onCheckpoint` / `onRunFinalize` / `onAwaitInput` … | ~~`sut.data.checkpoint` 等写进质衡开放 API~~ |
 | 插件在说明书里声明**私有** `capabilities[]` | ~~平台占名表，谁都能认领~~ |
 | `Invoker.invoke(pluginId, name, …)` | ~~`invoke("sut.data.checkpoint")` 全局按名找提供方~~ |
 
@@ -632,14 +631,14 @@ Exploring **只认** `ui-slot:<名>`：同环境另一 `pluginId` 已占用相�
 
 ### 4.2 跑流挂点
 
-> **人话**：一次跑流的顺序是固定的：准备 → 跑图（中间可能存档/还原）→ 收尾。同一阶段里有多个插件，按 `order` 再按 `pluginId` 排。出错默认直接中断。
+> **人话**：一次跑流的顺序是固定的：准备 → 跑图（中间可能存档）→ 收尾。同一阶段里有多个插件，按 `order` 再按 `pluginId` 排。出错默认直接中断。
 
 ```text
-启动 → onRunPrepare → 跑图（快照→onCheckpoint；还原→onRestore）→ onRunFinalize → 终态
+启动 → onRunPrepare → 跑图（快照→onCheckpoint）→ onRunFinalize → 终态
 ```
 
 **排序（Exploring）**：收集已启用插件对应 hook 的 `actions`，按 `hooks.order` → `pluginId` 依次 `Invoker.invoke`。  
-跑中快照：**必须**走宿主 `onCheckpoint` / `onRestore`；**禁止**塞进 Prepare。
+跑中快照：**必须**走宿主 `onCheckpoint`；**禁止**塞进 Prepare。
 
 #### 失败策略与原因码
 
@@ -687,7 +686,7 @@ Exploring **只认** `ui-slot:<名>`：同环境另一 `pluginId` 已占用相�
 
 | 现有 | 插件化方向 |
 | --- | --- |
-| `snapshotBefore` / 续跑还原 | 意图留核心；**执行** → `qualitest.sut-db-archive-point`（CLI 为主） |
+| `snapshotBefore` 快照 | 意图留核心；**执行** → `qualitest.sut-db-archive-point`（CLI 为主） |
 | 今日 `/test-support` 快照 | **迁入存档点插件后删除**被测端点与核心直调；不保留「核心回落 HTTP」 |
 | `allowDestructiveReset` | **1:1** → `gate.destructive` |
 | 拨钟 / 库存档点 | **插件 + 被测旁 CLI**（§2.3.2 通道 + §2.3.3）；用户自选启用；策略进环境 config，连接进 bind / 项目挂载 |
@@ -815,7 +814,7 @@ Exploring **只认** `ui-slot:<名>`：同环境另一 `pluginId` 已占用相�
 | `capabilities[]` | 对象：`name` 包内唯一；`effect`；可选 `gate` |
 | `requires[]` | 仅 `plugin:<id>` |
 | `isolation[]` | 见 §4.1；启用互斥仅 `ui-slot:<slug>` |
-| `hooks[].name` | `onRunPrepare` \| `onRunFinalize` \| `onCheckpoint` \| `onRestore` \| `onFlowInspect` \| `onAwaitInput` |
+| `hooks[].name` | `onRunPrepare` \| `onRunFinalize` \| `onCheckpoint` \| `onFlowInspect` \| `onAwaitInput` |
 | `hooks[].order` | 整数；默认 `100` |
 | `hooks[].actions` | ⊆ 本包 `capabilities[].name` |
 | `configSchema` | 可选；环境 `config` 必须通过 |
@@ -919,7 +918,7 @@ Prepare 调度：**必须**实现 §4.2 排序算法。
 - [x] 包登记 + 环境插件绑定落库（§2.6 实体；发现 upsert）
 - [x] 按 pluginId 启用集调度（无全局能力名录）
 - [x] zip 上传安装：`POST /project/pluginHost/install` → `{profile}/plugins/{pluginId}` 并登记
-- [ ] Prepare/Finalize 调度 + §4.2 排序（本轮仅 Checkpoint/Restore 经存档点）
+- [ ] Prepare/Finalize 调度 + §4.2 排序（本轮仅 Checkpoint 经存档点）
 - [x] Invoker + ops-agent/`local-exec`（http-adapter / builtin 后置）
 - [x] gate.destructive ↔ allowDestructiveReset
 - [x] 审计：Invoke 日志含 pluginId/capability/source（时间线字段可再加深）

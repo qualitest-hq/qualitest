@@ -121,11 +121,7 @@ public class TestFlowExecutor {
             applyContinueWithInput(decision, state, graph, ctx);
         }
 
-        ResumeContinuationPlanner.PlannedResume planned = resumeContinuationPlanner.plan(
-                decision, state, graph, snapshotState, env, testFlowRunId);
-        if (planned.getRestoreStep() != null) {
-            persistStep(testFlowRunId, nextStepIndex++, planned.getRestoreStep());
-        }
+        ResumeContinuationPlanner.PlannedResume planned = resumeContinuationPlanner.plan(decision, state);
 
         if (!runStatusUpdater.markRunningIfPaused(testFlowRunId)) {
             TestFlowRun latest = testFlowRunService.selectTestFlowRunById(testFlowRunId);

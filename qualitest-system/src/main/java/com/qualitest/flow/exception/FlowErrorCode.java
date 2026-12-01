@@ -30,8 +30,6 @@ public enum FlowErrorCode {
     TF_SNAPSHOT_ENDPOINT("TF_SNAPSHOT_ENDPOINT", "reset 端点未配置"),
     /** 环境已允许还原，但插件 archive.create 失败 */
     TF_SNAPSHOT_FAILED("TF_SNAPSHOT_FAILED", "快照失败"),
-    /** 环境已允许还原，但插件 archive.restore 失败 */
-    TF_SNAPSHOT_RESTORE_FAILED("TF_SNAPSHOT_RESTORE_FAILED", "还原失败"),
     /** 对非 paused 的 Run 重复调用 resume */
     TF_RUN_NOT_PAUSED("TF_RUN_NOT_PAUSED", "运行未处于暂停状态"),
     /** resume 参数无效、快照不在栈、用户主动中止等 */

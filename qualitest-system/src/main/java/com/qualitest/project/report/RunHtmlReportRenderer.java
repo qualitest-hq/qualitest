@@ -32,7 +32,7 @@ import java.util.Set;
  * 将一次测试流运行渲染为单文件简易 HTML 报告。
  * <p>
  * 报告含页眉结论、失败摘要（可跳转、挂关联变量）、业务步骤总览表、节点结构化卡片与页脚；
- * 场景加载 / 快照 / 还原 / 恢复决策等审计步不进入步骤表与卡片。
+ * 场景加载 / 快照 / 恢复决策等审计步不进入步骤表与卡片。
  * 失败步卡片默认展开；通过步默认收起。
  */
 public final class RunHtmlReportRenderer {
@@ -41,7 +41,6 @@ public final class RunHtmlReportRenderer {
     private static final Set<String> AUDIT_NODE_TYPES = Set.of(
             StepResultWriter.NODE_TYPE_RUN_CONFIG,
             StepResultWriter.NODE_TYPE_SNAPSHOT,
-            StepResultWriter.NODE_TYPE_RESTORE,
             StepResultWriter.NODE_TYPE_RESUME_DECISION
     );
 

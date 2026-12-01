@@ -28,7 +28,7 @@ REST/JSON between UI and API; Run/debug hit the project env `baseUrl` (Demo ofte
 | **API asset** | method/path/schema/test values/auth mode; from IDEA plugin, MCP `import_apis`, Web, or template prefab |
 | **Test flow** | Canvas graph (exactly 8 node types); edits via AI Staging or property panel |
 | **Asset library** | Reusable values; login secrets prefer `{{asset.*}}`; files use `storagePath` → multipart |
-| **Run** | One execution; details include timeline, HTTP, audit steps (`run_config` / `snapshot` / `restore`) |
+| **Run** | One execution; details include timeline, HTTP, audit steps (`run_config` / `snapshot`) |
 
 Run variables: `{{flow.*}}` · `{{env.*}}` · `{{asset.*}}` — [flow-variables-and-values.en.md](./flow-variables-and-values.en.md). Assert paths: [test-flow-nodes.en.md](./test-flow-nodes.en.md).
 
@@ -92,7 +92,7 @@ Credentials may come from extracts (`asset`/`flow`), scenario `inSeed`, or env v
 
 ### Snapshot on writes
 
-HTTP nodes may enable **snapshot before step** (`snapshotBefore`). On checkpoint failure, env plugin config `onSnapshotFailure` chooses `abort` (stop the Run) or `continue` (audit then proceed)—no strategy-level pause. Checkpoint/restore goes through platform plugin `qualitest.sut-db-archive-point` (`sdap` on the SUT + project `bindAlias`); the plugin must be enabled and `allowDestructiveReset` on. With the gate off, checkpoint skips silently; **explicit restore & retry fails**. Each checkpoint uses a new saveId. Full mounted store scope (not per-table). **Serial Runs per env when restore is on.** Legacy demo-mall `/test-support` is not called by core. Upload plugin zip under **Project settings → Install plugin package** (`POST /project/pluginHost/install`); install CLI on the SUT separately.
+HTTP nodes may enable **snapshot before step** (`snapshotBefore`). On checkpoint failure, env plugin config `onSnapshotFailure` chooses `abort` (stop the Run) or `continue` (audit then proceed)—no strategy-level pause. Checkpoint goes through platform plugin `qualitest.sut-db-archive-point` (`sdap` on the SUT + project `bindAlias`); the plugin must be enabled and `allowDestructiveReset` on. With the gate off, checkpoint skips silently. Each checkpoint uses a new saveId. Full mounted store scope (not per-table). **Serial Runs per env when the destructive gate is on.** Legacy demo-mall `/test-support` is not called by core. Upload plugin zip under **Project settings → Install plugin package** (`POST /project/pluginHost/install`); install CLI on the SUT separately.
 
 HTTP `retryUntil`: max N attempts (default 1), interval M ms, optional `until` rules for re-calling the same HTTP node until business state is ready.
 

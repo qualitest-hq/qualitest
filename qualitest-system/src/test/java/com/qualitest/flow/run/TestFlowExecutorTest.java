@@ -8,7 +8,6 @@ import com.qualitest.flow.node.NodeHandlerRegistry;
 import com.qualitest.flow.node.StepResult;
 import com.qualitest.flow.node.impl.AbstractStubNodeHandler;
 import com.qualitest.flow.snapshot.SnapshotCheckpointService;
-import com.qualitest.flow.snapshot.SnapshotRestoreService;
 import com.qualitest.flow.node.impl.AssertNodeHandler;
 import com.qualitest.flow.model.FlowNodeType;
 import com.qualitest.project.domain.TestFlowRun;
@@ -102,13 +101,12 @@ class TestFlowExecutorTest {
             return null;
         }).when(runPersistenceService).updateRun(any());
 
-        SnapshotRestoreService snapshotRestoreService = mock(SnapshotRestoreService.class);
         RunStatusUpdater runStatusUpdater = new RunStatusUpdater(
                 runPersistenceService,
                 mock(com.qualitest.project.runhub.EnvRunSlotLifecycle.class));
         SnapshotPreExecuteHookFactory hookFactory = new SnapshotPreExecuteHookFactory(
                 snapshotCheckpointService, new StepResultWriter());
-        ResumeContinuationPlanner resumePlanner = new ResumeContinuationPlanner(snapshotRestoreService);
+        ResumeContinuationPlanner resumePlanner = new ResumeContinuationPlanner();
 
         executor = new TestFlowExecutor(
                 registry, new FlowGraphRunner(), runService, runPersistenceService,
@@ -252,13 +250,12 @@ class TestFlowExecutorTest {
         ));
         SnapshotCheckpointService snapshotCheckpointService = mock(SnapshotCheckpointService.class);
         when(snapshotCheckpointService.maybeCheckpoint(any(), any(), any(), any(), any())).thenReturn(null);
-        SnapshotRestoreService snapshotRestoreService = mock(SnapshotRestoreService.class);
         RunStatusUpdater runStatusUpdater = new RunStatusUpdater(
                 runPersistenceService,
                 mock(com.qualitest.project.runhub.EnvRunSlotLifecycle.class));
         SnapshotPreExecuteHookFactory hookFactory = new SnapshotPreExecuteHookFactory(
                 snapshotCheckpointService, new StepResultWriter());
-        ResumeContinuationPlanner resumePlanner = new ResumeContinuationPlanner(snapshotRestoreService);
+        ResumeContinuationPlanner resumePlanner = new ResumeContinuationPlanner();
         executor = new TestFlowExecutor(
                 registry, new FlowGraphRunner(), runService, runPersistenceService,
                 runStatusUpdater, new StepResultWriter(), hookFactory, resumePlanner,

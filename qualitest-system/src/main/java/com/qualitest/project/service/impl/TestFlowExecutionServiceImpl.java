@@ -609,7 +609,6 @@ public class TestFlowExecutionServiceImpl implements ITestFlowExecutionService {
 
         ResumeDecision decision = ResumeDecision.builder()
                 .decision(params != null ? params.getDecision() : null)
-                .snapshotId(params != null ? params.getSnapshotId() : null)
                 .inputs(params != null ? params.getInputs() : null)
                 .operator(SecurityUtils.getUsername())
                 .build();

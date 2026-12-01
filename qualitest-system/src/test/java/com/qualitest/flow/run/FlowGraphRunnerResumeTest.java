@@ -86,52 +86,6 @@ class FlowGraphRunnerResumeTest {
     }
 
     /**
-     * 前提：resumeMode=SKIP_NODE，从 n1 续跑。
-     * 期望：首步 skipped，下一步为 n2，整体通过。
-     */
-    @Test
-    @Order(2)
-    @DisplayName("SKIP_NODE 跳过节点后继续")
-    void skipNode_skipsHandlerAndContinues() {
-        GraphJson graph = loadGraph("flow/linear-run-graph.json");
-
-        NodeHandlerRegistry registry = new NodeHandlerRegistry(List.of(
-                new AbstractStubNodeHandler(FlowNodeType.HTTP) {
-                    @Override
-                    public StepResult execute(FlowRunContext ctx, GraphNode node, String incomingEdgeId) {
-                        return StepResult.builder()
-                                .nodeId(node.getId())
-                                .nodeType("http")
-                                .status(RunStatus.PASSED.getCode())
-                                .durationMs(1)
-                                .flowAfter(new HashMap<>(Map.of("code", 0)))
-                                .build();
-                    }
-                },
-                new AssertNodeHandler()
-        ));
-
-        RunContinuation continuation = RunContinuation.builder()
-                .startNodeId("n1")
-                .resumeMode(RunContinuation.ResumeMode.SKIP_NODE)
-                .build();
-
-        FlowGraphRunner runner = new FlowGraphRunner();
-        FlowGraphRunner.Outcome outcome = runner.run(
-                graph,
-                FlowRunContext.builder().flow(new HashMap<>(Map.of("code", 0))).build(),
-                registry,
-                FlowNodePreExecuteHook.NONE,
-                continuation,
-                RunSnapshotPolicy.defaults()
-        );
-
-        assertTrue(outcome.isPassed());
-        assertEquals(RunStatus.SKIPPED.getCode(), outcome.getSteps().get(0).getStatus());
-        assertEquals("n2", outcome.getSteps().get(1).getNodeId());
-    }
-
-    /**
      * 前提：HTTP stub 失败；策略无 prompt 暂停。
      * 期望：outcome 非 paused（失败后继续或 failed）。
      */

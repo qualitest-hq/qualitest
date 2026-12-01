@@ -123,17 +123,12 @@ export interface InputPauseField {
  * continueWithInput：提交填表结果并完成 Input 节点；仅 await_input 可用。
  */
 export type ResumeDecision =
-  | 'restoreAndRetry'
-  | 'retryInPlace'
-  | 'skip'
   | 'abort'
   | 'continueWithInput';
 
 /** POST resume 请求体 */
 export interface ResumeTestFlowRunParams {
   decision: ResumeDecision;
-  /** restoreAndRetry 时的快照 id */
-  snapshotId?: string;
   /** continueWithInput 时提交的字段值：字段 name → 值 */
   inputs?: Record<string, unknown>;
 }

@@ -45,11 +45,6 @@ public class StepResultWriter {
 
     public static final String NODE_NAME_SNAPSHOT = "数据快照";
 
-    /** 续跑还原审计步类型 */
-    public static final String NODE_TYPE_RESTORE = "restore";
-
-    public static final String NODE_NAME_RESTORE = "数据还原";
-
     /** 用户 resume 决策审计步类型 */
     public static final String NODE_TYPE_RESUME_DECISION = "resumeDecision";
 
@@ -225,15 +220,12 @@ public class StepResultWriter {
     }
 
     /**
-     * resume 决策审计步：记录 decision、snapshotId、operator。
+     * resume 决策审计步：记录 decision、operator。
      * continueWithInput 时额外写入 inputs 摘要（key 名含 password 的值脱敏为 ***）。
      */
     public StepResult toResumeDecisionStepResult(ResumeDecision decision) {
         Map<String, Object> details = new LinkedHashMap<>();
         details.put("decision", decision.getDecision());
-        if (decision.getSnapshotId() != null) {
-            details.put("snapshotId", decision.getSnapshotId());
-        }
         if (decision.getOperator() != null) {
             details.put("operator", decision.getOperator());
         }
@@ -264,26 +256,6 @@ public class StepResultWriter {
             }
         }
         return out;
-    }
-
-    /**
-     * restore 审计步：记录 snapshotId、resetEndpoint、还原耗时。
-     * StepResult.snapshot 字段此处表示 test-support 操作详情，非流程图快照。
-     */
-    public StepResult toRestoreStepResult(String nodeId, String snapshotId, String resetBase, long durationMs) {
-        Map<String, Object> restoreDetails = new LinkedHashMap<>();
-        restoreDetails.put("snapshotId", snapshotId);
-        restoreDetails.put("resetEndpoint", resetBase);
-        restoreDetails.put("status", "restored");
-
-        return StepResult.builder()
-                .nodeId(nodeId != null ? nodeId : "")
-                .nodeType(NODE_TYPE_RESTORE)
-                .nodeName(NODE_NAME_RESTORE)
-                .status(RunStatus.PASSED.getCode())
-                .durationMs(durationMs)
-                .snapshot(restoreDetails)
-                .build();
     }
 
     /**

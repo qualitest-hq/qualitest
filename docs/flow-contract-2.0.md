@@ -655,7 +655,7 @@ HTTP `inputShape` 怎么拆（**仅** HTTP）：
 
 **批 4**
 
-- 至少一个官方插件可装可跑：**库存档点**（`qualitest.sut-db-archive-point`）按插件仓 README「最短上手」——被测机装 `sdap` + bind → 质衡 zip/发现目录登记 → 项目挂载 `bindAlias` → 环境开总闸并启用 → 顶栏徽章 → 节点 `snapshotBefore` 跑流触发存档/还原。  
+- 至少一个官方插件可装可跑：**库存档点**（`qualitest.sut-db-archive-point`）按插件仓 README「最短上手」——被测机装 `sdap` + bind → 质衡 zip/发现目录登记 → 项目挂载 `bindAlias` → 环境开总闸并启用 → 顶栏徽章 → 节点 `snapshotBefore` 跑流触发存档。  
 - **协议入口消费面后置**：本轮不验收 `{protocol}-entry` 真入站/回包；引擎仅保留 type 识别。交付扩展 SPI / SSE 另开，不塞进本批。
 
 **批 5**

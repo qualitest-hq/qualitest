@@ -5,7 +5,6 @@ import com.alibaba.fastjson2.JSON;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
-import java.util.Optional;
 
 /**
  * 单次 Run 执行期间的被测数据 checkpoint 栈（内存态）。
@@ -52,36 +51,6 @@ public class FlowRunSnapshotState {
             return null;
         }
         return stack.get(stack.size() - 1);
-    }
-
-    /** 按 snapshotId 查找栈项 */
-    public Optional<SnapshotStackEntry> findBySnapshotId(String snapshotId) {
-        if (snapshotId == null || snapshotId.isBlank()) {
-            return Optional.empty();
-        }
-        for (SnapshotStackEntry entry : stack) {
-            if (snapshotId.equals(entry.getSnapshotId())) {
-                return Optional.of(entry);
-            }
-        }
-        return Optional.empty();
-    }
-
-    /**
-     * 还原到指定 snapshot 后，丢弃该 snapshot 之后的栈项（保留该 snapshot 及之前记录）。
-     *
-     * @return 是否找到并截断
-     */
-    public boolean truncateAfter(String snapshotId) {
-        for (int i = 0; i < stack.size(); i++) {
-            if (snapshotId.equals(stack.get(i).getSnapshotId())) {
-                if (i < stack.size() - 1) {
-                    stack.subList(i + 1, stack.size()).clear();
-                }
-                return true;
-            }
-        }
-        return false;
     }
 
     public String toJson() {

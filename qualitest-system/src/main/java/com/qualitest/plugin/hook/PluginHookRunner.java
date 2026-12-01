@@ -25,7 +25,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * 按已启用插件说明书 hooks 调度能力（onCheckpoint / onRestore / onRunPrepare 等）。
+ * 按已启用插件说明书 hooks 调度能力（onCheckpoint / onRunPrepare 等）。
  */
 @Slf4j
 @Service

@@ -7,7 +7,7 @@ import com.qualitest.project.domain.TestProjectEnv;
  * 测试环境上的快照/还原护栏。
  * <p>
  * 主路径看环境是否允许破坏性还原（allowDestructiveReset）。
- * 未开启时 checkpoint 静默跳过；显式「还原并重试」由 SnapshotRestoreService 失败拒绝，不静默续跑。
+ * 未开启时 checkpoint 静默跳过。
  */
 public final class SnapshotEnvSupport {
 

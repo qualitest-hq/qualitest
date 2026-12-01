@@ -123,7 +123,7 @@ public class PluginManifest {
     @Getter
     @Builder
     public static class Hook {
-        /** 挂点名，如 onCheckpoint、onRestore */
+        /** 挂点名，如 onCheckpoint */
         private final String name;
         /** 同挂点多插件时的排序，数值越小越靠前 */
         private final int order;

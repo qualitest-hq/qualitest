@@ -91,8 +91,6 @@ public class FlowGraphRunner {
         GraphWalker walker = new GraphWalker(snapshot);
         String currentId;
         String incomingEdgeId;
-        boolean skipCurrentNode = continuation != null
-                && continuation.getResumeMode() == RunContinuation.ResumeMode.SKIP_NODE;
         boolean completeCurrentNode = continuation != null
                 && continuation.getResumeMode() == RunContinuation.ResumeMode.COMPLETE_NODE;
 
@@ -142,7 +140,7 @@ public class FlowGraphRunner {
                 return failedAfterSettle(snapshot, ctx, steps, limitError);
             }
 
-            if (!skipCurrentNode && !completeCurrentNode && preExecuteHook != null && preExecuteHook != FlowNodePreExecuteHook.NONE) {
+            if (!completeCurrentNode && preExecuteHook != null && preExecuteHook != FlowNodePreExecuteHook.NONE) {
                 FlowNodePreExecuteHook.PreExecuteOutcome pre = preExecuteHook.beforeNode(node);
                 if (pre != null) {
                     for (StepResult prelude : pre.preludeSteps()) {
@@ -158,11 +156,7 @@ public class FlowGraphRunner {
             }
 
             StepResult result;
-            if (skipCurrentNode) {
-                result = syntheticStep(node, incomingEdgeId, ctx,
-                        RunStatus.SKIPPED.getCode(), null, resolveDisplayName(node));
-                skipCurrentNode = false;
-            } else if (completeCurrentNode) {
+            if (completeCurrentNode) {
                 result = syntheticStep(node, incomingEdgeId, ctx,
                         RunStatus.PASSED.getCode(),
                         continuation != null ? continuation.getCompletionAssigns() : null,
@@ -643,7 +637,7 @@ public class FlowGraphRunner {
     }
 
     /**
-     * 不调用 Handler，合成一步（如 skipped、bypassed、续跑完成）。
+     * 不调用 Handler，合成一步（如 bypassed、续跑完成）。
      *
      * @param node           节点
      * @param incomingEdgeId 入边 id

@@ -43,7 +43,7 @@ flowchart TB
 | **接口资产** | method/path/schema/测值/鉴权 mode；来自 IDEA 插件、MCP `import_apis`、Web 维护或模板预制 |
 | **测试流**  | 画布图（固定 8 种节点）；改图走 AI Staging 或属性面板                          |
 | **素材库**  | 可复用测值；登录口令优先 `{{asset.*}}`；文件走 `storagePath` → multipart    |
-| **Run**  | 一次执行；trigger 先返 `runId`、按节点落库，详情可边跑边看；含时间线、HTTP、审计步（`run_config` / `snapshot` / `restore`） |
+| **Run**  | 一次执行；trigger 先返 `runId`、按节点落库，详情可边跑边看；含时间线、HTTP、审计步（`run_config` / `snapshot`） |
 
 
 跑流变量：`{{flow.*}}` · `{{env.*}}` · `{{asset.*}}`（详见 [flow-variables-and-values.md](./flow-variables-and-values.md)）。断言左值见 [test-flow-nodes.md](./test-flow-nodes.md)。
@@ -70,7 +70,7 @@ flowchart TB
 | **改图画布**    | Web AI → Staging → 保存；规则见 [ai-staging.md](./ai-staging.md)；MCP **默认只能看**，可开写流（搭编排）/ 跑流（点运行），场景见 [mcp.md §0](./mcp.md) |
 | **Staging** | ✓ = 确认提案；删除类 ✓ = 唯一确认；空 `nodes` 不算成功 |
 | **鉴权**      | 挂**项目**，不挂环境；见 §4                         |
-| **写库场景**    | 靶场先加载场景；节点可勾「执行前快照」；还原走库存档点插件（`sdap`） |
+| **写库场景**    | 靶场先加载场景；节点可勾「执行前快照」；存档走库存档点插件（`sdap`） |
 
 
 验收口径与 Agent 铁律见 [全面测试手册.md](./全面测试手册.md) §B.0.1。
@@ -131,7 +131,7 @@ flowchart TB
 
 ### 4.4 写操作与快照
 
-HTTP 节点可勾 **执行前快照**（`snapshotBefore`，测试流节点配置）。打档失败策略由环境存档点插件 config 的 `onSnapshotFailure` 决定：`abort` 中止 Run，`continue` 记失败后继续节点（不再策略级暂停）。执行经平台插件 `qualitest.sut-db-archive-point`（被测机 `sdap` + 项目 `bindAlias`）；环境须启用该插件并开启 `allowDestructiveReset`；未开总闸时 checkpoint 静默跳过，**显式「还原并重试」则失败**。每次打点使用新 saveId，不覆盖同节点旧档。存档范围为挂载 store 整包（非按表）。**开启还原时同一环境串行跑。** demo-mall 历史 `/test-support` 端点不再由核心直调。插件 zip 在**项目设置 → 安装插件包**上传到质衡本机（`POST /project/pluginHost/install`）；被测机 CLI 仍须单独安装。
+HTTP 节点可勾 **执行前快照**（`snapshotBefore`，测试流节点配置）。打档失败策略由环境存档点插件 config 的 `onSnapshotFailure` 决定：`abort` 中止 Run，`continue` 记失败后继续节点（不再策略级暂停）。执行经平台插件 `qualitest.sut-db-archive-point`（被测机 `sdap` + 项目 `bindAlias`）；环境须启用该插件并开启 `allowDestructiveReset`；未开总闸时 checkpoint 静默跳过。每次打点使用新 saveId，不覆盖同节点旧档。存档范围为挂载 store 整包（非按表）。**开启破坏性还原总闸时同一环境串行跑。** demo-mall 历史 `/test-support` 端点不再由核心直调。插件 zip 在**项目设置 → 安装插件包**上传到质衡本机（`POST /project/pluginHost/install`）；被测机 CLI 仍须单独安装。
 
 HTTP 节点可配 **重试直到通过**（`retryUntil`）：最多请求 N 次（默认 1）、间隔 M ms、可选 `until` 通过条件（等异步业务状态到位时反复查询同一接口）。
 
