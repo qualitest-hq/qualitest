@@ -138,7 +138,7 @@ function summarizeFieldList(list: unknown): string[] {
 
 /**
  * 把多种图 JSON 入参形态归一成带 nodes 的对象。
- * 支持：纯图对象；外层包一层 graphJson / graph_json；graphJson 本身是 JSON 字符串。
+ * 支持：纯图对象；外层包一层 graphJson；graphJson 本身是 JSON 字符串。
  * 解析失败返回 null。
  */
 function parseGraphObject(graphJson: unknown): { nodes?: unknown[] } | null {
@@ -155,8 +155,8 @@ function parseGraphObject(graphJson: unknown): { nodes?: unknown[] } | null {
   if (typeof graphJson !== 'object' || Array.isArray(graphJson)) return null;
   const obj = graphJson as Record<string, unknown>;
   // 外层字段仍是字符串时继续往里解
-  if (typeof obj.graphJson === 'string' || typeof obj.graph_json === 'string') {
-    return parseGraphObject(obj.graphJson ?? obj.graph_json);
+  if (typeof obj.graphJson === 'string') {
+    return parseGraphObject(obj.graphJson);
   }
   const unwrapped = unwrapGraphPayload(obj);
   if (unwrapped !== obj) {

@@ -7,7 +7,7 @@ import { ElMessage } from 'element-plus';
 
 import { getEnvPluginUi } from '@/api/project/pluginHost';
 import { triggerTestFlowRun } from '@/api/project/testFlowRun';
-import { validateSnapshotResetEndpointStatic } from '@/utils/flow/snapshotPreRunValidate';
+import { validateSnapshotPreRun } from '@/utils/flow/snapshotPreRunValidate';
 
 import { toGraphJson } from '../graphAdapter';
 import { buildFlowGraphInput } from '../utils/stagingGraphInput';
@@ -76,7 +76,7 @@ export function useFlowScenarioRun() {
         checkpointPluginEnabled = false;
       }
     }
-    const snapshotCheck = validateSnapshotResetEndpointStatic(graphForRun, {
+    const snapshotCheck = validateSnapshotPreRun(graphForRun, {
       ...env,
       checkpointPluginEnabled,
     });

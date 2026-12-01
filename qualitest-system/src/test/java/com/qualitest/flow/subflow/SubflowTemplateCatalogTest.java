@@ -112,7 +112,7 @@ class SubflowTemplateCatalogTest {
             assertNotNull(graph);
 
             Integer schemaVersion = graph.getJSONObject("meta").getInteger("schemaVersion");
-            assertEquals(GraphSchemaVersions.V2, schemaVersion, templateId + " schemaVersion");
+            assertEquals(GraphSchemaVersions.CURRENT, schemaVersion, templateId + " schemaVersion");
 
             JSONArray nodes = graph.getJSONArray("nodes");
             assertNotNull(nodes);

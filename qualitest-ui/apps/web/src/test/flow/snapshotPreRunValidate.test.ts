@@ -10,7 +10,7 @@ import {
   hasSnapshotBeforeNodes,
   isSnapshotBeforeNode,
   SNAPSHOT_PLUGIN_REQUIRED_ERROR,
-  validateSnapshotResetEndpointStatic,
+  validateSnapshotPreRun,
 } from '@/utils/flow/snapshotPreRunValidate';
 
 import type { GraphJson } from '@/utils/flow/graphTypes';
@@ -47,11 +47,11 @@ describe('isSnapshotBeforeNode', () => {
   });
 });
 
-describe('validateSnapshotResetEndpointStatic', () => {
+describe('validateSnapshotPreRun', () => {
   it('无快照节点时跳过校验', () => {
     // 前提：图中无 snapshotBefore 节点
     // 期望：校验通过
-    const result = validateSnapshotResetEndpointStatic({ nodes: [] }, {
+    const result = validateSnapshotPreRun({ nodes: [] }, {
       allowDestructiveReset: 1,
     });
     expect(result.ok).toBe(true);
@@ -60,7 +60,7 @@ describe('validateSnapshotResetEndpointStatic', () => {
   it('有快照但未开破坏性重置时跳过校验', () => {
     // 前提：有快照节点但 allowDestructiveReset=0
     // 期望：校验通过
-    const result = validateSnapshotResetEndpointStatic(graphWithSnapshotBefore(true), {
+    const result = validateSnapshotPreRun(graphWithSnapshotBefore(true), {
       allowDestructiveReset: 0,
     });
     expect(result.ok).toBe(true);
@@ -69,7 +69,7 @@ describe('validateSnapshotResetEndpointStatic', () => {
   it('开启重置且已启用 onCheckpoint 插件时校验通过', () => {
     // 前提：有快照、开启重置、checkpoint 插件已启用
     // 期望：校验通过
-    const result = validateSnapshotResetEndpointStatic(graphWithSnapshotBefore(true), {
+    const result = validateSnapshotPreRun(graphWithSnapshotBefore(true), {
       allowDestructiveReset: 1,
       checkpointPluginEnabled: true,
     });
@@ -85,7 +85,7 @@ describe('validateSnapshotResetEndpointStatic', () => {
   it('开启重置但未启用插件时失败', () => {
     // 前提：有快照且开启重置，未启用存档点插件
     // 期望：ok 为 false，message 为插件必填文案
-    const result = validateSnapshotResetEndpointStatic(graphWithSnapshotBefore(true), {
+    const result = validateSnapshotPreRun(graphWithSnapshotBefore(true), {
       allowDestructiveReset: 1,
     });
     expect(result.ok).toBe(false);

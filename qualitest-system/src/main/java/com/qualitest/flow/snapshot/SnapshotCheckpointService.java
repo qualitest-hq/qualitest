@@ -38,13 +38,13 @@ public class SnapshotCheckpointService {
             return null;
         }
         if (env == null) {
-            return failureAttempt(node, FlowErrorCode.TF_SNAPSHOT_ENDPOINT, "环境不存在", policy);
+            return failureAttempt(node, FlowErrorCode.TF_SNAPSHOT_PLUGIN_UNAVAILABLE, "环境不存在", policy);
         }
         if (!SnapshotEnvSupport.isResetAllowed(env)) {
             return null;
         }
         if (!pluginSnapshotSupport.isCheckpointProviderEnabled(env.getTestProjectEnvId())) {
-            return failureAttempt(node, FlowErrorCode.TF_SNAPSHOT_ENDPOINT,
+            return failureAttempt(node, FlowErrorCode.TF_SNAPSHOT_PLUGIN_UNAVAILABLE,
                     "未启用声明 onCheckpoint 的插件（如库存档点）", policy);
         }
 
@@ -83,8 +83,8 @@ public class SnapshotCheckpointService {
             return FlowErrorCode.TF_SNAPSHOT_FAILED;
         }
         return switch (code) {
-            case PROVIDER_NOT_FOUND, PACKAGE_NOT_FOUND, PROJECT_MOUNT_REQUIRED -> FlowErrorCode.TF_SNAPSHOT_ENDPOINT;
-            case GATE_DENIED -> FlowErrorCode.TF_SNAPSHOT_ENDPOINT;
+            case PROVIDER_NOT_FOUND, PACKAGE_NOT_FOUND, PROJECT_MOUNT_REQUIRED -> FlowErrorCode.TF_SNAPSHOT_PLUGIN_UNAVAILABLE;
+            case GATE_DENIED -> FlowErrorCode.TF_SNAPSHOT_PLUGIN_UNAVAILABLE;
             case AGENT_UNREACHABLE -> FlowErrorCode.TF_SNAPSHOT_FAILED;
             default -> FlowErrorCode.TF_SNAPSHOT_FAILED;
         };

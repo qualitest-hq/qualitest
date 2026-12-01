@@ -85,11 +85,11 @@ void resolveNext_conditionIfBranch() {
 ### 3.2 前端示例（推荐）
 
 ```ts
-it('空环境 URL 时还原基址为空串', () => {
+it('环境 URL 为空时补协议结果为空串', () => {
   // 前提：环境 URL 为空或仅空白
-  // 期望：还原基址为空串
-  expect(resolveResetBaseUrl('')).toBe('');
-  expect(resolveResetBaseUrl('   ')).toBe('');
+  // 期望：补协议结果为空串
+  expect(ensureHttpSchemeForRequest('')).toBe('');
+  expect(ensureHttpSchemeForRequest('   ')).toBe('');
 });
 ```
 
@@ -165,10 +165,10 @@ void syncConditionEdgeToNodes_bindsIfByKindLabel() { ... }
 **前端示例**
 
 ```ts
-it('普通 http 基址会自动补上 /test-support', () => {
-  // 前提：基址为普通 http，无 path
-  // 期望：末尾补上 /test-support
-  expect(resolveResetBaseUrl('http://host:8801')).toBe('http://host:8801/test-support');
+it('普通 http 基址原样保留', () => {
+  // 前提：基址已带协议
+  // 期望：原样返回，不追加路径
+  expect(ensureHttpSchemeForRequest('http://host:8801')).toBe('http://host:8801');
 });
 ```
 
@@ -233,7 +233,7 @@ Java 加载 classpath 资源（`/flow/...`）；共享 flow 夹具权威目录�
 
 | 现象 | 改法 |
 |------|------|
-| 方法名像标签：`plainHttpUrl_appendsTestSupport` | 改成场景句：中文 `it` 或 `resolveResetBaseUrl_plainHttpAppendsPath` |
+| 方法名像标签：`plainHost_addsHttpScheme` | 改成场景句：中文 `it` 或 `ensureHttpSchemeForRequest_plainHostAddsScheme` |
 | 类注释复述源码或缺三件套 | 压成「测谁 + 边界 + 单跑命令」 |
 | 用例无「前提 + 期望」（含简单场景） | 每条补两行骨架；标题不能代替 |
 | 一个方法里串 10 个无关场景 | 拆成多条 `it` / `@Test` |
@@ -288,18 +288,18 @@ Java 加载 classpath 资源（`/flow/...`）；共享 flow 夹具权威目录�
 **反例（难读）**
 
 ```ts
-it('plainHttpUrl_appendsTestSupport', () => {
-  expect(resolveResetBaseUrl('http://host:8801')).toBe('http://host:8801/test-support');
+it('plainHost_addsHttpScheme', () => {
+  expect(ensureHttpSchemeForRequest('localhost:8801')).toBe('http://localhost:8801');
 });
 ```
 
 **正例**
 
 ```ts
-it('普通 http 基址会自动补上 /test-support', () => {
-  // 前提：基址为普通 http，无 path
-  // 期望：末尾补上 /test-support
-  expect(resolveResetBaseUrl('http://host:8801')).toBe('http://host:8801/test-support');
+it('普通主机补上 http:// 协议', () => {
+  // 前提：基址只有主机与端口
+  // 期望：补协议后原样返回
+  expect(ensureHttpSchemeForRequest('localhost:8801')).toBe('http://localhost:8801');
 });
 ```
 

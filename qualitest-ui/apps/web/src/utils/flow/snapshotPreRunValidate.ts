@@ -5,7 +5,7 @@
 import type { GraphJson } from './graphTypes';
 
 /** 快照前置校验结果 */
-export interface SnapshotResetEndpointValidation {
+export interface SnapshotPreRunValidation {
   /** true 表示可继续跑流 */
   ok: boolean;
   /** 失败时的用户可见说明 */
@@ -31,21 +31,20 @@ export function hasSnapshotBeforeNodes(graph: Pick<GraphJson, 'nodes'>): boolean
 }
 
 /** 运行场景绑定的环境（本校验用到的字段） */
-export interface SnapshotResetEnvInput {
+export interface SnapshotPreRunEnvInput {
   /** 1 表示允许破坏性还原 */
   allowDestructiveReset?: number;
   /** 是否已启用声明 onCheckpoint 的插件 */
   checkpointPluginEnabled?: boolean;
-  envUrl?: string | null;
 }
 
 /**
  * 校验快照前置条件。
  */
-export function validateSnapshotResetEndpointStatic(
+export function validateSnapshotPreRun(
   graph: Pick<GraphJson, 'nodes'>,
-  env: SnapshotResetEnvInput | null | undefined,
-): SnapshotResetEndpointValidation {
+  env: SnapshotPreRunEnvInput | null | undefined,
+): SnapshotPreRunValidation {
   if (!hasSnapshotBeforeNodes(graph)) {
     return { ok: true, message: '' };
   }

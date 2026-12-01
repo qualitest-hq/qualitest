@@ -5,14 +5,8 @@ package com.qualitest.flow.model;
  */
 public final class GraphSchemaVersions {
 
-    /**
-     * 当前版本：支持入口节点、返回节点与 out 交付、多出边隐式扇出、pluginAction 插件步骤；
-     * 新保存的图直接按此版本写入。
-     */
-    public static final int V2 = 2;
-
-    /** 新保存图写入的版本 */
-    public static final int CURRENT = V2;
+    /** 当前结构版本：入口/返回节点、out 交付、隐式扇出、pluginAction；保存与开跑校验恒为此值。 */
+    public static final int CURRENT = 2;
 
     /** 工具类，禁止实例化 */
     private GraphSchemaVersions() {

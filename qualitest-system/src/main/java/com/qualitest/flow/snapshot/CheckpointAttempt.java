@@ -17,7 +17,8 @@ public class CheckpointAttempt {
     private final SnapshotRef snapshotRef;
     private final FlowErrorCode errorCode;
     private final String errorMessage;
-    private final String resetEndpointBase;
+    /** 执行 checkpoint 的通道/提供者描述（如 local-exec） */
+    private final String provider;
     private final SnapshotScope scope;
     private final String label;
     private final long durationMs;
@@ -30,7 +31,7 @@ public class CheckpointAttempt {
             SnapshotRef snapshotRef,
             FlowErrorCode errorCode,
             String errorMessage,
-            String resetEndpointBase,
+            String provider,
             SnapshotScope scope,
             String label,
             long durationMs,
@@ -41,7 +42,7 @@ public class CheckpointAttempt {
         this.snapshotRef = snapshotRef;
         this.errorCode = errorCode;
         this.errorMessage = errorMessage;
-        this.resetEndpointBase = resetEndpointBase;
+        this.provider = provider;
         this.scope = scope;
         this.label = label;
         this.durationMs = durationMs;
@@ -51,19 +52,19 @@ public class CheckpointAttempt {
     public static CheckpointAttempt success(
             GraphNode node,
             SnapshotRef ref,
-            String resetBase,
+            String provider,
             SnapshotScope scope,
             String label,
             long durationMs
     ) {
-        return new CheckpointAttempt(node, true, ref, null, null, resetBase, scope, label, durationMs, false);
+        return new CheckpointAttempt(node, true, ref, null, null, provider, scope, label, durationMs, false);
     }
 
     public static CheckpointAttempt failure(
             GraphNode node,
             FlowErrorCode errorCode,
             String errorMessage,
-            String resetBase,
+            String provider,
             SnapshotScope scope,
             String label,
             long durationMs,
@@ -71,7 +72,7 @@ public class CheckpointAttempt {
     ) {
         RunSnapshotPolicy effective = policy != null ? policy : RunSnapshotPolicy.defaults();
         return new CheckpointAttempt(
-                node, false, null, errorCode, errorMessage, resetBase, scope, label, durationMs,
+                node, false, null, errorCode, errorMessage, provider, scope, label, durationMs,
                 effective.shouldAbortOnSnapshotFailure());
     }
 

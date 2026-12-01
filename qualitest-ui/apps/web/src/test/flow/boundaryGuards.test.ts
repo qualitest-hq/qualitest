@@ -35,13 +35,4 @@ describe('流边界护栏', () => {
     expect(src).not.toMatch(/normalizeHttpNodeData/)
     expect(src).not.toMatch(/from ['\"]\.\/patchHttpNodeNormalize['\"]/)
   })
-
-  it('patchHttpNodeNormalize 不再导出节点 data 权威规范化', () => {
-    // 前提：HTTP data 形状权威在 BE
-    // 期望：本文件仅保留 extracts 路径轻量工具
-    const src = readUtil('patchHttpNodeNormalize.ts')
-    expect(src).not.toMatch(/export function normalizeHttpNodeData/)
-    expect(src).not.toMatch(/export async function enrichFlowDesignPatchHttpNodes/)
-    expect(src).not.toMatch(/export function normalizeFlowDesignPatchHttpNodes/)
-  })
 })

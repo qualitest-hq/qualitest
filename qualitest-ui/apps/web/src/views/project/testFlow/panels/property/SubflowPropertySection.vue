@@ -247,7 +247,7 @@ function onEntryNodeChange(e) {
 async function loadAndSuggestIo(subflowId, basePatch = {}) {
   try {
     const res = await getTestFlow(subflowId)
-    const graphJson = res.data?.graphJson ?? res.data?.graph_json ?? ''
+    const graphJson = res.data?.graphJson ?? ''
     applyIoSuggestions(graphJson, basePatch)
   } catch {
     childEntryOptions.value = []

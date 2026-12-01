@@ -18,7 +18,7 @@ import lombok.Setter;
 @AllArgsConstructor
 public class GraphMeta {
 
-    /** 图 JSON 结构版本号，供解析与迁移识别 */
+    /** 图 JSON 结构版本号；只认当前版，不做旧图迁移 */
     private Integer schemaVersion;
 
     /**

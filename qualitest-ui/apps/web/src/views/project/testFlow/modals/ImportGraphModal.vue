@@ -21,7 +21,7 @@
         <textarea
             v-model="importText"
             class="import-modal__textarea"
-            placeholder='粘贴 graph_json，或支持 { "graph_json": { ... } } 包装'
+            placeholder='粘贴图 JSON（nodes/edges），或 { "graphJson": { ... } } 包装'
             spellcheck="false"
             @input="refreshPreview"
         />

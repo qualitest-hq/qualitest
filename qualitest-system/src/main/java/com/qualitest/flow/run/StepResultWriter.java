@@ -97,12 +97,12 @@ public class StepResultWriter {
 
     /**
      * checkpoint 审计步：nodeId 为开启 snapshotBefore 的业务节点。
-     * step_details.snapshot 含 snapshotId、scope、tables、label、resetEndpoint；失败时另有 error。
+     * step_details.snapshot 含 snapshotId、scope、tables、label、provider；失败时另有 error。
      */
     public StepResult toSnapshotStepResult(CheckpointAttempt attempt) {
         Map<String, Object> snapshotDetails = new LinkedHashMap<>();
         snapshotDetails.put("label", attempt.getLabel());
-        snapshotDetails.put("resetEndpoint", attempt.getResetEndpointBase());
+        snapshotDetails.put("provider", attempt.getProvider());
         if (attempt.getScope() != null) {
             snapshotDetails.put("scope", attempt.getScope().getScope());
             snapshotDetails.put("tables", attempt.getScope().getTables());

@@ -183,7 +183,7 @@ function readScenarioConfig(nodes?: GraphJson['nodes']): {
   };
 }
 
-/** 从 API/导入的原始对象解析为 GraphJson（unwrap 外层 graphJson/graph_json 包装） */
+/** 从 API/导入的原始对象解析为 GraphJson（unwrap 外层 graphJson 包装） */
 export function parseGraphJson(raw: unknown): GraphJson {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
     throw new Error('根对象必须是 JSON 对象');

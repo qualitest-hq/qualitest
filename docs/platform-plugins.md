@@ -62,7 +62,7 @@
 | 说明书里的 `capabilities` | **该插件私有**；质衡**禁止**维护「开放能力名录」供任意包认领 |
 | 质衡开放的是什么 | 宿主挂点名（`onCheckpoint` / `onRunPrepare` / …）、Invoker、总闸、isolation——**不是** `archive.create` / `seed.apply` / `clock.set` 这类业务能力名 |
 
-今日主仓直调 test-support 的 snapshot/restore：**必须**拆进存档点插件。拆完后分工如下：
+核心**不**直调被测快照/还原端点：执行一律经存档点插件。分工如下：
 
 | | 核心 | 插件（如库存档点 / 拨钟） |
 | --- | --- | --- |
@@ -377,7 +377,7 @@ qualitest.sut-db-archive-point-1.0.0.zip
 }
 ```
 
-跑中的 ephemeral checkpoint/restore（今日 test-support）：**迁入存档点插件**（或同能力 `http-adapter`）；**禁止**写成「运维金库」语义。
+跑中的 ephemeral checkpoint/restore：**走存档点插件**（或同能力 `http-adapter`）；**禁止**写成「运维金库」语义。
 
 ### 2.4 画布「新节点」：插件贡献节点
 
@@ -687,7 +687,7 @@ Exploring **只认** `ui-slot:<名>`：同环境另一 `pluginId` 已占用相�
 | 现有 | 插件化方向 |
 | --- | --- |
 | `snapshotBefore` 快照 | 意图留核心；**执行** → `qualitest.sut-db-archive-point`（CLI 为主） |
-| 今日 `/test-support` 快照 | **迁入存档点插件后删除**被测端点与核心直调；不保留「核心回落 HTTP」 |
+| `/test-support` 快照（已迁出） | 由存档点插件执行；核心**不**保留回落 HTTP |
 | `allowDestructiveReset` | **1:1** → `gate.destructive` |
 | 拨钟 / 库存档点 | **插件 + 被测旁 CLI**（§2.3.2 通道 + §2.3.3）；用户自选启用；策略进环境 config，连接进 bind / 项目挂载 |
 | 节点注册表 | 核心节点 + **`pluginAction`**（P2） |
@@ -715,7 +715,7 @@ Exploring **只认** `ui-slot:<名>`：同环境另一 `pluginId` 已占用相�
 常见坑：
 
 - **总闸关闭**：破坏性能力 → `GATE_DENIED`。
-- **无被测门面**：test-support / 钟面未接 → 插件 invoke 失败，不是核心兜底。
+- **无被测门面**：存档点 / 钟面未接 → 插件 invoke 失败，不是核心兜底。
 - **同 UI 槽两家**：`ui-slot:` 碰撞 → `ISOLATION_MUTEX`。
 
 ---
@@ -733,8 +733,8 @@ Exploring **只认** `ui-slot:<名>`：同环境另一 `pluginId` 已占用相�
 - 发布列车：**2.0.0** 与 [flow-contract-2.0.md](./flow-contract-2.0.md) 同发；ROADMAP 原 Exploring **6.2** 并入该列车；Later **7.4～7.6**、**5.5** 仍后置  
 - 流侧协议入口 / 消费面：`flow-contract-2.0.md` §2.3、§7（`{protocol}-entry` 等与本稿 `pluginAction` 贡献面在 2.0 列车内对齐）。运行限额用平台入口壳 `data.maxSteps`，插件不另发明名；存档失败策略见存档点环境 config `onSnapshotFailure`。**现状**：引擎仅 type 识别骨架；codec / 该 kind 交付登记 / 可演示样本 **后置**。2.0 批 4 本轮验收以官方 **存档点**可装可跑为准（见 §10.8）  
 
-- 写库快照主路径：`project-summary.md`（经存档点插件；旧 `HttpEndpointSnapshotAdapter` / 核心直调待清干净）  
-- 被测 `/test-support`：demo-mall 历史端点——**迁完即删**，禁止核心回落  
+- 写库快照主路径：`project-summary.md`（经存档点插件；`HttpEndpointSnapshotAdapter` 已删、核心不直调）  
+- 被测快照/还原端点：一律在插件侧，禁止核心回落  
 - 运维金库（**不是**本插件）：`qualitest-demo-host` `data/golden` / daily-reset  
 - 官方插件专文：仅各实现仓 `docs/design.md`（存档点 / 造数 / 执行代理 / 拨钟 / 网混沌）  
 - 执行通道：`platform-ops-exec-channel.md`（**已落地** `local-exec`、`exec-agent`；契约中的 `ssh` **尚未实现**）  
@@ -768,7 +768,7 @@ Exploring **只认** `ui-slot:<名>`：同环境另一 `pluginId` 已占用相�
 | C4 | allowDestructiveReset **1:1** → gate.destructive |
 | 持久化 | **包 JSONC ≠ 环境 SQL**；节点可用/失效 **即时算** |
 | C5 | 质衡**不做**开放业务能力名录；说明书 **JSONC** |
-| C6 | **被测特殊面→插件**（用户自选启用）；库存档点/拨钟 = **CLI**；`/test-support` **迁完即删**，不留核心回落 |
+| C6 | **被测特殊面→插件**（用户自选启用）；库存档点/拨钟 = **CLI**；快照/还原已全部迁出，不留核心回落 |
 | C7 | Web **自己**不写被测盘；**MCP + 本机 Agent** 配质衡 + 落地 CLI；**经已运行的 exec-agent** 可由 Web 编排装业务 CLI / 写 bind；无代理的静默装机仍禁止 |
 | C8 | **项目级挂载**（§2.5.1）；存档点 `bindAlias` 项目只读注入，环境不可改 |
 | C9 | 拨钟 Prepare=`clock.set` **必须**环境 `prepareAt`（拨钟专文） |
@@ -905,7 +905,7 @@ Prepare 调度：**必须**实现 §4.2 排序算法。
 | MCP 安装被测端 | P4 |
 | 公网插件商店 / JAR 热装 | 非目标 |
 | 质衡开放业务能力名录 | **禁止** |
-| 核心直调 snapshot/restore Adapter | **禁止**（P1 拆净；迁完删 `/test-support`） |
+| 核心直调 snapshot/restore Adapter | **禁止**（已拆净；`/test-support` 已删） |
 | ops-agent 无到达方式仍声称可用 | **禁止**（P0 至少 `local-exec` 能起业务 CLI） |
 | 拆 gate 为多闸 | 暂 1:1 |
 

@@ -148,7 +148,7 @@ public class GraphJsonValidator {
     }
 
     /**
-     * 校验原始 JSON 文本（含 {@code graph_json} / {@code graphJson} 解包）。
+     * 校验原始 JSON 文本（含 {@code graphJson} 解包）。
      * 先做 JSON 形状与节点/边字段级检查；能解析为 {@link GraphJson} 后再合并
      * typed 规则（入口/返回/扇出等），避免「JSON 已过检」假绿。
      * deferTopology 时跳过开始节点 / 条件边对齐硬拦。
@@ -257,14 +257,11 @@ public class GraphJsonValidator {
     }
 
     /**
-     * 从 {@code graph_json} / {@code graphJson} 包装中取出图对象。
+     * 从 {@code graphJson} 包装中取出图对象。
      */
     public JSONObject unwrapGraphPayload(JSONObject raw) {
         if (raw == null) {
             return new JSONObject();
-        }
-        if (raw.get("graph_json") instanceof JSONObject) {
-            return raw.getJSONObject("graph_json");
         }
         if (raw.get("graphJson") instanceof JSONObject) {
             return raw.getJSONObject("graphJson");

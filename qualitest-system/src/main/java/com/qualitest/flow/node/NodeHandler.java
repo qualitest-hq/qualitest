@@ -20,7 +20,7 @@ public interface NodeHandler {
      * 执行单步并返回结果。
      *
      * @param ctx             运行时上下文
-     * @param node            已迁移的图节点
+     * @param node            已解析的图节点
      * @param incomingEdgeId  入边 id，开始节点为 null
      */
     StepResult execute(FlowRunContext ctx, GraphNode node, String incomingEdgeId);

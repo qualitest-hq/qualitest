@@ -121,8 +121,8 @@ class FlowDesignHttpNodeNormalizerTest {
 
     @Test
     @Order(4)
-    @DisplayName("extracts expr 转为 $. 表达式且不补 data")
-    void normalize_extractsExprConvertedToJsonPathWithoutDataPrefix() {
+    @DisplayName("extracts expr 原样保留，非 $ 开头交给图校验报错")
+    void normalize_extractsKeepsNonJsonPathExpr() {
         Map<String, Object> data = new HashMap<>();
         data.put("callMode", "project");
         data.put("extracts", List.of(Map.of("name", "flow.mobile", "expr", "responses.mobile")));
@@ -132,19 +132,10 @@ class FlowDesignHttpNodeNormalizerTest {
         JSONArray extracts = (JSONArray) data.get("extracts");
         assertEquals(1, extracts.size());
         JSONObject row = extracts.getJSONObject(0);
-        assertEquals("$.mobile", row.getString("expr"));
+        assertEquals("responses.mobile", row.getString("expr"));
         assertEquals("body", row.getString("from"));
         assertEquals("flow.mobile", row.getString("name"));
         assertNull(row.get("scope"));
-    }
-
-    @Test
-    @Order(5)
-    @DisplayName("旧式提取表达式统一为 $. 路径")
-    void normalizeExtractExprPath_handlesCommonPrefixes() {
-        assertEquals("$.mobile", FlowDesignHttpNodeNormalizer.normalizeExtractExprPath("responses.mobile"));
-        assertEquals("$.data.token", FlowDesignHttpNodeNormalizer.normalizeExtractExprPath("http.body.data.token"));
-        assertEquals("$.token", FlowDesignHttpNodeNormalizer.normalizeExtractExprPath("$.token"));
     }
 
     @Test

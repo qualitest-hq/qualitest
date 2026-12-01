@@ -27,7 +27,7 @@ public enum FlowErrorCode {
     TF_SCRIPT_TIMEOUT("TF_SCRIPT_TIMEOUT", "脚本执行超时"),
     TF_SCRIPT_ERROR("TF_SCRIPT_ERROR", "脚本执行失败"),
     /** 快照插件未就绪（未启用、未挂载等），或执行 checkpoint 时环境对象为空 */
-    TF_SNAPSHOT_ENDPOINT("TF_SNAPSHOT_ENDPOINT", "reset 端点未配置"),
+    TF_SNAPSHOT_PLUGIN_UNAVAILABLE("TF_SNAPSHOT_PLUGIN_UNAVAILABLE", "存档点插件未启用或环境未配置"),
     /** 环境已允许还原，但插件 archive.create 失败 */
     TF_SNAPSHOT_FAILED("TF_SNAPSHOT_FAILED", "快照失败"),
     /** 对非 paused 的 Run 重复调用 resume */

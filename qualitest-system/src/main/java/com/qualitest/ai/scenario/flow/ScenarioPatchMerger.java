@@ -75,7 +75,7 @@ public final class ScenarioPatchMerger {
                 warnings.add("删除场景后列表为空，已保留原场景列表");
                 scenarios = cloneScenarios(base);
             } else if (scenarios.size() < before) {
-                // 删场景后列表非空，无需维护 meta 级 activeScenarioId
+                // 删场景后列表非空，当前场景由入口节点自己的场景列表维护
             }
         }
 

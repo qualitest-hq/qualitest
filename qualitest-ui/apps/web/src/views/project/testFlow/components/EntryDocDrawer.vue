@@ -151,7 +151,7 @@ async function loadEntries(testFlowId: string | number) {
   try {
     const res = await getTestFlow(testFlowId);
     const row = (res as { data?: Record<string, unknown> })?.data ?? (res as Record<string, unknown>);
-    const graphJson = row?.graphJson ?? row?.graph_json;
+    const graphJson = row?.graphJson;
     const list = extractEntryNodesFromGraph(graphJson);
     entries.value = list;
     activeId.value = list[0]?.id ?? '';

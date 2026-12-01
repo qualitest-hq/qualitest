@@ -86,7 +86,7 @@ public class StepResult {
 
     /**
      * 节点前 checkpoint 审计详情，序列化到 step_details.snapshot。
-     * 含 snapshotId、scope、tables、label、resetEndpoint、耗时等；失败时 step_details.error 另有说明。
+     * 含 snapshotId、scope、tables、label、provider、耗时等；失败时 step_details.error 另有说明。
      */
     private Map<String, Object> snapshot;
 }

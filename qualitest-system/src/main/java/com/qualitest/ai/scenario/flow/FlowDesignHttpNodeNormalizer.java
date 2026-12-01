@@ -176,9 +176,8 @@ public final class FlowDesignHttpNodeNormalizer {
 
     /**
      * 规范化节点 extracts 列表。
-     * 每行 name 必须是 flow|env|asset.… 完整路径；expr 做路径规范化；
-     * 输出只保留 from / expr / name / persist（有则保留）。
-     * 路径非法或缺 expr（非 status）的行丢弃。不自动补 $.data 前缀。
+     * 每行 name 必须是 flow|env|asset.… 完整路径；输出只保留 from / expr / name / persist（有则保留）。
+     * 路径非法或缺 expr（非 status）的行丢弃。表达式原样保留，非 {@code $} 开头留给图校验报错。
      */
     public static void normalizeExtracts(Map<String, Object> data) {
         Object raw = data.get("extracts");
@@ -209,9 +208,6 @@ public final class FlowDesignHttpNodeNormalizer {
     private static JSONObject normalizeExtractRow(JSONObject row) {
         String expr = row.getString("expr");
         String from = StrUtil.blankToDefault(row.getString("from"), "body");
-        if (expr != null && !expr.isBlank()) {
-            expr = normalizeExtractExprPath(expr);
-        }
         boolean status = "status".equalsIgnoreCase(from);
         if (!status && (expr == null || expr.isBlank())) {
             return null;
@@ -233,39 +229,6 @@ public final class FlowDesignHttpNodeNormalizer {
             next.put("persist", row.get("persist"));
         }
         return next;
-    }
-
-    /**
-     * 将 LLM 等非标准提取路径规范为 $.a.b 形式。
-     * 识别前缀：http.body. / responses. / response. / body.；已是 $. 则不动。
-     */
-    static String normalizeExtractExprPath(String raw) {
-        if (raw == null) {
-            return "";
-        }
-        String text = raw.trim();
-        if (text.isEmpty()) {
-            return "";
-        }
-        if (text.startsWith("$.")) {
-            return text;
-        }
-        if (text.startsWith("http.body.")) {
-            return "$." + text.substring("http.body.".length());
-        }
-        if (text.startsWith("responses.")) {
-            return "$." + text.substring("responses.".length());
-        }
-        if (text.startsWith("response.")) {
-            return "$." + text.substring("response.".length());
-        }
-        if (text.startsWith("body.")) {
-            return "$." + text.substring("body.".length());
-        }
-        if (!text.startsWith("$") && !text.contains("{{")) {
-            return "$." + text;
-        }
-        return text;
     }
 
     private static JSONObject toJsonObject(Object raw) {

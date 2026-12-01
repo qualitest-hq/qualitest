@@ -11,7 +11,7 @@
 | Path | Role |
 | ---- | ---- |
 | `qualitest/` | Platform backend (Spring Boot) + `qualitest-ui/` SPA |
-| `qualitest-demo-mall/` | Optional shop API target (separate Compose; `/test-support` snapshot sample) |
+| `qualitest-demo-mall/` | Optional shop API target (separate Compose; snapshots/restore via the archive-point plugin) |
 | `qualitest-intellij-plugin/` | IDEA plugin: scan Java Controllers → upload (optional; other stacks use MCP `import_apis`) |
 | `qualitest-all/` | Local aggregate workspace (no own Git) |
 
@@ -92,7 +92,7 @@ Credentials may come from extracts (`asset`/`flow`), scenario `inSeed`, or env v
 
 ### Snapshot on writes
 
-HTTP nodes may enable **snapshot before step** (`snapshotBefore`). On checkpoint failure, env plugin config `onSnapshotFailure` chooses `abort` (stop the Run) or `continue` (audit then proceed)—no strategy-level pause. Checkpoint goes through platform plugin `qualitest.sut-db-archive-point` (`sdap` on the SUT + project `bindAlias`); the plugin must be enabled and `allowDestructiveReset` on. With the gate off, checkpoint skips silently. Each checkpoint uses a new saveId. Full mounted store scope (not per-table). **Serial Runs per env when the destructive gate is on.** Legacy demo-mall `/test-support` is not called by core. Upload plugin zip under **Project settings → Install plugin package** (`POST /project/pluginHost/install`); install CLI on the SUT separately.
+HTTP nodes may enable **snapshot before step** (`snapshotBefore`). On checkpoint failure, env plugin config `onSnapshotFailure` chooses `abort` (stop the Run) or `continue` (audit then proceed)—no strategy-level pause. Checkpoint goes through platform plugin `qualitest.sut-db-archive-point` (`sdap` on the SUT + project `bindAlias`); the plugin must be enabled and `allowDestructiveReset` on. With the gate off, checkpoint skips silently. Each checkpoint uses a new saveId. Full mounted store scope (not per-table). **Serial Runs per env when the destructive gate is on.** Upload plugin zip under **Project settings → Install plugin package** (`POST /project/pluginHost/install`); install CLI on the SUT separately.
 
 HTTP `retryUntil`: max N attempts (default 1), interval M ms, optional `until` rules for re-calling the same HTTP node until business state is ready.
 

@@ -30,11 +30,8 @@ export type ValidateGraphJsonOptions = {
   persistMinimalOnly?: boolean;
 };
 
-/** 从 graph_json / graphJson 包装中取出图对象 */
+/** 从 graphJson 包装中取出图对象 */
 export function unwrapGraphPayload(raw: Record<string, unknown>): Record<string, unknown> {
-  if (raw.graph_json != null && typeof raw.graph_json === 'object' && !Array.isArray(raw.graph_json)) {
-    return raw.graph_json as Record<string, unknown>;
-  }
   if (raw.graphJson != null && typeof raw.graphJson === 'object' && !Array.isArray(raw.graphJson)) {
     return raw.graphJson as Record<string, unknown>;
   }
