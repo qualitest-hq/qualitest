@@ -12,7 +12,8 @@
         <div>
           <div class="plugin-env-card__title">
             {{ item.displayName || item.pluginId }}
-            <el-tag v-if="item.env?.badge?.text" size="small" :type="toneToTag(item.env.badge.tone)">
+            <el-tag v-if="isHostIncompatible(item)" size="small" type="warning">宿主不兼容</el-tag>
+            <el-tag v-else-if="item.env?.badge?.text" size="small" :type="toneToTag(item.env.badge.tone)">
               {{ item.env.badge.text }}
             </el-tag>
           </div>
@@ -20,10 +21,13 @@
             <code>{{ item.pluginId }}</code>
             <span v-if="item.remarks"> · {{ item.remarks }}</span>
           </p>
+          <p v-if="isHostIncompatible(item)" class="env-prod-warn plugin-env-card__host-warn">
+            本包 hostVersion 不接纳当前质衡契约代际（CURRENT={{ item.hostCurrent ?? '?' }}），已启用也不会 Invoke；请安装兼容包后再用。
+          </p>
         </div>
         <el-switch
             :model-value="!!item.enabled"
-            :disabled="readonly || busyId === item.pluginId || enableBlocked(item)"
+            :disabled="switchDisabled(item)"
             :loading="busyId === item.pluginId"
             active-text="启用"
             inactive-text="停用"
@@ -39,14 +43,14 @@
           :schema="item.configSchema"
       />
 
-      <div v-if="item.enabled" class="plugin-env-card__actions">
+      <div v-if="isRuntimeActive(item)" class="plugin-env-card__actions">
         <template v-for="action in actionsOf(item)" :key="action.id || action.capability">
           <el-button size="small" @click="openAction(item, action)">{{ action.label || action.capability }}</el-button>
         </template>
         <template v-if="item.providesExecChannel">
           <el-button size="small" :loading="pingBusy === item.pluginId" @click="onPing(item)">代理探活</el-button>
         </template>
-        <template v-if="item.enabled && item.pushProducts?.length">
+        <template v-if="item.pushProducts?.length">
           <el-button
               v-for="p in item.pushProducts"
               :key="p.productId"
@@ -63,13 +67,13 @@
       <p v-if="itemErrors[item.pluginId]" class="env-prod-warn">{{ itemErrors[item.pluginId] }}</p>
 
       <PluginEnvRemotePanel
-          v-if="item.enabled && panelEntry(item) && openPanels[item.pluginId] === 'remote'"
+          v-if="isRuntimeActive(item) && panelEntry(item) && openPanels[item.pluginId] === 'remote'"
           :plugin-id="item.pluginId"
           :entry="panelEntry(item)"
           :ctx="remoteCtx(item)"
       />
       <PluginInvokeTablePanel
-          v-else-if="item.enabled && openPanels[item.pluginId]?.panel === 'invoke-table'"
+          v-else-if="isRuntimeActive(item) && openPanels[item.pluginId]?.panel === 'invoke-table'"
           :env-id="envId"
           :plugin-id="item.pluginId"
           :list-capability="openPanels[item.pluginId].capability || 'list'"
@@ -89,9 +93,9 @@
  * 环境管理里的平台插件通用壳。
  * 拉取该环境下的插件列表后，统一画启用开关、configSchema 配置表单、能力按钮、远程面板等；
  * 具体字段与按钮由各插件返回数据驱动，本组件不写死某一插件的表单项。
+ * hostCompatible 为 false 时展示「宿主不兼容」、禁止新启用、隐藏能力操作区；已启用仍可停用。
  */
-import { computed, reactive, ref, watch } from 'vue'
-import { getCurrentInstance } from 'vue'
+import { getCurrentInstance, reactive, ref, watch } from 'vue'
 import {
   disableEnvPlugin,
   enableEnvPlugin,
@@ -149,12 +153,39 @@ function capabilitiesOf(item) {
   return Array.isArray(caps) ? caps : []
 }
 
+/**
+ * 是否宿主代际不兼容。
+ * 仅当列表字段 hostCompatible 明确为 false 时成立；字段缺失按兼容处理。
+ */
+function isHostIncompatible(item) {
+  return item?.hostCompatible === false
+}
+
+/**
+ * 是否可展示运行期操作（能力按钮、探活、推送、远程面板等）。
+ * 须已启用且 hostVersion 接纳当前宿主。
+ */
+function isRuntimeActive(item) {
+  return !!item?.enabled && !isHostIncompatible(item)
+}
+
 function enableBlocked(item) {
   // 按说明书 capabilities[].gate=destructive 判断是否须先开总闸；后端仍会再校验
   if (Number(props.allowDestructiveReset) === 1) return false
   if (item?.enabled) return false
   const caps = capabilitiesOf(item)
   return caps.some((c) => c?.gate === 'destructive')
+}
+
+/**
+ * 启用开关是否禁用。
+ * 只读或操作中禁用；已启用时允许关掉；未启用时若宿主不兼容或破坏性总闸未开则禁用。
+ */
+function switchDisabled(item) {
+  if (props.readonly || busyId.value === item.pluginId) return true
+  if (item?.enabled) return false
+  if (isHostIncompatible(item)) return true
+  return enableBlocked(item)
 }
 
 function guessDeleteCapability(item) {
@@ -167,7 +198,7 @@ function guessDeleteCapability(item) {
 
 /**
  * 把后端「原因码: 详情」拆开并附上界面提示。
- * CLI_UNREACHABLE：本机 CLI 或执行代理探活失败；UI_SLOT_MUTEX：同环境槽位冲突。
+ * HOST_VERSION_MISMATCH：说明书 hostVersion 不接纳当前宿主代际。
  */
 function formatPluginError(raw) {
   const text = String(raw || '').trim()
@@ -183,6 +214,8 @@ function formatPluginError(raw) {
     PROVIDER_NOT_FOUND: '插件未启用或不存在',
     PROJECT_MOUNT_REQUIRED: '请先在项目设置中完成挂载（如 bindAlias）',
     CONFIG_SCHEMA_INVALID: '环境配置未通过校验',
+    // 宿主代际不兼容：引导换兼容包
+    HOST_VERSION_MISMATCH: '请安装与当前质衡契约代际兼容的插件包后再启用或调用',
   }
   const hint = hints[code]
   if (hint && detail) return `${code}：${detail}（${hint}）`
@@ -234,6 +267,10 @@ async function reload() {
 
 async function onToggle(item, val) {
   if (props.readonly || !props.envId) return
+  if (val && isHostIncompatible(item)) {
+    proxy?.$modal?.msgWarning?.('本包与当前质衡契约代际不兼容，无法启用')
+    return
+  }
   if (val && enableBlocked(item)) {
     proxy?.$modal?.msgWarning?.('请先保存环境（含允许还原）')
     return
@@ -377,6 +414,10 @@ defineExpose({ reload })
   margin: 4px 0 0;
   font-size: 12px;
   color: var(--el-text-color-secondary);
+}
+.plugin-env-card__host-warn {
+  margin: 6px 0 0;
+  font-size: 12px;
 }
 .plugin-env-card__actions {
   display: flex;

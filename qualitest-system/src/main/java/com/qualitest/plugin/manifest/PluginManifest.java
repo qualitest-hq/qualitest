@@ -19,7 +19,10 @@ public class PluginManifest {
     private final String pluginId;
     /** 语义化包版本（说明书 pluginVersion）；调用前会与被测端 CLI ping 返回的 version 比对是否相同 */
     private final String pluginVersion;
-    /** 本包声明的宿主契约代际范围（说明书 hostVersion：{min, max?}） */
+    /**
+     * 本包声明的宿主契约代际范围（说明书字段 hostVersion）。
+     * 形态为对象：必填正整数 min，可选正整数 max（不小于 min）；未声明 max 表示无上界。
+     */
     private final HostVersionSpec hostVersion;
     /** 界面展示名 */
     private final String displayName;
@@ -111,12 +114,12 @@ public class PluginManifest {
 
     /**
      * 插件声明的宿主契约代际范围。
-     * 质衡用自身 CURRENT 判定：须 min ≤ CURRENT，且未声明 max 或 CURRENT ≤ max。
+     * 装包、启用、调用时用宿主当前代际判定：当前代际须不小于 min，且未声明 max 或当前代际不大于 max。
      */
     @Getter
     @Builder
     public static class HostVersionSpec {
-        /** 可接受的最低宿主代际（必填） */
+        /** 可接受的最低宿主代际（必填，正整数） */
         private final int min;
         /** 可接受的最高宿主代际；null 表示无上界 */
         private final Integer max;

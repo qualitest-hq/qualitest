@@ -29,8 +29,8 @@ public enum PluginErrorCode {
     /** 同环境另一插件已占用说明书声明的相同 UI 槽名，拒绝启用 */
     UI_SLOT_MUTEX("UI_SLOT_MUTEX", "UI 槽位已被占用"),
     /**
-     * 插件声明的 hostVersion 与宿主 CURRENT 不兼容。
-     * 判定：须 min ≤ CURRENT，且未声明 max 或 CURRENT ≤ max。
+     * 插件 hostVersion 与当前宿主代际不兼容。
+     * 当前代际须不小于声明的 min，且未声明 max 或当前代际不大于 max。
      */
     HOST_VERSION_MISMATCH("HOST_VERSION_MISMATCH", "宿主契约版本不兼容");
 

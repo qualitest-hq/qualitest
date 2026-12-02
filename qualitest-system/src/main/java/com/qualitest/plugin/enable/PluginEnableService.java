@@ -39,8 +39,9 @@ import java.util.Set;
 
 /**
  * 环境级插件启用与停用。
- * 启用时依次：确认包已登记、解析说明书、UI 槽互斥、合并本包项目挂载、校验 configSchema、
- * 破坏性总闸、若 providesExecChannel 则探活执行代理，最后写入或更新环境绑定。
+ * 启用时依次：确认包已登记、解析说明书、校验 hostVersion 接纳当前宿主、UI 槽互斥、
+ * 合并本包项目挂载、校验 configSchema、破坏性总闸、若 providesExecChannel 则探活执行代理，
+ * 最后写入或更新环境绑定。
  */
 @Service
 @RequiredArgsConstructor
@@ -56,6 +57,7 @@ public class PluginEnableService {
 
     /**
      * 启用插件并写入环境绑定。
+     * hostVersion 不接纳当前宿主时抛 HOST_VERSION_MISMATCH，不写入启用态。
      *
      * @param configJson 环境侧附加配置 JSON，可为 null 或空对象字符串
      * @return 启用后的绑定行
@@ -69,6 +71,7 @@ public class PluginEnableService {
             throw new PluginException(PluginErrorCode.PACKAGE_NOT_FOUND, "插件未登记: " + pluginId);
         }
         PluginManifest manifest = manifestParser.parse(pkg.getManifestJson());
+        // 宿主代际不兼容则拒绝启用
         PluginHostVersion.requireCompatible(manifest);
 
         requireUiSlotFree(testProjectEnvId, manifest);

@@ -3,6 +3,7 @@ package com.qualitest.plugin.hook;
 import com.alibaba.fastjson2.JSONObject;
 import com.qualitest.plugin.PluginErrorCode;
 import com.qualitest.plugin.PluginException;
+import com.qualitest.plugin.PluginHostVersion;
 import com.qualitest.plugin.config.PluginConfigJson;
 import com.qualitest.plugin.enable.PluginEnableService;
 import com.qualitest.plugin.invoke.PluginInvokeRequest;
@@ -25,7 +26,8 @@ import java.util.Map;
 
 /**
  * 按已启用插件说明书中的 hooks 调度能力。
- * 收集挂点名匹配的 invoke 列表，按 order 升序依次交给唯一运行入口执行。
+ * 收集挂点名匹配的 invoke 列表（跳过说明书损坏或 hostVersion 不兼容的绑定），
+ * 按 order 升序依次交给唯一运行入口执行。
  */
 @Slf4j
 @Service
@@ -108,8 +110,9 @@ public class PluginHookRunner {
     }
 
     /**
-     * 扫描环境已启用绑定，收集挂点名等于 hookName 的全部待 Invoke 任务。
-     * 绑定 config 用宽松解析；说明书坏掉的绑定跳过。
+     * 扫描环境已启用绑定，收集挂点名等于 hookName 的全部待执行任务。
+     * 绑定 config 用宽松解析；说明书无法解析、或 hostVersion 不接纳当前宿主的绑定直接跳过，
+     * 不写入任务列表，也不修改绑定的启用标记。
      */
     private List<HookJob> collectJobs(Long envId, String hookName) {
         List<TestPluginEnvBinding> bindings = enableService.listEnabledBindings(envId);
@@ -129,6 +132,11 @@ public class PluginHookRunner {
                 manifest = enableService.requireManifest(binding.getPluginId());
             } catch (Exception e) {
                 log.warn("hook collect skip bad manifest pluginId={}", binding.getPluginId());
+                continue;
+            }
+            // hostVersion 不兼容：本挂点不调度该插件
+            if (!PluginHostVersion.isCompatible(manifest)) {
+                log.warn("hook collect skip hostVersion mismatch pluginId={}", binding.getPluginId());
                 continue;
             }
             JSONObject config = PluginConfigJson.parseLenient(binding.getConfigJson());

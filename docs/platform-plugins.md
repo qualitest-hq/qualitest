@@ -90,7 +90,7 @@
 | | **启用** | **Invoke** |
 | --- | --- | --- |
 | **触发** | 人在环境配置 | 跑流 / 图 / 工具条 |
-| **主要检查** | 说明书、`uiSlots`、本包挂载、config、总闸、通道插件 ping… | 已启用、能力 gate、CLI ping、执行结果 |
+| **主要检查** | 说明书、`hostVersion`、`uiSlots`、本包挂载、config、总闸、通道插件 ping… | 已启用、`hostVersion`、能力 gate、CLI ping、执行结果 |
 | **总闸** | 包内任一 `gate: destructive` 则启用须开破坏性闸 | 该能力再查一次 |
 
 例子：存档点 `archive.restore` 带 `gate: destructive`——环境开破坏性闸并启用插件后，`onCheckpoint` 可 `archive.create`；关闸后 **restore** Invoke → `GATE_DENIED`。
@@ -193,6 +193,17 @@ min ≤ CURRENT 且（未声明 max 或 CURRENT ≤ max）
 | `{ "min": 1, "max": 2 }` | 闭区间 |
 
 与三线分离：`pluginVersion`（包 semver）≠ `hostVersion`（契约代际）≠ 产品 `qualitest.version`。
+
+**旧包 / 宿主升级（运行期无效）**
+
+| 状态 | 行为 |
+| --- | --- |
+| 未安装的本地 zip | **不管**；装包时再验 |
+| 装包 / 发现 / 启用 | 不兼容 → `HOST_VERSION_MISMATCH` |
+| 库内已启用但声明范围不接纳新 `CURRENT` | **不**自动把 `enabled` 置 0（配置保留）；视为**运行期无效**：显式 Invoke → `HOST_VERSION_MISMATCH`；挂点收集跳过；`providesExecChannel` 不参与通道推断 |
+| 恢复 | 安装声明覆盖新 `CURRENT` 的包后，再启用或继续用原绑定 |
+
+环境插件列表：`hostCompatible=false` 时标「宿主不兼容」，隐藏能力按钮；启用失败带 `HOST_VERSION_MISMATCH` 提示。
 
 #### `capabilities[]`
 
@@ -575,12 +586,15 @@ invoke(envId, pluginId, capability, args, source) → Result | Error(code)
 ```
 
 1. 已启用 → 否则 `PROVIDER_NOT_FOUND`。
-2. 能力存在 → 否则 `UNKNOWN_CAPABILITY`。
-3. 能力 `gate` → `GATE_DENIED`。
-4. `runtime.cli`：`ping` → `CLI_UNREACHABLE`。
-5. 解析通道 → `local-exec` 或 `exec-agent` → 起 CLI → 失败 `INVOKE_FAILED`。
-6. 写审计。
-7. 同环境 `effect: write` 串行（实现内锁）。
+2. **hostVersion** → `min ≤ CURRENT ≤ max?`，否则 `HOST_VERSION_MISMATCH`（已启用亦不放行）。
+3. 能力存在 → 否则 `UNKNOWN_CAPABILITY`。
+4. 能力 `gate` → `GATE_DENIED`。
+5. `runtime.cli`：`ping` → `CLI_UNREACHABLE`。
+6. 解析通道 → `local-exec` 或 `exec-agent` → 起 CLI → 失败 `INVOKE_FAILED`。
+7. 写审计。
+8. 同环境 `effect: write` 串行（实现内锁）。
+
+挂点收集：说明书坏掉或 hostVersion 不兼容的绑定 **跳过**（不改 `enabled`）。通道推断：不兼容的 `providesExecChannel` **跳过**。
 
 Prepare/Finalize：**§4.2** 排序。
 
@@ -607,6 +621,7 @@ Prepare/Finalize：**§4.2** 排序。
 - [x] 包登记 + 环境绑定
 - [x] Invoker + `runtime.cli` + 通道推断
 - [x] `gate.destructive`
+- [x] 已启用包 hostVersion 运行期再验（Invoke / 挂点跳过 / 通道跳过）
 - [ ] Prepare/Finalize 全挂点调度
 - [ ] Host/Context 边界测试
 
@@ -615,6 +630,7 @@ Prepare/Finalize：**§4.2** 排序。
 - [x] 环境启用 + 项目挂载
 - [x] 徽章 / `pluginAction`
 - [ ] 模板不可用占位加强
+- [x] 环境插件列表「hostVersion 不兼容 / 运行期无效」展示
 
 **官方包**
 

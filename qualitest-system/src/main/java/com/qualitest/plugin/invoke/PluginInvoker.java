@@ -5,6 +5,7 @@ import com.alibaba.fastjson2.JSONObject;
 import com.qualitest.plugin.PluginDestructiveGate;
 import com.qualitest.plugin.PluginErrorCode;
 import com.qualitest.plugin.PluginException;
+import com.qualitest.plugin.PluginHostVersion;
 import com.qualitest.plugin.channel.EnvExecChannelSupport;
 import com.qualitest.plugin.channel.ExecAgentChannel;
 import com.qualitest.plugin.channel.ExecChannelKind;
@@ -29,9 +30,9 @@ import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * 平台插件唯一运行入口。
- * 校验环境启用、能力归属、破坏性总闸后，要求说明书声明 runtime.cli；
- * 组装临时 config，先 ping 再按能力起 CLI；通道由环境推断为本机或执行代理。
- * 写效应同一环境串行，避免并发改被测状态。
+ * 校验环境已启用、说明书 hostVersion 接纳当前宿主、能力归属、破坏性总闸后，
+ * 要求说明书声明 runtime.cli；组装临时 config，先 ping 再按能力起 CLI；
+ * 通道由环境推断为本机或执行代理。写效应同一环境串行，避免并发改被测状态。
  */
 @Slf4j
 @Service
@@ -51,6 +52,7 @@ public class PluginInvoker {
 
     /**
      * 调用已启用插件的某项能力。
+     * 已启用但 hostVersion 不接纳当前宿主时抛 HOST_VERSION_MISMATCH（不修改启用标记）；
      * 未声明 runtime.cli 时直接失败；破坏性能力须环境总闸已开。
      */
     public PluginInvokeResult invoke(PluginInvokeRequest request) {
@@ -64,6 +66,8 @@ public class PluginInvoker {
         }
         TestPluginEnvBinding binding = enableService.requireEnabledBinding(request.getEnvId(), request.getPluginId());
         PluginManifest manifest = enableService.requireManifest(request.getPluginId());
+        // 宿主代际不兼容则拒绝调用
+        PluginHostVersion.requireCompatible(manifest);
         PluginManifest.Capability capability = manifest.findCapability(request.getCapability());
         if (capability == null) {
             throw new PluginException(PluginErrorCode.UNKNOWN_CAPABILITY,

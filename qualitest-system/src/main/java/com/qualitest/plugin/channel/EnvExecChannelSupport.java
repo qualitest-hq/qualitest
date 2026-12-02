@@ -4,6 +4,7 @@ import cn.hutool.core.util.StrUtil;
 import com.alibaba.fastjson2.JSONObject;
 import com.qualitest.plugin.PluginErrorCode;
 import com.qualitest.plugin.PluginException;
+import com.qualitest.plugin.PluginHostVersion;
 import com.qualitest.plugin.config.PluginConfigJson;
 import com.qualitest.plugin.enable.PluginEnableService;
 import com.qualitest.plugin.manifest.PluginManifest;
@@ -17,8 +18,8 @@ import java.util.List;
 
 /**
  * 按环境已启用插件推断执行通道。
- * 若存在说明书标记 providesExecChannel=true 且环境 config 中 baseUrl 非空的绑定，则走执行代理；
- * 否则为本机直接起 CLI。
+ * 若存在说明书标记 providesExecChannel=true、hostVersion 接纳当前宿主、
+ * 且环境 config 中 baseUrl 非空的绑定，则走执行代理；否则为本机直接起 CLI。
  */
 @Component
 @RequiredArgsConstructor
@@ -91,7 +92,9 @@ public class EnvExecChannelSupport {
     }
 
     /**
-     * 在已启用绑定中找第一个 providesExecChannel=true 的插件绑定；说明书坏掉的跳过。
+     * 在已启用绑定中找第一个可作为执行代理通道的插件。
+     * 说明书无法解析、或 hostVersion 不接纳当前宿主的绑定跳过；
+     * 仅保留 providesExecChannel 为 true 的候选。
      */
     private TestPluginEnvBinding findExecChannelBinding(Long envId) {
         List<TestPluginEnvBinding> rows = enableService.listEnabledBindings(envId);
@@ -107,11 +110,15 @@ public class EnvExecChannelSupport {
             }
             try {
                 PluginManifest manifest = enableService.requireManifest(row.getPluginId());
+                // hostVersion 不兼容：不参与通道推断
+                if (!PluginHostVersion.isCompatible(manifest)) {
+                    continue;
+                }
                 if (manifest.isProvidesExecChannel()) {
                     return row;
                 }
             } catch (PluginException ignored) {
-                // 包未登记或说明书坏则跳过该绑定
+                // 包未登记或说明书无法解析则跳过该绑定
             }
         }
         return null;

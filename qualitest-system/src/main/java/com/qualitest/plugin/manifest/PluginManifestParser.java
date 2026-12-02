@@ -126,7 +126,11 @@ public class PluginManifestParser {
     }
 
     /**
-     * 解析 hostVersion：须为对象，含正整数 min，可选 max（≥ min）。
+     * 解析说明书 hostVersion。
+     * 只接受 JSON 对象：必填正整数 min，可选正整数 max 且不小于 min；拒绝数字简写及其他类型。
+     *
+     * @param raw 说明书根上的 hostVersion 原值
+     * @return 解析后的代际范围
      */
     private PluginManifest.HostVersionSpec parseHostVersion(Object raw) {
         if (raw == null) {

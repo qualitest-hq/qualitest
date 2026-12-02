@@ -8,6 +8,7 @@ import com.qualitest.common.core.domain.R;
 import com.qualitest.common.enums.BusinessType;
 import com.qualitest.common.exception.ServiceException;
 import com.qualitest.plugin.PluginException;
+import com.qualitest.plugin.PluginHostVersion;
 import com.qualitest.plugin.config.PluginPaths;
 import com.qualitest.plugin.discovery.PluginDiscoveryService;
 import com.qualitest.plugin.enable.PluginEnableService;
@@ -373,7 +374,9 @@ public class PluginHostController extends BaseController {
 
     /**
      * 汇总当前环境插件 UI 投影：已启用徽章，以及各登记包的环境贡献行。
-     * 贡献行含启用状态、config、是否提供执行通道、挂载与 hooks 等，供环境页渲染。
+     * 贡献行含启用状态、hostCompatible（hostVersion 是否接纳当前宿主）、hostVersion、hostCurrent、
+     * config、是否提供执行通道、挂载与 hooks 等，供环境页渲染。
+     * hostVersion 不兼容的已启用包不写入顶栏徽章列表。
      */
     @PreAuthorize("@ss.hasPermi('project:testPluginEnvBinding:list')")
     @GetMapping("/env/{envId}/ui")
@@ -388,9 +391,13 @@ public class PluginHostController extends BaseController {
             }
             try {
                 PluginManifest manifest = enableService.requireManifest(binding.getPluginId());
+                // hostVersion 不兼容：不贡献顶栏徽章
+                if (!PluginHostVersion.isCompatible(manifest)) {
+                    continue;
+                }
                 appendChromeBadges(badges, binding.getPluginId(), manifest);
             } catch (Exception ignored) {
-                // 跳过坏说明书
+                // 跳过无法解析的说明书
             }
         }
 
@@ -415,12 +422,17 @@ public class PluginHostController extends BaseController {
                     PluginManifest manifest = enableService.requireManifest(pkg.getPluginId());
                     TestPluginEnvBindingResult binding = bindingByPlugin.get(pkg.getPluginId());
                     boolean enabled = binding != null && binding.getEnabled() != null && binding.getEnabled() == 1;
+                    // 供前端展示「宿主不兼容」与禁用启用开关
+                    boolean hostCompatible = PluginHostVersion.isCompatible(manifest);
                     Map<String, Object> row = new LinkedHashMap<>();
                     row.put("pluginId", pkg.getPluginId());
                     row.put("displayName", manifest.getDisplayName());
                     row.put("version", manifest.getPluginVersion());
                     row.put("remarks", manifest.getRemarks());
                     row.put("enabled", enabled);
+                    row.put("hostCompatible", hostCompatible);
+                    row.put("hostVersion", manifest.getHostVersion());
+                    row.put("hostCurrent", PluginHostVersion.CURRENT);
                     row.put("configJson", binding == null ? null : binding.getConfigJson());
                     row.put("configSchema", manifest.getConfigSchema());
                     row.put("providesExecChannel", manifest.isProvidesExecChannel());
@@ -432,7 +444,7 @@ public class PluginHostController extends BaseController {
                     row.put("env", envUi);
                     envContributions.add(row);
                 } catch (Exception ignored) {
-                    // skip
+                    // 跳过无法解析的说明书
                 }
             }
         }

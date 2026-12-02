@@ -12,14 +12,15 @@ import org.junit.jupiter.api.TestMethodOrder;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * 说明书解析单测：去掉注释后的 JSONC、身份字段、hostVersion、字段合法性；不访问数据库。
+ * 测 PluginManifestParser：JSONC 去注释、身份字段、hostVersion 对象形、字段合法性；不访问数据库。
  *
- * 边界：合法对象形 hostVersion；拒收数字简写 / 缺 min / max&lt;min；拒收 requires、inheritFrom、旧键。
+ * 边界：合法 {min}/{min,max}；拒收数字简写、缺 min、max 小于 min；拒收 requires、inheritFrom、旧键 id/version。
  *
  * 单跑：mvn test -DskipTests=false -pl qualitest-system -am -Dtest=PluginManifestParserTest
  */
@@ -140,8 +141,8 @@ class PluginManifestParserTest {
     }
 
     /**
-     * 前提：hostVersion 写成正整数。
-     * 期望：MANIFEST_INVALID，须为对象形。
+     * 前提：hostVersion 写成正整数而非对象。
+     * 期望：解析失败，原因码 MANIFEST_INVALID。
      */
     @Test
     @Order(5)
@@ -206,11 +207,26 @@ class PluginManifestParserTest {
     }
 
     /**
-     * 前提：直接构造 max &lt; CURRENT 的规格（绕过解析器）。
-     * 期望：HOST_VERSION_MISMATCH。
+     * 前提：hostVersion.min 大于宿主当前代际。
+     * 期望：isCompatible 返回 false。
      */
     @Test
     @Order(8)
+    @DisplayName("isCompatible：min 高于 CURRENT 为 false")
+    void isCompatible_falseWhenMinAboveCurrent() {
+        PluginManifest.HostVersionSpec futureOnly = PluginManifest.HostVersionSpec.builder()
+                .min(PluginHostVersion.CURRENT + 1)
+                .build();
+        assertNull(futureOnly.getMax());
+        assertFalse(PluginHostVersion.isCompatible(futureOnly));
+    }
+
+    /**
+     * 前提：直接构造 max 小于宿主当前代际的规格（不经解析器）。
+     * 期望：requireCompatible 抛 HOST_VERSION_MISMATCH。
+     */
+    @Test
+    @Order(9)
     @DisplayName("声明 max 低于 CURRENT → HOST_VERSION_MISMATCH")
     void requireCompatible_rejectsWhenCurrentAboveMax() {
         // 绕过解析器直接构造 max < CURRENT（解析器不允许 max<min，但允许测判定式）
@@ -225,11 +241,11 @@ class PluginManifestParserTest {
     }
 
     /**
-     * 前提：声明 min &gt; CURRENT。
-     * 期望：HOST_VERSION_MISMATCH。
+     * 前提：声明 min 大于宿主当前代际。
+     * 期望：requireCompatible 抛 HOST_VERSION_MISMATCH。
      */
     @Test
-    @Order(9)
+    @Order(10)
     @DisplayName("CURRENT 低于声明 min → HOST_VERSION_MISMATCH")
     void requireCompatible_rejectsWhenCurrentBelowMin() {
         PluginManifest.HostVersionSpec futureOnly = PluginManifest.HostVersionSpec.builder()
@@ -245,7 +261,7 @@ class PluginManifestParserTest {
      * 期望：拒绝，须 pluginId。
      */
     @Test
-    @Order(10)
+    @Order(11)
     @DisplayName("旧键 id/version 不再接受")
     void parse_rejectsLegacyIdVersionKeys() {
         String json = """
@@ -266,7 +282,7 @@ class PluginManifestParserTest {
      * 期望：MANIFEST_INVALID，禁止插件间依赖。
      */
     @Test
-    @Order(11)
+    @Order(12)
     @DisplayName("拒收 requires")
     void parse_rejectsRequires() {
         String json = """
@@ -289,7 +305,7 @@ class PluginManifestParserTest {
      * 期望：MANIFEST_INVALID，挂载须本包自声明。
      */
     @Test
-    @Order(12)
+    @Order(13)
     @DisplayName("拒收 projectMount.inheritFrom")
     void parse_rejectsInheritFrom() {
         String json = """

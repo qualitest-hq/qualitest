@@ -163,11 +163,12 @@ public class PluginDiscoveryService {
 
     /**
      * 按 pluginId 插入或更新包登记。
-     * 已存在且未删除、版本与整包指纹均相同则跳过写库。
+     * 登记前校验 hostVersion 接纳当前宿主；已存在且未删除、版本与整包指纹均相同则跳过写库。
      *
      * @return 新插入或已更新的行；内容未变返回 null
      */
     private TestPluginPackage upsertOne(PluginManifest manifest, Path packageRoot) {
+        // 宿主代际不兼容则拒绝登记
         PluginHostVersion.requireCompatible(manifest);
         String hash = hashPackage(manifest.getRawJson(), packageRoot);
         TestPluginPackage probe = TestPluginPackage.builder().pluginId(manifest.getPluginId()).build();
