@@ -86,7 +86,7 @@ public class PluginPackageInstallService {
 
             Path installRoot = pluginPaths.resolveInstallRoot();
             Files.createDirectories(installRoot);
-            Path target = installRoot.resolve(manifest.getId()).normalize();
+            Path target = installRoot.resolve(manifest.getPluginId()).normalize();
             // 拒绝插件 id 中含 .. 等导致跳出安装根的路径
             if (!target.startsWith(installRoot)) {
                 throw new PluginException(PluginErrorCode.MANIFEST_INVALID, "非法插件 id 路径");
@@ -101,13 +101,13 @@ public class PluginPackageInstallService {
             TestPluginPackage pkg = discoveryService.registerPackageDir(target, manifest);
 
             Map<String, Object> result = new LinkedHashMap<>();
-            result.put("pluginId", manifest.getId());
-            result.put("version", manifest.getVersion());
+            result.put("pluginId", manifest.getPluginId());
+            result.put("version", manifest.getPluginVersion());
             result.put("displayName", manifest.getDisplayName());
             result.put("installPath", target.toString());
             result.put("testPluginPackageId", String.valueOf(pkg.getTestPluginPackageId()));
             result.put("contentHash", pkg.getContentHash());
-            log.info("已安装插件包 {}@{} -> {}", manifest.getId(), manifest.getVersion(), target);
+            log.info("已安装插件包 {}@{} -> {}", manifest.getPluginId(), manifest.getPluginVersion(), target);
             return result;
         } finally {
             deleteRecursive(tempRoot);

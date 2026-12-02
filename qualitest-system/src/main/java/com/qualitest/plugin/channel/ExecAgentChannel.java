@@ -19,7 +19,8 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * 经被测旁执行代理代跑与推送：探活、远程执行、安装制品、写入 bind。
+ * 经被测旁执行代理完成探活、代跑 CLI、安装制品、写入 bind。
+ * 鉴权失败、网络不通、ping 未返回 ok 时抛「被测端 CLI 不可达」；业务 HTTP/ok=false 时抛「插件调用失败」。
  */
 @Component
 public class ExecAgentChannel {
@@ -29,7 +30,7 @@ public class ExecAgentChannel {
             .build();
 
     /**
-     * 探活：GET {baseUrl}/ping。
+     * 探活执行代理：GET {baseUrl}/ping，要求响应 JSON 含 ok=true。
      */
     public PingResult ping(String baseUrl, String token) {
         String url = join(baseUrl, "/ping");
@@ -40,16 +41,16 @@ public class ExecAgentChannel {
             applyToken(b, token);
             HttpResponse<String> resp = httpClient.send(b.build(), HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
             if (resp.statusCode() == 401) {
-                throw new PluginException(PluginErrorCode.AGENT_UNREACHABLE, "执行代理鉴权失败");
+                throw new PluginException(PluginErrorCode.CLI_UNREACHABLE, "执行代理鉴权失败");
             }
             if (resp.statusCode() < 200 || resp.statusCode() >= 300) {
-                throw new PluginException(PluginErrorCode.AGENT_UNREACHABLE,
+                throw new PluginException(PluginErrorCode.CLI_UNREACHABLE,
                         "执行代理 ping HTTP " + resp.statusCode());
             }
             JSONObject json = JSON.parseObject(resp.body());
             boolean ok = json != null && Boolean.TRUE.equals(json.getBoolean("ok"));
             if (!ok) {
-                throw new PluginException(PluginErrorCode.AGENT_UNREACHABLE, "执行代理 ping 未返回 ok");
+                throw new PluginException(PluginErrorCode.CLI_UNREACHABLE, "执行代理 ping 未返回 ok");
             }
             return PingResult.builder()
                     .ok(true)
@@ -60,13 +61,13 @@ public class ExecAgentChannel {
         } catch (PluginException e) {
             throw e;
         } catch (Exception e) {
-            throw new PluginException(PluginErrorCode.AGENT_UNREACHABLE,
+            throw new PluginException(PluginErrorCode.CLI_UNREACHABLE,
                     "执行代理不可达: " + e.getMessage(), e);
         }
     }
 
     /**
-     * 代跑业务 CLI：POST {baseUrl}/exec。
+     * 代跑业务 CLI：POST {baseUrl}/exec，把退出码与 stdout/stderr 转成与本机通道相同的结果结构。
      */
     public LocalExecChannel.ExecResult exec(
             String baseUrl, String token, String bin, List<String> args, String configText, long timeoutMs) {
@@ -92,19 +93,22 @@ public class ExecAgentChannel {
     }
 
     /**
-     * 推送安装业务 CLI：POST {baseUrl}/install。
+     * 推送安装业务 CLI：POST {baseUrl}/install，超时默认约 6 分钟。
      */
     public JSONObject install(String baseUrl, String token, Map<String, Object> payload) {
         return postJson(baseUrl, token, "/install", payload, 360_000L);
     }
 
     /**
-     * 推送写 bind：POST {baseUrl}/bind-write。
+     * 推送写 bind：POST {baseUrl}/bind-write，超时默认约 1 分钟。
      */
     public JSONObject bindWrite(String baseUrl, String token, Map<String, Object> payload) {
         return postJson(baseUrl, token, "/bind-write", payload, 60_000L);
     }
 
+    /**
+     * 向执行代理发 JSON POST；校验 HTTP 状态与响应体 ok 字段后返回解析后的 JSON。
+     */
     private JSONObject postJson(String baseUrl, String token, String path, Object payload, long timeoutMs) {
         String url = join(baseUrl, path);
         try {
@@ -115,7 +119,7 @@ public class ExecAgentChannel {
             applyToken(b, token);
             HttpResponse<String> resp = httpClient.send(b.build(), HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
             if (resp.statusCode() == 401) {
-                throw new PluginException(PluginErrorCode.AGENT_UNREACHABLE, "执行代理鉴权失败");
+                throw new PluginException(PluginErrorCode.CLI_UNREACHABLE, "执行代理鉴权失败");
             }
             JSONObject json = JSON.parseObject(resp.body());
             if (json == null) {
@@ -139,17 +143,19 @@ public class ExecAgentChannel {
         } catch (PluginException e) {
             throw e;
         } catch (Exception e) {
-            throw new PluginException(PluginErrorCode.AGENT_UNREACHABLE,
+            throw new PluginException(PluginErrorCode.CLI_UNREACHABLE,
                     "执行代理请求失败: " + e.getMessage(), e);
         }
     }
 
+    /** 非空 token 时附加 Bearer 鉴权头。 */
     private static void applyToken(HttpRequest.Builder b, String token) {
         if (token != null && !token.isBlank()) {
             b.header("Authorization", "Bearer " + token.trim());
         }
     }
 
+    /** 拼接代理基址与路径；去掉基址尾部斜杠。 */
     private static String join(String baseUrl, String path) {
         if (baseUrl == null || baseUrl.isBlank()) {
             throw new PluginException(PluginErrorCode.CONFIG_SCHEMA_INVALID, "exec-agent baseUrl 为空");

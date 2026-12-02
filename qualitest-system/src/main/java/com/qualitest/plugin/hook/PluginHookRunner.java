@@ -1,9 +1,9 @@
 package com.qualitest.plugin.hook;
 
-import com.alibaba.fastjson2.JSON;
 import com.alibaba.fastjson2.JSONObject;
 import com.qualitest.plugin.PluginErrorCode;
 import com.qualitest.plugin.PluginException;
+import com.qualitest.plugin.config.PluginConfigJson;
 import com.qualitest.plugin.enable.PluginEnableService;
 import com.qualitest.plugin.invoke.PluginInvokeRequest;
 import com.qualitest.plugin.invoke.PluginInvokeResult;
@@ -11,7 +11,6 @@ import com.qualitest.plugin.invoke.PluginInvoker;
 import com.qualitest.plugin.manifest.PluginManifest;
 import com.qualitest.project.domain.TestPluginEnvBinding;
 import com.qualitest.project.domain.TestProjectEnv;
-import com.qualitest.project.service.ITestPluginEnvBindingService;
 import lombok.Builder;
 import lombok.Getter;
 import lombok.RequiredArgsConstructor;
@@ -25,14 +24,14 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * 按已启用插件说明书 hooks 调度能力（onCheckpoint / onRunPrepare 等）。
+ * 按已启用插件说明书中的 hooks 调度能力。
+ * 收集挂点名匹配的 invoke 列表，按 order 升序依次交给唯一运行入口执行。
  */
 @Slf4j
 @Service
 @RequiredArgsConstructor
 public class PluginHookRunner {
 
-    private final ITestPluginEnvBindingService bindingService;
     private final PluginEnableService enableService;
     private final PluginInvoker pluginInvoker;
 
@@ -108,12 +107,12 @@ public class PluginHookRunner {
         });
     }
 
+    /**
+     * 扫描环境已启用绑定，收集挂点名等于 hookName 的全部待 Invoke 任务。
+     * 绑定 config 用宽松解析；说明书坏掉的绑定跳过。
+     */
     private List<HookJob> collectJobs(Long envId, String hookName) {
-        List<TestPluginEnvBinding> bindings = bindingService.selectTestPluginEnvBindingList(
-                TestPluginEnvBinding.builder()
-                        .testProjectEnvId(envId)
-                        .enabled(1)
-                        .build());
+        List<TestPluginEnvBinding> bindings = enableService.listEnabledBindings(envId);
         List<HookJob> jobs = new ArrayList<>();
         if (bindings == null) {
             return jobs;
@@ -132,12 +131,12 @@ public class PluginHookRunner {
                 log.warn("hook collect skip bad manifest pluginId={}", binding.getPluginId());
                 continue;
             }
-            JSONObject config = parseConfig(binding.getConfigJson());
+            JSONObject config = PluginConfigJson.parseLenient(binding.getConfigJson());
             for (PluginManifest.Hook hook : manifest.getHooks()) {
                 if (!hookName.equals(hook.getName())) {
                     continue;
                 }
-                for (String action : hook.getActions() == null ? List.<String>of() : hook.getActions()) {
+                for (String action : hook.getInvoke()) {
                     jobs.add(HookJob.builder()
                             .pluginId(binding.getPluginId())
                             .order(hook.getOrder())
@@ -150,32 +149,27 @@ public class PluginHookRunner {
         return jobs;
     }
 
-    private static JSONObject parseConfig(String configJson) {
-        if (configJson == null || configJson.isBlank()) {
-            return new JSONObject();
-        }
-        try {
-            JSONObject o = JSON.parseObject(configJson);
-            return o == null ? new JSONObject() : o;
-        } catch (Exception e) {
-            return new JSONObject();
-        }
-    }
-
+    /** 由调用方根据插件绑定 config 生成本次 Invoke 入参。 */
     @FunctionalInterface
     public interface ArgsFactory {
         Map<String, Object> build(String pluginId, String capability, JSONObject config);
     }
 
+    /** 单次挂点待执行项。 */
     @Getter
     @Builder
     public static class HookJob {
+        /** 插件 id */
         private final String pluginId;
+        /** 同挂点内排序，越小越先 */
         private final int order;
+        /** 要调用的本包能力名 */
         private final String capability;
+        /** 该绑定的环境 config（已解析） */
         private final JSONObject config;
     }
 
+    /** 单次挂点 Invoke 结果摘要。 */
     @Getter
     @Builder
     public static class HookInvokeOutcome {

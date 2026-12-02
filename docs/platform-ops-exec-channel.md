@@ -1,7 +1,7 @@
 # 执行通道
 
 > **一句话**：质衡怎么「够到」被测机上的业务 CLI（`sdap` / `sdss` 等）。  
-> **状态**：Exploring；**已落地** `local-exec`、`exec-agent`；`ssh` 后置未实现。  
+> **状态**：**已落地** `local-exec`、`exec-agent`；通道由平台**推断**。  
 > **总览**：[platform-plugins.md](./platform-plugins.md) · **执行代理专文**：[design.md](https://github.com/qualitest-hq/qualitest-plugin-sut-exec-agent/blob/main/docs/design.md)
 
 ---
@@ -10,53 +10,52 @@
 
 | | 是什么 | 例子 |
 | --- | --- | --- |
-| **载荷** | 被测机上真正干活的命令 | `sdap archive.create`（存档点自己的 CLI） |
-| **通道** | 质衡怎么把这条命令跑起来 | 本机直接起进程，或 HTTP 让远处代理代跑 |
+| **载荷** | 被测机上真正干活的命令（说明书 `runtime.cli.bin`） | `sdap archive.create` |
+| **通道** | 质衡 Invoker **如何**起这条命令 | 本机直起进程，或 HTTP 经执行代理代跑 |
 
-通道是**核心**能力，不是业务插件。  
-「执行代理」是**官方插件**：分机时代跑别人的 CLI，并承接 Web 推送装包/写 bind。
+通道是**核心**调度能力，不是业务插件里的作者字段。  
+「被测执行代理」是**官方插件**（`qualitest.sut-exec-agent`）：分机时代跑别人的 CLI，并承接 Web 推送装包/写 bind。
 
 ```text
 同机（最常见）：
-  装业务 CLI → 环境启用业务插件 → local-exec → 跑流
+  被测机安装业务 CLI → 环境启用业务插件 → local-exec → 跑流
 
 分机（HTTP）：
-  被测机：装执行代理进程 + 业务 CLI
-  质衡：启用 qualitest.sut-exec-agent，填 baseUrl
-  跑流 → Invoker → 执行代理 → 业务 CLI
+  被测机：执行代理进程 + 业务 CLI
+  质衡：启用 qualitest.sut-exec-agent，config 填 baseUrl（须可达）
+  跑流 → Invoker → exec-agent → 业务 CLI
 
-分机（SSH · 后置）：
-  被测机只装业务 CLI；质衡用 ssh 远程起命令（代码尚未实现）
+分机（SSH）：
+  后置未实现（不占作者配置表）
 ```
 
 | | 核心通道 | 执行代理插件 |
 | --- | --- | --- |
-| 干什么 | Invoker 怎么连到被测 | 被测旁的代跑小服务 + 徽章 |
-| 同机要不要 | 用 `local-exec` | **不必启用** |
-| 算插件吗 | 否 | **是** |
+| 干什么 | Invoker 解析 `local-exec` / `exec-agent` | 被测旁代跑服务 + 徽章 |
+| 同机要不要 | 默认 `local-exec` | **不必启用** |
+| 算插件吗 | 否 | **是**（`providesExecChannel: true`） |
 
 ---
 
-## 2. 三种 `channel.kind`
+## 2. 通道推断
 
-| kind | 人话 | 实现 |
-| --- | --- | --- |
-| **`local-exec`** | 质衡本机直接起 `cli.bin`（默认） | **已落地** |
-| **`exec-agent`** | 把命令交给已启用的执行代理（HTTP `ping`/`exec`） | **已落地** |
-| **`ssh`** | 远程 SSH 跑同一条 CLI | **后置**；现配置不认时按 `local-exec` |
+> **人话**：平台看环境里有没有**已启用**且说明书带 `providesExecChannel: true` 的插件，并且它的 `config` 里 `baseUrl` 非空。
 
-用 `exec-agent` 时：环境须已启用执行代理，且 `baseUrl` 能通，否则拒启用 / `AGENT_UNREACHABLE`。
-
-### 环境里相关字段
-
-| 字段 | 说明 |
+| 推断结果 | 条件 |
 | --- | --- |
-| `channel.kind` | 默认 `local-exec` |
-| `channel.execAgent.baseUrl` | `exec-agent` 时必填 |
-| `channel.execAgent.tokenRef` | 可选密钥槽；**禁止**写进流程图 |
-| `channel.ssh.*` | 仅契约占名（未实现） |
+| **`local-exec`** | 无通道提供者，或 `baseUrl` 为空 |
+| **`exec-agent`** | 存在已启用的 `providesExecChannel` 插件且 `baseUrl` 可达；启用该通道插件时须 `ping` 成功 |
 
-实践上：启用了执行代理且填了 `baseUrl` → 走 `exec-agent`；否则 → `local-exec`。
+**执行代理环境 config**（作者只关心通道插件这一行，不写 `channel.*`）：
+
+| 字段 | 规则 |
+| --- | --- |
+| `baseUrl` | **必填**（启用时）；执行代理 HTTP 根地址 |
+| `token` | 可选；鉴权用，**禁止**写进流程图 |
+
+**业务插件**：说明书只声明 `runtime.cli`（`bin` / `pingArgs` / 可选 `argMap`）。跑流时 Invoker 对**当前能力所属插件**取 `cli.bin`，再按上表选通道执行同一条 CLI。
+
+用 `exec-agent` 时：除业务插件已启用外，环境里还须启用执行代理且 `baseUrl` 能通；否则 Invoke 失败（`CLI_UNREACHABLE` 等）。
 
 ---
 
@@ -107,7 +106,7 @@
 { "ok": true, "productId": "sdap", "binPath": "/usr/local/lib/sdap/bin/sdap" }
 ```
 
-代理拉制品、校验哈希、落到固定 `{opt}/bin`，并建 `etc/bind` / `var`。非白名单或哈希不符 → 失败。
+`productId` 默认取业务说明书 `runtime.cli.bin`（`push.products[]` 可显式覆盖）。代理拉制品、校验哈希、落到约定目录。非白名单或哈希不符 → 失败。
 
 ### `bind-write`（只写绑定文件）
 
@@ -136,7 +135,7 @@ Host API（需项目权限）：
 ## 4. 落地对照
 
 - [x] 同机：不启用执行代理，业务 CLI + `local-exec` 可跑通（存档点主路径）
-- [x] 环境可启用「执行代理」插件行（不是 dump/拨钟本身）
+- [x] 环境可启用「执行代理」插件行
 - [ ] 分机：`exec-agent` 转发一次业务 `ping` / `archive.create`
 - [ ] 非白名单 `bin` 拒绝
 - [ ] 经 `/install` + `/bind-write` 后业务可通；坏 token / 非白名单 product 明确失败

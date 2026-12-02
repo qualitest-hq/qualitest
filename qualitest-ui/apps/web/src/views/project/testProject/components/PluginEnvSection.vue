@@ -43,7 +43,7 @@
         <template v-for="action in actionsOf(item)" :key="action.id || action.capability">
           <el-button size="small" @click="openAction(item, action)">{{ action.label || action.capability }}</el-button>
         </template>
-        <template v-if="item.channelProvider">
+        <template v-if="item.providesExecChannel">
           <el-button size="small" :loading="pingBusy === item.pluginId" @click="onPing(item)">代理探活</el-button>
         </template>
         <template v-if="item.enabled && item.pushProducts?.length">
@@ -165,7 +165,10 @@ function guessDeleteCapability(item) {
   return del?.name || ''
 }
 
-/** 把后端 GATE_DENIED: … 等拼进 msg 的原因码拆开，方便展示 */
+/**
+ * 把后端「原因码: 详情」拆开并附上界面提示。
+ * CLI_UNREACHABLE：本机 CLI 或执行代理探活失败；UI_SLOT_MUTEX：同环境槽位冲突。
+ */
 function formatPluginError(raw) {
   const text = String(raw || '').trim()
   if (!text) return ''
@@ -175,7 +178,8 @@ function formatPluginError(raw) {
   const detail = (m[2] || '').trim()
   const hints = {
     GATE_DENIED: '请先在环境里打开「允许还原」总闸',
-    AGENT_UNREACHABLE: '被测端工具探活失败，请检查 CLI/代理是否安装并可连库',
+    CLI_UNREACHABLE: '被测端工具探活失败，请检查 CLI/代理是否安装并可连库',
+    UI_SLOT_MUTEX: '同环境 UI 槽位已被其他插件占用',
     PROVIDER_NOT_FOUND: '插件未启用或不存在',
     REQUIRES_UNSATISFIED: '请先启用其依赖的插件（如存档点）',
     PROJECT_MOUNT_REQUIRED: '请先在项目设置中完成挂载（如 bindAlias）',

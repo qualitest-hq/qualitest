@@ -57,7 +57,7 @@ public final class PluginAiToolsSupport {
             }
             String description = str(m.get("description"));
             if (description.isEmpty()) {
-                description = "调用插件 " + manifest.getId() + " 能力 " + capability;
+                description = "调用插件 " + manifest.getPluginId() + " 能力 " + capability;
             }
             out.add(PluginAiTool.builder()
                     .name(name)

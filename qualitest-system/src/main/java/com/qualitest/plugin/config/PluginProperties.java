@@ -32,10 +32,11 @@ public class PluginProperties {
     private String installDir = "";
 
     /**
-     * 被测端业务 CLI 可执行文件所在目录。
-     * 调用插件时优先在此目录查找二进制；为空则只依赖操作系统 PATH。
+     * 被测端业务 CLI 可执行文件所在目录（配置项 qualitest.plugin.cli-bin-dir）。
+     * 本机调用时优先在此目录按文件名查找；推送制品时也优先在此目录取二进制。
+     * 为空则本机调用回退操作系统 PATH，推送则改查插件安装目录下的制品路径。
      */
-    private String agentBinDir = "";
+    private String cliBinDir = "";
 
     /**
      * 本机执行被测端 CLI（local-exec）的默认超时时间，单位毫秒。

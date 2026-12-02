@@ -78,6 +78,10 @@ public class SnapshotCheckpointService {
         }
     }
 
+    /**
+     * 将插件原因码映射为跑流存档错误码。
+     * 未启用/未登记/缺挂载/总闸拒绝 → 插件不可用；CLI 或代理不可达 → 存档失败。
+     */
     private FlowErrorCode mapPluginError(PluginErrorCode code) {
         if (code == null) {
             return FlowErrorCode.TF_SNAPSHOT_FAILED;
@@ -85,7 +89,7 @@ public class SnapshotCheckpointService {
         return switch (code) {
             case PROVIDER_NOT_FOUND, PACKAGE_NOT_FOUND, PROJECT_MOUNT_REQUIRED -> FlowErrorCode.TF_SNAPSHOT_PLUGIN_UNAVAILABLE;
             case GATE_DENIED -> FlowErrorCode.TF_SNAPSHOT_PLUGIN_UNAVAILABLE;
-            case AGENT_UNREACHABLE -> FlowErrorCode.TF_SNAPSHOT_FAILED;
+            case CLI_UNREACHABLE -> FlowErrorCode.TF_SNAPSHOT_FAILED;
             default -> FlowErrorCode.TF_SNAPSHOT_FAILED;
         };
     }

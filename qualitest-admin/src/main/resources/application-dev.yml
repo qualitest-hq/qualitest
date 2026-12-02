@@ -45,8 +45,8 @@ qualitest:
     install-dir: ${QUALITEST_PLUGIN_INSTALL_DIR:}
     # 额外扫描目录（其下一级子目录含 qualitest.plugin.jsonc 时登记）
     discovery-dirs: []
-    # 被测端 CLI 目录；空则只靠 PATH
-    agent-bin-dir: ${QUALITEST_PLUGIN_AGENT_BIN_DIR:}
+    # 被测端业务 CLI 所在目录；本机 Invoke 与推送找制品优先用此目录，空则 Invoke 靠 PATH、推送靠插件安装目录
+    cli-bin-dir: ${QUALITEST_PLUGIN_CLI_BIN_DIR:}
     # 本机执行 CLI 超时（毫秒）
     exec-timeout-ms: ${QUALITEST_PLUGIN_EXEC_TIMEOUT_MS:120000}
     # 执行代理拉取制品时访问的质衡基址（无尾斜杠）；边车场景常为 http://host.docker.internal:8800

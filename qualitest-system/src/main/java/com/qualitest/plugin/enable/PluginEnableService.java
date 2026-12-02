@@ -7,9 +7,11 @@ import com.qualitest.common.utils.DateUtils;
 import com.qualitest.plugin.PluginDestructiveGate;
 import com.qualitest.plugin.PluginErrorCode;
 import com.qualitest.plugin.PluginException;
+import com.qualitest.plugin.PluginHostVersion;
 import com.qualitest.plugin.channel.EnvExecChannelSupport;
 import com.qualitest.plugin.channel.ExecAgentChannel;
-import com.qualitest.plugin.isolation.UiSlotIsolation;
+import com.qualitest.plugin.config.PluginConfigJson;
+import com.qualitest.plugin.uislot.UiSlotMutex;
 import com.qualitest.plugin.manifest.PluginConfigSchemaValidator;
 import com.qualitest.plugin.manifest.PluginManifest;
 import com.qualitest.plugin.manifest.PluginManifestParser;
@@ -37,7 +39,8 @@ import java.util.Set;
 
 /**
  * 环境级插件启用与停用。
- * 启用序：包登记 → 说明书 → requires → ui-slot 互斥 → 项目挂载 → 挂载注入 → configSchema → 总闸 → 通道探活。
+ * 启用时依次：确认包已登记、解析说明书、检查依赖已启用、UI 槽互斥、合并项目挂载、校验 configSchema、
+ * 破坏性总闸、若 providesExecChannel 则探活执行代理，最后写入或更新环境绑定。
  */
 @Service
 @RequiredArgsConstructor
@@ -66,25 +69,22 @@ public class PluginEnableService {
             throw new PluginException(PluginErrorCode.PACKAGE_NOT_FOUND, "插件未登记: " + pluginId);
         }
         PluginManifest manifest = manifestParser.parse(pkg.getManifestJson());
+        PluginHostVersion.requireCompatible(manifest);
 
         requireDependencies(testProjectEnvId, manifest);
         requireUiSlotFree(testProjectEnvId, manifest);
 
-        JSONObject config = parseConfig(configJson);
-        applyProjectMount(env.getTestProjectId(), manifest, config);
+        JSONObject config = PluginConfigJson.parseStrict(configJson);
+        mergeMountIntoConfig(env.getTestProjectId(), manifest, config);
         configSchemaValidator.validate(manifest.getConfigSchema(), config);
         requireGates(env, manifest);
 
-        if (manifest.isChannelProvider()) {
+        if (manifest.isProvidesExecChannel()) {
             probeChannelProvider(config);
         }
 
         String normalizedConfig = config.isEmpty() ? "{}" : config.toJSONString();
-        TestPluginEnvBinding existing = bindingService.selectTestPluginEnvBindingOne(
-                TestPluginEnvBindingParams.builder()
-                        .testProjectEnvId(testProjectEnvId)
-                        .pluginId(pluginId)
-                        .build());
+        TestPluginEnvBinding existing = findBinding(testProjectEnvId, pluginId);
         if (existing == null) {
             TestPluginEnvBinding row = TestPluginEnvBinding.builder()
                     .testPluginEnvBindingId(IdUtil.getSnowflakeNextId())
@@ -112,11 +112,7 @@ public class PluginEnableService {
      */
     @Transactional(rollbackFor = Exception.class)
     public void disable(Long testProjectEnvId, String pluginId) {
-        TestPluginEnvBinding existing = bindingService.selectTestPluginEnvBindingOne(
-                TestPluginEnvBindingParams.builder()
-                        .testProjectEnvId(testProjectEnvId)
-                        .pluginId(pluginId)
-                        .build());
+        TestPluginEnvBinding existing = findBinding(testProjectEnvId, pluginId);
         if (existing == null) {
             return;
         }
@@ -129,27 +125,16 @@ public class PluginEnableService {
      * 判断环境是否已启用某插件（未删除且 enabled=1）。
      */
     public boolean isEnabled(Long testProjectEnvId, String pluginId) {
-        TestPluginEnvBinding existing = bindingService.selectTestPluginEnvBindingOne(
-                TestPluginEnvBindingParams.builder()
-                        .testProjectEnvId(testProjectEnvId)
-                        .pluginId(pluginId)
-                        .build());
-        return existing != null
-                && existing.getDelStatus() != null && existing.getDelStatus() == 0
-                && existing.getEnabled() != null && existing.getEnabled() == 1;
+        TestPluginEnvBinding existing = findBinding(testProjectEnvId, pluginId);
+        return isActiveEnabled(existing);
     }
 
     /**
      * 取已启用绑定；未启用或不存在时抛出 PROVIDER_NOT_FOUND。
      */
     public TestPluginEnvBinding requireEnabledBinding(Long testProjectEnvId, String pluginId) {
-        TestPluginEnvBinding existing = bindingService.selectTestPluginEnvBindingOne(
-                TestPluginEnvBindingParams.builder()
-                        .testProjectEnvId(testProjectEnvId)
-                        .pluginId(pluginId)
-                        .build());
-        if (existing == null || existing.getDelStatus() == null || existing.getDelStatus() != 0
-                || existing.getEnabled() == null || existing.getEnabled() != 1) {
+        TestPluginEnvBinding existing = findBinding(testProjectEnvId, pluginId);
+        if (!isActiveEnabled(existing)) {
             throw new PluginException(PluginErrorCode.PROVIDER_NOT_FOUND, "插件未启用: " + pluginId);
         }
         return existing;
@@ -177,8 +162,8 @@ public class PluginEnableService {
         PluginManifest.ProjectMountSpec spec = manifest.getProjectMount();
         String mountPluginId = spec.getInheritFrom() != null && !spec.getInheritFrom().isBlank()
                 ? spec.getInheritFrom()
-                : manifest.getId();
-        PluginManifest mountOwner = mountPluginId.equals(manifest.getId())
+                : manifest.getPluginId();
+        PluginManifest mountOwner = mountPluginId.equals(manifest.getPluginId())
                 ? manifest
                 : requireManifest(mountPluginId);
         PluginManifest.ProjectMountSpec validateSpec = mountOwner.getProjectMount() != null
@@ -201,23 +186,36 @@ public class PluginEnableService {
         return ProjectMountSupport.requireValidMount(validateSpec, mountObj);
     }
 
-    private void applyProjectMount(Long projectId, PluginManifest manifest, JSONObject config) {
-        if (manifest.getProjectMount() == null) {
+    /**
+     * 把项目挂载按说明书 inject（含 inheritFrom）写入环境 config。
+     * 说明书无 projectMount 时直接返回；启用与调用都走此方法写入 config。
+     */
+    public void mergeMountIntoConfig(Long projectId, PluginManifest manifest, JSONObject config) {
+        if (manifest == null || manifest.getProjectMount() == null || config == null) {
             return;
         }
         JSONObject mountObj = loadMountForPlugin(projectId, manifest);
-        PluginManifest.ProjectMountSpec injectSpec = manifest.getProjectMount();
-        if (injectSpec.getInheritFrom() != null && !injectSpec.getInheritFrom().isBlank()
-                && injectSpec.getInject().isEmpty()) {
-            // 仅 inheritFrom 时，沿用被继承包的 inject 规则
-            PluginManifest owner = requireManifest(injectSpec.getInheritFrom());
-            if (owner.getProjectMount() != null) {
-                injectSpec = owner.getProjectMount();
-            }
-        }
-        ProjectMountSupport.applyMountToConfig(config, mountObj, injectSpec);
+        ProjectMountSupport.applyResolvedMountToConfig(
+                config, mountObj, manifest.getProjectMount(), this::requireManifest);
     }
 
+    /** 按环境 id + 插件 id 取绑定行，不存在则 null。 */
+    private TestPluginEnvBinding findBinding(Long testProjectEnvId, String pluginId) {
+        return bindingService.selectTestPluginEnvBindingOne(
+                TestPluginEnvBindingParams.builder()
+                        .testProjectEnvId(testProjectEnvId)
+                        .pluginId(pluginId)
+                        .build());
+    }
+
+    /** 绑定未删且 enabled=1 视为已启用。 */
+    private static boolean isActiveEnabled(TestPluginEnvBinding binding) {
+        return binding != null
+                && binding.getDelStatus() != null && binding.getDelStatus() == 0
+                && binding.getEnabled() != null && binding.getEnabled() == 1;
+    }
+
+    /** 说明书 requires 列表中的插件必须已在本环境启用。 */
     private void requireDependencies(Long envId, PluginManifest manifest) {
         for (String req : manifest.getRequires()) {
             if (!isEnabled(envId, req)) {
@@ -228,11 +226,10 @@ public class PluginEnableService {
     }
 
     /**
-     * 启用互斥仅认 ui-slot:：同环境另一 pluginId 已占用相同槽则拒。
-     * 非 ui-slot 的 isolation 标签忽略（不做类别 mutex）。
+     * 收集本环境已启用插件占用的 UI 槽，与待启用包的 uiSlots 做互斥校验。
      */
     private void requireUiSlotFree(Long envId, PluginManifest manifest) {
-        List<String> mySlots = UiSlotIsolation.slotsOf(manifest);
+        List<String> mySlots = UiSlotMutex.slotsOf(manifest);
         if (mySlots.isEmpty()) {
             return;
         }
@@ -242,14 +239,17 @@ public class PluginEnableService {
                 continue;
             }
             try {
-                occupied.put(binding.getPluginId(), UiSlotIsolation.slotsOf(requireManifest(binding.getPluginId())));
+                occupied.put(binding.getPluginId(), UiSlotMutex.slotsOf(requireManifest(binding.getPluginId())));
             } catch (PluginException e) {
-                // 坏说明书跳过
+                // 说明书坏掉的绑定不参与槽占用统计
             }
         }
-        UiSlotIsolation.requireFree(manifest.getId(), mySlots, occupied);
+        UiSlotMutex.requireFree(manifest.getPluginId(), mySlots, occupied);
     }
 
+    /**
+     * 通道提供者启用前：规范化 baseUrl/token，并对执行代理发起 ping；缺 baseUrl 则拒启用。
+     */
     private void probeChannelProvider(JSONObject config) {
         String baseUrl = EnvExecChannelSupport.resolveBaseUrl(config);
         if (baseUrl == null || baseUrl.isBlank()) {
@@ -286,20 +286,10 @@ public class PluginEnableService {
         }
     }
 
-    /** 解析环境配置 JSON；空则返回空对象；非法 JSON 抛 CONFIG_SCHEMA_INVALID。 */
-    private JSONObject parseConfig(String configJson) {
-        if (configJson == null || configJson.isBlank()) {
-            return new JSONObject();
-        }
-        try {
-            JSONObject obj = JSON.parseObject(configJson);
-            return obj == null ? new JSONObject() : obj;
-        } catch (Exception e) {
-            throw new PluginException(PluginErrorCode.CONFIG_SCHEMA_INVALID, "config JSON 无效", e);
-        }
-    }
-
-    /** 列出环境已启用绑定（供 UI / Hook 使用）。 */
+    /**
+     * 列出指定环境 enabled=1 的绑定行。
+     * 调用方还需自行过滤软删；通道推断与挂点收集共用此列表。
+     */
     public List<TestPluginEnvBinding> listEnabledBindings(Long testProjectEnvId) {
         return bindingService.selectTestPluginEnvBindingList(
                 TestPluginEnvBinding.builder()

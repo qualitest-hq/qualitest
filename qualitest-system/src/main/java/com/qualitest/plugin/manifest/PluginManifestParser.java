@@ -10,13 +10,16 @@ import org.springframework.stereotype.Component;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.regex.Pattern;
 
 /**
- * 解析插件说明书文本（JSONC：允许行注释与块注释，再按 JSON 解析）。
- * 校验必填字段、能力名、挂点动作归属、runtime 形态；失败抛 MANIFEST_INVALID。
+ * 解析插件说明书文本。
+ * 先去掉 JSONC 行/块注释再按 JSON 解析；校验 pluginId、pluginVersion、hostVersion、展示名、能力名、
+ * 挂点 invoke 必须属于本包 capabilities、有能力时必须有 runtime.cli.bin；失败抛「说明书无效」。
  */
 @Component
 public class PluginManifestParser {
@@ -28,7 +31,7 @@ public class PluginManifestParser {
 
     /**
      * 解析说明书全文为内存模型。
-     * 先去掉注释再解析 JSON；有能力列表时要求 runtime 合法。
+     * 先去掉注释再解析 JSON；有能力列表时要求 runtime.cli.bin。
      */
     public PluginManifest parse(String jsonc) {
         if (jsonc == null || jsonc.isBlank()) {
@@ -44,18 +47,19 @@ public class PluginManifestParser {
         if (root == null) {
             throw new PluginException(PluginErrorCode.MANIFEST_INVALID, "说明书为空对象");
         }
-        String id = root.getString("id");
-        String version = root.getString("version");
+        String pluginId = root.getString("pluginId");
+        String pluginVersion = root.getString("pluginVersion");
         String displayName = root.getString("displayName");
-        if (id == null || !PLUGIN_ID.matcher(id).matches()) {
-            throw new PluginException(PluginErrorCode.MANIFEST_INVALID, "id 非法");
+        if (pluginId == null || !PLUGIN_ID.matcher(pluginId).matches()) {
+            throw new PluginException(PluginErrorCode.MANIFEST_INVALID, "pluginId 非法");
         }
-        if (version == null || version.isBlank()) {
-            throw new PluginException(PluginErrorCode.MANIFEST_INVALID, "version 必填");
+        if (pluginVersion == null || pluginVersion.isBlank()) {
+            throw new PluginException(PluginErrorCode.MANIFEST_INVALID, "pluginVersion 必填");
         }
         if (displayName == null || displayName.isBlank()) {
             throw new PluginException(PluginErrorCode.MANIFEST_INVALID, "displayName 必填");
         }
+        PluginManifest.HostVersionSpec hostVersion = parseHostVersion(root.get("hostVersion"));
 
         List<PluginManifest.Capability> capabilities = parseCapabilities(root.getJSONArray("capabilities"));
         List<PluginManifest.Hook> hooks = parseHooks(root.getJSONArray("hooks"), capabilities);
@@ -74,25 +78,30 @@ public class PluginManifestParser {
             ai = aiObj.to(Map.class);
         }
 
-        List<String> isolation = readStringList(root.getJSONArray("isolation"));
-        List<String> requires = normalizePluginRefs(readStringList(root.getJSONArray("requires")));
+        // UI 槽：启用互斥用的裸槽名列表
+        List<String> uiSlots = parseUiSlots(root.getJSONArray("uiSlots"));
+        List<String> requires = parsePluginIdList(root.getJSONArray("requires"), "requires");
         PluginManifest.ProjectMountSpec projectMount = parseProjectMount(root.getJSONObject("projectMount"));
-        List<PluginManifest.PushProduct> pushProducts = parsePushProducts(root.getJSONObject("push"));
-        boolean channelProvider = Boolean.TRUE.equals(root.getBoolean("channelProvider"));
+        // 未写 productId 的推送制品默认用 runtime.cli.bin
+        String defaultProductId = runtime != null && runtime.getCli() != null ? runtime.getCli().getBin() : null;
+        List<PluginManifest.PushProduct> pushProducts = parsePushProducts(root.getJSONObject("push"), defaultProductId);
+        // true 表示本包可作执行代理通道，启用时须探活 baseUrl
+        boolean providesExecChannel = Boolean.TRUE.equals(root.getBoolean("providesExecChannel"));
 
         return PluginManifest.builder()
-                .id(id)
-                .version(version)
+                .pluginId(pluginId)
+                .pluginVersion(pluginVersion)
+                .hostVersion(hostVersion)
                 .displayName(displayName)
                 .remarks(root.getString("remarks"))
                 .capabilities(capabilities)
                 .requires(requires)
-                .isolation(isolation)
+                .uiSlots(uiSlots)
                 .hooks(hooks)
                 .projectMount(projectMount)
                 .configSchema(configSchema)
                 .pushProducts(pushProducts)
-                .channelProvider(channelProvider)
+                .providesExecChannel(providesExecChannel)
                 .ui(ui)
                 .ai(ai)
                 .runtime(runtime)
@@ -100,7 +109,47 @@ public class PluginManifestParser {
                 .build();
     }
 
-    /** 解析 capabilities 数组；能力名须匹配命名规则。 */
+    /**
+     * 解析 hostVersion：正整数简写 ≡ {min=max=该值}；对象须含正整数 min，可选 max（≥ min）。
+     */
+    private PluginManifest.HostVersionSpec parseHostVersion(Object raw) {
+        if (raw == null) {
+            throw new PluginException(PluginErrorCode.MANIFEST_INVALID, "hostVersion 必填");
+        }
+        if (raw instanceof Number) {
+            int v = requirePositiveInt(raw, "hostVersion");
+            return PluginManifest.HostVersionSpec.builder().min(v).max(v).build();
+        }
+        if (raw instanceof JSONObject obj) {
+            if (!obj.containsKey("min") || obj.get("min") == null) {
+                throw new PluginException(PluginErrorCode.MANIFEST_INVALID, "hostVersion.min 必填");
+            }
+            int min = requirePositiveInt(obj.get("min"), "hostVersion.min");
+            Integer max = null;
+            if (obj.containsKey("max") && obj.get("max") != null) {
+                max = requirePositiveInt(obj.get("max"), "hostVersion.max");
+                if (max < min) {
+                    throw new PluginException(PluginErrorCode.MANIFEST_INVALID, "hostVersion.max 须 ≥ min");
+                }
+            }
+            return PluginManifest.HostVersionSpec.builder().min(min).max(max).build();
+        }
+        throw new PluginException(PluginErrorCode.MANIFEST_INVALID, "hostVersion 须为数字或 {min,max}");
+    }
+
+    /** 要求值为 ≥1 的整数（拒绝小数）。 */
+    private static int requirePositiveInt(Object raw, String field) {
+        if (!(raw instanceof Number num)) {
+            throw new PluginException(PluginErrorCode.MANIFEST_INVALID, field + " 须为正整数");
+        }
+        int v = num.intValue();
+        if (v < 1 || (double) v != num.doubleValue()) {
+            throw new PluginException(PluginErrorCode.MANIFEST_INVALID, field + " 须为正整数");
+        }
+        return v;
+    }
+
+    /** 解析 capabilities；gate 为 none 时存为 null。 */
     private List<PluginManifest.Capability> parseCapabilities(JSONArray arr) {
         List<PluginManifest.Capability> list = new ArrayList<>();
         if (arr == null) {
@@ -115,18 +164,22 @@ public class PluginManifestParser {
             if (name == null || !CAP_NAME.matcher(name).matches()) {
                 throw new PluginException(PluginErrorCode.MANIFEST_INVALID, "capability.name 非法: " + name);
             }
+            String gate = o.getString("gate");
+            if (gate != null && (gate.isBlank() || "none".equalsIgnoreCase(gate.trim()))) {
+                gate = null;
+            }
             list.add(PluginManifest.Capability.builder()
                     .name(name)
                     .effect(o.getString("effect"))
-                    .gate(o.getString("gate"))
+                    .gate(gate)
                     .build());
         }
         return list;
     }
 
     /**
-     * 解析 hooks；每个 action 必须是本包已声明的能力名，否则判非法。
-     * order 缺省为 100。
+     * 解析 hooks 数组。
+     * 每条的 invoke 必须是本包 capabilities 里的能力名；order 未写时默认为 100。
      */
     private List<PluginManifest.Hook> parseHooks(JSONArray arr, List<PluginManifest.Capability> capabilities) {
         List<PluginManifest.Hook> list = new ArrayList<>();
@@ -140,23 +193,27 @@ public class PluginManifestParser {
             }
             String name = o.getString("name");
             int order = o.getIntValue("order", 100);
-            List<String> actions = new ArrayList<>();
-            JSONArray actionArr = o.getJSONArray("actions");
-            if (actionArr != null) {
-                for (int j = 0; j < actionArr.size(); j++) {
-                    String action = actionArr.getString(j);
-                    boolean owned = capabilities.stream().anyMatch(c -> c.getName().equals(action));
+            JSONArray invokeArr = o.getJSONArray("invoke");
+            List<String> invoke = new ArrayList<>();
+            if (invokeArr != null) {
+                for (int j = 0; j < invokeArr.size(); j++) {
+                    String cap = invokeArr.getString(j);
+                    boolean owned = capabilities.stream().anyMatch(c -> c.getName().equals(cap));
                     if (!owned) {
-                        throw new PluginException(PluginErrorCode.MANIFEST_INVALID, "hook action 不属于本包: " + action);
+                        throw new PluginException(PluginErrorCode.MANIFEST_INVALID, "hook invoke 不属于本包: " + cap);
                     }
-                    actions.add(action);
+                    invoke.add(cap);
                 }
             }
-            list.add(PluginManifest.Hook.builder().name(name).order(order).actions(actions).build());
+            list.add(PluginManifest.Hook.builder().name(name).order(order).invoke(invoke).build());
         }
         return list;
     }
 
+    /**
+     * 解析 projectMount：字段声明、inject 映射、可选 inheritFrom。
+     * 三者皆空则视为未声明挂载。
+     */
     private PluginManifest.ProjectMountSpec parseProjectMount(JSONObject obj) {
         if (obj == null || obj.isEmpty()) {
             return null;
@@ -194,9 +251,11 @@ public class PluginManifestParser {
         }
         String inheritFrom = obj.getString("inheritFrom");
         if (inheritFrom != null) {
-            inheritFrom = stripPluginPrefix(inheritFrom.trim());
+            inheritFrom = inheritFrom.trim();
             if (inheritFrom.isBlank()) {
                 inheritFrom = null;
+            } else if (!PLUGIN_ID.matcher(inheritFrom).matches()) {
+                throw new PluginException(PluginErrorCode.MANIFEST_INVALID, "projectMount.inheritFrom 非法: " + inheritFrom);
             }
         }
         if (fields.isEmpty() && inject.isEmpty() && inheritFrom == null) {
@@ -209,7 +268,7 @@ public class PluginManifestParser {
                 .build();
     }
 
-    private List<PluginManifest.PushProduct> parsePushProducts(JSONObject push) {
+    private List<PluginManifest.PushProduct> parsePushProducts(JSONObject push, String defaultProductId) {
         if (push == null) {
             return Collections.emptyList();
         }
@@ -220,21 +279,33 @@ public class PluginManifestParser {
         List<PluginManifest.PushProduct> list = new ArrayList<>();
         for (int i = 0; i < arr.size(); i++) {
             JSONObject o = arr.getJSONObject(i);
-            if (o == null || o.getString("productId") == null || o.getString("productId").isBlank()) {
+            if (o == null) {
+                continue;
+            }
+            String productId = o.getString("productId");
+            if (productId == null || productId.isBlank()) {
+                productId = defaultProductId;
+            }
+            if (productId == null || productId.isBlank()) {
+                continue;
+            }
+            String artifact = o.getString("artifact");
+            String artifactWin = o.getString("artifactWin");
+            if ((artifact == null || artifact.isBlank()) && (artifactWin == null || artifactWin.isBlank())) {
                 continue;
             }
             list.add(PluginManifest.PushProduct.builder()
-                    .productId(o.getString("productId").trim())
-                    .artifact(o.getString("artifact"))
-                    .artifactWin(o.getString("artifactWin"))
+                    .productId(productId.trim())
+                    .artifact(artifact)
+                    .artifactWin(artifactWin)
                     .build());
         }
         return list;
     }
 
     /**
-     * 解析 runtime。无能力列表时允许缺省。
-     * ops-agent 必须给出 agent.cli.bin；pingArgs 缺省为单元素 ping。
+     * 解析 runtime 对象。
+     * 说明书声明了能力时必须含 cli.bin；pingArgs 缺省为 ["ping"]；argMap 为 Invoke 入参键到 CLI 开关的映射。
      */
     private PluginManifest.RuntimeSpec parseRuntime(JSONObject runtime, boolean hasCapabilities) {
         if (!hasCapabilities) {
@@ -243,49 +314,60 @@ public class PluginManifestParser {
         if (runtime == null) {
             throw new PluginException(PluginErrorCode.MANIFEST_INVALID, "有运行能力时 runtime 必填");
         }
-        String kind = runtime.getString("kind");
-        if (!"ops-agent".equals(kind) && !"http-adapter".equals(kind) && !"builtin".equals(kind)) {
-            throw new PluginException(PluginErrorCode.MANIFEST_INVALID, "runtime.kind 非法: " + kind);
+        JSONObject cliObj = runtime.getJSONObject("cli");
+        if (cliObj == null || cliObj.getString("bin") == null || cliObj.getString("bin").isBlank()) {
+            throw new PluginException(PluginErrorCode.MANIFEST_INVALID, "runtime.cli.bin 必填");
         }
-        PluginManifest.AgentSpec agent = null;
-        if ("ops-agent".equals(kind)) {
-            JSONObject agentObj = runtime.getJSONObject("agent");
-            if (agentObj == null) {
-                throw new PluginException(PluginErrorCode.MANIFEST_INVALID, "ops-agent 须含 agent");
+        List<String> pingArgs = new ArrayList<>();
+        JSONArray ping = cliObj.getJSONArray("pingArgs");
+        if (ping != null) {
+            for (int i = 0; i < ping.size(); i++) {
+                pingArgs.add(ping.getString(i));
             }
-            JSONObject cli = agentObj.getJSONObject("cli");
-            if (cli == null || cli.getString("bin") == null || cli.getString("bin").isBlank()) {
-                throw new PluginException(PluginErrorCode.MANIFEST_INVALID, "ops-agent 须含 cli.bin");
-            }
-            List<String> pingArgs = new ArrayList<>();
-            JSONArray ping = cli.getJSONArray("pingArgs");
-            if (ping != null) {
-                for (int i = 0; i < ping.size(); i++) {
-                    pingArgs.add(ping.getString(i));
-                }
-            } else {
-                pingArgs.add("ping");
-            }
-            Map<String, String> argMap = new LinkedHashMap<>();
-            JSONObject argMapObj = cli.getJSONObject("argMap");
-            if (argMapObj != null) {
-                for (String key : argMapObj.keySet()) {
-                    String val = argMapObj.getString(key);
-                    if (key != null && !key.isBlank() && val != null && !val.isBlank()) {
-                        argMap.put(key.trim(), val.trim());
-                    }
+        } else {
+            pingArgs.add("ping");
+        }
+        Map<String, String> argMap = new LinkedHashMap<>();
+        JSONObject argMapObj = cliObj.getJSONObject("argMap");
+        if (argMapObj != null) {
+            for (String key : argMapObj.keySet()) {
+                String val = argMapObj.getString(key);
+                if (key != null && !key.isBlank() && val != null && !val.isBlank()) {
+                    argMap.put(key.trim(), val.trim());
                 }
             }
-            agent = PluginManifest.AgentSpec.builder()
-                    .bundle(agentObj.getString("bundle"))
-                    .cli(PluginManifest.CliSpec.builder()
-                            .bin(cli.getString("bin"))
-                            .pingArgs(pingArgs)
-                            .argMap(argMap)
-                            .build())
-                    .build();
         }
-        return PluginManifest.RuntimeSpec.builder().kind(kind).agent(agent).build();
+        PluginManifest.CliSpec cli = PluginManifest.CliSpec.builder()
+                .bin(cliObj.getString("bin").trim())
+                .pingArgs(pingArgs)
+                .argMap(argMap)
+                .build();
+        return PluginManifest.RuntimeSpec.builder().cli(cli).build();
+    }
+
+    /** 解析 uiSlots 数组为去重后的裸槽名列表；缺省为空列表。 */
+    private List<String> parseUiSlots(JSONArray uiSlots) {
+        Set<String> slots = new LinkedHashSet<>();
+        if (uiSlots == null) {
+            return new ArrayList<>();
+        }
+        for (String raw : readStringList(uiSlots)) {
+            if (raw != null && !raw.isBlank()) {
+                slots.add(raw.trim());
+            }
+        }
+        return new ArrayList<>(slots);
+    }
+
+    private List<String> parsePluginIdList(JSONArray arr, String fieldName) {
+        List<String> out = new ArrayList<>();
+        for (String ref : readStringList(arr)) {
+            if (!PLUGIN_ID.matcher(ref).matches()) {
+                throw new PluginException(PluginErrorCode.MANIFEST_INVALID, fieldName + " 含非法 pluginId: " + ref);
+            }
+            out.add(ref);
+        }
+        return out;
     }
 
     private static List<String> readStringList(JSONArray arr) {
@@ -300,29 +382,6 @@ public class PluginManifestParser {
             }
         }
         return list;
-    }
-
-    /** 将 plugin:id 或裸 id 规范为裸 id。 */
-    private static List<String> normalizePluginRefs(List<String> refs) {
-        List<String> out = new ArrayList<>();
-        for (String ref : refs) {
-            String id = stripPluginPrefix(ref);
-            if (!id.isBlank()) {
-                out.add(id);
-            }
-        }
-        return out;
-    }
-
-    static String stripPluginPrefix(String ref) {
-        if (ref == null) {
-            return "";
-        }
-        String s = ref.trim();
-        if (s.startsWith("plugin:")) {
-            return s.substring("plugin:".length()).trim();
-        }
-        return s;
     }
 
     /**

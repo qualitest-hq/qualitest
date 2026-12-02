@@ -15,21 +15,26 @@ import java.util.Map;
 @Builder
 public class PluginManifest {
 
-    /** 插件唯一标识 */
-    private final String id;
-    /** 语义化版本；调用前会与被测端 CLI ping 返回的 version 比对是否相同 */
-    private final String version;
+    /** 插件唯一标识（说明书 pluginId） */
+    private final String pluginId;
+    /** 语义化包版本（说明书 pluginVersion）；调用前会与被测端 CLI ping 返回的 version 比对是否相同 */
+    private final String pluginVersion;
+    /**
+     * 本包声明的宿主契约代际范围（说明书 hostVersion）。
+     * 简写数字在解析后规范化为 min=max=该值。
+     */
+    private final HostVersionSpec hostVersion;
     /** 界面展示名 */
     private final String displayName;
-    /** 备注说明 */
+    /** 备注说明（不参与启用/Invoke 判定） */
     private final String remarks;
     /** 对外能力列表 */
     private final List<Capability> capabilities;
-    /** 依赖的其它插件 id（已去掉 plugin: 前缀） */
+    /** 依赖的其它插件 id（裸 id） */
     private final List<String> requires;
-    /** 隔离域标记；启用互斥仅认 ui-slot: 前缀 */
-    private final List<String> isolation;
-    /** 跑流挂点：挂点名 → 调用的本包能力 */
+    /** UI 槽名列表；同环境启用时不同插件不能占用相同槽名 */
+    private final List<String> uiSlots;
+    /** 跑流挂点：挂点名对应本包要 Invoke 的能力名列表（说明书字段 hooks[].invoke） */
     private final List<Hook> hooks;
     /** 项目级挂载声明（可选） */
     private final ProjectMountSpec projectMount;
@@ -37,8 +42,11 @@ public class PluginManifest {
     private final Map<String, Object> configSchema;
     /** 经执行代理可推送的制品 */
     private final List<PushProduct> pushProducts;
-    /** 是否可作为 exec-agent 通道提供者 */
-    private final boolean channelProvider;
+    /**
+     * 是否可作为执行代理通道提供者。
+     * 为 true 时启用须配置可达的 baseUrl，环境推断通道时可走该代理代跑其它包的 CLI。
+     */
+    private final boolean providesExecChannel;
     /** 前端贡献，如 chrome.badges、env */
     private final Map<String, Object> ui;
     /**
@@ -46,7 +54,10 @@ public class PluginManifest {
      * 典型：ai.tools[] 声明 Function Tool，由平台发现后进造流助手与 MCP。
      */
     private final Map<String, Object> ai;
-    /** 运行时形态（ops-agent / http-adapter / builtin） */
+    /**
+     * 运行时规格。
+     * 有能力列表时必须含 runtime.cli（被测旁短命 CLI：bin、pingArgs、可选 argMap）。
+     */
     private final RuntimeSpec runtime;
     /** 规范化后的说明书 JSON 原文 */
     private final String rawJson;
@@ -61,9 +72,9 @@ public class PluginManifest {
         return requires == null ? Collections.emptyList() : requires;
     }
 
-    /** 返回隔离域标记列表；未声明时为空列表而非 null。 */
-    public List<String> getIsolation() {
-        return isolation == null ? Collections.emptyList() : isolation;
+    /** 返回 UI 槽名列表；未声明时为空列表而非 null。 */
+    public List<String> getUiSlots() {
+        return uiSlots == null ? Collections.emptyList() : uiSlots;
     }
 
     /** 返回跑流挂点列表；未声明时为空列表而非 null。 */
@@ -102,6 +113,25 @@ public class PluginManifest {
         return false;
     }
 
+    /** 是否具备被测旁 CLI 运行规格。 */
+    public boolean hasCliRuntime() {
+        return runtime != null && runtime.getCli() != null
+                && runtime.getCli().getBin() != null && !runtime.getCli().getBin().isBlank();
+    }
+
+    /**
+     * 插件声明的宿主契约代际范围。
+     * 质衡用自身 CURRENT 判定：须 min ≤ CURRENT，且未声明 max 或 CURRENT ≤ max。
+     */
+    @Getter
+    @Builder
+    public static class HostVersionSpec {
+        /** 可接受的最低宿主代际（必填） */
+        private final int min;
+        /** 可接受的最高宿主代际；null 表示无上界 */
+        private final Integer max;
+    }
+
     /** 单条能力声明。 */
     @Getter
     @Builder
@@ -110,12 +140,12 @@ public class PluginManifest {
         private final String name;
         /** 读写效应：read / write 等 */
         private final String effect;
-        /** 总闸：none 或 destructive；空视为 none */
+        /** 总闸：省略或 none / destructive；空视为 none */
         private final String gate;
 
         /** 解析后的总闸名；未声明时按 none。 */
         public String resolvedGate() {
-            return gate == null || gate.isBlank() ? "none" : gate;
+            return gate == null || gate.isBlank() || "none".equalsIgnoreCase(gate) ? "none" : gate;
         }
     }
 
@@ -127,8 +157,12 @@ public class PluginManifest {
         private final String name;
         /** 同挂点多插件时的排序，数值越小越靠前 */
         private final int order;
-        /** 本包能力名列表，须在 capabilities 内 */
-        private final List<String> actions;
+        /** 本挂点要依次 Invoke 的本包能力名，须落在 capabilities 内 */
+        private final List<String> invoke;
+
+        public List<String> getInvoke() {
+            return invoke == null ? Collections.emptyList() : invoke;
+        }
     }
 
     /** 项目级挂载声明。 */
@@ -179,22 +213,10 @@ public class PluginManifest {
         private final String artifactWin;
     }
 
-    /** 运行时规格。 */
+    /** 运行时规格：有 cli 表示被测旁短命 CLI。 */
     @Getter
     @Builder
     public static class RuntimeSpec {
-        /** 运行形态：ops-agent 表示本机/被测旁 CLI */
-        private final String kind;
-        /** ops-agent 时的代理与 CLI 描述 */
-        private final AgentSpec agent;
-    }
-
-    /** 被测旁代理描述。 */
-    @Getter
-    @Builder
-    public static class AgentSpec {
-        /** 捆绑方式，如 embedded */
-        private final String bundle;
         /** CLI 可执行文件与探活参数 */
         private final CliSpec cli;
     }
@@ -209,6 +231,10 @@ public class PluginManifest {
         private final List<String> pingArgs;
         /** Invoke args 键 → CLI 开关，如 saveId → --id */
         private final Map<String, String> argMap;
+
+        public List<String> getPingArgs() {
+            return pingArgs == null ? Collections.emptyList() : pingArgs;
+        }
 
         public Map<String, String> getArgMap() {
             return argMap == null ? Collections.emptyMap() : argMap;

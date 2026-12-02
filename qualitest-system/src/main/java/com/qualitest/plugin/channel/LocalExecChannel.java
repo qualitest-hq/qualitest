@@ -29,7 +29,7 @@ public class LocalExecChannel {
     /**
      * 启动一次 CLI 并等待结束。
      *
-     * @param bin       可执行文件名或绝对路径（会经 agentBinDir 解析）
+     * @param bin       可执行文件名或绝对路径（会经 cliBinDir 解析）
      * @param args      命令参数（不含 --config）
      * @param configText 非空时写入临时文件并追加 --config 路径
      * @param timeoutMs 等待上限；小于等于 0 时用宿主默认超时
@@ -68,7 +68,7 @@ public class LocalExecChannel {
         } catch (PluginException e) {
             throw e;
         } catch (IOException e) {
-            throw new PluginException(PluginErrorCode.AGENT_UNREACHABLE, "无法启动 CLI: " + bin + " — " + e.getMessage(), e);
+            throw new PluginException(PluginErrorCode.CLI_UNREACHABLE, "无法启动 CLI: " + bin + " — " + e.getMessage(), e);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             throw new PluginException(PluginErrorCode.INVOKE_FAILED, "CLI 执行被中断", e);
@@ -77,21 +77,21 @@ public class LocalExecChannel {
                 try {
                     Files.deleteIfExists(configFile);
                 } catch (IOException ignored) {
-                    // ignore
+                    // 临时配置文件删不掉不影响本次结果
                 }
             }
         }
     }
 
     /**
-     * 解析可执行路径：若配置了 agentBinDir，优先取该目录下的同名文件或 .exe；
-     * 找不到则原样返回 bin，交给操作系统 PATH 解析。
+     * 解析可执行路径。
+     * 配置了 cliBinDir 时优先取该目录下同名文件或同名 .exe；都没有则原样返回 bin，交给操作系统 PATH。
      */
     private String resolveBin(String bin) {
         if (bin == null || bin.isBlank()) {
-            throw new PluginException(PluginErrorCode.AGENT_UNREACHABLE, "cli.bin 为空");
+            throw new PluginException(PluginErrorCode.CLI_UNREACHABLE, "cli.bin 为空");
         }
-        String dir = pluginProperties.getAgentBinDir();
+        String dir = pluginProperties.getCliBinDir();
         if (dir != null && !dir.isBlank()) {
             Path candidate = Path.of(dir, bin);
             if (Files.isRegularFile(candidate)) {

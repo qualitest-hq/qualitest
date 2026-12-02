@@ -29,6 +29,6 @@ public class PluginInspectionBundle {
 
     /** 插件 id，取自说明书 */
     public String getPluginId() {
-        return manifest.getId();
+        return manifest.getPluginId();
     }
 }

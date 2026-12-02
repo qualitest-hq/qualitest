@@ -24,7 +24,7 @@ class PluginPaletteSupportTest {
     @DisplayName("解析 argsSchema，configSchema 不再回退")
     void listNodes_readsArgsSchemaOnly() {
         PluginManifest manifest = PluginManifest.builder()
-                .id("qualitest.demo")
+                .pluginId("qualitest.demo")
                 .ui(Map.of(
                         "palette", Map.of(
                                 "nodes", List.of(
@@ -67,8 +67,8 @@ class PluginPaletteSupportTest {
     @Test
     @DisplayName("无 palette 返回空")
     void listNodes_emptyWithoutPalette() {
-        assertTrue(PluginPaletteSupport.listNodes(PluginManifest.builder().id("x").build()).isEmpty());
+        assertTrue(PluginPaletteSupport.listNodes(PluginManifest.builder().pluginId("x").build()).isEmpty());
         assertFalse(PluginPaletteSupport.findByContributionId(
-                PluginManifest.builder().id("x").build(), "a") != null);
+                PluginManifest.builder().pluginId("x").build(), "a") != null);
     }
 }

@@ -18,7 +18,7 @@ class PluginAiToolsSupportTest {
     @DisplayName("解析合法 tools；非法名与未知 capability 跳过")
     void listTools_filtersInvalid() {
         PluginManifest manifest = PluginManifest.builder()
-                .id("qualitest.sut-sys-clock-dial")
+                .pluginId("qualitest.sut-sys-clock-dial")
                 .capabilities(List.of(
                         PluginManifest.Capability.builder().name("clock.advance").effect("write").build()))
                 .ai(Map.of("tools", List.of(

@@ -17,16 +17,24 @@ public enum PluginErrorCode {
     PROVIDER_NOT_FOUND("PROVIDER_NOT_FOUND", "插件未启用"),
     /** 环境配置 JSON 或环境记录无效 */
     CONFIG_SCHEMA_INVALID("CONFIG_SCHEMA_INVALID", "环境配置无效"),
-    /** 本机启动不了 CLI、ping 失败，或 CLI 版本与登记版本不同 */
-    AGENT_UNREACHABLE("AGENT_UNREACHABLE", "被测端 CLI 不可达或版本不匹配"),
-    /** CLI 执行非 0、超时或结果不符合约定 */
+    /**
+     * 被测端 CLI 或执行代理不可用。
+     * 包括：本机起不了进程、ping 非 0、执行代理 HTTP 不通或鉴权失败、ping 回报的 version 与登记版本不一致。
+     */
+    CLI_UNREACHABLE("CLI_UNREACHABLE", "被测端 CLI 不可达或版本不匹配"),
+    /** CLI 执行退出码非 0、超时被强杀、或代理返回业务失败 */
     INVOKE_FAILED("INVOKE_FAILED", "插件调用失败"),
     /** 登记表中无此插件包 */
     PACKAGE_NOT_FOUND("PACKAGE_NOT_FOUND", "插件包未登记"),
     /** 说明书 requires 中的依赖插件尚未启用 */
     REQUIRES_UNSATISFIED("REQUIRES_UNSATISFIED", "依赖插件未启用"),
-    /** 同环境另一插件已占用相同 ui-slot */
-    ISOLATION_MUTEX("ISOLATION_MUTEX", "UI 槽位已被占用");
+    /** 同环境另一插件已占用说明书声明的相同 UI 槽名，拒绝启用 */
+    UI_SLOT_MUTEX("UI_SLOT_MUTEX", "UI 槽位已被占用"),
+    /**
+     * 插件声明的 hostVersion 与宿主 CURRENT 不兼容。
+     * 判定：须 min ≤ CURRENT，且未声明 max 或 CURRENT ≤ max。
+     */
+    HOST_VERSION_MISMATCH("HOST_VERSION_MISMATCH", "宿主契约版本不兼容");
 
     private final String code;
     private final String defaultMessage;

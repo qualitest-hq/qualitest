@@ -35,10 +35,10 @@ public final class PluginInspectionManifestSupport {
      * 说明书或插件 id 缺失时返回空列表。
      */
     public static List<FlowInspectionDef> parseFromManifest(PluginManifest manifest) {
-        if (manifest == null || StrUtil.isBlank(manifest.getId())) {
+        if (manifest == null || StrUtil.isBlank(manifest.getPluginId())) {
             return List.of();
         }
-        return parseFromUi(manifest.getId(), manifest.getUi());
+        return parseFromUi(manifest.getPluginId(), manifest.getUi());
     }
 
     /**

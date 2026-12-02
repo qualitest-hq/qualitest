@@ -1,14 +1,13 @@
 package com.qualitest.plugin.channel;
 
 import cn.hutool.core.util.StrUtil;
-import com.alibaba.fastjson2.JSON;
 import com.alibaba.fastjson2.JSONObject;
 import com.qualitest.plugin.PluginErrorCode;
 import com.qualitest.plugin.PluginException;
+import com.qualitest.plugin.config.PluginConfigJson;
 import com.qualitest.plugin.enable.PluginEnableService;
 import com.qualitest.plugin.manifest.PluginManifest;
 import com.qualitest.project.domain.TestPluginEnvBinding;
-import com.qualitest.project.service.ITestPluginEnvBindingService;
 import lombok.Builder;
 import lombok.Getter;
 import lombok.RequiredArgsConstructor;
@@ -17,28 +16,29 @@ import org.springframework.stereotype.Component;
 import java.util.List;
 
 /**
- * 从环境已启用且说明书 channelProvider=true 的绑定解析执行通道。
- * 找到且 baseUrl 非空 → exec-agent；否则 local-exec。
+ * 按环境已启用插件推断执行通道。
+ * 若存在说明书标记 providesExecChannel=true 且环境 config 中 baseUrl 非空的绑定，则走执行代理；
+ * 否则为本机直接起 CLI。
  */
 @Component
 @RequiredArgsConstructor
 public class EnvExecChannelSupport {
 
-    private final ITestPluginEnvBindingService bindingService;
     private final PluginEnableService enableService;
 
     /**
-     * 解析当前环境的执行通道端点；无通道提供者时 kind=local-exec。
+     * 解析当前环境应使用的通道端点。
+     * 找不到通道插件或缺少 baseUrl 时返回本机通道。
      */
     public ChannelEndpoint resolve(Long envId) {
         if (envId == null) {
             return ChannelEndpoint.local();
         }
-        TestPluginEnvBinding binding = findChannelProviderBinding(envId);
+        TestPluginEnvBinding binding = findExecChannelBinding(envId);
         if (binding == null) {
             return ChannelEndpoint.local();
         }
-        JSONObject cfg = parseConfig(binding.getConfigJson());
+        JSONObject cfg = PluginConfigJson.parseLenient(binding.getConfigJson());
         String baseUrl = resolveBaseUrl(cfg);
         if (baseUrl == null || baseUrl.isBlank()) {
             return ChannelEndpoint.local();
@@ -53,32 +53,35 @@ public class EnvExecChannelSupport {
     }
 
     /**
-     * 从执行代理配置解析 baseUrl：优先顶层，其次 channel.execAgent / channel。
+     * 从环境 config 读取执行代理基址字段 baseUrl；空白视为未配置。
      */
     public static String resolveBaseUrl(JSONObject cfg) {
         if (cfg == null) {
             return null;
         }
-        return StrUtil.firstNonBlank(cfg.getString("baseUrl"), nestedBaseUrl(cfg));
+        String v = cfg.getString("baseUrl");
+        return StrUtil.isBlank(v) ? null : v.trim();
     }
 
     /**
-     * 从执行代理配置解析 token：优先顶层，其次 channel.execAgent / channel。
+     * 从环境 config 读取执行代理鉴权令牌字段 token；空白视为未配置。
      */
     public static String resolveToken(JSONObject cfg) {
         if (cfg == null) {
             return null;
         }
-        return StrUtil.firstNonBlank(cfg.getString("token"), nestedToken(cfg));
+        String v = cfg.getString("token");
+        return StrUtil.isBlank(v) ? null : v.trim();
     }
 
     /**
-     * 要求当前环境为可达的 exec-agent；否则抛 AGENT_UNREACHABLE / CONFIG。
+     * 要求当前环境必须是可用的执行代理通道。
+     * 仍是本机通道时抛「被测端 CLI 不可达」；通道插件未启用时抛「插件未启用」。
      */
     public ChannelEndpoint requireExecAgent(Long envId) {
         ChannelEndpoint ep = resolve(envId);
         if (ep.getKind() != ExecChannelKind.EXEC_AGENT) {
-            throw new PluginException(PluginErrorCode.AGENT_UNREACHABLE,
+            throw new PluginException(PluginErrorCode.CLI_UNREACHABLE,
                     "当前环境未启用执行通道插件或未配置 baseUrl");
         }
         if (ep.getPluginId() == null || !enableService.isEnabled(envId, ep.getPluginId())) {
@@ -87,12 +90,11 @@ public class EnvExecChannelSupport {
         return ep;
     }
 
-    private TestPluginEnvBinding findChannelProviderBinding(Long envId) {
-        List<TestPluginEnvBinding> rows = bindingService.selectTestPluginEnvBindingList(
-                TestPluginEnvBinding.builder()
-                        .testProjectEnvId(envId)
-                        .enabled(1)
-                        .build());
+    /**
+     * 在已启用绑定中找第一个 providesExecChannel=true 的插件绑定；说明书坏掉的跳过。
+     */
+    private TestPluginEnvBinding findExecChannelBinding(Long envId) {
+        List<TestPluginEnvBinding> rows = enableService.listEnabledBindings(envId);
         if (rows == null) {
             return null;
         }
@@ -105,68 +107,32 @@ public class EnvExecChannelSupport {
             }
             try {
                 PluginManifest manifest = enableService.requireManifest(row.getPluginId());
-                if (manifest.isChannelProvider()) {
+                if (manifest.isProvidesExecChannel()) {
                     return row;
                 }
             } catch (PluginException ignored) {
-                // 包未登记则跳过
+                // 包未登记或说明书坏则跳过该绑定
             }
         }
         return null;
     }
 
-    private static String nestedBaseUrl(JSONObject cfg) {
-        JSONObject channel = cfg.getJSONObject("channel");
-        if (channel == null) {
-            return null;
-        }
-        JSONObject execAgent = channel.getJSONObject("execAgent");
-        if (execAgent != null && execAgent.getString("baseUrl") != null) {
-            return execAgent.getString("baseUrl");
-        }
-        return channel.getString("baseUrl");
-    }
-
-    private static String nestedToken(JSONObject cfg) {
-        JSONObject channel = cfg.getJSONObject("channel");
-        if (channel == null) {
-            return null;
-        }
-        JSONObject execAgent = channel.getJSONObject("execAgent");
-        if (execAgent != null && execAgent.getString("token") != null) {
-            return execAgent.getString("token");
-        }
-        return channel.getString("token");
-    }
-
-    private static JSONObject parseConfig(String configJson) {
-        if (configJson == null || configJson.isBlank()) {
-            return new JSONObject();
-        }
-        try {
-            JSONObject obj = JSON.parseObject(configJson);
-            return obj == null ? new JSONObject() : obj;
-        } catch (Exception e) {
-            return new JSONObject();
-        }
-    }
-
     /**
-     * 解析后的执行通道端点：本机直跑 CLI，或经执行代理转发。
+     * 解析后的执行通道端点：本机直跑，或经执行代理转发。
      */
     @Getter
     @Builder
     public static class ChannelEndpoint {
-        /** 通道种类 */
+        /** 通道种类：本机或执行代理 */
         private final ExecChannelKind kind;
-        /** 提供通道的插件 id；本机通道可为空 */
+        /** 提供通道的插件 id；本机通道为空 */
         private final String pluginId;
-        /** 执行代理基址；本机通道为空串 */
+        /** 执行代理 HTTP 基址；本机通道为空串 */
         private final String baseUrl;
-        /** 执行代理鉴权令牌；本机通道为空串 */
+        /** 执行代理 Bearer 令牌；本机通道为空串 */
         private final String token;
 
-        /** 构造本机直跑通道（无代理地址）。 */
+        /** 构造无代理的本机直跑端点。 */
         public static ChannelEndpoint local() {
             return ChannelEndpoint.builder().kind(ExecChannelKind.LOCAL_EXEC).pluginId(null).baseUrl("").token("").build();
         }

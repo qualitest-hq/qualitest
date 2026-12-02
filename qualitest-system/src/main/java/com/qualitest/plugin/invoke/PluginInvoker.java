@@ -12,7 +12,6 @@ import com.qualitest.plugin.channel.LocalExecChannel;
 import com.qualitest.plugin.config.PluginProperties;
 import com.qualitest.plugin.enable.PluginEnableService;
 import com.qualitest.plugin.manifest.PluginManifest;
-import com.qualitest.plugin.mount.ProjectMountSupport;
 import com.qualitest.project.domain.TestPluginEnvBinding;
 import com.qualitest.project.domain.TestPluginPackage;
 import com.qualitest.project.domain.TestProjectEnv;
@@ -30,7 +29,9 @@ import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * 平台插件唯一运行入口。
- * 按说明书 runtime / projectMount / cli.argMap 执行；通道为 local-exec 或 exec-agent。
+ * 校验环境启用、能力归属、破坏性总闸后，要求说明书声明 runtime.cli；
+ * 组装临时 config，先 ping 再按能力起 CLI；通道由环境推断为本机或执行代理。
+ * 写效应同一环境串行，避免并发改被测状态。
  */
 @Slf4j
 @Service
@@ -45,11 +46,12 @@ public class PluginInvoker {
     private final EnvExecChannelSupport channelSupport;
     private final PluginProperties pluginProperties;
 
-    /** 同环境写能力互斥：key=envId */
+    /** 同环境写能力互斥锁，键为环境 id */
     private final ConcurrentHashMap<Long, Object> envWriteLocks = new ConcurrentHashMap<>();
 
     /**
      * 调用已启用插件的某项能力。
+     * 未声明 runtime.cli 时直接失败；破坏性能力须环境总闸已开。
      */
     public PluginInvokeResult invoke(PluginInvokeRequest request) {
         if (request == null || request.getEnvId() == null || request.getPluginId() == null
@@ -71,9 +73,9 @@ public class PluginInvoker {
             throw new PluginException(PluginErrorCode.GATE_DENIED, "破坏性总闸未开");
         }
 
-        String kind = manifest.getRuntime() == null ? null : manifest.getRuntime().getKind();
-        if (!"ops-agent".equals(kind)) {
-            throw new PluginException(PluginErrorCode.INVOKE_FAILED, "暂仅支持 ops-agent: " + kind);
+        if (!manifest.hasCliRuntime()) {
+            throw new PluginException(PluginErrorCode.INVOKE_FAILED,
+                    "插件未声明 runtime.cli，无法 Invoke: " + request.getPluginId());
         }
         boolean writeEffect = "write".equalsIgnoreCase(capability.getEffect());
         if (writeEffect) {
@@ -85,6 +87,9 @@ public class PluginInvoker {
         return doInvoke(request, env, binding, manifest, capability);
     }
 
+    /**
+     * 实际执行：拼 config → 解析通道 → ping → 版本比对 → 能力参数 → 再跑一次 CLI。
+     */
     private PluginInvokeResult doInvoke(
             PluginInvokeRequest request,
             TestProjectEnv env,
@@ -92,7 +97,7 @@ public class PluginInvoker {
             PluginManifest manifest,
             PluginManifest.Capability capability
     ) {
-        PluginManifest.CliSpec cli = manifest.getRuntime().getAgent().getCli();
+        PluginManifest.CliSpec cli = manifest.getRuntime().getCli();
         String configText = buildConfig(request, binding, env, manifest);
         EnvExecChannelSupport.ChannelEndpoint channel = channelSupport.resolve(request.getEnvId());
 
@@ -100,7 +105,7 @@ public class PluginInvoker {
         LocalExecChannel.ExecResult ping = execViaChannel(channel, cli.getBin(), pingArgs, configText,
                 Math.min(30_000L, pluginProperties.getExecTimeoutMs()));
         if (ping.getExitCode() != 0) {
-            throw new PluginException(PluginErrorCode.AGENT_UNREACHABLE,
+            throw new PluginException(PluginErrorCode.CLI_UNREACHABLE,
                     "CLI ping 失败: " + trim(ping.getStdout(), ping.getStderr()));
         }
         assertCliVersion(ping.getStdout(), request.getPluginId());
@@ -109,7 +114,7 @@ public class PluginInvoker {
         LocalExecChannel.ExecResult result = execViaChannel(channel, cli.getBin(), args, configText,
                 pluginProperties.getExecTimeoutMs());
         boolean ok = result.getExitCode() == 0;
-        // 结构化审计日志：跑流 Prepare 另有时间线步；此处覆盖手工 Invoke / 挂点
+        // 手工 Invoke 与挂点共用的审计日志行
         log.info("plugin.audit pluginId={} capability={} channel={} source={} ok={} exit={} runId={} envId={} summary={}",
                 request.getPluginId(), request.getCapability(), channel.getKind().getWire(),
                 request.getSource(), ok, result.getExitCode(), request.getRunId(), request.getEnvId(),
@@ -127,6 +132,9 @@ public class PluginInvoker {
                 .build();
     }
 
+    /**
+     * 按通道种类分发：执行代理走 HTTP 代跑，否则本机起进程。
+     */
     private LocalExecChannel.ExecResult execViaChannel(
             EnvExecChannelSupport.ChannelEndpoint channel,
             String bin,
@@ -140,6 +148,10 @@ public class PluginInvoker {
         return localExecChannel.exec(bin, args, configText, timeoutMs);
     }
 
+    /**
+     * 若 ping 标准输出是 JSON 且含 version，则须与登记包版本相同，否则视为不可达。
+     * 非 JSON 输出时跳过比对。
+     */
     private void assertCliVersion(String pingStdout, String pluginId) {
         TestPluginPackage pkg = packageService.selectTestPluginPackageOne(
                 TestPluginPackageParams.builder().pluginId(pluginId).build());
@@ -153,16 +165,21 @@ public class PluginInvoker {
             }
             String cliVersion = json.getString("version");
             if (cliVersion != null && !cliVersion.isBlank() && !cliVersion.equals(pkg.getVersion())) {
-                throw new PluginException(PluginErrorCode.AGENT_UNREACHABLE,
+                throw new PluginException(PluginErrorCode.CLI_UNREACHABLE,
                         "被测端 CLI 版本 " + cliVersion + " 不同于登记版本 " + pkg.getVersion() + "，请升级被测端");
             }
         } catch (PluginException e) {
             throw e;
         } catch (Exception ignored) {
-            // ping 非 JSON 时跳过版本校验
+            // ping 输出不是 JSON 时不做版本校验
         }
     }
 
+    /**
+     * 拼给 CLI 的临时配置 JSON 字符串。
+     * 以环境绑定 config 为底，再合并当前项目挂载注入；挂载缺失时保留绑定内已有字段。
+     * 额外写入 pluginId、projectId、envId、runId、allowDestructive。
+     */
     private String buildConfig(
             PluginInvokeRequest request,
             TestPluginEnvBinding binding,
@@ -176,7 +193,13 @@ public class PluginInvoker {
                 config.putAll(parsed);
             }
         }
-        mergeCurrentProjectMount(config, env.getTestProjectId(), manifest);
+        if (env.getTestProjectId() != null) {
+            try {
+                enableService.mergeMountIntoConfig(env.getTestProjectId(), manifest, config);
+            } catch (PluginException ignored) {
+                // 调用时项目挂载缺失：不中断，沿用绑定里已写入的配置
+            }
+        }
         config.put("pluginId", request.getPluginId());
         config.put("projectId", String.valueOf(request.getProjectId() != null ? request.getProjectId() : env.getTestProjectId()));
         config.put("envId", String.valueOf(request.getEnvId()));
@@ -187,28 +210,10 @@ public class PluginInvoker {
         return config.toJSONString();
     }
 
-    private void mergeCurrentProjectMount(JSONObject config, Long projectId, PluginManifest manifest) {
-        if (projectId == null || manifest == null || manifest.getProjectMount() == null) {
-            return;
-        }
-        try {
-            JSONObject mountObj = enableService.loadMountForPlugin(projectId, manifest);
-            PluginManifest.ProjectMountSpec injectSpec = manifest.getProjectMount();
-            if (injectSpec.getInheritFrom() != null && !injectSpec.getInheritFrom().isBlank()
-                    && injectSpec.getInject().isEmpty()) {
-                PluginManifest owner = enableService.requireManifest(injectSpec.getInheritFrom());
-                if (owner.getProjectMount() != null) {
-                    injectSpec = owner.getProjectMount();
-                }
-            }
-            ProjectMountSupport.applyMountToConfig(config, mountObj, injectSpec);
-        } catch (PluginException ignored) {
-            // Invoke 时若挂载缺失，沿用绑定内已注入配置
-        }
-    }
-
     /**
-     * 将能力名与入参映射为 CLI 参数列表；优先说明书 argMap，再回落通用开关。
+     * 把能力名与请求入参编成 CLI 参数列表。
+     * 首参为能力名；有说明书 argMap 时按映射展开，否则识别 saveId/scenarioId、storeKey；
+     * force、noReset 为真时追加对应开关。
      */
     private List<String> buildCapabilityArgs(PluginInvokeRequest request, PluginManifest.CliSpec cli) {
         List<String> args = new ArrayList<>();
@@ -252,6 +257,7 @@ public class PluginInvoker {
         return args;
     }
 
+    /** 优先取标准输出摘要，空则用标准错误；超长截断到 500 字符。 */
     private String trim(String stdout, String stderr) {
         String s = (stdout == null ? "" : stdout.trim());
         if (s.isBlank()) {

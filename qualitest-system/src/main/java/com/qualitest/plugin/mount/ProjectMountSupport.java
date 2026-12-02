@@ -5,10 +5,13 @@ import com.qualitest.plugin.PluginErrorCode;
 import com.qualitest.plugin.PluginException;
 import com.qualitest.plugin.manifest.PluginManifest;
 
+import java.util.function.Function;
 import java.util.regex.Pattern;
 
 /**
- * 按说明书 projectMount 校验与注入项目挂载。
+ * 项目级挂载的校验与注入。
+ * 按说明书 {@code projectMount} 检查必填与正则，再按 {@code inject} 把挂载字段写入环境 config。
+ * 本包只写了 {@code inheritFrom} 且自身 {@code inject} 为空时，注入规则改用被继承包的 {@code projectMount}。
  */
 public final class ProjectMountSupport {
 
@@ -16,9 +19,46 @@ public final class ProjectMountSupport {
     }
 
     /**
-     * 校验挂载 JSON 相对说明书字段声明；缺必填或 pattern 不匹配时抛 PROJECT_MOUNT_REQUIRED。
+     * 算出真正用来做 inject 的挂载规格。
+     * 若本包声明了 inheritFrom、自身 inject 列表为空，且能加载到被继承包的 projectMount，则改用对方规格；否则用本包规格。
      *
-     * @return 原 mountObj（已 trim 字符串字段）
+     * @param self     本包的 projectMount，可为 null
+     * @param loadById 按插件 id 加载说明书；传 null 时不做继承解析
+     */
+    public static PluginManifest.ProjectMountSpec resolveInjectSpec(
+            PluginManifest.ProjectMountSpec self,
+            Function<String, PluginManifest> loadById) {
+        if (self == null) {
+            return null;
+        }
+        if (loadById != null
+                && self.getInheritFrom() != null && !self.getInheritFrom().isBlank()
+                && self.getInject().isEmpty()) {
+            PluginManifest owner = loadById.apply(self.getInheritFrom());
+            if (owner != null && owner.getProjectMount() != null) {
+                return owner.getProjectMount();
+            }
+        }
+        return self;
+    }
+
+    /**
+     * 先解析 inheritFrom 得到 inject 规格，再把挂载字段写入环境 config。
+     * 启用写入与调用拼 config 都调用此方法。
+     */
+    public static void applyResolvedMountToConfig(
+            JSONObject config,
+            JSONObject mountObj,
+            PluginManifest.ProjectMountSpec self,
+            Function<String, PluginManifest> loadById) {
+        applyMountToConfig(config, mountObj, resolveInjectSpec(self, loadById));
+    }
+
+    /**
+     * 按说明书字段声明校验挂载 JSON。
+     * 缺必填、或字符串不符合 pattern 时抛出「缺少项目挂载」；字符串字段会 trim 写回。
+     *
+     * @return 校验后的挂载对象（可能就是入参本身）
      */
     public static JSONObject requireValidMount(PluginManifest.ProjectMountSpec spec, JSONObject mountObj) {
         if (spec == null) {
@@ -46,7 +86,8 @@ public final class ProjectMountSupport {
     }
 
     /**
-     * 按 inject 声明把挂载字段写入环境 config。
+     * 按规格里的 inject 列表，把挂载对象中的字段写入环境 config。
+     * {@code from} 为挂载 JSON 键，{@code to} 为 config 内点分路径；空值跳过。
      */
     public static void applyMountToConfig(JSONObject config, JSONObject mountObj, PluginManifest.ProjectMountSpec spec) {
         if (config == null || mountObj == null || spec == null) {

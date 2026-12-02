@@ -267,14 +267,15 @@ public class PluginHostController extends BaseController {
     }
 
     /**
-     * 探活当前环境执行代理（channel=exec-agent 时）。
+     * 探活当前环境执行通道。
+     * 返回通道种类、基址、插件 id，以及执行代理是否可达、版本与主机名。
      */
     @PreAuthorize("@ss.hasPermi('project:testPluginEnvBinding:list')")
     @GetMapping("/env/{envId}/sut-push/ping")
     public R<Map<String, Object>> sutPushPing(@PathVariable Long envId) {
         requireEnvCapability(envId, TestProjectMemberPerm.ENV_VIEW);
         try {
-            return R.ok(sutPushService.pingAgent(envId));
+            return R.ok(sutPushService.pingExecChannel(envId));
         } catch (PluginException e) {
             return R.fail(e.getErrorCode().getCode() + ": " + e.getMessage());
         }
@@ -371,7 +372,8 @@ public class PluginHostController extends BaseController {
     }
 
     /**
-     * 汇总当前环境插件 UI 投影：chrome.badges + env 贡献（含未启用包的登记信息供环境壳渲染）。
+     * 汇总当前环境插件 UI 投影：已启用徽章，以及各登记包的环境贡献行。
+     * 贡献行含启用状态、config、requires、是否提供执行通道、挂载与 hooks 等，供环境页渲染。
      */
     @PreAuthorize("@ss.hasPermi('project:testPluginEnvBinding:list')")
     @GetMapping("/env/{envId}/ui")
@@ -416,13 +418,13 @@ public class PluginHostController extends BaseController {
                     Map<String, Object> row = new LinkedHashMap<>();
                     row.put("pluginId", pkg.getPluginId());
                     row.put("displayName", manifest.getDisplayName());
-                    row.put("version", manifest.getVersion());
+                    row.put("version", manifest.getPluginVersion());
                     row.put("remarks", manifest.getRemarks());
                     row.put("enabled", enabled);
                     row.put("configJson", binding == null ? null : binding.getConfigJson());
                     row.put("configSchema", manifest.getConfigSchema());
                     row.put("requires", manifest.getRequires());
-                    row.put("channelProvider", manifest.isChannelProvider());
+                    row.put("providesExecChannel", manifest.isProvidesExecChannel());
                     row.put("projectMount", manifest.getProjectMount());
                     row.put("hooks", manifest.getHooks());
                     row.put("capabilities", manifest.getCapabilities());
