@@ -373,7 +373,7 @@ public class PluginHostController extends BaseController {
 
     /**
      * 汇总当前环境插件 UI 投影：已启用徽章，以及各登记包的环境贡献行。
-     * 贡献行含启用状态、config、requires、是否提供执行通道、挂载与 hooks 等，供环境页渲染。
+     * 贡献行含启用状态、config、是否提供执行通道、挂载与 hooks 等，供环境页渲染。
      */
     @PreAuthorize("@ss.hasPermi('project:testPluginEnvBinding:list')")
     @GetMapping("/env/{envId}/ui")
@@ -423,7 +423,6 @@ public class PluginHostController extends BaseController {
                     row.put("enabled", enabled);
                     row.put("configJson", binding == null ? null : binding.getConfigJson());
                     row.put("configSchema", manifest.getConfigSchema());
-                    row.put("requires", manifest.getRequires());
                     row.put("providesExecChannel", manifest.isProvidesExecChannel());
                     row.put("projectMount", manifest.getProjectMount());
                     row.put("hooks", manifest.getHooks());

@@ -181,7 +181,6 @@ function formatPluginError(raw) {
     CLI_UNREACHABLE: '被测端工具探活失败，请检查 CLI/代理是否安装并可连库',
     UI_SLOT_MUTEX: '同环境 UI 槽位已被其他插件占用',
     PROVIDER_NOT_FOUND: '插件未启用或不存在',
-    REQUIRES_UNSATISFIED: '请先启用其依赖的插件（如存档点）',
     PROJECT_MOUNT_REQUIRED: '请先在项目设置中完成挂载（如 bindAlias）',
     CONFIG_SCHEMA_INVALID: '环境配置未通过校验',
   }

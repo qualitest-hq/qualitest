@@ -26,8 +26,6 @@ public enum PluginErrorCode {
     INVOKE_FAILED("INVOKE_FAILED", "插件调用失败"),
     /** 登记表中无此插件包 */
     PACKAGE_NOT_FOUND("PACKAGE_NOT_FOUND", "插件包未登记"),
-    /** 说明书 requires 中的依赖插件尚未启用 */
-    REQUIRES_UNSATISFIED("REQUIRES_UNSATISFIED", "依赖插件未启用"),
     /** 同环境另一插件已占用说明书声明的相同 UI 槽名，拒绝启用 */
     UI_SLOT_MUTEX("UI_SLOT_MUTEX", "UI 槽位已被占用"),
     /**

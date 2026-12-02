@@ -69,6 +69,7 @@
 - 界面贡献写在 `ui`；**禁止**写进 `capabilities[]`。
 - **第三方插件视为不可信**：**禁止** JAR 热装进质衡 JVM；插件**禁止**改质衡 Java 主仓。
 - **互斥**：同环境启用时，仅 `uiSlots` 同槽名碰撞才拒启用。
+- **插件间禁止依赖**：说明书**禁止** `requires`、`projectMount.inheritFrom`；需要同类挂载时各写各的 `projectMount`。出现旧键 → `MANIFEST_INVALID`。
 
 ### 启用 vs Invoke（必读）
 
@@ -89,7 +90,7 @@
 | | **启用** | **Invoke** |
 | --- | --- | --- |
 | **触发** | 人在环境配置 | 跑流 / 图 / 工具条 |
-| **主要检查** | 说明书、requires、`uiSlots`、config、总闸、通道插件 ping… | 已启用、能力 gate、CLI ping、执行结果 |
+| **主要检查** | 说明书、`uiSlots`、本包挂载、config、总闸、通道插件 ping… | 已启用、能力 gate、CLI ping、执行结果 |
 | **总闸** | 包内任一 `gate: destructive` 则启用须开破坏性闸 | 该能力再查一次 |
 
 例子：存档点 `archive.restore` 带 `gate: destructive`——环境开破坏性闸并启用插件后，`onCheckpoint` 可 `archive.create`；关闸后 **restore** Invoke → `GATE_DENIED`。
@@ -162,7 +163,6 @@ qualitest.sut-db-archive-point-1.0.0.zip
 | `hostVersion` | 必须 | 插件声明认哪些宿主契约代际；正整数简写或 `{min, max?}`（见下） |
 | `remarks` | 可选 | 仅展示 |
 | `capabilities` | 必须（可 `[]`） | 本包私有能力；**禁止** `ui.*` |
-| `requires` | 默认 `[]` | **裸** `pluginId`；启用时须已启用 |
 | `uiSlots` | 默认 `[]` | 裸槽名，如 `flow.badge.db-archive-point`（§4.1） |
 | `hooks` | 默认 `[]` | `invoke[]` ⊆ 本包能力名 |
 | `configSchema` | 可选 | 环境 `config` JSON Schema |
@@ -194,10 +194,6 @@ min ≤ CURRENT 且（未声明 max 或 CURRENT ≤ max）
 
 与三线分离：`pluginVersion`（包 semver）≠ `hostVersion`（契约代际）≠ 产品 `qualitest.version`。
 
-#### `requires[]`
-
-条目写裸 `qualitest.sut-db-archive-point`；未满足 → `REQUIRES_UNSATISFIED`。
-
 #### `capabilities[]`
 
 ```jsonc
@@ -217,11 +213,12 @@ min ≤ CURRENT 且（未声明 max 或 CURRENT ≤ max）
 
 #### `projectMount`
 
+本包自声明字段与 inject；**禁止** `inheritFrom` 或其它插件 id 引用。
+
 ```jsonc
 "projectMount": {
   "fields": [ { "name": "bindAlias", "required": true, "pattern": "^[a-z][a-z0-9-]{1,63}$" } ],
-  "inject": [ { "from": "bindAlias", "to": "db.bindAlias" } ],
-  "inheritFrom": "qualitest.sut-db-archive-point"
+  "inject": [ { "from": "bindAlias", "to": "db.bindAlias" } ]
 }
 ```
 
@@ -364,7 +361,7 @@ Prepare/Finalize 按 `hooks.order` 调度。**禁止**环境 `prepareOrder`。
 
 ### 2.5.1 项目级挂载
 
-存在项目设置；说明书 `projectMount` 声明字段与 `inject`；缺必填 → `PROJECT_MOUNT_REQUIRED`。环境**禁止**覆盖只读注入键。
+存在项目设置；说明书 `projectMount` 声明字段与 `inject`（**禁止**继承其它插件）；缺必填 → `PROJECT_MOUNT_REQUIRED`。环境**禁止**覆盖只读注入键。各插件挂载行按本包 `pluginId` 独立存放。
 
 ### 2.6 包 JSON vs 平台落库
 
@@ -455,7 +452,6 @@ Prepare/Finalize 按 `hooks.order` 调度。**禁止**环境 `prepareOrder`。
 | `HOST_VERSION_MISMATCH` | 插件 `hostVersion` 与宿主 `CURRENT` 不兼容 |
 | `PROJECT_MOUNT_REQUIRED` | 缺项目挂载 |
 | `UNKNOWN_CAPABILITY` | 能力不属于该 pluginId |
-| `REQUIRES_UNSATISFIED` | 依赖未启用 |
 | `UI_SLOT_MUTEX` | uiSlots 冲突 |
 | `GATE_DENIED` | 破坏性总闸未开 |
 | `CLI_UNREACHABLE` | CLI / 执行代理 ping 失败 |
@@ -549,7 +545,7 @@ Prepare/Finalize 按 `hooks.order` 调度。**禁止**环境 `prepareOrder`。
 | --- | --- |
 | `pluginId` / `pluginVersion` | 必填；旧键 `id`/`version` 不认 |
 | `hostVersion` | 必填；简写或 `{min,max?}`；装包/启用时对 `CURRENT` 做范围校验 |
-| `requires[]` | 裸 pluginId |
+| `requires` / `projectMount.inheritFrom` | **禁止**；出现 → `MANIFEST_INVALID` |
 | `uiSlots[]` | 裸槽名字符串 |
 | `hooks[].name` | 五枚举挂点 |
 | `hooks[].invoke` | ⊆ 本包 `capabilities[].name` |
@@ -561,17 +557,16 @@ Prepare/Finalize 按 `hooks.order` 调度。**禁止**环境 `prepareOrder`。
 
 对将启用插件 P、环境 E、项目 Proj：
 
-1. **Parse** → `MANIFEST_INVALID`。
+1. **Parse** → `MANIFEST_INVALID`（含拒收 `requires` / `inheritFrom`）。
 2. **hostVersion** → `min ≤ CURRENT ≤ max?`，否则 `HOST_VERSION_MISMATCH`。
-3. **Project mount** → `PROJECT_MOUNT_REQUIRED`；只读键注入 config 视图。
+3. **Project mount**（本包 `pluginId`）→ `PROJECT_MOUNT_REQUIRED`；只读键注入 config 视图。
 4. **configSchema** → `CONFIG_SCHEMA_INVALID`。
 5. **runtime.cli**：有能力列表时 `bin` 合法。
 6. **Gate**：任一带 `destructive` → 环境破坏性闸须开 → 否则 `GATE_DENIED`。
-7. **Requires**：每项已启用 → 否则 `REQUIRES_UNSATISFIED`。
-8. **uiSlots**：互斥 → `UI_SLOT_MUTEX`；banner 自动补槽（§3.2）。
-9. **Hooks**：`invoke` 归属 → 否则 `HOOK_ACTION_NOT_OWNED`。
-10. **providesExecChannel**：须 `baseUrl` 且 `ping` 成功。
-11. **Commit**：写绑定；UiRegistry。
+7. **uiSlots**：互斥 → `UI_SLOT_MUTEX`；banner 自动补槽（§3.2）。
+8. **Hooks**：`invoke` 归属 → 否则 `HOOK_ACTION_NOT_OWNED`。
+9. **providesExecChannel**：须 `baseUrl` 且 `ping` 成功。
+10. **Commit**：写绑定；UiRegistry。
 
 ### 10.4 Invoker
 

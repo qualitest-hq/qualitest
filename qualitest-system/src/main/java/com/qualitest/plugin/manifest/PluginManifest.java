@@ -30,8 +30,6 @@ public class PluginManifest {
     private final String remarks;
     /** 对外能力列表 */
     private final List<Capability> capabilities;
-    /** 依赖的其它插件 id（裸 id） */
-    private final List<String> requires;
     /** UI 槽名列表；同环境启用时不同插件不能占用相同槽名 */
     private final List<String> uiSlots;
     /** 跑流挂点：挂点名对应本包要 Invoke 的能力名列表（说明书字段 hooks[].invoke） */
@@ -65,11 +63,6 @@ public class PluginManifest {
     /** 返回能力列表；说明书未声明时为空列表而非 null。 */
     public List<Capability> getCapabilities() {
         return capabilities == null ? Collections.emptyList() : capabilities;
-    }
-
-    /** 返回依赖插件 id 列表。 */
-    public List<String> getRequires() {
-        return requires == null ? Collections.emptyList() : requires;
     }
 
     /** 返回 UI 槽名列表；未声明时为空列表而非 null。 */
@@ -173,8 +166,6 @@ public class PluginManifest {
         private final List<MountField> fields;
         /** 挂载字段注入到环境 config 的路径 */
         private final List<MountInject> inject;
-        /** 复用另一插件的项目挂载（如造数复用存档点） */
-        private final String inheritFrom;
 
         public List<MountField> getFields() {
             return fields == null ? Collections.emptyList() : fields;

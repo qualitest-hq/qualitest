@@ -78,9 +78,11 @@ public class PluginManifestParser {
             ai = aiObj.to(Map.class);
         }
 
+        // 禁止插件间依赖：说明书不得声明 requires / projectMount.inheritFrom
+        rejectForbiddenDependencyKeys(root);
+
         // UI 槽：启用互斥用的裸槽名列表
         List<String> uiSlots = parseUiSlots(root.getJSONArray("uiSlots"));
-        List<String> requires = parsePluginIdList(root.getJSONArray("requires"), "requires");
         PluginManifest.ProjectMountSpec projectMount = parseProjectMount(root.getJSONObject("projectMount"));
         // 未写 productId 的推送制品默认用 runtime.cli.bin
         String defaultProductId = runtime != null && runtime.getCli() != null ? runtime.getCli().getBin() : null;
@@ -95,7 +97,6 @@ public class PluginManifestParser {
                 .displayName(displayName)
                 .remarks(root.getString("remarks"))
                 .capabilities(capabilities)
-                .requires(requires)
                 .uiSlots(uiSlots)
                 .hooks(hooks)
                 .projectMount(projectMount)
@@ -107,6 +108,21 @@ public class PluginManifestParser {
                 .runtime(runtime)
                 .rawJson(JSON.toJSONString(root))
                 .build();
+    }
+
+    /**
+     * 拒收已废除的插件间依赖字段。
+     * 顶层 requires，或 projectMount.inheritFrom 任一出现即说明书无效。
+     */
+    private static void rejectForbiddenDependencyKeys(JSONObject root) {
+        if (root.containsKey("requires")) {
+            throw new PluginException(PluginErrorCode.MANIFEST_INVALID, "说明书禁止 requires（插件间不得声明依赖）");
+        }
+        JSONObject mount = root.getJSONObject("projectMount");
+        if (mount != null && mount.containsKey("inheritFrom")) {
+            throw new PluginException(PluginErrorCode.MANIFEST_INVALID,
+                    "说明书禁止 projectMount.inheritFrom（挂载须本包自声明）");
+        }
     }
 
     /**
@@ -211,8 +227,8 @@ public class PluginManifestParser {
     }
 
     /**
-     * 解析 projectMount：字段声明、inject 映射、可选 inheritFrom。
-     * 三者皆空则视为未声明挂载。
+     * 解析 projectMount：字段声明与 inject 映射。
+     * 二者皆空则视为未声明挂载。
      */
     private PluginManifest.ProjectMountSpec parseProjectMount(JSONObject obj) {
         if (obj == null || obj.isEmpty()) {
@@ -249,22 +265,12 @@ public class PluginManifestParser {
                 inject.add(PluginManifest.MountInject.builder().from(from.trim()).to(to.trim()).build());
             }
         }
-        String inheritFrom = obj.getString("inheritFrom");
-        if (inheritFrom != null) {
-            inheritFrom = inheritFrom.trim();
-            if (inheritFrom.isBlank()) {
-                inheritFrom = null;
-            } else if (!PLUGIN_ID.matcher(inheritFrom).matches()) {
-                throw new PluginException(PluginErrorCode.MANIFEST_INVALID, "projectMount.inheritFrom 非法: " + inheritFrom);
-            }
-        }
-        if (fields.isEmpty() && inject.isEmpty() && inheritFrom == null) {
+        if (fields.isEmpty() && inject.isEmpty()) {
             return null;
         }
         return PluginManifest.ProjectMountSpec.builder()
                 .fields(fields)
                 .inject(inject)
-                .inheritFrom(inheritFrom)
                 .build();
     }
 
@@ -357,17 +363,6 @@ public class PluginManifestParser {
             }
         }
         return new ArrayList<>(slots);
-    }
-
-    private List<String> parsePluginIdList(JSONArray arr, String fieldName) {
-        List<String> out = new ArrayList<>();
-        for (String ref : readStringList(arr)) {
-            if (!PLUGIN_ID.matcher(ref).matches()) {
-                throw new PluginException(PluginErrorCode.MANIFEST_INVALID, fieldName + " 含非法 pluginId: " + ref);
-            }
-            out.add(ref);
-        }
-        return out;
     }
 
     private static List<String> readStringList(JSONArray arr) {

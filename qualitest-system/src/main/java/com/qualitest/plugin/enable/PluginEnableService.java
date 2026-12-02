@@ -39,7 +39,7 @@ import java.util.Set;
 
 /**
  * 环境级插件启用与停用。
- * 启用时依次：确认包已登记、解析说明书、检查依赖已启用、UI 槽互斥、合并项目挂载、校验 configSchema、
+ * 启用时依次：确认包已登记、解析说明书、UI 槽互斥、合并本包项目挂载、校验 configSchema、
  * 破坏性总闸、若 providesExecChannel 则探活执行代理，最后写入或更新环境绑定。
  */
 @Service
@@ -71,7 +71,6 @@ public class PluginEnableService {
         PluginManifest manifest = manifestParser.parse(pkg.getManifestJson());
         PluginHostVersion.requireCompatible(manifest);
 
-        requireDependencies(testProjectEnvId, manifest);
         requireUiSlotFree(testProjectEnvId, manifest);
 
         JSONObject config = PluginConfigJson.parseStrict(configJson);
@@ -153,41 +152,32 @@ public class PluginEnableService {
     }
 
     /**
-     * 读取本包（或 inheritFrom）对应的项目挂载并校验；无 projectMount 声明时返回 null。
+     * 读取本包项目挂载并校验；无 projectMount 声明时返回 null。
      */
     public JSONObject loadMountForPlugin(Long projectId, PluginManifest manifest) {
         if (manifest == null || manifest.getProjectMount() == null) {
             return null;
         }
         PluginManifest.ProjectMountSpec spec = manifest.getProjectMount();
-        String mountPluginId = spec.getInheritFrom() != null && !spec.getInheritFrom().isBlank()
-                ? spec.getInheritFrom()
-                : manifest.getPluginId();
-        PluginManifest mountOwner = mountPluginId.equals(manifest.getPluginId())
-                ? manifest
-                : requireManifest(mountPluginId);
-        PluginManifest.ProjectMountSpec validateSpec = mountOwner.getProjectMount() != null
-                ? mountOwner.getProjectMount()
-                : spec;
         TestPluginProjectMount mount = mountService.selectTestPluginProjectMountOne(
                 TestPluginProjectMountParams.builder()
                         .testProjectId(projectId)
-                        .pluginId(mountPluginId)
+                        .pluginId(manifest.getPluginId())
                         .build());
         if (mount == null || mount.getMountJson() == null || mount.getMountJson().isBlank()) {
             throw new PluginException(PluginErrorCode.PROJECT_MOUNT_REQUIRED,
-                    "请先在项目设置挂载插件: " + mountPluginId);
+                    "请先在项目设置挂载插件: " + manifest.getPluginId());
         }
         JSONObject mountObj = JSON.parseObject(mount.getMountJson());
         if (mountObj == null) {
             throw new PluginException(PluginErrorCode.PROJECT_MOUNT_REQUIRED,
-                    "请先在项目设置挂载插件: " + mountPluginId);
+                    "请先在项目设置挂载插件: " + manifest.getPluginId());
         }
-        return ProjectMountSupport.requireValidMount(validateSpec, mountObj);
+        return ProjectMountSupport.requireValidMount(spec, mountObj);
     }
 
     /**
-     * 把项目挂载按说明书 inject（含 inheritFrom）写入环境 config。
+     * 把本包项目挂载按说明书 inject 写入环境 config。
      * 说明书无 projectMount 时直接返回；启用与调用都走此方法写入 config。
      */
     public void mergeMountIntoConfig(Long projectId, PluginManifest manifest, JSONObject config) {
@@ -195,8 +185,7 @@ public class PluginEnableService {
             return;
         }
         JSONObject mountObj = loadMountForPlugin(projectId, manifest);
-        ProjectMountSupport.applyResolvedMountToConfig(
-                config, mountObj, manifest.getProjectMount(), this::requireManifest);
+        ProjectMountSupport.applyMountToConfig(config, mountObj, manifest.getProjectMount());
     }
 
     /** 按环境 id + 插件 id 取绑定行，不存在则 null。 */
@@ -213,16 +202,6 @@ public class PluginEnableService {
         return binding != null
                 && binding.getDelStatus() != null && binding.getDelStatus() == 0
                 && binding.getEnabled() != null && binding.getEnabled() == 1;
-    }
-
-    /** 说明书 requires 列表中的插件必须已在本环境启用。 */
-    private void requireDependencies(Long envId, PluginManifest manifest) {
-        for (String req : manifest.getRequires()) {
-            if (!isEnabled(envId, req)) {
-                throw new PluginException(PluginErrorCode.REQUIRES_UNSATISFIED,
-                        "启用前请先启用依赖插件: " + req);
-            }
-        }
     }
 
     /**

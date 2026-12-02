@@ -207,4 +207,50 @@ class PluginManifestParserTest {
         PluginException ex = assertThrows(PluginException.class, () -> parser.parse(json));
         assertTrue(ex.getMessage().contains("pluginId"));
     }
+
+    /**
+     * 前提：说明书含顶层 requires；期望：MANIFEST_INVALID，禁止插件间依赖。
+     */
+    @Test
+    @Order(10)
+    @DisplayName("拒收 requires")
+    void parse_rejectsRequires() {
+        String json = """
+                {
+                  "pluginId": "qualitest.x",
+                  "pluginVersion": "1.0.0",
+                  "hostVersion": 1,
+                  "displayName": "x",
+                  "capabilities": [],
+                  "requires": ["qualitest.other"]
+                }
+                """;
+        PluginException ex = assertThrows(PluginException.class, () -> parser.parse(json));
+        assertEquals(PluginErrorCode.MANIFEST_INVALID, ex.getErrorCode());
+        assertTrue(ex.getMessage().contains("requires"));
+    }
+
+    /**
+     * 前提：projectMount 含 inheritFrom；期望：MANIFEST_INVALID，挂载须本包自声明。
+     */
+    @Test
+    @Order(11)
+    @DisplayName("拒收 projectMount.inheritFrom")
+    void parse_rejectsInheritFrom() {
+        String json = """
+                {
+                  "pluginId": "qualitest.x",
+                  "pluginVersion": "1.0.0",
+                  "hostVersion": 1,
+                  "displayName": "x",
+                  "capabilities": [],
+                  "projectMount": {
+                    "inheritFrom": "qualitest.other"
+                  }
+                }
+                """;
+        PluginException ex = assertThrows(PluginException.class, () -> parser.parse(json));
+        assertEquals(PluginErrorCode.MANIFEST_INVALID, ex.getErrorCode());
+        assertTrue(ex.getMessage().contains("inheritFrom"));
+    }
 }
