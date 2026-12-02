@@ -19,10 +19,7 @@ public class PluginManifest {
     private final String pluginId;
     /** 语义化包版本（说明书 pluginVersion）；调用前会与被测端 CLI ping 返回的 version 比对是否相同 */
     private final String pluginVersion;
-    /**
-     * 本包声明的宿主契约代际范围（说明书 hostVersion）。
-     * 简写数字在解析后规范化为 min=max=该值。
-     */
+    /** 本包声明的宿主契约代际范围（说明书 hostVersion：{min, max?}） */
     private final HostVersionSpec hostVersion;
     /** 界面展示名 */
     private final String displayName;

@@ -160,7 +160,7 @@ qualitest.sut-db-archive-point-1.0.0.zip
 | 字段 | 必填 | 规则 |
 | --- | --- | --- |
 | `pluginId` / `pluginVersion` / `displayName` | 必须 | 身份；`pluginVersion` semver（与 CLI ping 的 `version` 比对） |
-| `hostVersion` | 必须 | 插件声明认哪些宿主契约代际；正整数简写或 `{min, max?}`（见下） |
+| `hostVersion` | 必须 | 插件声明认哪些宿主契约代际；对象 `{min, max?}`（见下） |
 | `remarks` | 可选 | 仅展示 |
 | `capabilities` | 必须（可 `[]`） | 本包私有能力；**禁止** `ui.*` |
 | `uiSlots` | 默认 `[]` | 裸槽名，如 `flow.badge.db-archive-point`（§4.1） |
@@ -188,8 +188,8 @@ min ≤ CURRENT 且（未声明 max 或 CURRENT ≤ max）
 
 | 写法 | 含义 |
 | --- | --- |
-| `"hostVersion": 1` | 简写 ≡ `{ "min": 1, "max": 1 }`（只认代际 1；官方包首期用此） |
-| `{ "min": 1 }` | 认一切 ≥ 1 的宿主代际（无上界） |
+| `{ "min": 1 }` | 认一切 ≥ 1 的宿主代际（无上界；官方包首期用此） |
+| `{ "min": 1, "max": 1 }` | 只认代际 1 |
 | `{ "min": 1, "max": 2 }` | 闭区间 |
 
 与三线分离：`pluginVersion`（包 semver）≠ `hostVersion`（契约代际）≠ 产品 `qualitest.version`。
@@ -277,7 +277,7 @@ CLI 要求：`cli/install.sh`、`uninstall.sh` 可装可卸；Invoke 合并环�
 {
   "pluginId": "qualitest.sut-db-archive-point",
   "pluginVersion": "1.0.0",
-  "hostVersion": 1,
+  "hostVersion": { "min": 1 },
   "displayName": "被测库存档点",
   "capabilities": [
     { "name": "list", "effect": "read" },
@@ -300,7 +300,7 @@ CLI 要求：`cli/install.sh`、`uninstall.sh` 可装可卸；Invoke 合并环�
 {
   "pluginId": "qualitest.sut-sys-clock-dial",
   "pluginVersion": "1.0.0",
-  "hostVersion": 1,
+  "hostVersion": { "min": 1 },
   "displayName": "被测系统拨钟",
   "capabilities": [
     { "name": "clock.read", "effect": "read" },
@@ -544,7 +544,7 @@ Prepare/Finalize 按 `hooks.order` 调度。**禁止**环境 `prepareOrder`。
 | 字段 | 约束 |
 | --- | --- |
 | `pluginId` / `pluginVersion` | 必填；旧键 `id`/`version` 不认 |
-| `hostVersion` | 必填；简写或 `{min,max?}`；装包/启用时对 `CURRENT` 做范围校验 |
+| `hostVersion` | 必填；`{min,max?}`；装包/启用时对 `CURRENT` 做范围校验 |
 | `requires` / `projectMount.inheritFrom` | **禁止**；出现 → `MANIFEST_INVALID` |
 | `uiSlots[]` | 裸槽名字符串 |
 | `hooks[].name` | 五枚举挂点 |

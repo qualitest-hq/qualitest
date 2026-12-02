@@ -18,6 +18,10 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * 说明书解析单测：去掉注释后的 JSONC、身份字段、hostVersion、字段合法性；不访问数据库。
+ *
+ * 边界：合法对象形 hostVersion；拒收数字简写 / 缺 min / max&lt;min；拒收 requires、inheritFrom、旧键。
+ *
+ * 单跑：mvn test -DskipTests=false -pl qualitest-system -am -Dtest=PluginManifestParserTest
  */
 @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
 class PluginManifestParserTest {
@@ -25,7 +29,8 @@ class PluginManifestParserTest {
     private final PluginManifestParser parser = new PluginManifestParser();
 
     /**
-     * 合法说明书含 runtime.cli、hooks.invoke、uiSlots、hostVersion 简写时应解析出身份与 CLI。
+     * 前提：合法说明书含 runtime.cli、hooks.invoke、uiSlots、hostVersion 仅 min。
+     * 期望：解析出身份、CLI、min=1 且 max 为空，与 CURRENT 兼容。
      */
     @Test
     @Order(1)
@@ -36,7 +41,7 @@ class PluginManifestParserTest {
                   // sample
                   "pluginId": "qualitest.sut-db-archive-point",
                   "pluginVersion": "0.1.0",
-                  "hostVersion": 1,
+                  "hostVersion": { "min": 1 },
                   "displayName": "存档点",
                   "capabilities": [
                     { "name": "archive.create", "effect": "write" }
@@ -54,7 +59,7 @@ class PluginManifestParserTest {
         assertEquals("qualitest.sut-db-archive-point", m.getPluginId());
         assertEquals("0.1.0", m.getPluginVersion());
         assertEquals(1, m.getHostVersion().getMin());
-        assertEquals(1, m.getHostVersion().getMax());
+        assertNull(m.getHostVersion().getMax());
         assertEquals(1, m.getCapabilities().size());
         assertNull(m.getCapabilities().get(0).getGate());
         assertEquals("sdap", m.getRuntime().getCli().getBin());
@@ -65,7 +70,8 @@ class PluginManifestParserTest {
     }
 
     /**
-     * hook 的 invoke 引用了本包未声明的能力名时应拒绝解析。
+     * 前提：hook 的 invoke 引用了本包未声明的能力名。
+     * 期望：拒绝解析。
      */
     @Test
     @Order(2)
@@ -75,7 +81,7 @@ class PluginManifestParserTest {
                 {
                   "pluginId": "qualitest.x",
                   "pluginVersion": "1.0.0",
-                  "hostVersion": 1,
+                  "hostVersion": { "min": 1 },
                   "displayName": "x",
                   "capabilities": [{ "name": "a", "effect": "read" }],
                   "hooks": [{ "name": "onCheckpoint", "invoke": ["b"] }],
@@ -89,7 +95,8 @@ class PluginManifestParserTest {
     }
 
     /**
-     * 声明了能力却缺少 runtime.cli.bin 时应拒绝解析。
+     * 前提：声明了能力却缺少 runtime.cli.bin。
+     * 期望：拒绝解析。
      */
     @Test
     @Order(3)
@@ -99,7 +106,7 @@ class PluginManifestParserTest {
                 {
                   "pluginId": "qualitest.x",
                   "pluginVersion": "1.0.0",
-                  "hostVersion": 1,
+                  "hostVersion": { "min": 1 },
                   "displayName": "x",
                   "capabilities": [{ "name": "a", "effect": "read" }],
                   "runtime": {}
@@ -109,6 +116,10 @@ class PluginManifestParserTest {
         assertTrue(ex.getMessage().contains("runtime.cli.bin"));
     }
 
+    /**
+     * 前提：hostVersion 仅为 {min}。
+     * 期望：max 为 null（无上界），与 CURRENT 兼容。
+     */
     @Test
     @Order(4)
     @DisplayName("hostVersion 对象形：仅 min 表示无上界")
@@ -128,8 +139,34 @@ class PluginManifestParserTest {
         PluginHostVersion.requireCompatible(m);
     }
 
+    /**
+     * 前提：hostVersion 写成正整数。
+     * 期望：MANIFEST_INVALID，须为对象形。
+     */
     @Test
     @Order(5)
+    @DisplayName("hostVersion 拒收数字简写")
+    void parse_rejectsHostVersionNumber() {
+        String json = """
+                {
+                  "pluginId": "qualitest.x",
+                  "pluginVersion": "1.0.0",
+                  "hostVersion": 1,
+                  "displayName": "x",
+                  "capabilities": []
+                }
+                """;
+        PluginException ex = assertThrows(PluginException.class, () -> parser.parse(json));
+        assertEquals(PluginErrorCode.MANIFEST_INVALID, ex.getErrorCode());
+        assertTrue(ex.getMessage().contains("hostVersion"));
+    }
+
+    /**
+     * 前提：hostVersion 对象缺 min。
+     * 期望：MANIFEST_INVALID。
+     */
+    @Test
+    @Order(6)
     @DisplayName("hostVersion 缺 min 非法")
     void parse_hostVersionMissingMin() {
         String json = """
@@ -146,8 +183,12 @@ class PluginManifestParserTest {
         assertTrue(ex.getMessage().contains("hostVersion.min"));
     }
 
+    /**
+     * 前提：hostVersion.max &lt; min。
+     * 期望：MANIFEST_INVALID。
+     */
     @Test
-    @Order(6)
+    @Order(7)
     @DisplayName("hostVersion max < min 非法")
     void parse_hostVersionMaxLessThanMin() {
         String json = """
@@ -164,8 +205,12 @@ class PluginManifestParserTest {
         assertTrue(ex.getMessage().contains("max"));
     }
 
+    /**
+     * 前提：直接构造 max &lt; CURRENT 的规格（绕过解析器）。
+     * 期望：HOST_VERSION_MISMATCH。
+     */
     @Test
-    @Order(7)
+    @Order(8)
     @DisplayName("声明 max 低于 CURRENT → HOST_VERSION_MISMATCH")
     void requireCompatible_rejectsWhenCurrentAboveMax() {
         // 绕过解析器直接构造 max < CURRENT（解析器不允许 max<min，但允许测判定式）
@@ -179,8 +224,12 @@ class PluginManifestParserTest {
         assertTrue(ex.getMessage().contains("CURRENT=" + PluginHostVersion.CURRENT));
     }
 
+    /**
+     * 前提：声明 min &gt; CURRENT。
+     * 期望：HOST_VERSION_MISMATCH。
+     */
     @Test
-    @Order(8)
+    @Order(9)
     @DisplayName("CURRENT 低于声明 min → HOST_VERSION_MISMATCH")
     void requireCompatible_rejectsWhenCurrentBelowMin() {
         PluginManifest.HostVersionSpec futureOnly = PluginManifest.HostVersionSpec.builder()
@@ -191,15 +240,19 @@ class PluginManifestParserTest {
         assertEquals(PluginErrorCode.HOST_VERSION_MISMATCH, ex.getErrorCode());
     }
 
+    /**
+     * 前提：说明书用旧键 id/version。
+     * 期望：拒绝，须 pluginId。
+     */
     @Test
-    @Order(9)
+    @Order(10)
     @DisplayName("旧键 id/version 不再接受")
     void parse_rejectsLegacyIdVersionKeys() {
         String json = """
                 {
                   "id": "qualitest.x",
                   "version": "1.0.0",
-                  "hostVersion": 1,
+                  "hostVersion": { "min": 1 },
                   "displayName": "x",
                   "capabilities": []
                 }
@@ -209,17 +262,18 @@ class PluginManifestParserTest {
     }
 
     /**
-     * 前提：说明书含顶层 requires；期望：MANIFEST_INVALID，禁止插件间依赖。
+     * 前提：说明书含顶层 requires。
+     * 期望：MANIFEST_INVALID，禁止插件间依赖。
      */
     @Test
-    @Order(10)
+    @Order(11)
     @DisplayName("拒收 requires")
     void parse_rejectsRequires() {
         String json = """
                 {
                   "pluginId": "qualitest.x",
                   "pluginVersion": "1.0.0",
-                  "hostVersion": 1,
+                  "hostVersion": { "min": 1 },
                   "displayName": "x",
                   "capabilities": [],
                   "requires": ["qualitest.other"]
@@ -231,17 +285,18 @@ class PluginManifestParserTest {
     }
 
     /**
-     * 前提：projectMount 含 inheritFrom；期望：MANIFEST_INVALID，挂载须本包自声明。
+     * 前提：projectMount 含 inheritFrom。
+     * 期望：MANIFEST_INVALID，挂载须本包自声明。
      */
     @Test
-    @Order(11)
+    @Order(12)
     @DisplayName("拒收 projectMount.inheritFrom")
     void parse_rejectsInheritFrom() {
         String json = """
                 {
                   "pluginId": "qualitest.x",
                   "pluginVersion": "1.0.0",
-                  "hostVersion": 1,
+                  "hostVersion": { "min": 1 },
                   "displayName": "x",
                   "capabilities": [],
                   "projectMount": {

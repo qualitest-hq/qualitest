@@ -126,31 +126,27 @@ public class PluginManifestParser {
     }
 
     /**
-     * 解析 hostVersion：正整数简写 ≡ {min=max=该值}；对象须含正整数 min，可选 max（≥ min）。
+     * 解析 hostVersion：须为对象，含正整数 min，可选 max（≥ min）。
      */
     private PluginManifest.HostVersionSpec parseHostVersion(Object raw) {
         if (raw == null) {
             throw new PluginException(PluginErrorCode.MANIFEST_INVALID, "hostVersion 必填");
         }
-        if (raw instanceof Number) {
-            int v = requirePositiveInt(raw, "hostVersion");
-            return PluginManifest.HostVersionSpec.builder().min(v).max(v).build();
+        if (!(raw instanceof JSONObject obj)) {
+            throw new PluginException(PluginErrorCode.MANIFEST_INVALID, "hostVersion 须为 {min,max?}");
         }
-        if (raw instanceof JSONObject obj) {
-            if (!obj.containsKey("min") || obj.get("min") == null) {
-                throw new PluginException(PluginErrorCode.MANIFEST_INVALID, "hostVersion.min 必填");
-            }
-            int min = requirePositiveInt(obj.get("min"), "hostVersion.min");
-            Integer max = null;
-            if (obj.containsKey("max") && obj.get("max") != null) {
-                max = requirePositiveInt(obj.get("max"), "hostVersion.max");
-                if (max < min) {
-                    throw new PluginException(PluginErrorCode.MANIFEST_INVALID, "hostVersion.max 须 ≥ min");
-                }
-            }
-            return PluginManifest.HostVersionSpec.builder().min(min).max(max).build();
+        if (!obj.containsKey("min") || obj.get("min") == null) {
+            throw new PluginException(PluginErrorCode.MANIFEST_INVALID, "hostVersion.min 必填");
         }
-        throw new PluginException(PluginErrorCode.MANIFEST_INVALID, "hostVersion 须为数字或 {min,max}");
+        int min = requirePositiveInt(obj.get("min"), "hostVersion.min");
+        Integer max = null;
+        if (obj.containsKey("max") && obj.get("max") != null) {
+            max = requirePositiveInt(obj.get("max"), "hostVersion.max");
+            if (max < min) {
+                throw new PluginException(PluginErrorCode.MANIFEST_INVALID, "hostVersion.max 须 ≥ min");
+            }
+        }
+        return PluginManifest.HostVersionSpec.builder().min(min).max(max).build();
     }
 
     /** 要求值为 ≥1 的整数（拒绝小数）。 */
