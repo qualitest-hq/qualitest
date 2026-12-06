@@ -8,7 +8,9 @@
 /** 入口节点卡片：场景 / HTTP / 子流入口 */
 import { computed } from 'vue'
 
+import { useFlowCanvasStore } from '../stores/flowCanvasStore'
 import { formatNodeSummary } from '../utils/nodeDataUtils'
+import { formatScenarioEntrySummary } from '../utils/scenarioSession'
 import BaseFlowNode from './BaseFlowNode.vue'
 
 const props = defineProps({
@@ -18,5 +20,12 @@ const props = defineProps({
   type: { type: String, required: true },
 })
 
-const summaryText = computed(() => formatNodeSummary(props.type, props.data ?? {}))
+const store = useFlowCanvasStore()
+
+const summaryText = computed(() => {
+  if (props.type === 'scenario-entry') {
+    return formatScenarioEntrySummary(store, props.id)
+  }
+  return formatNodeSummary(props.type, props.data ?? {})
+})
 </script>

@@ -16,7 +16,10 @@ import {
   isGraphStagingKind,
   isScenarioStagingKind,
 } from '../utils/stagingUnitIds';
-import { bindScenarioEntry } from '../utils/stagingGraphInput';
+import {
+  bindScenarioEntry,
+  findScenarioEntryIdByScenarioId,
+} from '../utils/scenarioSession';
 
 function resolveUnitHighlightNodeIds(unit: AiStagingUnit, edges: Edge[]): string[] {
   const stagingStore = useAiStagingStore();
@@ -45,22 +48,15 @@ export function focusGraphStagingUnit(unit: AiStagingUnit, edges: Edge[]) {
 /**
  * 选中含该场景的场景入口，并打开右栏场景配置。
  * 用于场景类 Staging 单元（新增/修改/删除场景、切换活动场景）的定位。
+ * 查找优先当前会话 runConfig，再扫各入口落盘 scenarios。
  */
 export function focusScenarioStagingUnit(scenarioId: string) {
   const store = useFlowCanvasStore();
   store.ui.leftCollapsed = false;
-  const entry =
-    store.nodes.find(
-      (n) =>
-        n.type === 'scenario-entry' &&
-        Array.isArray(n.data?.scenarios) &&
-        n.data.scenarios.some((s: { id?: string }) => String(s?.id ?? '') === scenarioId),
-    ) ||
-    store.nodes.find((n) => n.id === store.selectedRunEntryNodeId && n.type === 'scenario-entry') ||
-    store.nodes.find((n) => n.type === 'scenario-entry');
-  if (entry?.id) {
-    bindScenarioEntry(store, entry.id, { selectOnCanvas: true });
-    store.selectItem('node', entry.id);
+  const entryId = findScenarioEntryIdByScenarioId(store, scenarioId);
+  if (entryId) {
+    bindScenarioEntry(store, entryId, { selectOnCanvas: true });
+    store.selectItem('node', entryId);
   }
   store.runConfig.activeScenarioId = scenarioId;
   store.showScenarioPanel();

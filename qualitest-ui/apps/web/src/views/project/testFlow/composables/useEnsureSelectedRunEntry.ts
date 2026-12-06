@@ -5,11 +5,11 @@ import { computed, watch } from 'vue';
 
 import { useFlowCanvasStore } from '../stores/flowCanvasStore';
 import {
+  bindScenarioEntry,
   ensureSelectedRunEntry,
   isPlatformEntryType,
   listPlatformEntryNodes,
-} from '../utils/ensureSelectedRunEntry';
-import { bindScenarioEntry } from '../utils/stagingGraphInput';
+} from '../utils/scenarioSession';
 
 /** 在画布壳层挂载：跟入口列表与画布选中同步跑流入口 id */
 export function useEnsureSelectedRunEntry() {

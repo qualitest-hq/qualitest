@@ -67,12 +67,11 @@
  * 场景入口节点属性面板。
  * - 运行 / 停止（画布点跑仅场景入口）。
  * - 入口说明、步数上限、inSeedKeys。
- * - 场景列表：点选后右侧改环境与 inSeed；保存写入本入口 data.scenarios。
- * 打开本面板时切到该入口为跑流选中，编辑态场景列表跟本入口 data.scenarios 对齐。
+ * - 场景 CRUD / 点选经 useRunConfig（编辑态在 runConfig；flush/保存才写回 data.scenarios）。
+ * 打开本面板时 bindScenarioEntry，保证会话与本入口对齐。
  */
 import { computed, watch } from 'vue'
 import { ElMessage } from 'element-plus'
-import { nextSnowflakeId } from '@/utils/flow/snowflakeId'
 import AiStagingScenarioBanner from '../../components/AiStagingScenarioBanner.vue'
 import EntryDocMarkdownField from '../../components/EntryDocMarkdownField.vue'
 import EntryMaxStepsField from '../../components/EntryMaxStepsField.vue'
@@ -88,7 +87,7 @@ import {
 } from '../../constants/stagingTheme'
 import { useAiStagingStore } from '../../stores/aiStagingStore'
 import { useFlowCanvasStore } from '../../stores/flowCanvasStore'
-import { bindScenarioEntry } from '../../utils/stagingGraphInput'
+import { bindScenarioEntry } from '../../utils/scenarioSession'
 import ScenarioInSeedHintSection from './ScenarioInSeedHintSection.vue'
 
 const props = defineProps({
@@ -101,7 +100,12 @@ const { patchNodeData } = useFlowNodes()
 const { canRunFlow, isTemplateCanvas } = useFlowCanvasPermissions()
 const { isScenarioRunActive, runActiveScenario, abortScenarioRun } = useFlowScenarioRun()
 const { errorCount } = useFlowValidation()
-const { activeScenarioName, scenarioCardMeta } = useRunConfig()
+const {
+  activeScenarioName,
+  scenarioCardMeta,
+  addScenario,
+  selectScenario,
+} = useRunConfig()
 
 /** 当前画布运行配置中的场景列表（编辑中；须已绑到本入口） */
 const scenarios = computed(() => store.runConfig.scenarios)
@@ -130,28 +134,6 @@ watch(
 /** 写回入口说明原文 */
 function onDoc(doc) {
   patchNodeData(props.node.id, { doc })
-}
-
-/** 选中场景并打开右侧场景配置面板 */
-function selectScenario(id) {
-  store.runConfig.activeScenarioId = id
-  store.showScenarioPanel()
-}
-
-/** 追加空场景：默认继承首条 envId，inSeed 为空对象 */
-function addScenario() {
-  const id = nextSnowflakeId()
-  const active = scenarios.value[0]
-  store.runConfig.scenarios.push({
-    id,
-    name: `新场景 ${store.runConfig.scenarios.length + 1}`,
-    envId: active?.envId ?? '',
-    inSeed: {},
-    remark: '',
-  })
-  store.runConfig.activeScenarioId = id
-  store.markDirty()
-  store.showScenarioPanel()
 }
 
 function stagingUnitIdForScenario(scenarioId) {

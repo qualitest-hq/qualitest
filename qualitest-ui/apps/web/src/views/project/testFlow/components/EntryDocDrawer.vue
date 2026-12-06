@@ -73,6 +73,8 @@
  * 测流列表页的「入口说明」右侧抽屉（只读）。
  * 打开后拉取该流 graphJson，列出全部入口；用户切换入口时主区展示该入口的 Markdown 说明，
  * 旁路按入口类型展示 method/path、入参形状摘要或场景名与环境 id（不展示 inSeed 明文）。
+ *
+ * 场景列表读已落库的 data.scenarios（非画布 runConfig）；与 ScenarioSession 编辑态无关。
  */
 import { computed, ref, watch } from 'vue';
 import { ElMessage } from 'element-plus';
