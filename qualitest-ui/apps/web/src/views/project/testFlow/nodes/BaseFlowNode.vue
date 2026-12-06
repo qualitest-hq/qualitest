@@ -40,6 +40,7 @@ import { FLOW_VUE_FLOW_ID } from '../constants/flowConfig'
 import { NODE_TYPES } from '../constants/nodeTypes'
 import { useFlowCanvasStore } from '../stores/flowCanvasStore'
 import { useFlowNodes } from '../composables/useFlowNodes'
+import { resolveCanvasHighlightFlags } from '../utils/canvasHighlightOverlay'
 
 const props = defineProps({
   id: { type: String, required: true },
@@ -75,12 +76,22 @@ const vertical = computed(() => store.layoutAxis === 'vertical')
 const inPosition = computed(() => (vertical.value ? Position.Top : Position.Left))
 const outPosition = computed(() => (vertical.value ? Position.Bottom : Position.Right))
 
+const highlight = computed(() =>
+  resolveCanvasHighlightFlags({
+    nodeId: props.id,
+    runHighlightNodeId: store.runHighlightNodeId,
+    runVisitedNodeIds: store.runVisitedNodeIds,
+    aiHighlightNodeIds: store.aiHighlightNodeIds,
+    externalSyncHighlightNodeIds: store.externalSyncHighlightNodeIds,
+  }),
+)
+
 const nodeClasses = computed(() => ({
   'is-layout-vertical': vertical.value,
   'is-selected': props.selected,
   'is-start': isStartNode(props.id),
-  'is-running': store.runHighlightNodeId === props.id,
-  'is-visited': !!store.runVisitedNodeIds[props.id],
+  'is-running': highlight.value.isRunning,
+  'is-visited': highlight.value.hasRunVisit,
   // 运行步骤着色：含失败后继续的 bypassed / continued / continued_failed
   'is-step-passed': store.runVisitedNodeIds[props.id] === 'passed',
   'is-step-failed': store.runVisitedNodeIds[props.id] === 'failed',
@@ -88,8 +99,9 @@ const nodeClasses = computed(() => ({
   'is-step-bypassed': store.runVisitedNodeIds[props.id] === 'bypassed',
   'is-step-continued': store.runVisitedNodeIds[props.id] === 'continued',
   'is-step-continued-failed': store.runVisitedNodeIds[props.id] === 'continued_failed',
-  'is-ai-highlight': store.aiHighlightNodeIds.includes(props.id),
-  'is-external-sync-highlight': store.externalSyncHighlightNodeIds.includes(props.id),
+  // run 优先：回放/模拟时不叠 AI / 外部同步描边
+  'is-ai-highlight': highlight.value.isAiHighlight,
+  'is-external-sync-highlight': highlight.value.isExternalSyncHighlight,
   'is-ai-staging-add': stagingMark.value?.mode === 'add',
   'is-ai-staging-update': stagingMark.value?.mode === 'update',
   'is-ai-staging-delete': stagingMark.value?.mode === 'delete',

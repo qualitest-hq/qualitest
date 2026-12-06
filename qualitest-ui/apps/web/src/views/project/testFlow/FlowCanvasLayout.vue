@@ -191,7 +191,7 @@
         <button
             v-if="!isTemplateCanvas"
             :disabled="store.loading || !canEditFlow || refreshAuthLoading"
-            :title="canEditFlow ? '清除节点上误落的设计期托管头；开跑时按项目配置自动带（进 Staging 确认）' : '当前账号无编辑权限'"
+            :title="canEditFlow ? '清除节点上误落的设计期托管头；开跑时按项目配置自动带（进 Staging 确认）' : (editDeniedReason || '当前无法编辑')"
             class="btn btn--ghost"
             type="button"
             @click="handleRefreshAuthHeaders"
@@ -432,10 +432,20 @@ const { proxy } = getCurrentInstance()
 const route = useRoute()
 const router = useRouter()
 const store = useFlowCanvasStore()
-const isTemplateCanvas = computed(() => store.canvasMode === 'template')
 const backLabel = computed(() => props.backLabel)
 const stagingStore = useAiStagingStore()
 const stagingPendingCount = computed(() => stagingStore.pendingCount)
+
+/** 画布编辑门禁 facade：模板只读 ∩ 菜单 ∩ capabilities（未加载不放行） */
+const {
+  canUseAiDesign,
+  canEditFlow,
+  canExportFlow,
+  isTemplateCanvas,
+  editDeniedReason,
+  aiDeniedReason,
+  guardEdit,
+} = useFlowCanvasPermissions()
 
 /** 写锁 / SSE 跟地址栏 id，避免 store 滞后握着已删旧流去打 editLease */
 const externalSyncTestFlowId = computed(() => String(route.params.testFlowId ?? ''))
@@ -639,9 +649,6 @@ const { handleDrop, handleDragOver } = useFlowNodes()
 const { deleteNodeById } = useFlowDelete()
 const { queueNodeForChat } = useAiDesign()
 const { isScenarioRunActive } = useFlowScenarioRun()
-/** 画布编辑与 AI：菜单权限 + store.capabilities（flow:edit、ai:flow:design） */
-const { canUseAiDesign, canEditFlow, canExportFlow } = useFlowCanvasPermissions()
-
 /**
  * 调色板 HTML5 拖入。勿写 `@drop="canEditFlow ? handleDrop : undefined"`：
  * Vue 会把三元式编译成「返回函数引用」而不调用，拖放永远不落点。
@@ -652,12 +659,12 @@ function onCanvasDragOver(event) {
 }
 
 function onCanvasDrop(event) {
-  if (!canEditFlow.value) return
+  if (!guardEdit('拖入节点')) return
   handleDrop(event)
 }
 
 const aiAssistantTitle = computed(() => {
-  if (!canUseAiDesign.value) return '当前账号无查询权限，无法使用 AI 助手'
+  if (!canUseAiDesign.value) return aiDeniedReason.value || '无法使用 AI 助手'
   if (stagingPendingCount.value > 0) {
     return `打开 AI 设计助手（${stagingPendingCount.value} 项待确认）`
   }
@@ -665,7 +672,11 @@ const aiAssistantTitle = computed(() => {
 })
 
 const saveButtonTitle = computed(() => {
-  if (!canEditFlow.value) return '当前账号无编辑权限，无法保存'
+  if (!canEditFlow.value) {
+    return editDeniedReason.value.includes('无法')
+      ? editDeniedReason.value
+      : `${editDeniedReason.value || '当前无法编辑'}，无法保存`
+  }
   if (stagingPendingCount.value > 0) {
     return stagingPendingSaveTooltip(stagingPendingCount.value)
   }
@@ -675,7 +686,7 @@ const saveButtonTitle = computed(() => {
 
 function handleOpenAiDesign() {
   if (!canUseAiDesign.value) {
-    ElMessage.warning('当前账号无查询权限，无法使用 AI 助手')
+    ElMessage.warning(aiDeniedReason.value || '无法使用 AI 助手')
     return
   }
   store.openAiDesignPanel()
@@ -683,20 +694,14 @@ function handleOpenAiDesign() {
 
 function handleSave() {
   if (store.loading) return
-  if (!canEditFlow.value) {
-    ElMessage.warning('当前账号无编辑权限，无法保存')
-    return
-  }
+  if (!guardEdit('保存')) return
   emit('save')
 }
 
 const refreshAuthLoading = ref(false)
 
 async function handleRefreshAuthHeaders() {
-  if (!canEditFlow.value) {
-    ElMessage.warning('当前账号无编辑权限，无法清除托管头')
-    return
-  }
+  if (!guardEdit('清除托管头')) return
   if (!store.testProjectId) {
     ElMessage.warning('缺少项目 id')
     return

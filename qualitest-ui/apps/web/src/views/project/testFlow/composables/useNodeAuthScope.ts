@@ -1,8 +1,7 @@
 /**
- * HTTP 节点鉴权展示 composable。
- * 从节点 data 读取 apiAuthMode、authProfileId，结合画布里的项目鉴权配置与校验问题，
- * 算出 authScope（含短文案与 conflict）以及给卡片用的 authLabel。
- * 不根据 apiPath 猜测会带哪套登录。
+ * HTTP 节点鉴权展示 composable（第 4 期单源）。
+ * 展示只跟 store.projectAuthConfig + 节点 apiAuthMode/authProfileId + 画布校验 issues；
+ * 托管头清除提案也走同一 projectAuthConfig，不按 apiPath 猜登录。
  */
 import { computed, type MaybeRefOrGetter, toValue } from 'vue'
 
