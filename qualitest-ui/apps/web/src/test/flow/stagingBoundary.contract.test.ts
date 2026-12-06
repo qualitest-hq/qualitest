@@ -1,5 +1,5 @@
 /**
- * 测谁：第 3 期 Staging 四层硬契约
+ * 测谁：Staging 边界硬契约
  * - persist filter ≠ 实画布草稿
  * - confirm filter 排除其它 pending 场景
  * - 半自动永不自动保存
@@ -12,12 +12,13 @@ import { setupFreshPinia } from '@/test/helpers/pinia'
 import { buildCanvasPersistGraph } from '@/views/project/testFlow/composables/buildCanvasPersistGraph'
 import {
   resetStagingConfirmGatesForTests,
+  STAGING_CONFIRM_NEVER_AUTOSAVES,
   useAiStagingConfirm,
 } from '@/views/project/testFlow/composables/useAiStagingConfirm'
 import type { FlowDesignPatch } from '@/views/project/testFlow/types/aiDesignTypes'
 import { useAiStagingStore } from '@/views/project/testFlow/stores/aiStagingStore'
 import { useFlowCanvasStore } from '@/views/project/testFlow/stores/flowCanvasStore'
-import { clearAllStagingState, STAGING_CONFIRM_NEVER_AUTOSAVES } from '@/views/project/testFlow/utils/stagingLayers'
+import { clearAllStagingState } from '@/views/project/testFlow/utils/stagingCleanup'
 
 const requestConfirmMock = vi.fn()
 const saveFlowMock = vi.fn(async () => true)

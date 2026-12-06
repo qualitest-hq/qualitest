@@ -11,6 +11,9 @@
 import { computed, ref } from 'vue';
 import { ElMessage } from 'element-plus';
 
+/** 半自动 confirm 永不隐式保存 test_flow（单测断言） */
+export const STAGING_CONFIRM_NEVER_AUTOSAVES = true as const;
+
 import { useAiStagingStore } from '../stores/aiStagingStore';
 import { useFlowCanvasStore } from '../stores/flowCanvasStore';
 import { listPendingUnitIdsSorted } from '../utils/listPendingUnitIds';

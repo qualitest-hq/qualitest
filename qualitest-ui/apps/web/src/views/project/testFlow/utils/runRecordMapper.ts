@@ -10,7 +10,6 @@ import type {
 import { runTriggerLabel } from '../constants/runStatus'
 import type { RunRecord, RunStepDetail } from '../stores/runLibraryStore'
 
-/** 后端 Run 头字段（列表项或详情 run 节点） — 再导出供外部使用 */
 export type { ApiTestFlowRun, ApiTestFlowRunDetail, ApiTestFlowRunStep }
 
 /** 安全解析 JSON 字符串为对象，失败返回空对象 */

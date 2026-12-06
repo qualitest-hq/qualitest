@@ -1,12 +1,8 @@
 /**
- * 画布节点高亮 overlay 单一优先级（第 4 期）。
+ * 画布节点高亮 overlay 优先级。
  *
- * 优先级（高 → 低）：
- * 1. run（当前步 / 已访问着色）——回放、模拟、正式 Run
- * 2. externalSync（MCP 等外部差分）
- * 3. aiConfirm（Staging 确认后的紫色脉冲）
- *
- * 同节点若已有 run 着色，禁止再叠 AI / 外部同步描边，避免回放时被抢色。
+ * 高 → 低：run（回放/模拟/正式 Run）→ externalSync（MCP 差分）→ aiConfirm（Staging 确认脉冲）。
+ * 同节点已有 run 着色时不再叠 AI / 外部同步描边。
  */
 
 export type CanvasHighlightKind = 'run' | 'externalSync' | 'aiConfirm' | 'none';

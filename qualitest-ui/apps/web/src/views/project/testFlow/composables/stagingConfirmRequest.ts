@@ -12,7 +12,7 @@ import {
   shouldBlockConfirmByBaseGraphHash,
 } from '../utils/computeBaseGraphHash';
 import { requestConfirmFlowDesignUnit } from '../utils/confirmFlowDesignUnit';
-import { buildFlowGraphInput } from '../utils/stagingGraphInput';
+import { buildFlowGraphInput } from '../utils/buildFlowGraphInput';
 import {
   buildDraftFromCanvasEdge,
   buildDraftFromCanvasNode,

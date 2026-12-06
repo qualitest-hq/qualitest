@@ -1,8 +1,7 @@
 /**
  * 运行库回放：按 Run 步骤时间线自动或手动步进，驱动画布节点高亮。
- *
- * 会话互斥（第 4 期 canvasSessionMode）：启动前回放清路径模拟；与 liveRun/simulate 三选一。
- * 高亮依据每步的 nodeId；自动回放每步停留固定间隔；播完后保留最后一步高亮，手动中止会清除高亮。
+ * 与路径模拟 / 正式跑互斥：启动前结束模拟；高亮依据每步 nodeId。
+ * 自动回放每步停留固定间隔；播完保留末步高亮，手动中止清除高亮。
  */
 import { computed, ref } from 'vue';
 import { ElMessage } from 'element-plus';

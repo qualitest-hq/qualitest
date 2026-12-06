@@ -3,7 +3,7 @@
  *
  * 普通节点：仅追加边记录。
  * condition 节点：经 conditionTopology 写 branches[].target 并投影出边
- *（禁止旁路直接改 edges 而不改 branches）。
+ *（禁止只改 edges 不改 branches）。
  */
 import type { Connection, EdgeChange } from '@vue-flow/core';
 

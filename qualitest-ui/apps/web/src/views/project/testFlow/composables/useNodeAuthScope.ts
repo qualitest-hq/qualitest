@@ -1,7 +1,7 @@
 /**
- * HTTP 节点鉴权展示 composable（第 4 期单源）。
+ * HTTP 节点鉴权展示。
  * 展示只跟 store.projectAuthConfig + 节点 apiAuthMode/authProfileId + 画布校验 issues；
- * 托管头清除提案也走同一 projectAuthConfig，不按 apiPath 猜登录。
+ * 不按 apiPath 猜登录。
  */
 import { computed, type MaybeRefOrGetter, toValue } from 'vue'
 

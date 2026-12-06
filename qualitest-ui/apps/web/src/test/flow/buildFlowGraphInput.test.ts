@@ -1,14 +1,14 @@
 /**
  * 测谁：buildFlowGraphInput 序列化不写回 store.nodes
  * 边界：选中 scenario-entry + runConfig 有场景时，toGraphJson 叠到拷贝上
- * 单跑：pnpm test stagingGraphInput
+ * 单跑：pnpm test buildFlowGraphInput
  */
 import { beforeEach, describe, expect, it } from 'vitest'
 
 import { setupFreshPinia } from '@/test/helpers/pinia'
 import { toGraphJson } from '@/views/project/testFlow/graphAdapter'
 import { useFlowCanvasStore } from '@/views/project/testFlow/stores/flowCanvasStore'
-import { buildFlowGraphInput } from '@/views/project/testFlow/utils/stagingGraphInput'
+import { buildFlowGraphInput } from '@/views/project/testFlow/utils/buildFlowGraphInput'
 
 describe('buildFlowGraphInput', () => {
   beforeEach(() => {

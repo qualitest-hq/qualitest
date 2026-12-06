@@ -97,7 +97,7 @@ const props = defineProps({
 const store = useFlowCanvasStore()
 const stagingStore = useAiStagingStore()
 const { patchNodeData } = useFlowNodes()
-const { canRunFlow, isTemplateCanvas } = useFlowCanvasPermissions()
+const { canRunFlow, isTemplateCanvas, runDeniedReason } = useFlowCanvasPermissions()
 const { isScenarioRunActive, runActiveScenario, abortScenarioRun } = useFlowScenarioRun()
 const { errorCount } = useFlowValidation()
 const {
@@ -114,8 +114,11 @@ const activeScenarioId = computed(() => store.runConfig.activeScenarioId)
 const runButtonLabel = computed(() => activeScenarioName.value || '运行场景')
 
 const runButtonTitle = computed(() => {
-  if (isTemplateCanvas.value) return '模板画布不支持运行'
-  if (!canRunFlow.value) return '当前账号无执行权限，无法运行'
+  if (!canRunFlow.value) {
+    return runDeniedReason.value.includes('无法')
+      ? runDeniedReason.value
+      : `${runDeniedReason.value || '当前无法执行'}，无法运行`
+  }
   if (errorCount.value > 0) {
     return `有 ${errorCount.value} 项错误待修复（见左上角校验条），仍可点击尝试运行`
   }

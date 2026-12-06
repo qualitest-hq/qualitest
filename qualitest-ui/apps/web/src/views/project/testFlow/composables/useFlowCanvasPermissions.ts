@@ -1,9 +1,9 @@
 /**
- * 画布编辑/跑流/导出/造流门禁 facade（第 4 期）。
+ * 画布编辑/跑流/导出/造流门禁。
  *
  * 合成：模板只读 ∩ 系统菜单权限 ∩ 项目 capabilities。
  * 写锁（useFlowEditLease）只做顶栏占用提示，不在此拦截本地编辑。
- * 项目权限未加载完时不放行（避免顶栏先亮后灭）；UI 用 permissionsReady / *DeniedReason 明示。
+ * 项目权限未加载完时不放行；UI 用 permissionsReady / *DeniedReason 明示。
  */
 import { computed } from 'vue';
 import { ElMessage } from 'element-plus';

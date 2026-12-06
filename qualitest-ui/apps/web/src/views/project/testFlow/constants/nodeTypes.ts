@@ -19,7 +19,7 @@ import { defaultSubflowFallbackOut } from '@/utils/flow/subflowEntryDefaults';
 
 import { SCRIPT_DEFAULT_TIMEOUT_MS } from './flowConfig';
 
-/** 与 utils/flow 共用的画布节点 type key（单一真相） */
+/** 与 `@/utils/flow/nodeTypes` 共用的画布节点 type key */
 export type FlowNodeTypeKey = KnownNodeType;
 
 /** 各节点类型的主题色（画布单色来源） */

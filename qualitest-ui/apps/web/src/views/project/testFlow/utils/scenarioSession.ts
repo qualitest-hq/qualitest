@@ -1,5 +1,5 @@
 /**
- * 场景 / 跑流入口会话层（第 1 期单一真相）。
+ * 场景 / 跑流入口会话层。
  *
  * - 编辑中的场景列表只在 store.runConfig
  * - scenario-entry.data.scenarios 是落盘副本；仅 bind 载入 / flush 写回 / 序列化叠加时碰

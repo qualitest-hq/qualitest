@@ -1,7 +1,5 @@
 /**
- * 画布会话模式互斥（第 4 期）。
- *
- * simulate / replay / liveRun 三选一；进入任一模式前须结束其它非兼容会话。
+ * 画布会话模式互斥：simulate / replay / liveRun 三选一。
  * 正式 liveRun 优先于回放与路径模拟。
  */
 

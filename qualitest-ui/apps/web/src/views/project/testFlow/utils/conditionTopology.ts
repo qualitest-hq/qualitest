@@ -1,10 +1,10 @@
 /**
- * 条件拓扑同步器（第 2 期）。
+ * 条件拓扑同步器。
  *
  * 真相：condition.data.branches[].target（落盘 / 执行）
  * 投影：store.edges 上自该节点发出的 condition 出边（画布 / 模拟）
  *
- * 连线、删边、删分支只经本模块改边表；禁止属性面板直接 store.edges = …。
+ * 连线、删边、删分支只经本模块改边表；禁止属性面板直接改 store.edges。
  */
 import { nextSnowflakeId } from '@/utils/flow/snowflakeId';
 

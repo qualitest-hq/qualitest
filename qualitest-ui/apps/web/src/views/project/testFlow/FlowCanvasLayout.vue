@@ -436,7 +436,7 @@ const backLabel = computed(() => props.backLabel)
 const stagingStore = useAiStagingStore()
 const stagingPendingCount = computed(() => stagingStore.pendingCount)
 
-/** 画布编辑门禁 facade：模板只读 ∩ 菜单 ∩ capabilities（未加载不放行） */
+/** 画布编辑门禁：模板只读 ∩ 菜单 ∩ capabilities（未加载不放行） */
 const {
   canUseAiDesign,
   canEditFlow,

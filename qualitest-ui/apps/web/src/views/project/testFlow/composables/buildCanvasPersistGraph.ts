@@ -2,18 +2,17 @@
  * 画布「可序列化图」唯一组装出口。
  *
  * 业务路径（保存 / 校验 / 导出 / 开跑 / 脏检查 / AI 设计）应走本函数，
- * 禁止再手写 `toGraphJson({ nodes, edges, runConfig })`（易丢 scenarioEntryNodeId / 有效边）。
+ * 禁止手写 `toGraphJson({ nodes, edges, runConfig })`（易丢 scenarioEntryNodeId / 有效边）。
  *
- * Staging 边界（第 3 期）：
- * - 默认 persist filter = 「预览将落盘的图」（排除 pending 增项、update 回 baseline）
- * - 实画布草稿另册：`applyPersistFilter: false`（脏检查 / 导出 / 开跑 / 回放对比）
- * - confirm 用 `buildConfirmPersistFilter` 显式传入，勿与默认 persist 混用
+ * - 默认 persist filter = 预览将落盘的图（排除 pending 增项、update 回 baseline）
+ * - 实画布草稿：`applyPersistFilter: false`（脏检查 / 导出 / 开跑 / 回放对比）
+ * - confirm 用 `buildConfirmPersistFilter` 显式传入
  */
 import type { GraphJson } from '@/utils/flow/graphTypes'
 
 import { toGraphJson } from '../graphAdapter'
 import type { StagingPersistFilter } from '../types/aiStagingTypes'
-import { buildFlowGraphInput } from '../utils/stagingGraphInput'
+import { buildFlowGraphInput } from '../utils/buildFlowGraphInput'
 import { useAiStagingStore } from '../stores/aiStagingStore'
 import { useFlowCanvasStore } from '../stores/flowCanvasStore'
 
