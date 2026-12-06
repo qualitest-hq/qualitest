@@ -327,8 +327,8 @@ export function applyWorkbenchToNodeData(
 }
 
 /**
- * HTTP 工作台保存唯一出口：克隆节点 data → applyWorkbench → callMode=project。
- * Modal / 其它写路径共用，避免各处手写差分键。
+ * HTTP 配置弹窗保存的统一出口。
+ * 克隆节点 data，把工作台草稿写成整份 requestValue，并固定 callMode=project。
  */
 export function commitHttpWorkbenchData(
   nodeData: Record<string, unknown>,
@@ -342,8 +342,9 @@ export function commitHttpWorkbenchData(
 }
 
 /**
- * 切换 HTTP 调用目标（项目接口 / 外联）时的 data 整替换载荷。
- * 属性区与其它入口共用，避免漏清 requestValue / requestConfig。
+ * 切换 HTTP 调用模式时生成整份替换用的 data。
+ * - external：清空项目接口字段与 requestValue，保留/补齐外联 URL 与请求体
+ * - project：清空外联字段与临时 requestConfig，业务码校验默认 inherit
  */
 export function buildHttpCallModeData(
   nodeData: Record<string, unknown>,

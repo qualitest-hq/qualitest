@@ -1,5 +1,6 @@
 /**
- * Staging unitId 解析与 kind 分类（唯一真相源）。
+ * Staging 单元 id 的解析与 kind 分类。
+ * unitId 形如「kind:对象id」；本文件提供图/场景/边类判定，以及从 unitId 抽出对象 id。
  */
 import type { AiStagingCanvasMark, AiStagingUnit } from '../types/aiStagingTypes';
 import type { DiffItemKind } from '../types/aiDesignTypes';

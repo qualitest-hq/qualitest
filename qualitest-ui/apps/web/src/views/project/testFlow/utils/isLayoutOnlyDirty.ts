@@ -76,6 +76,7 @@ export function isLayoutOnlyDirtyFromStore(
   store: FlowCanvasStore,
   pendingStagingCount: number,
 ): boolean {
+  // 比对用实画布草稿，避免 Staging persist 过滤掩盖未确认增项
   const graph = buildCanvasPersistGraph({ applyPersistFilter: false })
   return isLayoutOnlyDirty({
     currentGraph: graph,

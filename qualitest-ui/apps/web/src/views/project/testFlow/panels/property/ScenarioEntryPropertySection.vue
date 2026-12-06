@@ -65,10 +65,10 @@
 <script setup>
 /**
  * 场景入口节点属性面板。
- * - 运行 / 停止（画布点跑仅场景入口）。
- * - 入口说明、步数上限、inSeedKeys。
- * - 场景 CRUD / 点选经 useRunConfig（编辑态在 runConfig；flush/保存才写回 data.scenarios）。
- * 打开本面板时 bindScenarioEntry，保证会话与本入口对齐。
+ * - 运行 / 停止（只有场景入口支持从属性面板点跑）
+ * - 入口说明、步数上限、inSeedKeys 提示
+ * - 场景增删改选走 useRunConfig：编辑态在 store.runConfig，保存/切入口时才写回节点 data.scenarios
+ * - 打开本面板时 bindScenarioEntry，把跑流会话绑到当前入口
  */
 import { computed, watch } from 'vue'
 import { ElMessage } from 'element-plus'
@@ -107,12 +107,13 @@ const {
   selectScenario,
 } = useRunConfig()
 
-/** 当前画布运行配置中的场景列表（编辑中；须已绑到本入口） */
+/** 编辑中的场景列表（来自 runConfig；面板打开时已绑到本入口） */
 const scenarios = computed(() => store.runConfig.scenarios)
 const activeScenarioId = computed(() => store.runConfig.activeScenarioId)
 
 const runButtonLabel = computed(() => activeScenarioName.value || '运行场景')
 
+/** 运行按钮悬停文案：优先展示无权限原因，其次校验错误提示 */
 const runButtonTitle = computed(() => {
   if (!canRunFlow.value) {
     return runDeniedReason.value.includes('无法')
@@ -153,13 +154,14 @@ function scenarioCardClasses(scenarioId) {
   }
 }
 
+/** 点跑前再次绑定本入口，确保 runConfig 与入口 scenarios 对齐后再触发 */
 async function onRunScenario() {
   if (isTemplateCanvas.value) {
     ElMessage.warning('模板画布不支持运行')
     return
   }
   if (!canRunFlow.value) {
-    ElMessage.warning('当前账号无执行权限，无法运行')
+    ElMessage.warning(runDeniedReason.value || '当前账号无执行权限，无法运行')
     return
   }
   if (props.node?.id) {

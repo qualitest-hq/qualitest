@@ -1,10 +1,10 @@
 /**
- * 节点库与画布卡片的类型元数据：主题色、默认 data、断言预设。
- * 类型 key 单表来自 `@/utils/flow/nodeTypes`（KNOWN_NODE_TYPES）；本文件只补展示色与 defaults。
- * NODE_TYPES.defaults 在 createNodeData 时作为新节点初始值；展示名用 NODE_TYPES[type].label。
+ * 节点库与画布卡片的类型元数据：主题色、图标、说明、新建默认 data。
+ * 节点 type 字符串集合由共享的 KNOWN_NODE_TYPES 提供，本文件只补展示与 defaults。
+ * 新建节点时 createNodeData 读取 NODE_TYPES[type].defaults；卡片标题读 label。
  *
- * 画布配色规则：每种节点仅一种主色（NODE_COLORS），顶栏/徽章/chip 等均继承 --node-accent。
- * flow/env/asset 作用域色仅用于属性面板编辑区（FlowScopeBadge），不在画布节点内混色。
+ * 每种节点只有一种主色（NODE_COLORS），顶栏/徽章等继承 CSS 变量 --node-accent。
+ * flow / env / asset 作用域色只用在属性面板编辑区，不画进节点卡片。
  */
 import { DELAY_DEFAULT_MS } from '@/utils/flow/delayConstants';
 import { DEFAULT_FROM, DEFAULT_MAX_STEPS } from '@/utils/flow/flowContractDefaults';
@@ -19,7 +19,7 @@ import { defaultSubflowFallbackOut } from '@/utils/flow/subflowEntryDefaults';
 
 import { SCRIPT_DEFAULT_TIMEOUT_MS } from './flowConfig';
 
-/** 与 `@/utils/flow/nodeTypes` 共用的画布节点 type key */
+/** 画布节点 type 字符串，取值来自已知节点类型表 */
 export type FlowNodeTypeKey = KnownNodeType;
 
 /** 各节点类型的主题色（画布单色来源） */
@@ -55,13 +55,12 @@ export interface NodeTypeConfig {
 }
 
 /**
- * 各 type 的展示元数据与新建默认 data。
- * key 集合必须覆盖 KNOWN_NODE_TYPES（satisfies 编译期钉死）。
+ * 各 type 的展示元数据与新建默认 data；key 须覆盖全部已知节点类型。
  * 三种入口默认字段不同：
  * - scenario-entry：inSeedKeys（键提示）+ scenarios（含 inSeed 测值）
  * - http-entry：完整 fallbackOut（status/headers/body）
  * - subflow-entry：inputDecl + 业务对象 fallbackOut
- * 返回节点默认 from=flow.out（http-return 另带 status=200）。
+ * 返回节点默认 from=flow.out；http-return 另带 status=200。
  */
 export const NODE_TYPES = {
   'scenario-entry': {
@@ -221,7 +220,7 @@ export const NODE_TYPES = {
   },
 } as const satisfies Record<FlowNodeTypeKey, NodeTypeConfig>;
 
-/** 编译期：KNOWN_NODE_TYPES 与 NODE_TYPES key 集合一致 */
+/** 编译期校验：NODE_TYPES 必须覆盖全部已知节点类型 key */
 void (KNOWN_NODE_TYPES satisfies readonly FlowNodeTypeKey[]);
 
 /** assign 节点快捷预设：轮询计数与标志位 */

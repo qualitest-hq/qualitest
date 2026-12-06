@@ -254,7 +254,7 @@ const { authScope, authLabel } = useNodeAuthScope(() =>
   props.node ? { id: props.node.id, data: props.node.data } : undefined,
 )
 
-/** 打开属性时若缺 callMode，补 project（与 AI Normalizer / 拖拽默认一致） */
+/** 打开属性时若缺 callMode，默认补成 project（项目接口调用） */
 onMounted(() => {
   const raw = props.node?.data?.callMode
   if (raw == null || String(raw).trim() === '') {
@@ -415,6 +415,7 @@ function applyPatch(patch) {
   patchNodeData(props.node.id, patch)
 }
 
+/** 切换项目接口 / 外联：整份替换 data，清掉另一模式下的字段 */
 function setCallMode(mode) {
   replaceNodeData(
     props.node.id,

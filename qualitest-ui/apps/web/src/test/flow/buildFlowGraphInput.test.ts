@@ -1,7 +1,6 @@
 /**
- * 测谁：buildFlowGraphInput 序列化不写回 store.nodes
- * 边界：选中 scenario-entry + runConfig 有场景时，toGraphJson 叠到拷贝上
- * 单跑：pnpm test buildFlowGraphInput
+ * 覆盖 buildFlowGraphInput：
+ * 组装序列化输入时浅拷贝 nodes；toGraphJson 叠场景只改拷贝，不写回 store。
  */
 import { beforeEach, describe, expect, it } from 'vitest'
 

@@ -1,10 +1,9 @@
 /**
- * 条件拓扑同步器。
+ * 条件节点拓扑同步。
  *
- * 真相：condition.data.branches[].target（落盘 / 执行）
- * 投影：store.edges 上自该节点发出的 condition 出边（画布 / 模拟）
- *
- * 连线、删边、删分支只经本模块改边表；禁止属性面板直接改 store.edges。
+ * 落盘与执行以 condition 节点 data.branches[].target 为准；
+ * 画布展示与路径模拟用的出边是按 target 投影出来的边表副本。
+ * 连线、删边、删分支都应经本模块改 branches 并重建出边，不要只改 store.edges。
  */
 import { nextSnowflakeId } from '@/utils/flow/snowflakeId';
 
@@ -29,6 +28,7 @@ type CanvasEdge = {
   [key: string]: unknown;
 };
 
+/** 若 nodeId 对应 condition 节点则返回该节点，否则 null */
 function isConditionNode(
   store: FlowCanvasStore,
   nodeId: string,
@@ -39,8 +39,8 @@ function isConditionNode(
 }
 
 /**
- * 按 branches[].target 重建该 condition 节点的全部出边。
- * 其它节点的边原样保留；尽量复用已有边 id，避免无谓重绘。
+ * 按 branches[].target 重建该 condition 的全部出边。
+ * 其它节点发出的边原样保留；同源同柄同目标时尽量复用旧边 id，减少无谓重绘。
  */
 export function projectConditionOutEdges(store: FlowCanvasStore, nodeId: string): void {
   const hit = isConditionNode(store, nodeId);
@@ -72,8 +72,8 @@ export function projectConditionOutEdges(store: FlowCanvasStore, nodeId: string)
 }
 
 /**
- * 写入某分支 target，并投影出边。
- * @returns 是否改动了 branches
+ * 写入指定分支的下游 target，并投影出边。
+ * @returns 是否实际改动了 branches
  */
 export function setConditionBranchTarget(
   store: FlowCanvasStore,
@@ -92,7 +92,8 @@ export function setConditionBranchTarget(
 }
 
 /**
- * 清除指向某 target 的分支绑定，并投影出边。
+ * 清除该 condition 上指向指定 target 的全部分支绑定，并投影出边。
+ * 用于删边、删除下游节点等场景。
  * @returns 是否清除了至少一条 target
  */
 export function clearConditionBranchTargetsByTarget(
@@ -108,8 +109,9 @@ export function clearConditionBranchTargetsByTarget(
 }
 
 /**
- * 删除指定分支（通常为 ELIF），写回 branches 并投影出边。
- * @returns 新的 branches；节点不存在或分支不可删时返回 null
+ * 删除指定 ELIF 分支，写回 branches 并投影出边。
+ * IF / ELSE 不可删；节点不存在或分支不可删时返回 null。
+ * @returns 删除后的 branches，或 null
  */
 export function removeConditionBranch(
   store: FlowCanvasStore,

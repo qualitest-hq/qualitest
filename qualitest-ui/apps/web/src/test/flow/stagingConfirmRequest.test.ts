@@ -1,7 +1,7 @@
 /**
- * 测 applyConfirmResultWithHashGuard：hash 不一致但画布未变时仍落盘。
- * 边界：mock computeBaseGraphHash 与 confirm API；Pinia 内存态。
- * 单跑：pnpm test stagingConfirmRequest   （在 qualitest-ui 或 apps/web 下）
+ * 覆盖 stagingConfirmRequest：
+ * hash 守卫在画布未变时可落盘；确认写回时 mergePendingStagingIntoConfirmedGraph
+ * 会保留其它仍 pending 的增节点/增边/场景编辑。
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 

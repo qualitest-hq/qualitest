@@ -55,7 +55,7 @@ export function useFlowScenarioRun() {
       }
     }
 
-    // 运行前对齐 store 入口 scenarios；序列化走统一出口（不含 Staging persist 过滤）
+    // 开跑前写回当前入口 scenarios；序列化取实画布草稿（含未确认 Staging，不做 persist 过滤）
     flushRunConfigToSelectedScenarioEntry(store);
     const graphForRun = buildCanvasPersistGraph({ applyPersistFilter: false });
     /**

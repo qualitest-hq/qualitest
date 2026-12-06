@@ -202,11 +202,11 @@ export function useFlowGraph() {
       }
     }
 
-    // 命令式写回：让 store 入口节点 scenarios 与 runConfig 对齐（序列化本身用拷贝叠加，不依赖此步）
+    // 先把编辑中的场景写回当前场景入口，再组装将落盘的图（默认带 Staging persist 过滤）
     flushRunConfigToSelectedScenarioEntry(store);
     const graph = buildCanvasPersistGraph();
-    // 保存不再因图校验 / 路由冲突拦截：错误留给画布提示与开跑门禁；
-    // 仅无法解析的请求体、版本冲突等落库问题仍会失败。
+    // 保存不因图校验失败而拦截：校验错误留给画布提示与开跑门禁；
+    // 请求体无法解析、版本冲突等落库问题仍会失败。
 
     store.loading = true;
     /** 冲突分流已接管后续异步流程时，finally 不再清 loading */

@@ -1,7 +1,7 @@
 /**
- * 画布选中项删除：支持删除当前选中的节点或边。
- * 删除下游节点时，经 conditionTopology 清掉指过来的 branches[].target；
- * 删除 condition 出边时同步投影边表。
+ * 画布选中项删除：按当前选中删除节点或边。
+ * 删除节点时，若有 condition 指向它，先清掉对应 branches[].target 并重建出边；
+ * 删除 condition 发出的边时，同样清 target 并投影，而不是只从边表移除。
  */
 import { useFlowHistory } from './useFlowHistory';
 import { useFlowCanvasStore } from '../stores/flowCanvasStore';

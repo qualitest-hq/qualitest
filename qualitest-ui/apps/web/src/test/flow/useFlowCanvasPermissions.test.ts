@@ -1,7 +1,6 @@
 /**
- * 测谁：useFlowCanvasPermissions 门禁 facade
- * 边界：未加载不放行；模板只读；统一 deny reason
- * 单跑：pnpm test useFlowCanvasPermissions
+ * 覆盖 useFlowCanvasPermissions：
+ * 项目能力未加载完不放行；模板画布只读；无权限时给出明确拒绝原因。
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 

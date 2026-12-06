@@ -1,6 +1,6 @@
 /**
- * 单 Staging 单元确认 API 封装。
- * 组装 graph_json，裁剪未决 patch，调用 confirmUnit。
+ * 单 Staging 单元确认的服务端请求封装。
+ * 把节点/边/场景组装成 graph_json，裁掉已确认或已拒绝的 patch 片段，再调用确认接口。
  */
 import type { Edge, Node } from '@vue-flow/core';
 
@@ -24,7 +24,7 @@ export interface ConfirmFlowDesignUnitInput {
   viewport: GraphViewport;
   /** 当前排版方式，随确认后的图一起写回 */
   layoutPreset?: string | null;
-  /** 须透传：否则 toGraphJson 不会把 runConfig.scenarios 叠回场景入口 */
+  /** 当前场景入口节点 id；传入后才会把 runConfig.scenarios 叠到该入口节点 */
   scenarioEntryNodeId?: string | null;
   testProjectId: string;
   patch: FlowDesignPatch;

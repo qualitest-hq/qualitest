@@ -1,7 +1,6 @@
 /**
- * 测谁：canvasHighlightOverlay 高亮优先级
- * 边界：run 存在时压制 AI / 外部同步
- * 单跑：pnpm test canvasHighlightOverlay
+ * 覆盖 canvasHighlightOverlay：
+ * 高亮优先级为 run > externalSync > aiConfirm；有 run 着色时不再叠后两者。
  */
 import { describe, expect, it } from 'vitest'
 

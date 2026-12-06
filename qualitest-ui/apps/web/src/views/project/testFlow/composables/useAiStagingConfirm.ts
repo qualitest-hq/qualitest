@@ -11,7 +11,10 @@
 import { computed, ref } from 'vue';
 import { ElMessage } from 'element-plus';
 
-/** 半自动 confirm 永不隐式保存 test_flow（单测断言） */
+/**
+ * Staging 单单元确认成功后，是否会隐式调用保存测试流。
+ * 固定为 false：确认只把合并图画回画布并标脏，由用户自行保存。
+ */
 export const STAGING_CONFIRM_NEVER_AUTOSAVES = true as const;
 
 import { useAiStagingStore } from '../stores/aiStagingStore';
@@ -48,7 +51,7 @@ let confirmApplyTail: Promise<void> = Promise.resolve();
 
 /**
  * 当前占坑中的 confirm unitId；非 null 时拒绝其它 unit 进入。
- * 全局单飞：避免连点多个 ✓ 并行进入（昔日 MessageBox 叠层闪烁同源）。
+ * 全局单飞：避免连点多个确认按钮并行请求、互相覆盖画布。
  * 须在首个 await 之前同步登记。
  */
 let confirmBusyUnitId: string | null = null;

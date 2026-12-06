@@ -59,6 +59,7 @@ export function snapshotStringWithoutViewport(graph: GraphJson | Record<string, 
  */
 export async function snapshotStringFromStore(store: FlowCanvasStore): Promise<string> {
   await store.ensureEdgesHydrated();
+  // 脏检查用实画布草稿（含 pending Staging），不做 persist 过滤
   const graph = buildCanvasPersistGraph({ applyPersistFilter: false });
   return snapshotStringWithoutViewport(graph);
 }

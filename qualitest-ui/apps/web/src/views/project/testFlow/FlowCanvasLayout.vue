@@ -708,6 +708,7 @@ async function handleRefreshAuthHeaders() {
   }
   refreshAuthLoading.value = true
   try {
+    // 刷新鉴权头：按将落盘预览图（默认 Staging persist 过滤）请求服务端回填
     const graph = buildCanvasPersistGraph()
     const result = await refreshAuthHeaders({
       testProjectId: store.testProjectId,

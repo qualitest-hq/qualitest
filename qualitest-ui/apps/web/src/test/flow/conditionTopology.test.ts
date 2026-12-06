@@ -1,7 +1,6 @@
 /**
- * 测谁：conditionTopology 分支真相 → 出边投影
- * 边界：连线写 target 后边表对齐；删 ELIF 后边与 branches 一致；属性路径禁止旁路漏边
- * 单跑：pnpm test conditionTopology
+ * 覆盖 conditionTopology：
+ * 写入分支 target 后出边与 branches 对齐；删除 ELIF 后边表同步更新；投影会清掉无分支支撑的孤儿出边。
  */
 import { beforeEach, describe, expect, it } from 'vitest'
 

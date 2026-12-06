@@ -73,6 +73,7 @@ function createFlowValidation(): FlowValidationApi {
   const stagingStore = useAiStagingStore()
   const canvasStore = useFlowCanvasStore()
 
+  /** 校验用图：默认带 Staging persist 过滤，表示将落盘预览 */
   const persistGraph = computed(() => buildCanvasPersistGraph())
   const serverIssues = ref<FlowIssueRecord[]>([])
   let debounceTimer: ReturnType<typeof setTimeout> | null = null

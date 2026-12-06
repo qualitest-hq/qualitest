@@ -1,6 +1,6 @@
 /**
  * 路径模拟：DFS 枚举全部分支路径并自动步进高亮（不评估 condition、不发起 HTTP）。
- * 与回放 / 正式跑互斥：启动前结束回放；liveRun 进行中禁止开模拟。
+ * 启动前会结束回放；正式跑流进行中不允许开模拟。
  */
 import { computed, ref } from 'vue';
 import { ElMessage } from 'element-plus';

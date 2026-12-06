@@ -538,7 +538,7 @@ watch(
       staleWarning.value = ''
       return
     }
-    // 与脏检查同源：有效边 + 当前入口 scenarios；不含 Staging persist 过滤
+    // 用实画布草稿对比 Run 快照是否结构过期（含有效边与入口 scenarios，不做 Staging 过滤）
     const graph = buildCanvasPersistGraph({ applyPersistFilter: false })
     const stale = isGraphStructurallyStale(r.graphJsonSnapshot, graph)
     staleWarning.value = stale ? '图已变更，回放高亮可能错位' : ''

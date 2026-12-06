@@ -1,6 +1,6 @@
 /**
- * 测谁：Staging 摘要定位（首个 pending 单元与场景 id 解析）。
- * 单跑：pnpm test stagingLocate
+ * 覆盖 Staging 摘要定位：
+ * 区分图/场景类 kind；找出首个 pending 图单元或场景单元；从 unitId 解析场景 id。
  */
 import { describe, expect, it } from 'vitest';
 

@@ -71,11 +71,12 @@ const displayName = computed(() => {
   return label.value
 })
 
-/** 横向左入右出；纵向上入下出，和一键排版方向一致 */
+/** 布局轴向：横向左入右出，纵向上入下出 */
 const vertical = computed(() => store.layoutAxis === 'vertical')
 const inPosition = computed(() => (vertical.value ? Position.Top : Position.Left))
 const outPosition = computed(() => (vertical.value ? Position.Bottom : Position.Right))
 
+/** 按优先级解析本节点的运行 / 外部同步 / AI 确认高亮 */
 const highlight = computed(() =>
   resolveCanvasHighlightFlags({
     nodeId: props.id,
@@ -92,14 +93,14 @@ const nodeClasses = computed(() => ({
   'is-start': isStartNode(props.id),
   'is-running': highlight.value.isRunning,
   'is-visited': highlight.value.hasRunVisit,
-  // 运行步骤着色：含失败后继续的 bypassed / continued / continued_failed
+  // 运行步骤结果着色（含失败后继续等状态）
   'is-step-passed': store.runVisitedNodeIds[props.id] === 'passed',
   'is-step-failed': store.runVisitedNodeIds[props.id] === 'failed',
   'is-step-skipped': store.runVisitedNodeIds[props.id] === 'skipped',
   'is-step-bypassed': store.runVisitedNodeIds[props.id] === 'bypassed',
   'is-step-continued': store.runVisitedNodeIds[props.id] === 'continued',
   'is-step-continued-failed': store.runVisitedNodeIds[props.id] === 'continued_failed',
-  // run 优先：回放/模拟时不叠 AI / 外部同步描边
+  // AI / 外部同步描边已在 resolve 里做过 run 优先互斥
   'is-ai-highlight': highlight.value.isAiHighlight,
   'is-external-sync-highlight': highlight.value.isExternalSyncHighlight,
   'is-ai-staging-add': stagingMark.value?.mode === 'add',

@@ -23,6 +23,10 @@ import { rejectedStagingUnitIds } from '../utils/stagingAcceptance';
 
 export type ConfirmRequestResult = Awaited<ReturnType<typeof requestConfirmFlowDesignUnit>>;
 
+/**
+ * 组装确认请求用的图输入：实画布拓扑 + 针对本 unitId 的 confirm 过滤。
+ * confirm 过滤会排除其它未确认增项，并把未确认的 update 回退到 baseline。
+ */
 function buildConfirmGraphInput(
   unitId: string,
   stagingStore: ReturnType<typeof useAiStagingStore>,
@@ -71,6 +75,7 @@ export function resolveDraftOverride(
   return unit.draft;
 }
 
+/** 收集同条 AI 消息里已拒绝的单元 id，随确认请求一并上报 */
 function listRejectedUnitIdsForConfirm(
   unitId: string,
   stagingStore: ReturnType<typeof useAiStagingStore>,
@@ -103,10 +108,12 @@ export async function requestConfirmOnce(
 }
 
 /**
- * 确认落盘时保留仍 pending 的 Staging 增项 / 场景编辑。
+ * 把服务端确认返回的图与画布上仍 pending 的 Staging 叠在一起。
  *
- * 单单元 confirm 的 graph_json 经 confirm filter 不含其它未确认 addNode/addEdge/addScenario，
- * 且 updateScenario 会回滚到 baseline。若整表替换画布，其它 pending 会丢或被盖掉。
+ * 确认请求里的图经过 confirm 过滤后：
+ * - 不含其它未确认的新增节点 / 边 / 场景
+ * - 未确认的 updateScenario 会回到 baseline
+ * 若直接整表替换画布，这些 pending 编辑会丢失。本函数从当前画布把它们拼回去。
  */
 export function mergePendingStagingIntoConfirmedGraph(
   applied: ReturnType<typeof fromGraphJson>,
@@ -116,6 +123,7 @@ export function mergePendingStagingIntoConfirmedGraph(
   const confirmedNodeIds = new Set(applied.nodes.map((n) => n.id));
   const confirmedEdgeIds = new Set(applied.edges.map((e) => e.id));
 
+  // 收集仍 pending、需要从画布保留的对象 id
   const pendingNodeIds = new Set<string>();
   const pendingEdgeIds = new Set<string>();
   const pendingAddScenarioIds = new Set<string>();
@@ -133,6 +141,7 @@ export function mergePendingStagingIntoConfirmedGraph(
     }
   }
 
+  // 确认图里还没有的 pending 增节点 / 增边，从画布拼回
   const preservedNodes = canvasStore.nodes.filter(
     (n) => pendingNodeIds.has(n.id) && !confirmedNodeIds.has(n.id),
   );
@@ -140,6 +149,7 @@ export function mergePendingStagingIntoConfirmedGraph(
     (e) => pendingEdgeIds.has(e.id) && !confirmedEdgeIds.has(e.id),
   );
 
+  // 场景：pending 的 update 用画布现值覆盖；pending 的 add 若不在确认图里则追加
   const appliedScenarioIds = new Set(applied.runConfig.scenarios.map((s) => s.id));
   let scenarios = applied.runConfig.scenarios.map((s) => {
     if (!pendingUpdateScenarioIds.has(s.id)) return s;
@@ -154,6 +164,7 @@ export function mergePendingStagingIntoConfirmedGraph(
     }
   }
 
+  // 尽量保留用户当前选中的活动场景
   const activeFromCanvas = canvasStore.runConfig.activeScenarioId;
   const activeScenarioId = scenarios.some((s) => s.id === activeFromCanvas)
     ? activeFromCanvas
@@ -184,7 +195,7 @@ export async function applyConfirmedGraph(
   canvasStore.nodes = merged.nodes;
   canvasStore.edges = [];
   canvasStore.runConfig = merged.runConfig;
-  // 有场景入口来源时同步当前跑流入口，保持场景列表与入口一致
+  // 确认图带了场景入口来源时，同步当前跑流入口 id
   if (applied.scenarioEntryNodeId) {
     canvasStore.selectedRunEntryNodeId = applied.scenarioEntryNodeId;
   }
@@ -212,7 +223,7 @@ export async function applyConfirmResultWithHashGuard(
     return false;
   }
 
-  // 仅用请求发出时客户端计算的 hash 做并发编辑检测；服务端 Fastjson 序列化与前端 stableStringify 可能不一致。
+  // 只用客户端在请求发出时算的 hash 做并发检测（服务端序列化结果可能与前端稳定序列化不同）
   let expectedHash = requestBaseHash;
   let currentHash = await computeBaseGraphHash(buildConfirmGraphInput(unitId, stagingStore, canvasStore));
 

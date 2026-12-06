@@ -52,11 +52,11 @@
 
 <script setup>
 /**
- * condition 节点属性区：编辑各分支 conditions，增删 ELIF。
- * 分支出口由画布连线决定；无出边则命中后结束本流。
- * 删 ELIF 经 conditionTopology（branches 真相 + 出边投影），禁止直接改 store.edges。
- * 条件左值支持 run.* / in.* / out.*、http.body…、nodes.<id>.http.body… 与 nodes.<id>.out…；
- * 试算优先用选中 Run 的 HTTP 响应，否则用上游接口响应示例。
+ * condition 节点属性区：编辑各分支的比较规则，以及增删 ELIF。
+ * 分支下游由画布连线写入 branches[].target；没有下游时命中后结束本流。
+ * 删除 ELIF 会同时更新分支数据并重建该节点出边。
+ * 条件左值可用 run / in / out、http.body、nodes.<id>.http.body、nodes.<id>.out 等路径；
+ * 试算优先取选中 Run 的 HTTP 响应，否则用上游接口响应示例。
  */
 import { computed } from 'vue'
 

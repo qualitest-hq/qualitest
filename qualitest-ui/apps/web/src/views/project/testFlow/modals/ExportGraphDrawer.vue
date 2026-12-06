@@ -53,7 +53,7 @@ const exportBasename = computed(() => {
 })
 
 const exportText = computed(() => {
-  // 与脏检查/开跑同源：有效边 + 当前入口 scenarios 叠加；不含 Staging persist 过滤
+  // 导出实画布草稿：含有效边与当前入口 scenarios 叠加，不做 Staging persist 过滤
   const graph = buildCanvasPersistGraph({ applyPersistFilter: false })
   return JSON.stringify(graph, null, 2)
 })

@@ -1,9 +1,9 @@
 /**
- * 画布连线与删边的副作用处理。
+ * 画布连线与删边的副作用。
  *
- * 普通节点：仅追加边记录。
- * condition 节点：经 conditionTopology 写 branches[].target 并投影出边
- *（禁止只改 edges 不改 branches）。
+ * - 普通节点：直接往 store.edges 追加边记录
+ * - condition 源节点：写入对应分支的 target，再按分支投影出边；不能只改边表
+ * - 删边时若源是 condition：清掉对应 target 并重新投影
  */
 import type { Connection, EdgeChange } from '@vue-flow/core';
 
@@ -21,7 +21,7 @@ export function useFlowConnect() {
   const store = useFlowCanvasStore();
   const { pushHistory } = useFlowHistory();
 
-  /** 新建边：condition 源节点经同步器写 target 并投影；普通节点直接追加 */
+  /** 新建连线：condition 走拓扑同步；其它节点直接 push 边 */
   function onConnect(connection: Connection) {
     if (!connection.source || !connection.target) return;
 
@@ -48,7 +48,7 @@ export function useFlowConnect() {
     pushHistory();
   }
 
-  /** 边变更回调：删边时清空 condition 分支 target 并重新投影 */
+  /** 边变更：仅处理删除；condition 源需清 target 并投影 */
   function onEdgesChange(changes: EdgeChange[]) {
     let removed = false;
     for (const change of changes) {

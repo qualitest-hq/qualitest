@@ -1,8 +1,9 @@
 /**
  * 单个 Staging 单元在画布上的视觉回滚。
  *
- * 按单元类型撤销 add/update/delete 在节点、边、运行场景上的临时展示。
- * 只改画布 store，不修改 Staging 单元的状态字段。
+ * 按单元类型撤销新增/修改/删除在节点、边、运行场景上的临时展示：
+ * 新增则从画布移除，修改则用 baseline 还原，场景类回滚 runConfig。
+ * 只改画布 store，不改 Staging 单元自身的 status 字段。
  */
 import type { AiStagingUnit } from '../types/aiStagingTypes';
 import { useFlowCanvasStore } from '../stores/flowCanvasStore';

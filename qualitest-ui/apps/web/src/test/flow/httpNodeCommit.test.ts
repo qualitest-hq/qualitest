@@ -1,7 +1,7 @@
 /**
- * 测谁：HTTP 写路径 commitHttpWorkbenchData / buildHttpCallModeData
- * 边界：工作台保存清 requestConfig；切外联清 requestValue
- * 单跑：pnpm test httpNodeCommit
+ * 覆盖 HTTP 节点写路径：
+ * commitHttpWorkbenchData 写入 requestValue 并清 requestConfig；
+ * buildHttpCallModeData 切外联时清 requestValue，切回项目接口时清临时 requestConfig。
  */
 import { describe, expect, it } from 'vitest'
 

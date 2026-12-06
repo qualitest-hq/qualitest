@@ -1,10 +1,9 @@
 /**
- * 测谁：Staging 边界硬契约
- * - persist filter ≠ 实画布草稿
- * - confirm filter 排除其它 pending 场景
- * - 半自动永不自动保存
- * - 放弃 Staging 可干净回到基线
- * 单跑：pnpm test stagingBoundary.contract
+ * 覆盖 Staging 边界行为：
+ * - persist 过滤后的图不含未确认增项，实画布草稿仍保留
+ * - confirm 过滤会排除其它未确认场景
+ * - 单单元确认成功后不会隐式保存测试流
+ * - 放弃 Staging 后画布可回到基线且无残留 pending
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 

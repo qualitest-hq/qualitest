@@ -1,7 +1,7 @@
 /**
  * condition 节点分支数据工具。
- * 负责 branches 规范化、卡片摘要、出边与分支锚点映射。
- * 画布边表投影 / 删分支请走 conditionTopology（branches[].target 为真相）。
+ * 负责 branches 规范化、卡片摘要、出边锚点与分支 id 映射、绑定/清除 target。
+ * 改完 target 后若要同步画布边表，调用 conditionTopology 的投影函数。
  */
 import type { CompareRule } from '@/utils/flow/compareRule';
 import {

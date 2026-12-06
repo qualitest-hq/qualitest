@@ -297,6 +297,7 @@ function clearOverrides() {
   ElMessage.success('已恢复为资产默认测值（保存后生效）')
 }
 
+/** 校验草稿后，经统一出口把工作台写入节点 requestValue */
 function save() {
   if (!draft.value?.testProjectApiId) {
     ElMessage.warning('请先选择项目接口')

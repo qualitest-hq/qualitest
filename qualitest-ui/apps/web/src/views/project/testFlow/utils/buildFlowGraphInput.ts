@@ -1,7 +1,10 @@
 /**
- * 组装画布 graph_json 输入（保存、脏检查、运行、设计请求与 confirm 共用）。
- * 边取 getEffectiveEdges（含 pendingEdges）；序列化只读：runConfig.scenarios
- * 叠到 nodes 浅拷贝，不写回 store。
+ * 从画布 store 组装序列化 graph_json 所需的输入对象。
+ *
+ * 供保存、脏检查、运行、AI 设计请求、Staging 确认等路径共用：
+ * - nodes 浅拷贝，供后续叠加 runConfig.scenarios，不写回 store
+ * - edges 取 getEffectiveEdges（含尚未灌入的 pendingEdges）
+ * - scenarioEntryNodeId 取当前选中的场景入口，决定 scenarios 叠到哪个节点
  */
 import type { useFlowCanvasStore } from '../stores/flowCanvasStore';
 import type { ToGraphJsonInput } from '../graphAdapter';
@@ -10,8 +13,8 @@ import { resolveSelectedScenarioEntryId } from './scenarioSession';
 type FlowCanvasStore = ReturnType<typeof useFlowCanvasStore>;
 
 /**
- * 由画布 store 组装序列化 graph_json 所需的输入。
- * nodes 浅拷贝供 toGraphJson 叠 scenarios；校验 computed 可安全反复求值。
+ * 组装 ToGraphJsonInput。
+ * 只读快照：可在校验 computed 中反复调用，不会改 store。
  */
 export function buildFlowGraphInput(store: FlowCanvasStore): ToGraphJsonInput {
   const scenarioEntryNodeId = resolveSelectedScenarioEntryId(store);

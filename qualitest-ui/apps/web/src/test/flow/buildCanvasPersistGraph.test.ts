@@ -1,7 +1,8 @@
 /**
- * 测谁：buildCanvasPersistGraph 统一出口
- * 边界：默认 Staging 过滤；applyPersistFilter:false 保留草稿；含 scenarioEntryNodeId 叠写
- * 单跑：pnpm test buildCanvasPersistGraph
+ * 覆盖 buildCanvasPersistGraph：
+ * - 默认带 Staging persist 过滤，排除未确认的新增节点
+ * - applyPersistFilter:false 输出实画布草稿
+ * - 选中场景入口时把 runConfig.scenarios 叠到该入口，且不写回 store
  */
 import { beforeEach, describe, expect, it } from 'vitest'
 

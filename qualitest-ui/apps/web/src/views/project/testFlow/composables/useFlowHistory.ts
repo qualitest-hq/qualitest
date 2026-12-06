@@ -1,8 +1,9 @@
 /**
  * 画布撤销历史。
  *
- * 每次 pushHistory 深拷贝 nodes、edges、viewport、runConfig 以及 Staging 单元表入栈。
- * Ctrl+Z 须与单元 pending/confirmed 一致，禁止剥离开单元的空快照。
+ * 每次 pushHistory 深拷贝 nodes、edges、viewport、runConfig，以及 Staging 单元表一起入栈。
+ * 撤销时同时恢复图拓扑和 Staging 状态（pending / confirmed / rejected），
+ * 避免出现「图画回去了但 Staging 单元表还停在新状态」的错位。
  */
 import type { Edge, Node } from '@vue-flow/core';
 import { computed, nextTick, ref } from 'vue';

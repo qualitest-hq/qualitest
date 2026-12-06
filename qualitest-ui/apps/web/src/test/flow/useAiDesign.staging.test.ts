@@ -1,7 +1,6 @@
 /**
- * 测 buildCanvasPersistGraph：AI 设计请求排除未 confirm 的 Staging。
- * 边界：Pinia 内存态，无真实 API 调用。
- * 单跑：pnpm test useAiDesign.staging
+ * 覆盖 AI 设计取图：buildCanvasPersistGraph 默认过滤未确认 Staging，
+ * 实画布草稿（applyPersistFilter:false）仍保留 pending 增项。
  */
 import { beforeEach, describe, expect, it } from 'vitest';
 

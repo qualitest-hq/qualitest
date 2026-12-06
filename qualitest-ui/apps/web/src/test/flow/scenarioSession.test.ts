@@ -1,7 +1,6 @@
 /**
- * 测谁：scenarioSession 入口选中与场景视图解析
- * 边界：当前选中入口读 runConfig；其它入口读落盘 data.scenarios；按 scenarioId 定位
- * 单跑：pnpm test scenarioSession
+ * 覆盖 scenarioSession：
+ * 当前选中场景入口展示 runConfig；其它入口展示落盘 data.scenarios；可按 scenarioId 反查所属入口。
  */
 import { beforeEach, describe, expect, it } from 'vitest'
 
