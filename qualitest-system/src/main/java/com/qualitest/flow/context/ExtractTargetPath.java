@@ -7,10 +7,9 @@ import java.util.Locale;
 /**
  * 解析 HTTP 节点 extract 的写入目标。
  * <p>
- * 行上 {@code name} 必须是完整路径：首段为 {@code flow} / {@code env} / {@code asset}，
- * 其后为点分相对路径（例：{@code flow.token}、{@code env.region}、{@code asset.adminAuth.token}）。
- * 可带一层双花括号（例：{@code {{flow.token}}}），解析前会剥掉。
- * 不是上述形态则视为无效，不写上下文。
+ * 规范：行上 {@code name} 为完整路径，首段 {@code flow} / {@code env} / {@code asset}，
+ * 其后点分相对路径（例：{@code flow.token}、{@code asset.adminAuth.token}）；可带一层 {@code {{…}}}。
+ * 兼容旧种子：短名 + {@code scope}/{@code entryKey}/{@code fieldPath}。
  */
 public final class ExtractTargetPath {
 
@@ -32,12 +31,53 @@ public final class ExtractTargetPath {
     private ExtractTargetPath() {
     }
 
-    /** 从 extract 行读取 {@code name} 并解析；非法时返回无效结果。 */
+    /**
+     * 从 extract 行解析写入目标。
+     * 优先 {@code name} 完整路径；兼容旧种子 {@code scope}+{@code entryKey}/{@code fieldPath}（或短名 name）。
+     */
     public static Resolved resolve(JSONObject row) {
         if (row == null) {
             return new Resolved("", "", "");
         }
-        return parse(row.getString("name"));
+        Resolved fromName = parse(row.getString("name"));
+        if (fromName.isValid()) {
+            return fromName;
+        }
+        String scopeRaw = row.getString("scope");
+        if (scopeRaw == null || scopeRaw.isBlank()) {
+            return fromName;
+        }
+        String scope = scopeRaw.trim().toLowerCase(Locale.ROOT);
+        if ("asset".equals(scope)) {
+            String entry = trimToNull(row.getString("entryKey"));
+            String field = trimToNull(row.getString("fieldPath"));
+            if (field == null) {
+                field = trimToNull(peelMustache(row.getString("name")));
+            }
+            if (entry != null && field != null) {
+                String relative = entry + "." + field;
+                return new Resolved("asset", relative, "asset." + relative);
+            }
+            return fromName;
+        }
+        if ("flow".equals(scope) || "env".equals(scope)) {
+            String relative = trimToNull(row.getString("fieldPath"));
+            if (relative == null) {
+                relative = trimToNull(peelMustache(row.getString("name")));
+            }
+            if (relative != null) {
+                return new Resolved(scope, relative, scope + "." + relative);
+            }
+        }
+        return fromName;
+    }
+
+    private static String trimToNull(String raw) {
+        if (raw == null) {
+            return null;
+        }
+        String t = raw.trim();
+        return t.isEmpty() ? null : t;
     }
 
     /**

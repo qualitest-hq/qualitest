@@ -183,6 +183,15 @@ export const dynamicRoutes = [
         meta: { title: '测试套件', activeMenu: '/project/testProject' }
       },
       {
+        path: 'plugins/:testProjectId',
+        component: () => import('@/views/project/testProject/plugins.vue'),
+        name: 'TestProjectPlugins',
+        meta: {
+          title: '插件挂载',
+          activeMenu: '/project/testProject'
+        }
+      },
+      {
         path: 'flow/:testProjectId/:testFlowId',
         component: () => import('@/views/project/testFlow/FlowCanvasView.vue'),
         name: 'TestFlowCanvas',

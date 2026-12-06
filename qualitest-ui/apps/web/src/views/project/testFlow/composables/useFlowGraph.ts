@@ -15,6 +15,7 @@ import { getTestFlow, updateTestFlow, type TestFlowRecord } from '@/api/project/
 import { validateGraphJson } from '@/utils/flow/graphValidate';
 
 import { fromGraphJson } from '../graphAdapter';
+import { flushRunConfigToSelectedScenarioEntry } from '../utils/stagingGraphInput';
 import { buildCanvasPersistGraph } from './buildCanvasPersistGraph';
 import { refreshSavedBaseline } from '../utils/reconcileFlowDirty';
 import { promptStagingPendingSave } from '../utils/promptStagingPendingSave';
@@ -201,6 +202,8 @@ export function useFlowGraph() {
       }
     }
 
+    // 命令式写回：让 store 入口节点 scenarios 与 runConfig 对齐（序列化本身用拷贝叠加，不依赖此步）
+    flushRunConfigToSelectedScenarioEntry(store);
     const graph = buildCanvasPersistGraph();
     // 保存不再因图校验 / 路由冲突拦截：错误留给画布提示与开跑门禁；
     // 仅无法解析的请求体、版本冲突等落库问题仍会失败。

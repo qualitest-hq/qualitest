@@ -4,6 +4,7 @@
         v-if="assignments.length"
         :format-item="formatAssignment"
         :items="assignments"
+        :title-for="formatAssignment"
         more-unit="条"
     />
     <div v-else class="flow-node__summary">点击右栏配置赋值</div>

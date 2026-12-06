@@ -64,6 +64,7 @@ class TestProjectMemberPermSeedMatrixTest {
                 TestProjectMemberPerm.SUITE_RUN,
                 TestProjectMemberPerm.ENV_VIEW,
                 TestProjectMemberPerm.ASSET_VIEW,
+                TestProjectMemberPerm.PLUGIN_MOUNT_VIEW,
                 TestProjectMemberPerm.TOKEN_USE,
                 TestProjectMemberPerm.MCP_READ
         );
@@ -78,7 +79,8 @@ class TestProjectMemberPermSeedMatrixTest {
                 TestProjectMemberPerm.SUITE_VIEW,
                 TestProjectMemberPerm.SUITE_RUN,
                 TestProjectMemberPerm.ENV_VIEW,
-                TestProjectMemberPerm.ASSET_VIEW
+                TestProjectMemberPerm.ASSET_VIEW,
+                TestProjectMemberPerm.PLUGIN_MOUNT_VIEW
         );
     }
 
@@ -127,48 +129,52 @@ class TestProjectMemberPermSeedMatrixTest {
         assertTrue(backend.contains(TestProjectMemberPerm.API_EDIT.getCode()));
         assertTrue(backend.contains(TestProjectMemberPerm.AI_FLOW_WRITE.getCode()));
         assertTrue(backend.contains(TestProjectMemberPerm.PLUGIN_API_IMPORT.getCode()));
+        assertTrue(backend.contains(TestProjectMemberPerm.PLUGIN_MOUNT_VIEW.getCode()));
+        assertTrue(backend.contains(TestProjectMemberPerm.PLUGIN_MOUNT_EDIT.getCode()));
         assertTrue(backend.contains(TestProjectMemberPerm.MCP_FLOW_WRITE.getCode()));
     }
 
     /**
-     * 前提：frontend 期望为 9 个权限。
-     * 期望：含 TOKEN_USE 与 MCP_READ，不含 FLOW_EDIT 与 MCP_RUN。
+     * 前提：frontend 期望为 10 个权限（含插件挂载只读）。
+     * 期望：含 TOKEN_USE、MCP_READ、PLUGIN_MOUNT_VIEW，不含 FLOW_EDIT 与 MCP_RUN。
      */
     @Test
     @Order(4)
-    @DisplayName("frontend 种子为查看+执行+token+mcp:read")
+    @DisplayName("frontend 种子为查看+执行+token+mcp:read+挂载只读")
     void frontend_viewRunTokenMcpRead() {
         Set<String> frontend = frontendSeed();
-        assertEquals(9, frontend.size());
+        assertEquals(10, frontend.size());
         assertTrue(frontend.contains(TestProjectMemberPerm.TOKEN_USE.getCode()));
         assertTrue(frontend.contains(TestProjectMemberPerm.MCP_READ.getCode()));
+        assertTrue(frontend.contains(TestProjectMemberPerm.PLUGIN_MOUNT_VIEW.getCode()));
         assertFalse(frontend.contains(TestProjectMemberPerm.FLOW_EDIT.getCode()));
         assertFalse(frontend.contains(TestProjectMemberPerm.MCP_RUN.getCode()));
     }
 
     /**
-     * 前提：tester 期望为 7 个权限。
+     * 前提：tester 期望为 8 个权限（含插件挂载只读）。
      * 期望：可跑流/套件，不含 TOKEN_USE 与 MCP_READ。
      */
     @Test
     @Order(5)
-    @DisplayName("tester 种子为查看+执行，无 token/MCP")
+    @DisplayName("tester 种子为查看+执行+挂载只读，无 token/MCP")
     void tester_viewRunWithoutTokenOrMcp() {
         Set<String> tester = testerSeed();
-        assertEquals(7, tester.size());
+        assertEquals(8, tester.size());
         assertFalse(tester.contains(TestProjectMemberPerm.TOKEN_USE.getCode()));
         assertFalse(tester.contains(TestProjectMemberPerm.MCP_READ.getCode()));
         assertTrue(tester.contains(TestProjectMemberPerm.FLOW_RUN.getCode()));
         assertTrue(tester.contains(TestProjectMemberPerm.SUITE_RUN.getCode()));
+        assertTrue(tester.contains(TestProjectMemberPerm.PLUGIN_MOUNT_VIEW.getCode()));
     }
 
     /**
      * 前提：调用 treeCatalog。
-     * 期望：含「项目」「Token / 插件 / MCP」父节点，且 AI 分组下有子权限。
+     * 期望：含「项目」「平台插件」「Token / 插件 / MCP」父节点，且 AI 分组下有子权限。
      */
     @Test
     @Order(6)
-    @DisplayName("权限目录树含项目分组与 Token/插件/MCP 分组")
+    @DisplayName("权限目录树含项目、平台插件与 Token/插件/MCP 分组")
     void catalog_tree() {
         List<Map<String, Object>> tree = TestProjectMemberPerm.treeCatalog();
         assertFalse(tree.isEmpty());
@@ -176,6 +182,7 @@ class TestProjectMemberPermSeedMatrixTest {
                 .map(n -> String.valueOf(n.get("label")))
                 .collect(Collectors.toCollection(java.util.LinkedHashSet::new));
         assertTrue(labels.contains("项目"));
+        assertTrue(labels.contains("平台插件"));
         assertTrue(labels.contains("Token / 插件 / MCP"));
         Map<String, Object> ai = tree.stream()
                 .filter(n -> "AI".equals(n.get("label")))

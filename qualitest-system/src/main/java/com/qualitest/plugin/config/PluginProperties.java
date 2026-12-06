@@ -24,12 +24,15 @@ public class PluginProperties {
      */
     private List<String> discoveryDirs = new ArrayList<>();
 
+    /** 未配置时的默认相对安装目录（相对进程工作目录） */
+    public static final String DEFAULT_INSTALL_DIR = "plugins";
+
     /**
-     * 上传 zip 后的落盘根目录。
-     * 非空时安装与发现都使用该路径；空字符串表示按应用上传根目录下的 plugins 子目录推导，
-     * 上传根目录也为空时再回退到系统临时目录下的 qualitest/plugins。
+     * 上传 zip 后的落盘根目录（qualitest.plugin.install-dir）。
+     * 支持绝对路径或相对路径；相对路径相对进程工作目录。
+     * 默认 {@value #DEFAULT_INSTALL_DIR}；空字符串时由 PluginPaths 回退为同默认。
      */
-    private String installDir = "";
+    private String installDir = DEFAULT_INSTALL_DIR;
 
     /**
      * 被测端业务 CLI 可执行文件所在目录（配置项 qualitest.plugin.cli-bin-dir）。

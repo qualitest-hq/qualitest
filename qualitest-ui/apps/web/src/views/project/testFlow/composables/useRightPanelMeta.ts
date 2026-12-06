@@ -13,7 +13,7 @@ export function useRightPanelMeta() {
 
   const title = computed(() => {
     if (store.ui.rightMode === 'run') return '运行详情';
-    if (store.ui.rightMode === 'scenario') return '跑前配置';
+    if (store.ui.rightMode === 'scenario') return '场景配置';
     return '属性';
   });
 

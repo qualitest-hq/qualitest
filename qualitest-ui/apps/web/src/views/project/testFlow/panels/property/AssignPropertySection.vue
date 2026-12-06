@@ -36,10 +36,10 @@
         </select>
         <template v-if="assignOpCategory(row.op) === 'value'">
           <input
-              :value="row.value"
+              :value="valueInputText(row.value)"
               :placeholder="valuePlaceholder"
               type="text"
-              @input="onTextInput(index, 'value', $event)"
+              @input="onValueInput(index, $event)"
           />
         </template>
         <template v-else>
@@ -91,7 +91,9 @@ import {
   ASSIGN_OPS,
   defaultAssignments,
   emptyAssignment,
+  formatAssignValuePreview,
   normalizeAssignNodeData,
+  normalizeAssignValue,
 } from '@/utils/flow/assign'
 
 import { ASSIGN_PRESETS } from '../../constants/nodeTypes'
@@ -105,7 +107,7 @@ const props = defineProps({
 
 const { patchNodeData } = useFlowNodes()
 
-const valuePlaceholder = '0 / {{flow.x}}'
+const valuePlaceholder = '0 / {{flow.x}} / {"body":{…}}'
 
 /** 打开属性时若缺 assignments，补默认一行，避免 Staging/保存报空 */
 onMounted(() => {
@@ -117,11 +119,38 @@ onMounted(() => {
   }
 })
 
+/** 属性输入框展示：对象/数组用 JSON，避免变成 [object Object] */
+function valueInputText(value) {
+  if (value != null && typeof value === 'object') return formatAssignValuePreview(value)
+  return value == null ? '' : String(value)
+}
+
+/** 解析 value 输入：合法 JSON 对象/数组保留结构，否则当字符串 */
+function parseValueInput(raw) {
+  const text = String(raw ?? '')
+  const trimmed = text.trim()
+  if (
+    (trimmed.startsWith('{') && trimmed.endsWith('}'))
+    || (trimmed.startsWith('[') && trimmed.endsWith(']'))
+  ) {
+    try {
+      return normalizeAssignValue(JSON.parse(trimmed))
+    } catch {
+      /* 编辑中的半成品 JSON 先按字符串挂着 */
+    }
+  }
+  return text
+}
+
+function onValueInput(index, event) {
+  onFieldInput(index, 'value', parseValueInput(event.target.value))
+}
+
 /** 按运算符类别返回行内提示文案 */
 function rowHint(op) {
   return assignOpCategory(op) === 'step'
     ? '步长可为数字；缺省为变量不存在时的起始值'
-    : '支持字面量、{{flow.x}} 或 SpEL 表达式'
+    : '支持字面量、{{flow.x}}、JSON 对象（如组出参）或 SpEL 表达式'
 }
 
 /** 当前节点的 assignments，至少保留一行供编辑 */

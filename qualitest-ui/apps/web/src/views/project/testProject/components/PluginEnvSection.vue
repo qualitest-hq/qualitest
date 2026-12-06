@@ -96,6 +96,7 @@
  * hostCompatible 为 false 时展示「宿主不兼容」、禁止新启用、隐藏能力操作区；已启用仍可停用。
  */
 import { getCurrentInstance, reactive, ref, watch } from 'vue'
+import { checkPermi } from '@/utils/permission'
 import {
   disableEnvPlugin,
   enableEnvPlugin,
@@ -183,6 +184,7 @@ function enableBlocked(item) {
  */
 function switchDisabled(item) {
   if (props.readonly || busyId.value === item.pluginId) return true
+  if (!checkPermi(['project:testPluginEnvBinding:edit'])) return true
   if (item?.enabled) return false
   if (isHostIncompatible(item)) return true
   return enableBlocked(item)
@@ -212,7 +214,7 @@ function formatPluginError(raw) {
     CLI_UNREACHABLE: '被测端工具探活失败，请检查 CLI/代理是否安装并可连库',
     UI_SLOT_MUTEX: '同环境 UI 槽位已被其他插件占用',
     PROVIDER_NOT_FOUND: '插件未启用或不存在',
-    PROJECT_MOUNT_REQUIRED: '请先在项目设置中完成挂载（如 bindAlias）',
+    PROJECT_MOUNT_REQUIRED: '请先在插件管理中完成挂载（如 bindAlias）',
     CONFIG_SCHEMA_INVALID: '环境配置未通过校验',
     // 宿主代际不兼容：引导换兼容包
     HOST_VERSION_MISMATCH: '请安装与当前质衡契约代际兼容的插件包后再启用或调用',

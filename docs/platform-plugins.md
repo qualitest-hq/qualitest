@@ -372,7 +372,7 @@ Prepare/Finalize 按 `hooks.order` 调度。**禁止**环境 `prepareOrder`。
 
 ### 2.5.1 项目级挂载
 
-存在项目设置；说明书 `projectMount` 声明字段与 `inject`（**禁止**继承其它插件）；缺必填 → `PROJECT_MOUNT_REQUIRED`。环境**禁止**覆盖只读注入键。各插件挂载行按本包 `pluginId` 独立存放。
+Web 入口：**项目详情 → 插件挂载**（`/project/testProject/plugins/:testProjectId`）；说明书 `projectMount` 声明字段与 `inject`（**禁止**继承其它插件）；缺必填 → `PROJECT_MOUNT_REQUIRED`。环境**禁止**覆盖只读注入键。各插件挂载行按本包 `pluginId` 独立存放。包 zip 登记在侧栏 **插件管理**（宿主级共享，非按项目各装一份）。
 
 ### 2.6 包 JSON vs 平台落库
 
@@ -393,11 +393,38 @@ Prepare/Finalize 按 `hooks.order` 调度。**禁止**环境 `prepareOrder`。
 
 | 端 | 安装 |
 | --- | --- |
-| 质衡侧 | zip → `POST /project/pluginHost/install`；配置 `qualitest.plugin.install-dir` |
+| 质衡侧 | zip → `POST /project/pluginHost/install`；`qualitest.plugin.install-dir` 支持相对/绝对路径，默认相对工作目录下的 `plugins`；Web：侧栏 **测试管理 → 插件管理** |
 | 被测 CLI | `cli/install.sh`；不用则 `uninstall` |
 
 - Web **不写**被测盘；有 `exec-agent` 时可编排 `sut-push` 装 CLI / 写 bind。
 - MCP / 本机 Agent：配质衡侧 + 返回安装说明；**不**假装远程改盘。
+
+### 2.8 Web 入口与权限
+
+| 层级 | 入口 | 说明 |
+| --- | --- | --- |
+| 宿主包登记 | 侧栏 **测试管理 → 插件管理**（`/testManages/pluginHost`） | 全站装包 / 发现 / 兼容；总管入口 |
+| 项目挂载 | 项目详情 → **插件挂载** | 仅本项目 |
+| 环境启用 | 环境管理 → **平台插件** | 启用 / config / Invoke / sut-push |
+
+**平台菜单权限**（`sys_menu`：C 菜单「插件管理」+ 其子 F 按钮；与 `@PreAuthorize` 对齐）：
+
+| perms | 用途 |
+| --- | --- |
+| `project:testPluginPackage:list` | 包列表 / UI 目录 |
+| `project:testPluginPackage:edit` | 上传 zip / 发现 |
+| `project:testPluginProjectMount:query` | 读挂载 |
+| `project:testPluginProjectMount:edit` | 写挂载 |
+| `project:testPluginEnvBinding:list` | 环境绑定与 UI 投影 |
+| `project:testPluginEnvBinding:edit` | 启用 / 停用 / Invoke / sut-push |
+
+**项目成员权限**（`TestProjectMemberPerm`）：
+
+| code | 用途 |
+| --- | --- |
+| `plugin:mount:view` | 读本项目挂载 |
+| `plugin:mount:edit` | 保存本项目挂载 |
+| `env:view` / `env:edit` | 环境插件列表 / 启用与 Invoke（沿用环境权） |
 
 ---
 

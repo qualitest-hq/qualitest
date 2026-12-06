@@ -33,12 +33,12 @@ export function installPluginPackage(file) {
 }
 
 /**
- * 查询质衡本机当前插件 zip 安装根目录。
+ * 手动再跑插件发现（扫描安装目录与发现目录并 upsert 登记表）。
  */
-export function getPluginInstallDir() {
+export function discoverPluginPackages() {
   return request({
-    url: '/project/pluginHost/installDir',
-    method: 'get',
+    url: '/project/pluginHost/discover',
+    method: 'post',
   })
 }
 

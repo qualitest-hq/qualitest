@@ -60,5 +60,19 @@ public class TestPluginPackageResult implements Serializable {
     @Excel(name = "整包内容指纹")
     private String contentHash;
 
+    /**
+     * 说明书 hostVersion.min；列表投影用，不落库。
+     */
+    private Integer hostVersionMin;
+
+    /**
+     * 说明书 hostVersion.max；未声明上界则为 null。
+     */
+    private Integer hostVersionMax;
+
+    /**
+     * 是否接纳当前宿主契约代际；解析失败视为 false。
+     */
+    private Boolean hostCompatible;
 
 }

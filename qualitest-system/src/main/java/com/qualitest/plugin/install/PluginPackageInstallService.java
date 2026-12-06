@@ -48,13 +48,6 @@ public class PluginPackageInstallService {
     private final PluginDiscoveryService discoveryService;
 
     /**
-     * 返回当前用于 zip 落盘的安装根目录绝对路径（供界面展示）。
-     */
-    public Path resolveInstallRoot() {
-        return pluginPaths.resolveInstallRoot();
-    }
-
-    /**
      * 安装上传的插件 zip。
      * <p>
      * 流程：校验扩展名与大小 → 解压到临时目录 → 定位含说明书的包根 → 解析说明书取插件 id →

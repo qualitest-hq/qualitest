@@ -76,24 +76,24 @@
                 <el-dropdown-menu>
                   <template v-if="canEditGroup && data.nodeType === 'all'">
                     <el-dropdown-item
-                        v-hasPermi="['project:testProject:add']"
+                        v-if="canAddGroup"
                         command="addRoot"
                     >新建根目录
                     </el-dropdown-item>
                   </template>
                   <template v-else-if="canEditGroup && data.nodeType === 'group'">
                     <el-dropdown-item
-                        v-hasPermi="['project:testProject:add']"
+                        v-if="canAddGroup"
                         command="addChild"
                     >新建子目录
                     </el-dropdown-item>
                     <el-dropdown-item
-                        v-hasPermi="['project:testProject:edit']"
+                        v-if="canRenameGroup"
                         command="rename"
                     >重命名
                     </el-dropdown-item>
                     <el-dropdown-item
-                        v-hasPermi="['project:testProject:remove']"
+                        v-if="canRemoveGroup"
                         class="is-danger"
                         command="delete"
                         divided
@@ -149,7 +149,7 @@
  * 固定「全部」「未分组」虚拟节点，其下为可嵌套真实目录；
  * 点选后通知父页过滤列表；增删改目录后通知父页刷新表格与下拉。
  */
-import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { MoreFilled } from '@element-plus/icons-vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 
@@ -159,6 +159,7 @@ import {
   getTestFlowGroupTree,
   updateTestFlowGroup,
 } from '@/api/project/testFlowGroup'
+import { checkPermi } from '@/utils/permission'
 
 /** 虚拟节点：看全部流 */
 const ALL_KEY = 'all'
@@ -319,9 +320,18 @@ function toggleTreeExpandAll() {
 }
 
 /** 「未分组」无目录操作；有 flow:edit 时「全部」可新建根、真实目录可增删改 */
+/** 菜单项用 checkPermi+v-if：ElDropdownItem 非单根 DOM，挂 v-hasPermi 会告警且不生效 */
+const canAddGroup = computed(() => checkPermi(['project:testProject:add']))
+const canRenameGroup = computed(() => checkPermi(['project:testProject:edit']))
+const canRemoveGroup = computed(() => checkPermi(['project:testProject:remove']))
+
 function hasNodeActions(data) {
   if (!props.canEditGroup) return false
-  return data?.nodeType === 'all' || data?.nodeType === 'group'
+  if (data?.nodeType === 'all') return canAddGroup.value
+  if (data?.nodeType === 'group') {
+    return canAddGroup.value || canRenameGroup.value || canRemoveGroup.value
+  }
+  return false
 }
 
 function openContextMenu(e, data) {

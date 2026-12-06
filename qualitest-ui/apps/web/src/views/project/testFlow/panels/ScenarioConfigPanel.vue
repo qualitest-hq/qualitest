@@ -81,7 +81,7 @@
       </div>
     </template>
     <PropEmpty v-else-if="!activeScenario" icon="▶">
-      请在左侧选择场景<br/>再编辑运行参数
+      请在场景入口属性中选择场景<br/>再编辑运行参数
     </PropEmpty>
 
     <EnvManageDialog
@@ -94,7 +94,7 @@
 </template>
 
 <script setup>
-/** 右栏运行配置：Staging 对照 + 当前场景参数。 */
+/** 右栏场景配置：Staging 对照 + 当前场景参数。 */
 import { computed, onMounted, ref } from 'vue';
 
 import EnvManageDialog from '@/views/project/testProject/components/EnvManageDialog.vue';
@@ -126,7 +126,7 @@ const stagingUnit = usePendingStagingUnit(computed(() => activeScenario.value?.i
 const showNormalFields = useShowNormalFields(stagingUnit, ['updateScenario']);
 
 /**
- * 当前跑前选中的场景入口上的 inSeedKeys。
+ * 当前跑流场景入口上的 inSeedKeys。
  * 用于补空 inSeed 行、标必填；入口未选或非场景入口时为空。
  */
 const entryInSeedKeys = computed(() => {

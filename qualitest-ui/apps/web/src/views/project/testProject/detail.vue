@@ -50,6 +50,16 @@
               >
                 <svg-icon class="detail-doc-tab-flow-icon" icon-class="test-suite"/>
               </button>
+              <button
+                  v-if="canOpenPlugins"
+                  type="button"
+                  class="detail-doc-tab-flow-btn"
+                  title="插件挂载"
+                  aria-label="插件挂载"
+                  @click="openPluginsPage"
+              >
+                <svg-icon class="detail-doc-tab-flow-icon" icon-class="component"/>
+              </button>
             </template>
           </ProjectDetailDocTabs>
           <div class="detail-main-tabs-wrap">
@@ -372,6 +382,7 @@
 
 <script name="TestProjectDetail" setup>
 import {getTestProject, myProjectContext} from '@/api/project/testProject'
+import {checkPermi} from '@/utils/permission'
 import {hasProjectCapability, parseProjectCapabilities} from './utils/projectCapabilities'
 import {getTestProjectApi} from '@/api/project/testProjectApi'
 import {listTestProjectEnv} from '@/api/project/testProjectEnv'
@@ -432,6 +443,10 @@ const canViewFlow = computed(() => hasCap('flow:view'))
 const canViewSuite = computed(() => hasCap('suite:view'))
 const canAddApi = computed(() => hasCap('api:add'))
 const canEditApi = computed(() => hasCap('api:edit'))
+/** 有挂载 query（或包 list）时显示项目内「插件挂载」入口；装包总管在侧栏 */
+const canOpenPlugins = computed(() =>
+  checkPermi(['project:testPluginProjectMount:query', 'project:testPluginPackage:list']),
+)
 const projectInfo = ref({})
 
 // --- 布局：全屏、抽屉、左侧树 ---
@@ -460,6 +475,10 @@ function openTestFlowList() {
 
 function openTestSuiteList() {
   router.push(`/project/testProject/suites/${testProjectId.value}`)
+}
+
+function openPluginsPage() {
+  router.push(`/project/testProject/plugins/${testProjectId.value}`)
 }
 
 function openProjectSettingDrawer() {

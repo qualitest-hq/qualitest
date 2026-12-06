@@ -69,7 +69,7 @@ class TestProjectAuthTemplateGateTest {
 
     /**
      * 前提：项目级上传，当前 auth_config 为空。
-     * 期望：写入 RuoYi Bearer 并种子三口。
+     * 期望：写入 RuoYi Bearer 并种子四口（登录/注册/验证码/探活）。
      */
     @Test
     @Order(2)
@@ -91,7 +91,7 @@ class TestProjectAuthTemplateGateTest {
                 importService, "resolveProjectAuthForImport", 9L, params);
 
         assertEquals("RuoYi Bearer", seeded.getAuthProfiles().get(0).getName());
-        assertEquals(3, seeded.getAuthProfiles().get(0).getApis().size());
+        assertEquals(4, seeded.getAuthProfiles().get(0).getApis().size());
         ArgumentCaptor<TestProject> update = ArgumentCaptor.forClass(TestProject.class);
         verify(testProjectService).updateTestProject(update.capture());
         assertTrue(update.getValue().getAuthConfig().contains("RuoYi Bearer"));

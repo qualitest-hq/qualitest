@@ -39,7 +39,7 @@
 /**
  * 场景入口属性：编辑可选 data.inSeedKeys。
  * 扁平数组 [{ name, type?, required? }]，只提示各场景 inSeed 宜填哪些键，不存测值。
- * 跑前场景面板会按此列表补空行，并把 required=true 的键标 *；缺值不拦开跑。
+ * 场景配置面板会按此列表补空行，并把 required=true 的键标 *；缺值不拦开跑。
  */
 import { computed } from 'vue'
 

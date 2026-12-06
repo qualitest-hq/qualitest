@@ -51,9 +51,35 @@ class PrefabricatedTemplateExtrasSupportTest {
         assertEquals("Bearer {{asset.adminAuth.token}}", derived.getHeaderValueTemplate());
     }
 
-    /** setCookie 抽取 → Cookie 托管头。 */
+    /**
+     * 旧种子 extracts：name 为短名 token，另带 scope/entryKey/fieldPath。
+     * 期望：仍能派生客户端 Bearer 托管头。
+     */
     @Test
     @Order(2)
+    @DisplayName("旧种子短名 extracts 仍可派生")
+    void derive_fromFlows_legacyShortNameExtract() {
+        String flows = """
+                [{"flowName":"客户端登录","graphJson":{"nodes":[{
+                  "id":"login_http","type":"http","data":{
+                    "extracts":[{
+                      "from":"body","expr":"$.data.token","name":"token",
+                      "scope":"asset","entryKey":"clientAuth","fieldPath":"token"
+                    }]
+                  }
+                }],"edges":[]}}]
+                """;
+
+        DerivedCredential derived = PrefabricatedTemplateExtrasSupport.deriveCredential(flows);
+
+        assertNotNull(derived);
+        assertEquals("Authorization", derived.getHeaderName());
+        assertEquals("Bearer {{asset.clientAuth.token}}", derived.getHeaderValueTemplate());
+    }
+
+    /** setCookie 抽取 → Cookie 托管头。 */
+    @Test
+    @Order(3)
     @DisplayName("setCookie 派生 Cookie 头")
     void derive_fromFlows_session() {
         // 前提：setCookie extract → asset.adminAuth.jsessionId
@@ -70,7 +96,7 @@ class PrefabricatedTemplateExtrasSupportTest {
 
     /** 旧 kind=extract 预制参数解析直接报错，不再静默丢弃。 */
     @Test
-    @Order(3)
+    @Order(4)
     @DisplayName("旧 extract 参数解析报错")
     void parseParams_rejectsLegacyKind() {
         // 前提：仅有旧 extract 形态 JSON，无流

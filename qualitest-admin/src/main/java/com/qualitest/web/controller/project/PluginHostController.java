@@ -63,7 +63,6 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 
 /**
  * 平台插件宿主 HTTP 接口：包登记查询、zip 安装、发现、环境启用/停用、能力调用、项目挂载、环境 UI 投影。
@@ -88,11 +87,19 @@ public class PluginHostController extends BaseController {
 
     /**
      * 查询已登记的全部插件包（含 zip 安装与本机发现目录写入的记录）。
+     * 列表投影附带 hostVersion 与是否接纳当前宿主。
      */
     @PreAuthorize("@ss.hasPermi('project:testPluginPackage:list')")
     @GetMapping("/packages")
     public R<List<TestPluginPackageResult>> packages() {
-        return R.ok(packageService.selectTestPluginPackageResultList(new TestPluginPackageParams()));
+        List<TestPluginPackageResult> list =
+                packageService.selectTestPluginPackageResultList(new TestPluginPackageParams());
+        if (list != null) {
+            for (TestPluginPackageResult pkg : list) {
+                annotateHostCompatibility(pkg);
+            }
+        }
+        return R.ok(list);
     }
 
     /**
@@ -142,17 +149,6 @@ public class PluginHostController extends BaseController {
         } catch (Exception e) {
             return R.fail("安装失败: " + e.getMessage());
         }
-    }
-
-    /**
-     * 查询当前 zip 安装根目录的绝对路径，供项目设置页只读展示。
-     */
-    @PreAuthorize("@ss.hasPermi('project:testPluginPackage:list')")
-    @GetMapping("/installDir")
-    public R<Map<String, String>> installDir() {
-        Map<String, String> map = new LinkedHashMap<>();
-        map.put("installDir", installService.resolveInstallRoot().toString());
-        return R.ok(map);
     }
 
     /**
@@ -264,7 +260,7 @@ public class PluginHostController extends BaseController {
     @Log(title = "项目插件挂载", businessType = BusinessType.UPDATE)
     @PutMapping("/project/{projectId}/mount")
     public R<TestPluginProjectMount> saveMount(@PathVariable Long projectId, @RequestBody MountBody body) {
-        memberService.requireCapability(projectId, TestProjectMemberPerm.ENV_EDIT);
+        memberService.requireCapability(projectId, TestProjectMemberPerm.PLUGIN_MOUNT_EDIT);
         if (body.getPluginId() == null || body.getPluginId().isBlank()) {
             return R.fail("pluginId 必填");
         }
@@ -645,18 +641,30 @@ public class PluginHostController extends BaseController {
     }
 
     /**
-     * 读项目挂载：具备查看环境，或查看接口、测试流、套件、素材任一即可。
+     * 读项目挂载：须具备 plugin:mount:view。
      */
     private void requireProjectMountRead(Long projectId) {
-        Set<String> caps = memberService.listCapabilities(projectId);
-        if (caps.contains(TestProjectMemberPerm.ENV_VIEW.getCode())
-                || caps.contains(TestProjectMemberPerm.API_VIEW.getCode())
-                || caps.contains(TestProjectMemberPerm.FLOW_VIEW.getCode())
-                || caps.contains(TestProjectMemberPerm.SUITE_VIEW.getCode())
-                || caps.contains(TestProjectMemberPerm.ASSET_VIEW.getCode())) {
+        memberService.requireCapability(projectId, TestProjectMemberPerm.PLUGIN_MOUNT_VIEW);
+    }
+
+    /**
+     * 为包列表行填充 hostVersion 与兼容标记；说明书解析失败视为不兼容。
+     */
+    private void annotateHostCompatibility(TestPluginPackageResult pkg) {
+        if (pkg == null || pkg.getPluginId() == null) {
             return;
         }
-        memberService.requireCapability(projectId, TestProjectMemberPerm.ENV_VIEW);
+        try {
+            PluginManifest manifest = enableService.requireManifest(pkg.getPluginId());
+            PluginManifest.HostVersionSpec spec = manifest == null ? null : manifest.getHostVersion();
+            if (spec != null) {
+                pkg.setHostVersionMin(spec.getMin());
+                pkg.setHostVersionMax(spec.getMax());
+            }
+            pkg.setHostCompatible(PluginHostVersion.isCompatible(manifest));
+        } catch (Exception e) {
+            pkg.setHostCompatible(false);
+        }
     }
 
     /**

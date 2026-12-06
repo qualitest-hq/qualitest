@@ -9,7 +9,9 @@ import { describe, expect, it } from 'vitest';
 import {
   createEmptyGraph,
   fromGraphJson,
+  scenariosToPersistPayload,
   toGraphJson,
+  writeScenariosToScenarioEntry,
 } from '@/views/project/testFlow/graphAdapter';
 
 import demoGraph from '@flow-fixtures/demo-graph.json';
@@ -259,5 +261,41 @@ describe('fromGraphJson / toGraphJson', () => {
 
     expect(graph.nodes.some((n) => n.id === 'staging-add-1')).toBe(false);
     expect(graph.nodes.find((n) => n.id === baseNode.id)?.name).toBe('基线名称');
+  });
+});
+
+describe('writeScenariosToScenarioEntry', () => {
+  it('内容相同时短路不改节点引用', () => {
+    const scenarios = scenariosToPersistPayload([
+      { id: 's1', name: '冒烟', envId: 'env1', inSeed: { a: 1 }, remark: '' },
+    ]);
+    const entry = {
+      id: 'e1',
+      type: 'scenario-entry',
+      data: { scenarios: JSON.parse(JSON.stringify(scenarios)) },
+    };
+    const nodes = [entry];
+    expect(writeScenariosToScenarioEntry(nodes, 'e1', scenarios)).toBe(false);
+    expect(nodes[0]).toBe(entry);
+  });
+
+  it('内容变化时替换入口节点', () => {
+    const nodes = [
+      {
+        id: 'e1',
+        type: 'scenario-entry',
+        data: {
+          scenarios: [{ id: 's1', name: '旧', envId: '', inSeed: {}, remark: '' }],
+        },
+      },
+    ];
+    const prev = nodes[0];
+    expect(
+      writeScenariosToScenarioEntry(nodes, 'e1', [
+        { id: 's1', name: '新', envId: 'e', inSeed: {}, remark: '' },
+      ]),
+    ).toBe(true);
+    expect(nodes[0]).not.toBe(prev);
+    expect((nodes[0].data?.scenarios as Array<{ name: string }>)[0].name).toBe('新');
   });
 });

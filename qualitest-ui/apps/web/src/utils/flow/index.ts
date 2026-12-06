@@ -75,7 +75,11 @@ export {
   formatAssignAssignment,
   formatAssignDest,
   formatAssignSummary,
+  formatAssignValuePreview,
   getAssignAssignments,
+  normalizeAssignmentRow,
   normalizeAssignNodeData,
   normalizeAssignOp,
+  normalizeAssignValue,
+  resolveAssignLiteral,
 } from './assign';

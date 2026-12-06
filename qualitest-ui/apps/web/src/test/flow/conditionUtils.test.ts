@@ -7,6 +7,8 @@ import { describe, expect, it } from 'vitest'
 
 import {
   bindConditionBranchTarget,
+  formatBranchSummary,
+  getConditionBranches,
   getConditionEdgeHandle,
   normalizeConditionBranches,
 } from '@/views/project/testFlow/utils/conditionUtils'
@@ -69,5 +71,29 @@ describe('normalizeConditionBranches', () => {
     }
     expect(bindConditionBranchTarget(data, { target: '9001' })).toBe(false)
     expect((data.branches as Array<{ target?: string }>)[0].target).toBeUndefined()
+  })
+
+  it('formatBranchSummary：多条件用「且」拼接', () => {
+    const summary = formatBranchSummary({
+      id: 'if1',
+      kind: 'if',
+      conditions: [
+        { left: 'http.status', operator: 'eq', right: '200' },
+        { left: 'http.expectedMatch', operator: 'eq', right: 'true' },
+      ],
+    })
+    expect(summary).toContain('http.status')
+    expect(summary).toContain('http.expectedMatch')
+    expect(summary).toContain('且')
+  })
+})
+
+describe('getConditionBranches 只读', () => {
+  it('空 branches 返回默认副本且不写回 data', () => {
+    const data: Record<string, unknown> = { branches: [] }
+    const view = getConditionBranches(data)
+    expect(view).toHaveLength(2)
+    expect(view.map((b) => b.kind)).toEqual(['if', 'else'])
+    expect(data.branches).toEqual([])
   })
 })

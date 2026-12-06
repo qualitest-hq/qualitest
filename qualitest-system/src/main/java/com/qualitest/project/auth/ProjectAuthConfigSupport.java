@@ -400,34 +400,37 @@ public final class ProjectAuthConfigSupport {
     }
 
     /**
-     * RuoYi Bearer 与管理端共用的三口：POST /login、POST /register、GET /captchaImage。
-     * 均为 mode=none；抽凭证规则在 Profile 上，不写在 apis 里。
+     * RuoYi Bearer 与管理端共用：登录/注册/验证码（none）+ 探活 /getInfo（inherit）。
+     * 抽凭证规则在 Profile 上，不写在 apis 里。
      */
     public static List<PrefabricatedApi> ruoyiBearerApis() {
         List<PrefabricatedApi> apis = new ArrayList<>();
-        apis.add(prefabricatedNone(
-                "登录", "/login", "管理端.系统.登录", "POST",
+        apis.add(prefabricated(
+                "登录", "/login", "管理端.系统.登录", "POST", ApiAuthConfig.MODE_NONE,
                 Map.of("username", "", "password", "", "code", "", "uuid", ""),
                 requestBodyTestValue(Map.of(
                         "username", "{{asset.adminAuth.username}}",
                         "password", "{{asset.adminAuth.password}}")),
                 loginResponseConfig(Map.of("code", 200, "msg", "操作成功", "token", "...")),
                 "token 在 $.token，不要写成 $.data.token"));
-        apis.add(prefabricatedNone(
-                "注册", "/register", "管理端.系统.登录", "POST",
+        apis.add(prefabricated(
+                "注册", "/register", "管理端.系统.登录", "POST", ApiAuthConfig.MODE_NONE,
                 Map.of("username", "", "password", ""),
                 null, null, null));
-        apis.add(prefabricatedNone(
-                "验证码", "/captchaImage", "管理端.系统.登录", "GET",
+        apis.add(prefabricated(
+                "验证码", "/captchaImage", "管理端.系统.登录", "GET", ApiAuthConfig.MODE_NONE,
                 null, null, null, null));
+        apis.add(prefabricated(
+                "获取用户信息", "/getInfo", "管理端.系统.登录", "GET", ApiAuthConfig.MODE_INHERIT,
+                null, null, null, "探活：校验 asset 凭证是否仍有效"));
         return apis;
     }
 
-    /** 客户端两口：POST /api/account/auth/login 和 register。 */
+    /** 客户端：登录/注册（none）+ 探活 profile（inherit）。 */
     public static List<PrefabricatedApi> clientBearerApis() {
         List<PrefabricatedApi> apis = new ArrayList<>();
-        apis.add(prefabricatedNone(
-                "登录", "/api/account/auth/login", "客户端.账号", "POST",
+        apis.add(prefabricated(
+                "登录", "/api/account/auth/login", "客户端.账号", "POST", ApiAuthConfig.MODE_NONE,
                 Map.of("mobile", "", "password", ""),
                 requestBodyTestValue(Map.of(
                         "mobile", "{{asset.clientAuth.mobile}}",
@@ -435,21 +438,25 @@ public final class ProjectAuthConfigSupport {
                 loginResponseConfig(Map.of("code", 200, "msg", "操作成功",
                         "data", Map.of("token", "..."))),
                 "客户端 token 在 $.data.token，不要写成 $.token"));
-        apis.add(prefabricatedNone(
-                "注册", "/api/account/auth/register", "客户端.账号", "POST",
+        apis.add(prefabricated(
+                "注册", "/api/account/auth/register", "客户端.账号", "POST", ApiAuthConfig.MODE_NONE,
                 Map.of("mobile", "", "password", ""),
                 null, null, null));
+        apis.add(prefabricated(
+                "当前用户信息", "/api/account/auth/profile", "客户端.账号", "GET", ApiAuthConfig.MODE_INHERIT,
+                null, null, null, "探活：校验 asset.clientAuth.token 是否仍有效"));
         return apis;
     }
 
     /**
-     * 组装一条免登预制接口：请求结构只有 schema；响应 example 拆进测值配置。
+     * 组装一条预制接口：请求结构只有 schema；响应 example 拆进测值配置；须显式 mode。
      */
-    private static PrefabricatedApi prefabricatedNone(
+    private static PrefabricatedApi prefabricated(
             String apiName,
             String apiPath,
             String apiGroup,
             String method,
+            String authMode,
             Map<String, Object> bodySkeleton,
             Object testValueConfig,
             Object responseConfig,
@@ -474,7 +481,7 @@ public final class ProjectAuthConfigSupport {
                 .requestConfig(minimalRequestConfigStructure(method, bodySkeleton))
                 .testValueConfig(tv.isEmpty() ? null : tv)
                 .responseConfig(responseOut)
-                .authConfig(ApiAuthConfig.builder().mode(ApiAuthConfig.MODE_NONE).build())
+                .authConfig(ApiAuthConfig.builder().mode(authMode).build())
                 .designHints(designHints)
                 .build();
     }

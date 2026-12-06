@@ -78,6 +78,11 @@ public enum TestProjectMemberPerm {
     /** 编辑项目素材 */
     ASSET_EDIT("asset:edit", "编辑素材", "环境素材"),
 
+    /** 查看项目插件挂载 */
+    PLUGIN_MOUNT_VIEW("plugin:mount:view", "查看插件挂载", "平台插件"),
+    /** 编辑项目插件挂载 */
+    PLUGIN_MOUNT_EDIT("plugin:mount:edit", "编辑插件挂载", "平台插件"),
+
     /** 接口工作台使用 AI */
     AI_API_DESIGN("ai:api:design", "接口工作台 AI", "AI"),
     /** 造流页使用 AI 助手 */

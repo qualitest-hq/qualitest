@@ -41,8 +41,8 @@ qualitest:
       allowlist: ${QUALITEST_HTTP_EGRESS_ALLOWLIST:host.docker.internal:8801,localhost:8801,127.0.0.1:8801,[::1]:8801}
   # 平台插件宿主
   plugin:
-    # zip 安装落盘根；空则用上传根目录下的 plugins，启动发现也会扫这里
-    install-dir: ${QUALITEST_PLUGIN_INSTALL_DIR:}
+    # zip 安装落盘根：支持相对/绝对路径；默认相对工作目录下的 plugins
+    install-dir: ${QUALITEST_PLUGIN_INSTALL_DIR:plugins}
     # 额外扫描目录（其下一级子目录含 qualitest.plugin.jsonc 时登记）
     discovery-dirs: []
     # 被测端业务 CLI 所在目录；本机 Invoke 与推送找制品优先用此目录，空则 Invoke 靠 PATH、推送靠插件安装目录

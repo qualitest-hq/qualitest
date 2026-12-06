@@ -10,7 +10,10 @@ import { triggerTestFlowRun } from '@/api/project/testFlowRun';
 import { validateSnapshotPreRun } from '@/utils/flow/snapshotPreRunValidate';
 
 import { toGraphJson } from '../graphAdapter';
-import { buildFlowGraphInput } from '../utils/stagingGraphInput';
+import {
+  buildFlowGraphInput,
+  flushRunConfigToSelectedScenarioEntry,
+} from '../utils/stagingGraphInput';
 import { useFlowCanvasStore } from '../stores/flowCanvasStore';
 import { useRunLibraryStore } from '../stores/runLibraryStore';
 import { collectRunBlockingErrors } from '../utils/runReadiness';
@@ -55,6 +58,8 @@ export function useFlowScenarioRun() {
       }
     }
 
+    // 运行前对齐 store 入口 scenarios；序列化仍走拷贝叠加，校验 computed 不受影响
+    flushRunConfigToSelectedScenarioEntry(store);
     // 运行前的图带上当前排版方式，避免随后保存的运行快照丢掉这项
     const graphForRun = toGraphJson(buildFlowGraphInput(store));
     /**

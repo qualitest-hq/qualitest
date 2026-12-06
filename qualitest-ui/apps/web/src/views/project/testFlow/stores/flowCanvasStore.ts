@@ -22,7 +22,7 @@ import { useAiStagingStore } from './aiStagingStore';
 
 export { AI_CONFIRM_HIGHLIGHT_CLEAR_MS };
 
-export type LeftPanelTab = 'runConfig' | 'nodes' | 'params' | 'runs';
+export type LeftPanelTab = 'nodes' | 'params' | 'runs';
 export type RightPanelMode = 'props' | 'run' | 'scenario';
 /** project=真实项目测试流；template=项目模板预制流（无真实 projectId） */
 export type FlowCanvasMode = 'project' | 'template';
@@ -80,7 +80,7 @@ export const useFlowCanvasStore = defineStore('flowCanvas', () => {
   const edges = ref<Edge[]>([]);
   const viewport = ref<GraphViewport>({ ...DEFAULT_VIEWPORT });
   const runConfig = ref<GraphScenarioConfig>(createDefaultRunConfig());
-  /** 跑前选中的入口节点 id（场景入口 / HTTP 入口 / 子流入口）；未选时为 null */
+  /** 当前跑流入口节点 id（场景 / HTTP / 子流入口）；未选时为 null */
   const selectedRunEntryNodeId = ref<string | null>(null);
   const testFlowId = ref('');
   const testProjectId = ref('');
@@ -104,7 +104,7 @@ export const useFlowCanvasStore = defineStore('flowCanvas', () => {
   const ui = ref<FlowCanvasUi>({
     leftCollapsed: false,
     rightOpen: false,
-    leftTab: 'runConfig',
+    leftTab: 'nodes',
     rightMode: 'props',
     minimapVisible: readMinimapVisiblePreference(),
   });
@@ -231,7 +231,7 @@ export const useFlowCanvasStore = defineStore('flowCanvas', () => {
     ui.value = {
       leftCollapsed: false,
       rightOpen: false,
-      leftTab: 'runConfig',
+      leftTab: 'nodes',
       rightMode: 'props',
       minimapVisible: readMinimapVisiblePreference(),
     };
@@ -367,21 +367,9 @@ export const useFlowCanvasStore = defineStore('flowCanvas', () => {
     ui.value.rightOpen = true;
   }
 
-  /**
-   * 切换左栏 Tab。
-   * 离开运行配置时若右栏处于场景模式则回到属性模式；进入运行配置时自动打开场景面板。
-   */
+  /** 切换左栏 Tab（节点库 / 参数库 / 运行库）。 */
   function setLeftTab(tab: LeftPanelTab) {
-    if (ui.value.leftTab === 'runConfig' && tab !== 'runConfig' && ui.value.rightMode === 'scenario') {
-      ui.value.rightMode = 'props';
-      if (!selected.value) {
-        ui.value.rightOpen = false;
-      }
-    }
     ui.value.leftTab = tab;
-    if (tab === 'runConfig') {
-      showScenarioPanel();
-    }
   }
 
   /** 场景运行开始后：右栏切运行详情，左栏切运行库 Tab（关闭 AI 助手） */

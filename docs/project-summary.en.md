@@ -92,7 +92,7 @@ Credentials may come from extracts (`asset`/`flow`), scenario `inSeed`, or env v
 
 ### Snapshot on writes
 
-HTTP nodes may enable **snapshot before step** (`snapshotBefore`). On checkpoint failure, env plugin config `onSnapshotFailure` chooses `abort` (stop the Run) or `continue` (audit then proceed)—no strategy-level pause. Checkpoint goes through platform plugin `qualitest.sut-db-archive-point` (`sdap` on the SUT + project `bindAlias`); the plugin must be enabled and `allowDestructiveReset` on. With the gate off, checkpoint skips silently. Each checkpoint uses a new saveId. Full mounted store scope (not per-table). **Serial Runs per env when the destructive gate is on.** Upload plugin zip under **Project settings → Install plugin package** (`POST /project/pluginHost/install`); install CLI on the SUT separately.
+HTTP nodes may enable **snapshot before step** (`snapshotBefore`). On checkpoint failure, env plugin config `onSnapshotFailure` chooses `abort` (stop the Run) or `continue` (audit then proceed)—no strategy-level pause. Checkpoint goes through platform plugin `qualitest.sut-db-archive-point` (`sdap` on the SUT + project `bindAlias`); the plugin must be enabled and `allowDestructiveReset` on. With the gate off, checkpoint skips silently. Each checkpoint uses a new saveId. Full mounted store scope (not per-table). **Serial Runs per env when the destructive gate is on.** Upload plugin zip under sidebar **Test Management → Plugin Host** (`POST /project/pluginHost/install`, host-wide registry); install CLI on the SUT separately. Project mounts stay on the project’s plugin-mount page.
 
 HTTP `retryUntil`: max N attempts (default 1), interval M ms, optional `until` rules for re-calling the same HTTP node until business state is ready.
 

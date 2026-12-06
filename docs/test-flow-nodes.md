@@ -79,7 +79,7 @@
 }
 ```
 
-开跑：`entryKind=scenario` + `entryNodeId` + `trigger`（`ui` / `suite` / `mcp`…）；选场景后灌 `inSeed`。跑前面板按 `inSeedKeys` 补空行并标 required（本轮不硬拦开跑）。节点失败固定记失败并走失败后继续（`alwaysRun`）；存档失败策略见环境存档点插件 `onSnapshotFailure`。
+开跑：`entryKind=scenario` + `entryNodeId` + `trigger`（`ui` / `suite` / `mcp`…）；选场景后灌 `inSeed`。场景配置按 `inSeedKeys` 补空行并标 required（本轮不硬拦开跑）。节点失败固定记失败并走失败后继续（`alwaysRun`）；存档失败策略见环境存档点插件 `onSnapshotFailure`。
 
 ---
 

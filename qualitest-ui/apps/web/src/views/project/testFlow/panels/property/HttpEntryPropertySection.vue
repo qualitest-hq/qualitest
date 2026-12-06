@@ -1,5 +1,8 @@
 <template>
   <div class="prop-form">
+    <p class="field__hint entry-run-hint">
+      HTTP 入口走开放入站；画布点跑仅支持场景入口。
+    </p>
     <div class="field">
       <label>Method</label>
       <select
@@ -100,4 +103,8 @@ function onEnvChange(val) {
 <style scoped lang="scss">
 @use '../../styles/propPanel.scss' as prop;
 @include prop.flow-prop-panel-root;
+
+.entry-run-hint {
+  margin: 0 0 8px;
+}
 </style>

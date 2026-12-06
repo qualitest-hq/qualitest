@@ -2,7 +2,7 @@
  * Staging 单元在画布与左栏之间的定位导航。
  *
  * 图类型单元：视口聚焦并 selectItem 打开右栏对照（关闭 AI）；
- * 场景类型单元：切换左栏运行场景 Tab 并打开右栏运行配置（关闭 AI）。
+ * 场景类型单元：选中所属场景入口节点并打开右栏场景配置（关闭 AI）。
  */
 import type { Edge } from '@vue-flow/core';
 
@@ -16,6 +16,7 @@ import {
   isGraphStagingKind,
   isScenarioStagingKind,
 } from '../utils/stagingUnitIds';
+import { bindScenarioEntry } from '../utils/stagingGraphInput';
 
 function resolveUnitHighlightNodeIds(unit: AiStagingUnit, edges: Edge[]): string[] {
   const stagingStore = useAiStagingStore();
@@ -42,19 +43,31 @@ export function focusGraphStagingUnit(unit: AiStagingUnit, edges: Edge[]) {
 }
 
 /**
- * 将左栏切换到运行配置 Tab，并选中指定场景。
+ * 选中含该场景的场景入口，并打开右栏场景配置。
  * 用于场景类 Staging 单元（新增/修改/删除场景、切换活动场景）的定位。
  */
 export function focusScenarioStagingUnit(scenarioId: string) {
   const store = useFlowCanvasStore();
   store.ui.leftCollapsed = false;
-  store.ui.leftTab = 'runConfig';
+  const entry =
+    store.nodes.find(
+      (n) =>
+        n.type === 'scenario-entry' &&
+        Array.isArray(n.data?.scenarios) &&
+        n.data.scenarios.some((s: { id?: string }) => String(s?.id ?? '') === scenarioId),
+    ) ||
+    store.nodes.find((n) => n.id === store.selectedRunEntryNodeId && n.type === 'scenario-entry') ||
+    store.nodes.find((n) => n.type === 'scenario-entry');
+  if (entry?.id) {
+    bindScenarioEntry(store, entry.id, { selectOnCanvas: true });
+    store.selectItem('node', entry.id);
+  }
   store.runConfig.activeScenarioId = scenarioId;
   store.showScenarioPanel();
 }
 
 /**
- * 进入确认态：优先打开首个图单元右栏对照，否则打开场景运行配置对照（均关闭 AI）。
+ * 进入确认态：优先打开首个图单元右栏对照，否则打开场景配置对照（均关闭 AI）。
  * 由新设计 patch 灌入后显式调用（勿对 pendingCount 做 watch，以免 session 重灌误触发）。
  */
 export function openPendingStagingReview(edges: Edge[]) {

@@ -252,8 +252,8 @@
               class="flow-canvas-vue-flow"
               :selection-key-code="true"
               @connect="onConnect"
-              @dragover="canEditFlow ? handleDragOver : undefined"
-              @drop="canEditFlow ? handleDrop : undefined"
+              @dragover="onCanvasDragOver"
+              @drop="onCanvasDrop"
               @edge-click="onEdgeClick"
               @node-click="onNodeClick"
               @node-context-menu="onNodeContextMenu"
@@ -391,6 +391,7 @@ import { useFlowMinimap } from './composables/useFlowMinimap'
 import { useFlowNodes } from './composables/useFlowNodes'
 import { useFlowScenarioRun } from './composables/useFlowScenarioRun'
 import { useRunConfig } from './composables/useRunConfig'
+import { useEnsureSelectedRunEntry } from './composables/useEnsureSelectedRunEntry'
 import { getEnvPluginUi, getPluginUiCatalog } from '@/api/project/pluginHost'
 import { resolvePluginBanners } from '@/utils/plugin/bannerPlaceholders'
 import { keysFromPaletteNodes } from '@/utils/plugin/paletteUi'
@@ -470,6 +471,7 @@ const { leaseBadge, pulseRemoteActivity } = useFlowEditLease({
 })
 
 const { getActiveScenario, loadProjectEnvs } = useRunConfig()
+useEnsureSelectedRunEntry()
 /** 当前场景环境已启用插件的顶栏徽章文案列表 */
 const pluginBadges = ref([])
 /** 当前场景环境已启用插件的顶栏横幅列表（text / tone 等） */
@@ -639,6 +641,20 @@ const { queueNodeForChat } = useAiDesign()
 const { isScenarioRunActive } = useFlowScenarioRun()
 /** 画布编辑与 AI：菜单权限 + store.capabilities（flow:edit、ai:flow:design） */
 const { canUseAiDesign, canEditFlow, canExportFlow } = useFlowCanvasPermissions()
+
+/**
+ * 调色板 HTML5 拖入。勿写 `@drop="canEditFlow ? handleDrop : undefined"`：
+ * Vue 会把三元式编译成「返回函数引用」而不调用，拖放永远不落点。
+ */
+function onCanvasDragOver(event) {
+  if (!canEditFlow.value) return
+  handleDragOver(event)
+}
+
+function onCanvasDrop(event) {
+  if (!canEditFlow.value) return
+  handleDrop(event)
+}
 
 const aiAssistantTitle = computed(() => {
   if (!canUseAiDesign.value) return '当前账号无查询权限，无法使用 AI 助手'
@@ -1423,7 +1439,6 @@ function onPaneClick() {
     .flow-panel__body--library > .node-palette,
     .flow-panel__body--library > .run-lib,
     .param-lib__list,
-    .run-config__scenarios,
     .prop-panel-wrap,
     .run-steps,
     .run-inspector__body {

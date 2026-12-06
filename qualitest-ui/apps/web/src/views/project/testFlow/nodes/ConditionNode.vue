@@ -21,7 +21,17 @@
               :class="{ 'is-muted': branch.kind === 'else' || isMutedSummary(branch) }"
               class="cond-node__row-expr"
           >
-            {{ formatBranchSummary(branch) }}
+            <template v-if="branch.kind !== 'else' && branchRules(branch).length">
+              <div
+                  v-for="(rule, ri) in branchRules(branch)"
+                  :key="ri"
+                  class="cond-node__rule"
+              >
+                <span v-if="ri > 0" class="cond-node__and">且</span>
+                {{ formatCondRule(rule) }}
+              </div>
+            </template>
+            <template v-else>{{ formatBranchSummary(branch) }}</template>
           </div>
         </div>
         <!-- 横向：锚点贴在这一行右侧；未绑 target 时命中即结束本流 -->
@@ -65,6 +75,7 @@ import { useFlowCanvasStore } from '../stores/flowCanvasStore'
 import {
   branchKindLabel,
   formatBranchSummary,
+  formatCondRule,
   getConditionBranches,
 } from '../utils/conditionUtils'
 import BaseFlowNode from './BaseFlowNode.vue'
@@ -83,6 +94,11 @@ const branches = computed(() => getConditionBranches(props.data))
 const vertical = computed(() => canvasStore.layoutAxis === 'vertical')
 
 useConditionHandleLayout(props.id, branches, rootEl)
+
+/** IF/ELIF 已配置的比较规则（过滤空 left） */
+function branchRules(branch) {
+  return (branch.conditions || []).filter((r) => String(r?.left || '').trim())
+}
 
 /** 「点击配置条件」用弱样式；「→ 结束」等其它文案保持正常样式 */
 function isMutedSummary(branch) {
@@ -151,6 +167,9 @@ function isMutedSummary(branch) {
 }
 
 .cond-node__row-expr {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
   padding: var(--node-chip-pad-y) var(--node-chip-pad-x);
   border-radius: var(--node-chip-radius);
   font-size: var(--node-font-mono);
@@ -166,5 +185,17 @@ function isMutedSummary(branch) {
     font-family: inherit;
     font-size: var(--node-font-body);
   }
+}
+
+.cond-node__rule {
+  min-width: 0;
+}
+
+.cond-node__and {
+  margin-right: 4px;
+  color: var(--pd-text-muted);
+  font-weight: 600;
+  font-family: inherit;
+  font-size: var(--node-font-badge);
 }
 </style>

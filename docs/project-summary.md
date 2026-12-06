@@ -131,7 +131,7 @@ flowchart TB
 
 ### 4.4 写操作与快照
 
-HTTP 节点可勾 **执行前快照**（`snapshotBefore`，测试流节点配置）。打档失败策略由环境存档点插件 config 的 `onSnapshotFailure` 决定：`abort` 中止 Run，`continue` 记失败后继续节点（不再策略级暂停）。执行经平台插件 `qualitest.sut-db-archive-point`（被测机 `sdap` + 项目 `bindAlias`）；环境须启用该插件并开启 `allowDestructiveReset`；未开总闸时 checkpoint 静默跳过。每次打点使用新 saveId，不覆盖同节点旧档。存档范围为挂载 store 整包（非按表）。**开启破坏性还原总闸时同一环境串行跑。** 插件 zip 在**项目设置 → 安装插件包**上传到质衡本机（`POST /project/pluginHost/install`）；被测机 CLI 仍须单独安装。
+HTTP 节点可勾 **执行前快照**（`snapshotBefore`，测试流节点配置）。打档失败策略由环境存档点插件 config 的 `onSnapshotFailure` 决定：`abort` 中止 Run，`continue` 记失败后继续节点（不再策略级暂停）。执行经平台插件 `qualitest.sut-db-archive-point`（被测机 `sdap` + 项目 `bindAlias`）；环境须启用该插件并开启 `allowDestructiveReset`；未开总闸时 checkpoint 静默跳过。每次打点使用新 saveId，不覆盖同节点旧档。存档范围为挂载 store 整包（非按表）。**开启破坏性还原总闸时同一环境串行跑。** 插件 zip 在侧栏 **测试管理 → 插件管理**上传到质衡本机（`POST /project/pluginHost/install`，包登记全站共享）；被测机 CLI 仍须单独安装。
 
 HTTP 节点可配 **重试直到通过**（`retryUntil`）：最多请求 N 次（默认 1）、间隔 M ms、可选 `until` 通过条件（等异步业务状态到位时反复查询同一接口）。
 

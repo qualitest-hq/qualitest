@@ -156,7 +156,7 @@ export async function applyConfirmedGraph(
   canvasStore.nodes = merged.nodes;
   canvasStore.edges = [];
   canvasStore.runConfig = applied.runConfig;
-  // 有场景入口来源时同步跑前选中入口，保持场景列表与入口一致
+  // 有场景入口来源时同步当前跑流入口，保持场景列表与入口一致
   if (applied.scenarioEntryNodeId) {
     canvasStore.selectedRunEntryNodeId = applied.scenarioEntryNodeId;
   }

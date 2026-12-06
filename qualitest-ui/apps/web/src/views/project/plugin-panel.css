@@ -1,0 +1,24 @@
+/* 宿主包登记 / 项目挂载面板共用头区与工具条样式 */
+.plugin-panel__head {
+  margin-bottom: 12px;
+}
+.plugin-panel__title {
+  margin: 0 0 6px;
+  font-size: 16px;
+  font-weight: 600;
+}
+.plugin-panel__desc {
+  margin: 0;
+  color: var(--el-text-color-secondary);
+  font-size: 13px;
+  line-height: 1.5;
+}
+.plugin-panel__toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 12px 0;
+}
+.plugin-panel__muted {
+  color: var(--el-text-color-placeholder);
+}

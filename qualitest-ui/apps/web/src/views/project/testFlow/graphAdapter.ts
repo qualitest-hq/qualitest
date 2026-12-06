@@ -2,7 +2,7 @@
  * 测试流 graph_json 与 vue-flow 编辑态的双向转换。
  *
  * - fromGraphJson：解开外层包装，还原 nodes/edges/viewport；从场景入口 data.scenarios 灌入 runConfig，
- *   并带回该入口 id（scenarioEntryNodeId）供跑前入口选中；condition 出边补 sourceHandle；打开画布不重排坐标
+ *   并带回该入口 id（scenarioEntryNodeId）供跑流入口选中；condition 出边补 sourceHandle；打开画布不重排坐标
  * - toGraphJson：剥离界面字段，把 runConfig.scenarios（envId / inSeed）写回指定的场景入口；
  *   未指定入口时不改写任一入口的 scenarios；排版写入 meta.layout；meta 不写场景列表
  * - createEmptyGraph：新建完全空白图（无入口节点），仅默认视口
@@ -112,7 +112,7 @@ export interface FromGraphJsonResult {
   runConfig: GraphScenarioConfig;
   /**
    * 上述 runConfig 所来自的场景入口节点 id。
-   * 打开画布时用来同步跑前选中入口，避免多场景入口时场景列表与选中入口错位；无场景入口时为 null。
+   * 打开画布时用来同步当前跑流入口，避免多场景入口时场景列表与选中入口错位；无场景入口时为 null。
    */
   scenarioEntryNodeId: string | null;
   /** 这条流记住的排版方式；打开画布只恢复，不自动重排节点 */
@@ -339,8 +339,13 @@ export function writeScenariosToScenarioEntry(
   );
   if (entryIdx < 0) return false;
   const entry = nodes[entryIdx];
+  const nextScenarios = scenariosToPersistPayload(scenarios);
+  const prevScenarios = (entry.data as { scenarios?: unknown } | null | undefined)?.scenarios;
+  if (JSON.stringify(prevScenarios ?? []) === JSON.stringify(nextScenarios)) {
+    return false;
+  }
   const data = { ...(entry.data ?? {}) };
-  data.scenarios = scenariosToPersistPayload(scenarios);
+  data.scenarios = nextScenarios;
   nodes[entryIdx] = { ...entry, data };
   return true;
 }

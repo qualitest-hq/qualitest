@@ -28,9 +28,10 @@ export interface ConditionBranch {
 export const hasConditionBranchTarget = hasBranchTarget;
 
 /**
- * 规范化 condition 节点 data.branches。
+ * 规范化 condition 节点 data.branches（写回）。
  * - 已有内容的 branches 原样保留（不再因缺 kind:else 盲目补结束 else）
  * - 空/非法则写入默认 IF + ELSE
+ * 仅供属性提交 / 落盘前调用；画布渲染路径请用 getConditionBranches（只读）。
  */
 export function normalizeConditionBranches(data: Record<string, unknown> | null | undefined): void {
   if (!data || typeof data !== 'object') return;
@@ -43,11 +44,17 @@ export function normalizeConditionBranches(data: Record<string, unknown> | null 
   data.branches = defaultConditionBranches();
 }
 
-/** 返回规范化后的 branches 数组 */
+/**
+ * 只读取 branches 供卡片/连线展示。
+ * 空/非法时返回默认 IF+ELSE 副本，不写回 data，避免 computed 改依赖死循环。
+ */
 export function getConditionBranches(data: Record<string, unknown> | null | undefined): ConditionBranch[] {
   if (!data || typeof data !== 'object') return [];
-  normalizeConditionBranches(data);
-  return (data.branches as ConditionBranch[]) ?? [];
+  const branches = data.branches;
+  if (Array.isArray(branches) && branches.length) {
+    return branches as ConditionBranch[];
+  }
+  return defaultConditionBranches();
 }
 
 /** 分支 kind 对应的画布/边标签文案 */
