@@ -130,8 +130,8 @@ import {
 } from '../utils/httpWorkbenchUtils'
 import { resolveCanvasApiDetail } from '../utils/resolveCanvasApiDetail'
 import { flattenApiTree } from '../utils/apiPickerUtils'
-import { NODE_TYPES } from '../constants/nodeTypes'
 import { getMethodBadgeClass } from '../constants/flowConfig'
+import { isDefaultNodeName } from '../utils/nodeDisplayName'
 
 const props = defineProps({
   visible: { type: Boolean, default: false },
@@ -318,7 +318,8 @@ function save() {
     commitHttpWorkbenchData(node.data as Record<string, unknown>, draft.value, assetBaseline.value),
   )
   const shellName = String((node as { name?: string }).name ?? '').trim()
-  if (!shellName || shellName === NODE_TYPES.http.label) {
+  // 仍是类型默认名（含旧「HTTP」）时，可用接口名覆盖展示名
+  if (!shellName || isDefaultNodeName('http', shellName)) {
     const apiName = String(draft.value.apiName ?? '').trim()
     if (apiName) patchNodeName(props.nodeId, apiName)
   }

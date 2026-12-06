@@ -334,6 +334,8 @@ CLI 要求：`cli/install.sh`、`uninstall.sh` 可装可卸；Invoke 合并环�
 
 **禁止**为每插件新增 `FlowNodeType`。统一 `pluginAction` + `ui.palette.nodes`。
 
+`pluginAction` 是**引擎落点类型**（图存盘 / 卡片 / Invoker），**不是**节点库可添加的内置类型。节点库里插件步骤的**唯一来源**是当前环境已启用包的 `ui.palette.nodes`；拖入时预填 `pluginId` / `contributionId` / `capability`。没有声明 palette 的包不会在节点库出现对应步骤（通道型如执行代理靠徽章即可）。
+
 `ui.palette.nodes[]` 至少：`id`、`label`、`capability`、`argsSchema`。
 
 图节点：
@@ -350,6 +352,7 @@ CLI 要求：`cli/install.sh`、`uninstall.sh` 可装可卸；Invoke 合并环�
 
 - `canonicalContributionId = pluginId + "/" + contributionId`（库存 `pluginId` + `contributionId`）。
 - 可用态按**当前环境**启用集**即时**计算；未启用 → 失效标；跑流 **`NODE_CAPABILITY_UNAVAILABLE`**。**禁止**把瞬时失效落图保存。
+- 属性面板从已启用调色板贡献中选择能力（带 `argsSchema` 表单）；**禁止**把空壳「插件步骤」当作节点库入口。
 - 插件 `ai.tools[]`：启用后进造流助手 / MCP；调用经 Invoker，**不改图**。
 
 ### 2.5 环境组合

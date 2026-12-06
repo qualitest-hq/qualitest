@@ -12,6 +12,7 @@ import { defaultHttpFallbackOut } from '@/utils/flow/httpEntryDefaults';
 import { defaultInputFields } from '@/utils/flow/inputFields';
 import {
   KNOWN_NODE_TYPES,
+  NODE_TYPE_LABELS,
   type KnownNodeType,
 } from '@/utils/flow/nodeTypes';
 import { nextSnowflakeId } from '@/utils/flow/snowflakeId';
@@ -21,6 +22,9 @@ import { SCRIPT_DEFAULT_TIMEOUT_MS } from './flowConfig';
 
 /** 画布节点 type 字符串，取值来自已知节点类型表 */
 export type FlowNodeTypeKey = KnownNodeType;
+
+/** 展示名统一取自 NODE_TYPE_LABELS，避免与共享表漂移 */
+const L = NODE_TYPE_LABELS;
 
 /** 各节点类型的主题色（画布单色来源） */
 export const NODE_COLORS = {
@@ -52,6 +56,11 @@ export interface NodeTypeConfig {
   desc: string;
   /** 新建该类型节点时写入 data 的初始值 */
   defaults: Record<string, unknown>;
+  /**
+   * 是否进入节点库「内置可添加」目录；默认 true。
+   * false：仅作引擎落点 / 画布卡片元数据（如 pluginAction，由插件 palette 贡献添加）。
+   */
+  inPalette?: boolean;
 }
 
 /**
@@ -64,7 +73,7 @@ export interface NodeTypeConfig {
  */
 export const NODE_TYPES = {
   'scenario-entry': {
-    label: '场景入口',
+    label: L['scenario-entry'],
     color: NODE_COLORS['scenario-entry'],
     icon: 'SC',
     desc: '人跑 / 套件 · inSeedKeys 提示 + 场景 inSeed',
@@ -77,7 +86,7 @@ export const NODE_TYPES = {
     },
   },
   'http-entry': {
-    label: 'HTTP 入口',
+    label: L['http-entry'],
     color: NODE_COLORS['http-entry'],
     icon: 'HE',
     desc: '开放入站 · method/path/fallbackOut',
@@ -93,7 +102,7 @@ export const NODE_TYPES = {
     },
   },
   'subflow-entry': {
-    label: '子流入口',
+    label: L['subflow-entry'],
     color: NODE_COLORS['subflow-entry'],
     icon: 'SE',
     desc: '被父流调用 · inputDecl / 业务 fallbackOut',
@@ -107,7 +116,7 @@ export const NODE_TYPES = {
     },
   },
   'http-return': {
-    label: 'HTTP 返回',
+    label: L['http-return'],
     color: NODE_COLORS['http-return'],
     icon: 'HR',
     desc: '定稿 out 并立刻写出',
@@ -117,7 +126,7 @@ export const NODE_TYPES = {
     },
   },
   'subflow-return': {
-    label: '子流返回',
+    label: L['subflow-return'],
     color: NODE_COLORS['subflow-return'],
     icon: 'SR',
     desc: '定稿 out 并挂父节点',
@@ -126,7 +135,7 @@ export const NODE_TYPES = {
     },
   },
   http: {
-    label: 'HTTP',
+    label: L.http,
     color: NODE_COLORS.http,
     icon: 'HTTP',
     desc: '调用项目接口 · 含响应提取',
@@ -138,7 +147,7 @@ export const NODE_TYPES = {
     },
   },
   assert: {
-    label: 'Assert',
+    label: L.assert,
     color: NODE_COLORS.assert,
     icon: 'AST',
     desc: '断言校验',
@@ -147,16 +156,16 @@ export const NODE_TYPES = {
     },
   },
   delay: {
-    label: 'Delay',
+    label: L.delay,
     color: NODE_COLORS.delay,
-    icon: 'Delay',
+    icon: 'DLY',
     desc: '等待毫秒',
     defaults: {
       ms: DELAY_DEFAULT_MS,
     },
   },
   condition: {
-    label: 'Condition',
+    label: L.condition,
     color: NODE_COLORS.condition,
     icon: 'IF',
     desc: 'IF / ELIF / ELSE 分支',
@@ -165,7 +174,7 @@ export const NODE_TYPES = {
     },
   },
   assign: {
-    label: 'Assign',
+    label: L.assign,
     color: NODE_COLORS.assign,
     icon: 'ASN',
     desc: '写入流程变量 flow 或出参 out · = += -= *= /=',
@@ -174,7 +183,7 @@ export const NODE_TYPES = {
     },
   },
   script: {
-    label: 'Script',
+    label: L.script,
     color: NODE_COLORS.script,
     icon: 'SCR',
     desc: '受限脚本 · flow 变量拼装 / JSON / 签名',
@@ -185,7 +194,7 @@ export const NODE_TYPES = {
     },
   },
   subflow: {
-    label: 'Subflow',
+    label: L.subflow,
     color: NODE_COLORS.subflow,
     icon: 'SUB',
     desc: '引用子流 · 登录 / OAuth 等复用块',
@@ -195,7 +204,7 @@ export const NODE_TYPES = {
     },
   },
   input: {
-    label: 'Input',
+    label: L.input,
     color: NODE_COLORS.input,
     icon: 'IN',
     desc: '暂停等待人工输入 · 写入 flow',
@@ -205,12 +214,13 @@ export const NODE_TYPES = {
       fields: defaultInputFields(),
     },
   },
-  // 插件动作：默认值依次为插件 id、贡献点 id、能力名称、能力参数
+  // 引擎落点：不进节点库内置目录；可添加项只来自已启用插件 ui.palette.nodes
   pluginAction: {
-    label: '插件步骤',
+    label: L.pluginAction,
     color: NODE_COLORS.pluginAction,
     icon: 'PA',
-    desc: '调用已启用插件能力 · pluginId + capability',
+    desc: '调用已启用插件能力 · 由插件调色板贡献添加',
+    inPalette: false,
     defaults: {
       pluginId: '',
       contributionId: '',

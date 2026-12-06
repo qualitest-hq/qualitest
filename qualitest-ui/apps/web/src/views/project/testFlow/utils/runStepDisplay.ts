@@ -3,6 +3,7 @@
  * 节点类型中文名、URL 解码、失败分类、审计步判定、耗时/时间格式化、一行摘要、关联变量。
  */
 import { formatRetryAttemptSuffix } from '@/utils/flow/retryUntilConstants';
+import { nodeTypeLabel } from '@/utils/flow/nodeTypes';
 import { runStatusLabel } from '../constants/runStatus';
 
 /** 失败类别：bizCode 业务码失败；assert 断言失败；other 其它失败 */
@@ -82,29 +83,16 @@ const AUDIT_NODE_TYPES = new Set([
 ]);
 
 /**
- * 节点类型转中文展示名。
- * 空值返回短横线；未识别类型原样返回。
+ * 节点类型转中文展示名（跑流时间线 / 步骤列表）。
+ * 画布固定 type 委托 nodeTypeLabel；此处只补审计步与别名。
+ * 空值返回短横线。
  */
 export function nodeTypeLabelZh(nodeType: string | null | undefined): string {
   if (!nodeType?.trim()) return '-';
-  switch (nodeType.trim()) {
-    case 'http':
-      return 'HTTP';
-    case 'assert':
-      return '断言';
-    case 'condition':
-      return '分支';
-    case 'assign':
-      return '赋值';
-    case 'script':
-      return '脚本';
-    case 'subflow':
-      return '子流';
+  const t = nodeType.trim();
+  switch (t) {
     case 'awaitInput':
-    case 'input':
-      return '等待输入';
-    case 'delay':
-      return '延时';
+      return nodeTypeLabel('input');
     case 'runConfig':
       return '场景加载';
     case 'snapshot':
@@ -115,7 +103,7 @@ export function nodeTypeLabelZh(nodeType: string | null | undefined): string {
     case 'pluginInvoke':
       return '插件调用';
     default:
-      return nodeType.trim();
+      return nodeTypeLabel(t) || t;
   }
 }
 

@@ -71,6 +71,21 @@ export function resolveArgsSchema(nodes, nodeData) {
 }
 
 /**
+ * 调色板贡献 → pluginAction 节点预填（展示名进 name，其余进 data）。
+ * 节点库拖入 / 属性面板改选贡献共用。
+ */
+export function pluginPaletteToNodeOverride(node) {
+  const label = String(node?.label || node?.id || '插件步骤')
+  return {
+    name: label,
+    pluginId: String(node?.pluginId || ''),
+    contributionId: String(node?.id || ''),
+    capability: String(node?.capability || ''),
+    config: {},
+  }
+}
+
+/**
  * 节点是否仍算「可用」。
  * 未填 pluginId、或 keys 尚未拉到（空数组）时不判不可用，避免误报。
  */

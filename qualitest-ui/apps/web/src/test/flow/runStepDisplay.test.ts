@@ -21,12 +21,13 @@ import {
 
 describe('runStepDisplay', () => {
   it('nodeTypeLabelZh 返回常见类型的中文名', () => {
-    expect(nodeTypeLabelZh('http')).toBe('HTTP');
+    expect(nodeTypeLabelZh('http')).toBe('HTTP 请求');
     expect(nodeTypeLabelZh('assert')).toBe('断言');
     expect(nodeTypeLabelZh('condition')).toBe('分支');
     expect(nodeTypeLabelZh('input')).toBe('等待输入');
     expect(nodeTypeLabelZh('runConfig')).toBe('场景加载');
     expect(nodeTypeLabelZh('pluginInvoke')).toBe('插件调用');
+    expect(nodeTypeLabelZh('pluginAction')).toBe('插件步骤');
     expect(nodeTypeLabelZh('')).toBe('-');
   });
 

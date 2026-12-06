@@ -1,33 +1,32 @@
 <template>
   <div class="prop-form">
-    <div class="field">
-      <label>pluginId</label>
-      <input
-        :value="node.data?.pluginId ?? ''"
-        type="text"
-        placeholder="qualitest.sut-sys-clock-dial"
-        @input="(e) => patch({ pluginId: e.target.value })"
-      />
+    <div v-if="orphanSummary" class="field">
+      <div class="field__banner field__banner--warn">
+        插件不可用 · {{ orphanSummary }}
+      </div>
+      <div class="field__hint">当前环境未启用该贡献；可改选下方已启用能力，或到环境管理启用对应插件。</div>
     </div>
+
     <div class="field">
-      <label>contributionId</label>
-      <input
-        :value="node.data?.contributionId ?? ''"
-        type="text"
-        placeholder="clock-advance"
-        @input="(e) => patch({ contributionId: e.target.value })"
-      />
+      <label>插件能力</label>
+      <select :value="selectedKey" @change="onContributionChange">
+        <option v-if="!options.length" value="" disabled>
+          {{ emptyOptionLabel }}
+        </option>
+        <option v-if="orphanSummary && options.length" value="" disabled>
+          当前贡献不可用，请改选
+        </option>
+        <option
+          v-for="opt in options"
+          :key="opt.key"
+          :value="opt.key"
+        >
+          {{ opt.label }}
+        </option>
+      </select>
+      <div class="field__hint">来自当前环境已启用插件的调色板贡献；切换后写入 pluginId / contributionId / capability</div>
     </div>
-    <div class="field">
-      <label>capability</label>
-      <input
-        :value="node.data?.capability ?? ''"
-        type="text"
-        placeholder="clock.advance"
-        @input="(e) => patch({ capability: e.target.value })"
-      />
-    </div>
-    <!-- 调色板贡献带了 argsSchema 时用表单编辑 config；否则退回 JSON -->
+
     <div v-if="argsSchema" class="field">
       <label>能力参数</label>
       <PluginSchemaForm
@@ -35,13 +34,14 @@
         :model-value="configObject"
         @update:model-value="onConfigForm"
       />
-      <div class="field__hint">按插件调色板贡献的参数 schema 填写；可用态按当前环境启用集即时算</div>
+      <div class="field__hint">按插件调色板贡献的参数 schema 填写</div>
     </div>
-    <div v-else class="field">
+    <div v-else-if="hasContribution" class="field">
       <label>config（JSON）</label>
       <textarea :value="configText" rows="6" @change="onConfig" />
-      <div class="field__hint">能力参数对象；当前贡献无 argsSchema 时用手改 JSON</div>
+      <div class="field__hint">当前贡献无 argsSchema 时用手改 JSON</div>
     </div>
+
     <AlwaysRunPropertySection :node="node" />
   </div>
 </template>
@@ -49,24 +49,82 @@
 <script setup>
 /**
  * 插件动作节点属性面板。
- * 编辑 pluginId / contributionId / capability；
- * 若当前环境调色板能匹配到该贡献的 argsSchema，则用 schema 表单编辑 config，否则用手改 JSON。
+ * 只从已启用调色板贡献中选择能力（写入 pluginId / contributionId / capability）；
+ * 匹配到 argsSchema 时用表单编辑 config，否则用手改 JSON。
+ * 孤儿/失效贡献：只读摘要 + 不可用提示，可改选其它已启用贡献；不提供手填三框。
  */
 import { computed, inject, ref, unref } from 'vue';
 import { useFlowNodes } from '../../composables/useFlowNodes';
 import AlwaysRunPropertySection from './AlwaysRunPropertySection.vue';
 import PluginSchemaForm from '@/views/project/testProject/components/PluginSchemaForm.vue';
-import { resolveArgsSchema } from '@/utils/plugin/paletteUi';
+import {
+  availabilityKey,
+  findPaletteContribution,
+  pluginPaletteToNodeOverride,
+  resolveArgsSchema,
+} from '@/utils/plugin/paletteUi';
+import { useRunConfig } from '../../composables/useRunConfig';
 
 const props = defineProps({
   /** 当前选中的插件动作节点 */
   node: { type: Object, required: true },
 });
 
-const { patchNodeData } = useFlowNodes();
+const { patchNodeData, patchNodeName } = useFlowNodes();
+const { getActiveScenario } = useRunConfig();
 
 /** 布局注入的已启用调色板贡献（含 argsSchema） */
 const pluginPaletteNodes = inject('pluginPaletteNodes', ref([]));
+
+/** 下拉选项：key = pluginId::contributionId */
+const options = computed(() => {
+  const list = unref(pluginPaletteNodes) || [];
+  return list.map((n) => {
+    const override = pluginPaletteToNodeOverride(n);
+    const key = availabilityKey(override.pluginId, override.contributionId);
+    if (!key) return null;
+    const short = override.name;
+    return {
+      key,
+      override,
+      label: `${short}（${override.pluginId} · ${override.capability}）`,
+    };
+  }).filter(Boolean);
+});
+
+/** 当前节点是否已匹配到启用贡献 */
+const matched = computed(() =>
+  findPaletteContribution(unref(pluginPaletteNodes), props.node.data),
+);
+
+const selectedKey = computed(() => {
+  if (!matched.value) return '';
+  return availabilityKey(matched.value.pluginId, matched.value.id);
+});
+
+const hasContribution = computed(() => {
+  const pluginId = String(props.node.data?.pluginId || '').trim();
+  const capability = String(props.node.data?.capability || '').trim();
+  return Boolean(pluginId || capability);
+});
+
+/** 已填能力但不在启用集时的只读摘要 */
+const orphanSummary = computed(() => {
+  if (matched.value) return '';
+  const pluginId = String(props.node.data?.pluginId || '').trim();
+  const capability = String(props.node.data?.capability || '').trim();
+  const contributionId = String(props.node.data?.contributionId || '').trim();
+  if (!pluginId && !capability) return '';
+  if (pluginId && capability) return `${pluginId} · ${capability}`;
+  return pluginId || contributionId || capability;
+});
+
+const emptyOptionLabel = computed(() => {
+  if (!getActiveScenario()?.envId) {
+    return '请先选择场景环境';
+  }
+  return '当前环境无已启用调色板贡献';
+});
 
 /** 匹配调色板 argsSchema；无可用 schema 时退回 JSON 编辑 */
 const argsSchema = computed(() => resolveArgsSchema(unref(pluginPaletteNodes), props.node.data));
@@ -77,7 +135,7 @@ const configObject = computed(() => {
   return c && typeof c === 'object' && !Array.isArray(c) ? c : {};
 });
 
-/** 能力参数的格式化 JSON 文本，用于文本框回显；序列化失败时回退为空对象 */
+/** 能力参数的格式化 JSON 文本 */
 const configText = computed(() => {
   try {
     return JSON.stringify(props.node.data?.config ?? {}, null, 2);
@@ -86,20 +144,29 @@ const configText = computed(() => {
   }
 });
 
-/** 把局部字段合并写回当前节点数据 */
-function patch(p) {
-  patchNodeData(props.node.id, p);
+/** 选择贡献：写入三元组，清空 config，同步展示名 */
+function onContributionChange(e) {
+  const key = String(e.target.value || '');
+  const opt = options.value.find((o) => o.key === key);
+  if (!opt) return;
+  const { name, ...data } = opt.override;
+  patchNodeData(props.node.id, data);
+  if (name) patchNodeName(props.node.id, name);
 }
 
 /** schema 表单变更：整份 config 对象写回 */
 function onConfigForm(next) {
-  patch({ config: next && typeof next === 'object' ? next : {} });
+  patchNodeData(props.node.id, {
+    config: next && typeof next === 'object' ? next : {},
+  });
 }
 
-/** 参数文本框变更：解析为 JSON 后写回节点；JSON 非法时忽略本次输入，保留原值 */
+/** 参数文本框变更：解析为 JSON 后写回；非法则忽略 */
 function onConfig(e) {
   try {
-    patch({ config: JSON.parse(e.target.value || '{}') });
+    patchNodeData(props.node.id, {
+      config: JSON.parse(e.target.value || '{}'),
+    });
   } catch {
     /* JSON 非法，忽略本次修改 */
   }
@@ -109,4 +176,10 @@ function onConfig(e) {
 <style scoped lang="scss">
 @use '../../styles/propPanel.scss' as prop;
 @include prop.flow-prop-panel-root;
+
+.field__banner--warn {
+  color: #92400e;
+  background: #fffbeb;
+  border: 1px solid #fcd34d;
+}
 </style>

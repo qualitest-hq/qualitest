@@ -11,6 +11,7 @@ import {
   isPluginActionUnavailable,
   isUsableArgsSchema,
   keysFromPaletteNodes,
+  pluginPaletteToNodeOverride,
   resolveArgsSchema,
 } from '@/utils/plugin/paletteUi'
 
@@ -42,6 +43,22 @@ describe('paletteUi', () => {
       'qualitest.sut-sys-clock-dial::clock-read',
       'qualitest.sut-sys-clock-dial::clock.read',
     ])
+  })
+
+  it('pluginPaletteToNodeOverride 预填 name 与三元组', () => {
+    // 前提：调色板项带 label/pluginId/id/capability；期望：落成节点 override
+    expect(pluginPaletteToNodeOverride({
+      pluginId: 'qualitest.sut-sys-clock-dial',
+      id: 'clock-advance',
+      label: '快进被测系统时间',
+      capability: 'clock.advance',
+    })).toEqual({
+      name: '快进被测系统时间',
+      pluginId: 'qualitest.sut-sys-clock-dial',
+      contributionId: 'clock-advance',
+      capability: 'clock.advance',
+      config: {},
+    })
   })
 
   it('findPaletteContribution 优先 contributionId，其次 capability', () => {

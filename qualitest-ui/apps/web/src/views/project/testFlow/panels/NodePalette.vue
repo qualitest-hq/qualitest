@@ -38,11 +38,12 @@
 <script setup lang="ts">
 /**
  * 左栏节点库。
- * 上方是内置节点类型（拖拽或双击添加）；下方列出当前环境已启用插件贡献的步骤，
- * 落点类型统一为 pluginAction，并预填插件 id、贡献 id、能力名。
+ * 内置段只含 inPalette 目录类型；插件步骤只来自当前环境已启用包的 ui.palette.nodes，
+ * 落点类型统一为 pluginAction，并预填插件 id、贡献 id、能力名。无贡献时不另写空态文案。
  */
 import { computed, inject, type Ref } from 'vue'
 
+import { pluginPaletteToNodeOverride } from '@/utils/plugin/paletteUi'
 import { NODE_TYPES, type FlowNodeTypeKey } from '../constants/nodeTypes'
 import { useFlowNodes } from '../composables/useFlowNodes'
 import { useFlowCanvasStore } from '../stores/flowCanvasStore'
@@ -58,9 +59,9 @@ const pluginPaletteNodes = inject<Ref<Array<Record<string, unknown>>>>(
 const pluginActionColor = NODE_TYPES.pluginAction.color
 
 /**
- * 内置节点类型列表。
- * HTTP 返回仅在画布已有 HTTP 入口时出现；子流返回同理；其余类型始终可添加。
- * 通用「插件步骤」始终保留，具体插件贡献另列于下方。
+ * 内置可添加类型：只含 inPalette !== false；
+ * HTTP 返回仅在画布已有 HTTP 入口时出现；子流返回同理。
+ * pluginAction 为引擎落点，不在此目录。
  */
 const paletteTypes = computed(() => {
   const onCanvas = new Set(store.nodes.map((n) => n.type));
@@ -68,7 +69,8 @@ const paletteTypes = computed(() => {
   const hasSubflowEntry = onCanvas.has('subflow-entry');
 
   return (Object.entries(NODE_TYPES) as Array<[FlowNodeTypeKey, (typeof NODE_TYPES)[FlowNodeTypeKey]]>)
-    .filter(([type]) => {
+    .filter(([type, cfg]) => {
+      if (cfg.inPalette === false) return false;
       if (type === 'http-return') return hasHttpEntry;
       if (type === 'subflow-return') return hasSubflowEntry;
       return true;
@@ -86,27 +88,16 @@ function onDblClick(type) {
   addNodeAtCenter(type)
 }
 
-/** 把插件调色板项转成 pluginAction 节点的 data 预填（展示名单独进 name） */
-function pluginOverride(node: Record<string, unknown>) {
-  return {
-    name: String(node.label || node.id || '插件步骤'),
-    pluginId: String(node.pluginId || ''),
-    contributionId: String(node.id || ''),
-    capability: String(node.capability || ''),
-    config: {},
-  }
-}
-
 /** 拖拽插件贡献：nodeType=pluginAction，另带 pluginPalette JSON 预填 */
 function onPluginDragStart(event: DragEvent, node: Record<string, unknown>) {
   event.dataTransfer?.setData('nodeType', 'pluginAction')
-  event.dataTransfer?.setData('pluginPalette', JSON.stringify(pluginOverride(node)))
+  event.dataTransfer?.setData('pluginPalette', JSON.stringify(pluginPaletteToNodeOverride(node)))
   if (event.dataTransfer) event.dataTransfer.effectAllowed = 'copy'
 }
 
 /** 双击插件贡献：中心添加已预填的 pluginAction */
 function onPluginDblClick(node: Record<string, unknown>) {
-  addNodeAtCenter('pluginAction', pluginOverride(node))
+  addNodeAtCenter('pluginAction', pluginPaletteToNodeOverride(node))
 }
 </script>
 

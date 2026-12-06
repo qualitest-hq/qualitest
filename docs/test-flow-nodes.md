@@ -27,19 +27,19 @@
 
 | type | 标签 | 作用 |
 |------|------|------|
-| `scenario-entry` | Scenario Entry | 人跑/套件入口；可选 `inSeedKeys` + 场景子集 `inSeed` |
-| `http-entry` | HTTP Entry | 开放入站；`inputShape` 三节 + 完整 `fallbackOut` |
-| `subflow-entry` | Subflow Entry | 被父流调用；`inputDecl` + 业务对象 `fallbackOut` |
-| `http` | HTTP | 调用项目接口或外联 URL |
-| `assert` | Assert | 对上下文做比较断言（多条 AND） |
-| `condition` | Condition | IF / ELIF / ELSE 分支 |
-| `assign` | Assign | 写 `flow` 或 `out`；可打包 `flow.out` |
-| `delay` | Delay | 等待一段时间 |
-| `script` | Script | GraalVM 沙箱脚本（JS / Python） |
-| `subflow` | Subflow | 引用同项目另一张测试流 |
-| `input` | Input | 暂停等待人工输入，写入 `flow` |
-| `http-return` | HTTP Return | 晋升 `out` 并立刻写出 |
-| `subflow-return` | Subflow Return | 晋升 `out` 并挂父 `nodes.<id>.out` |
+| `scenario-entry` | 场景入口 | 人跑/套件入口；可选 `inSeedKeys` + 场景子集 `inSeed` |
+| `http-entry` | HTTP 入口 | 开放入站；`inputShape` 三节 + 完整 `fallbackOut` |
+| `subflow-entry` | 子流入口 | 被父流调用；`inputDecl` + 业务对象 `fallbackOut` |
+| `http` | HTTP 请求 | 调用项目接口或外联 URL |
+| `assert` | 断言 | 对上下文做比较断言（多条 AND） |
+| `condition` | 分支 | IF / ELIF / ELSE 分支 |
+| `assign` | 赋值 | 写 `flow` 或 `out`；可打包 `flow.out` |
+| `delay` | 延时 | 等待一段时间 |
+| `script` | 脚本 | GraalVM 沙箱脚本（JS / Python） |
+| `subflow` | 子流 | 引用同项目另一张测试流 |
+| `input` | 等待输入 | 暂停等待人工输入，写入 `flow` |
+| `http-return` | HTTP 返回 | 晋升 `out` 并立刻写出 |
+| `subflow-return` | 子流返回 | 晋升 `out` 并挂父 `nodes.<id>.out` |
 | `pluginAction` | 插件步骤 | 调用已启用插件能力 |
 
 执行时还有审计步（非画布拖拽节点）：`run_config`、`snapshot` / `restore` 等，见 Run 详情。
@@ -578,19 +578,19 @@ Script 节点 `ctx.*` 与接口前后置脚本 `api.*` 同名可用。入参出�
 
 ## 插件步骤（`pluginAction`）
 
-调用项目已启用插件的能力（如存档点）。具体 `config` 以各插件 `docs/design.md` 为准。
+引擎落点类型：调用当前环境已启用插件的能力。节点库**不**提供空壳「插件步骤」；可添加项只来自插件说明书 `ui.palette.nodes`（拖入预填三元组）。具体 `config` / `argsSchema` 以各插件 `docs/design.md` 与说明书为准。
 
 ```jsonc
 {
   "id": "n-plugin",
   "type": "pluginAction",
-  "name": "跑前存档",
+  "name": "打被测库存档",
   "position": { "x": 240, "y": 0 },
   "data": {
     "pluginId": "qualitest.sut-db-archive-point",
-    "contributionId": "",                // 贡献点 id（按插件约定）
-    "capability": "snapshotBefore",      // 能力名
-    "config": {}                         // 能力参数
+    "contributionId": "archive-create",
+    "capability": "archive.create",
+    "config": { "saveId": "cp-before-pay" }
   }
 }
 ```

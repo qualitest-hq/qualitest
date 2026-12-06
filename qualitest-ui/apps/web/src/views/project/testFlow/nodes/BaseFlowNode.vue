@@ -8,7 +8,7 @@
   >
     <div class="flow-node__bar" />
     <div class="flow-node__head">
-      <span class="flow-node__badge">{{ icon }}</span>
+      <span class="flow-node__badge" :title="typeLabel">{{ icon }}</span>
       <span class="flow-node__title">{{ displayName }}</span>
       <span v-if="isStartNode(id)" class="flow-node__start-badge">开始</span>
     </div>
@@ -41,6 +41,7 @@ import { NODE_TYPES } from '../constants/nodeTypes'
 import { useFlowCanvasStore } from '../stores/flowCanvasStore'
 import { useFlowNodes } from '../composables/useFlowNodes'
 import { resolveCanvasHighlightFlags } from '../utils/canvasHighlightOverlay'
+import { resolveNodeDisplayName } from '../utils/nodeDisplayName'
 
 const props = defineProps({
   id: { type: String, required: true },
@@ -64,12 +65,15 @@ const nodeApi = useNode()
 const cfg = computed(() => NODE_TYPES[props.type] || {})
 const color = computed(() => cfg.value.color || '#0b6edc')
 const icon = computed(() => cfg.value.icon || '?')
-const label = computed(() => cfg.value.label || props.type)
-const displayName = computed(() => {
+
+/** 标题：自定义名保留；旧英文/类型默认名回落当前中文 label */
+const displayResolved = computed(() => {
   const shell = (nodeApi.node as { name?: string } | undefined)?.name
-  if (shell != null && String(shell).trim()) return String(shell).trim()
-  return label.value
+  return resolveNodeDisplayName(props.type, shell)
 })
+const displayName = computed(() => displayResolved.value.title)
+/** 悬停徽章时展示的类型中文名 */
+const typeLabel = computed(() => displayResolved.value.typeLabel)
 
 /** 布局轴向：横向左入右出，纵向上入下出 */
 const vertical = computed(() => store.layoutAxis === 'vertical')
