@@ -122,9 +122,9 @@ import { issuesForNode } from '../utils/flowValidationIssues'
 import { useFlowCanvasStore } from '../stores/flowCanvasStore'
 import { isUrlencodedBodyMode } from '@/views/project/testProject/utils/bodyModeUtils'
 import {
-  applyWorkbenchToNodeData,
   buildWorkbenchFromApiAndNode,
   buildWorkbenchFromApiDetail,
+  commitHttpWorkbenchData,
   countFilledRows,
   HTTP_METHODS,
 } from '../utils/httpWorkbenchUtils'
@@ -312,10 +312,10 @@ function save() {
     close()
     return
   }
-  const data = { ...node.data }
-  applyWorkbenchToNodeData(data, draft.value, assetBaseline.value)
-  data.callMode = 'project'
-  replaceNodeData(props.nodeId, data)
+  replaceNodeData(
+    props.nodeId,
+    commitHttpWorkbenchData(node.data as Record<string, unknown>, draft.value, assetBaseline.value),
+  )
   const shellName = String((node as { name?: string }).name ?? '').trim()
   if (!shellName || shellName === NODE_TYPES.http.label) {
     const apiName = String(draft.value.apiName ?? '').trim()

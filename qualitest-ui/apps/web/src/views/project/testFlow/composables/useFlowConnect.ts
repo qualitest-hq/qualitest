@@ -2,48 +2,36 @@
  * 画布连线与删边的副作用处理。
  *
  * 普通节点：仅追加边记录。
- * condition 节点：从 out-<branchId> 锚点连出时写入 branches[].target；
- * 删边或重连时同步清空/替换对应 target。
+ * condition 节点：经 conditionTopology 写 branches[].target 并投影出边
+ *（禁止旁路直接改 edges 而不改 branches）。
  */
 import type { Connection, EdgeChange } from '@vue-flow/core';
 
-import { useFlowHistory } from './useFlowHistory';
-import { useFlowCanvasStore } from '../stores/flowCanvasStore';
-import { getConditionBranches, resolveBranchFromHandle, bindConditionBranchTarget, clearConditionBranchTarget } from '../utils/conditionUtils';
 import { nextSnowflakeId } from '@/utils/flow/snowflakeId';
+
+import { useFlowCanvasStore } from '../stores/flowCanvasStore';
+import { resolveBranchFromHandle } from '../utils/conditionUtils';
+import {
+  clearConditionBranchTargetsByTarget,
+  setConditionBranchTarget,
+} from '../utils/conditionTopology';
+import { useFlowHistory } from './useFlowHistory';
 
 export function useFlowConnect() {
   const store = useFlowCanvasStore();
   const { pushHistory } = useFlowHistory();
 
-  /**
-   * 清除 condition 节点 branches 中指向 target 的绑定。
-   * 删边或同一分支改连其他节点前调用。
-   */
+  /** @deprecated 请用 clearConditionBranchTargetsByTarget；保留别名供旧调用方 */
   function clearBranchTarget(nodeId: string, target: string) {
-    const node = store.nodes.find((n) => n.id === nodeId);
-    if (!node || node.type !== 'condition') return;
-    const data = node.data as Record<string, unknown>;
-    if (clearConditionBranchTarget(data, target)) {
-      Object.assign(node.data, { branches: data.branches });
-      store.markDirty();
-    }
+    clearConditionBranchTargetsByTarget(store, nodeId, target);
   }
 
-  /**
-   * 将指定分支的 target 写入 condition 节点 data.branches。
-   * 内部通过 bindConditionBranchTarget 完成，并写回 node.data。
-   */
+  /** @deprecated 请用 setConditionBranchTarget；保留别名供旧调用方 */
   function setBranchTarget(nodeId: string, branchId: string, target: string) {
-    const node = store.nodes.find((n) => n.id === nodeId);
-    if (!node || node.type !== 'condition') return false;
-    const data = node.data as Record<string, unknown>;
-    const ok = bindConditionBranchTarget(data, { target, sourceHandle: `out-${branchId}` });
-    if (ok) Object.assign(node.data, { branches: data.branches });
-    return ok;
+    return setConditionBranchTarget(store, nodeId, branchId, target);
   }
 
-  /** 新建边：condition 源节点需同步 branches[].target 与 sourceHandle */
+  /** 新建边：condition 源节点经同步器写 target 并投影；普通节点直接追加 */
   function onConnect(connection: Connection) {
     if (!connection.source || !connection.target) return;
 
@@ -52,36 +40,25 @@ export function useFlowConnect() {
     const branchId = isCondition ? resolveBranchFromHandle(connection.sourceHandle) : null;
 
     if (isCondition && branchId) {
-      const branches = getConditionBranches(srcNode.data as Record<string, unknown>);
-      const branch = branches.find((b) => b.id === branchId);
-      if (branch?.target) {
-        store.edges = store.edges.filter(
-          (e) => !(e.source === connection.source && e.target === branch.target),
-        );
-      }
-      setBranchTarget(connection.source, branchId, connection.target);
+      setConditionBranchTarget(store, connection.source, branchId, connection.target);
+      store.markDirty();
+      pushHistory();
+      return;
     }
 
     const id = nextSnowflakeId();
-    const edge: Record<string, unknown> = {
+    store.edges.push({
       id,
       source: connection.source,
       target: connection.target,
       sourceHandle: connection.sourceHandle ?? undefined,
       targetHandle: connection.targetHandle ?? undefined,
-    };
-
-    if (isCondition && branchId) {
-      edge.type = 'condition';
-      edge.sourceHandle = `out-${branchId}`;
-    }
-
-    store.edges.push(edge);
+    });
     store.markDirty();
     pushHistory();
   }
 
-  /** 边变更回调：删边时清空 condition 分支上对应的 target 字段 */
+  /** 边变更回调：删边时清空 condition 分支 target 并重新投影 */
   function onEdgesChange(changes: EdgeChange[]) {
     let removed = false;
     for (const change of changes) {
@@ -91,7 +68,7 @@ export function useFlowConnect() {
       if (!source || !target) continue;
       const srcNode = store.nodes.find((n) => n.id === source);
       if (srcNode?.type === 'condition') {
-        clearBranchTarget(source, target);
+        clearConditionBranchTargetsByTarget(store, source, target);
       }
     }
     if (removed) {

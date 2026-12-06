@@ -1,14 +1,14 @@
 /**
  * 画布选中项删除：支持删除当前选中的节点或边。
- * 删除节点时一并移除关联边；condition 节点的分支 target 同步清空。
+ * 删除下游节点时，经 conditionTopology 清掉指过来的 branches[].target；
+ * 删除 condition 出边时同步投影边表。
  */
-import { useFlowConnect } from './useFlowConnect';
 import { useFlowHistory } from './useFlowHistory';
 import { useFlowCanvasStore } from '../stores/flowCanvasStore';
+import { clearConditionBranchTargetsByTarget } from '../utils/conditionTopology';
 
 export function useFlowDelete() {
   const store = useFlowCanvasStore();
-  const { clearBranchTarget } = useFlowConnect();
   const { pushHistory } = useFlowHistory();
 
   /** 按 id 删除节点及其所有入边/出边 */
@@ -16,12 +16,14 @@ export function useFlowDelete() {
     const node = store.nodes.find((n) => n.id === nodeId);
     if (!node) return;
 
-    const relatedEdges = store.edges.filter((e) => e.source === nodeId || e.target === nodeId);
-    relatedEdges.forEach((e) => {
-      if (e.source === nodeId) {
-        clearBranchTarget(nodeId, e.target);
+    // 被删节点若是某 condition 的下游，先清对应 target 再投影
+    const inbound = store.edges.filter((e) => e.target === nodeId);
+    for (const e of inbound) {
+      const src = store.nodes.find((n) => n.id === e.source);
+      if (src?.type === 'condition') {
+        clearConditionBranchTargetsByTarget(store, e.source, nodeId);
       }
-    });
+    }
 
     store.nodes = store.nodes.filter((n) => n.id !== nodeId);
     store.edges = store.edges.filter((e) => e.source !== nodeId && e.target !== nodeId);
@@ -33,7 +35,7 @@ export function useFlowDelete() {
     pushHistory();
   }
 
-  /** 按 id 删除边，condition 源节点分支 target 同步清理 */
+  /** 按 id 删除边；condition 源经同步器清 target 并投影 */
   function deleteEdgeById(edgeId: string) {
     const edge = store.edges.find((e) => e.id === edgeId);
     if (!edge) return;
@@ -41,11 +43,13 @@ export function useFlowDelete() {
     if (edge.source) {
       const srcNode = store.nodes.find((n) => n.id === edge.source);
       if (srcNode?.type === 'condition' && edge.target) {
-        clearBranchTarget(edge.source, edge.target);
+        clearConditionBranchTargetsByTarget(store, edge.source, edge.target);
+      } else {
+        store.edges = store.edges.filter((e) => e.id !== edgeId);
       }
+    } else {
+      store.edges = store.edges.filter((e) => e.id !== edgeId);
     }
-
-    store.edges = store.edges.filter((e) => e.id !== edgeId);
     if (store.selected?.kind === 'edge' && store.selected.id === edgeId) {
       store.clearSelection();
     }

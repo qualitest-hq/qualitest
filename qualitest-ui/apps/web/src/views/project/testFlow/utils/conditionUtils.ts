@@ -1,6 +1,7 @@
 /**
  * condition 节点分支数据工具。
  * 负责 branches 规范化、卡片摘要、出边与分支锚点映射。
+ * 画布边表投影 / 删分支请走 conditionTopology（branches[].target 为真相）。
  */
 import type { CompareRule } from '@/utils/flow/compareRule';
 import {

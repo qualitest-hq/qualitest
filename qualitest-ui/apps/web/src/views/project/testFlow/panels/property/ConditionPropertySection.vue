@@ -54,6 +54,7 @@
 /**
  * condition 节点属性区：编辑各分支 conditions，增删 ELIF。
  * 分支出口由画布连线决定；无出边则命中后结束本流。
+ * 删 ELIF 经 conditionTopology（branches 真相 + 出边投影），禁止直接改 store.edges。
  * 条件左值支持 run.* / in.* / out.*、http.body…、nodes.<id>.http.body… 与 nodes.<id>.out…；
  * 试算优先用选中 Run 的 HTTP 响应，否则用上游接口响应示例。
  */
@@ -62,10 +63,9 @@ import { computed } from 'vue'
 import DebugAssertEditor from '@/views/project/testProject/components/DebugAssertEditor.vue'
 import { emptyCompareRule } from '@/utils/flow/compareRule'
 
-import { useFlowCanvasStore } from '../../stores/flowCanvasStore'
 import { useFlowNodes } from '../../composables/useFlowNodes'
 import { useFlowTrialBody } from '../../composables/useFlowTrialBody'
-import AlwaysRunPropertySection from './AlwaysRunPropertySection.vue'
+import { useFlowCanvasStore } from '../../stores/flowCanvasStore'
 import {
   branchKindLabel,
   canAddElifBranch,
@@ -73,6 +73,8 @@ import {
   getConditionBranches,
   hasConditionBranchTarget,
 } from '../../utils/conditionUtils'
+import { removeConditionBranch } from '../../utils/conditionTopology'
+import AlwaysRunPropertySection from './AlwaysRunPropertySection.vue'
 
 const props = defineProps({
   node: { type: Object, required: true },
@@ -107,19 +109,11 @@ function addElifBranch() {
   patchNodeData(props.node.id, { branches: current })
 }
 
-/** 删除 ELIF 分支，并移除该分支关联的出边 */
+/** 删除 ELIF：同步器写回 branches 并投影出边 */
 function removeElifBranch(branchId) {
-  const branch = branches.value.find((b) => b.id === branchId)
-  if (!branch || branch.kind !== 'elif') return
-
-  if (branch.target) {
-    store.edges = store.edges.filter(
-      (e) => !(e.source === props.node.id && e.target === branch.target),
-    )
-  }
-
-  const next = branches.value.filter((b) => b.id !== branchId).map((b) => ({ ...b }))
-  patchNodeData(props.node.id, { branches: next })
+  const next = removeConditionBranch(store, props.node.id, branchId)
+  if (!next) return
+  store.markDirty()
 }
 </script>
 

@@ -327,6 +327,56 @@ export function applyWorkbenchToNodeData(
 }
 
 /**
+ * HTTP 工作台保存唯一出口：克隆节点 data → applyWorkbench → callMode=project。
+ * Modal / 其它写路径共用，避免各处手写差分键。
+ */
+export function commitHttpWorkbenchData(
+  nodeData: Record<string, unknown>,
+  draft: HttpWorkbenchDraft,
+  assetBaseline?: HttpWorkbenchDraft | null,
+): Record<string, unknown> {
+  const data = { ...nodeData };
+  applyWorkbenchToNodeData(data, draft, assetBaseline);
+  data.callMode = 'project';
+  return data;
+}
+
+/**
+ * 切换 HTTP 调用目标（项目接口 / 外联）时的 data 整替换载荷。
+ * 属性区与其它入口共用，避免漏清 requestValue / requestConfig。
+ */
+export function buildHttpCallModeData(
+  nodeData: Record<string, unknown>,
+  mode: 'project' | 'external',
+): Record<string, unknown> {
+  if (mode === 'external') {
+    const data: Record<string, unknown> = {
+      ...nodeData,
+      callMode: 'external',
+      testProjectApiId: '',
+      apiName: '',
+      apiPath: '',
+      httpMethod: nodeData.httpMethod || 'POST',
+      externalUrl: nodeData.externalUrl || '',
+      headers: nodeData.headers || [emptyKVRow()],
+      requestBody: nodeData.requestBody || '',
+      successCheck: { mode: 'off' },
+    };
+    delete data.requestValue;
+    return data;
+  }
+  const data: Record<string, unknown> = {
+    ...nodeData,
+    callMode: 'project',
+    externalUrl: '',
+    requestBody: '',
+    successCheck: { mode: 'inherit' },
+  };
+  delete data.requestConfig;
+  return data;
+}
+
+/**
  * 按 requestValue 四桶与节点 headers/cookies 行统计数量，供属性面板摘要。
  */
 export function countHttpParamStats(data: Record<string, unknown>) {

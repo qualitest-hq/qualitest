@@ -231,7 +231,12 @@ import {
   RETRY_UNTIL_MAX_ATTEMPTS,
   RETRY_UNTIL_MAX_INTERVAL_MS,
 } from '@/utils/flow/retryUntilConstants'
-import { countHttpParamStats, emptyKVRow, HTTP_METHODS } from '../../utils/httpWorkbenchUtils'
+import {
+  buildHttpCallModeData,
+  countHttpParamStats,
+  emptyKVRow,
+  HTTP_METHODS,
+} from '../../utils/httpWorkbenchUtils'
 import { isExternalCallMode } from '../../utils/httpSummary'
 
 const props = defineProps({
@@ -411,34 +416,10 @@ function applyPatch(patch) {
 }
 
 function setCallMode(mode) {
-  if (mode === 'external') {
-    // 切外联：清掉项目绑定与节点 requestValue（外联用 requestBody，不走四桶）
-    const data = {
-      ...props.node.data,
-      callMode: 'external',
-      testProjectApiId: '',
-      apiName: '',
-      apiPath: '',
-      httpMethod: props.node.data.httpMethod || 'POST',
-      externalUrl: props.node.data.externalUrl || '',
-      headers: props.node.data.headers || [emptyKVRow()],
-      requestBody: props.node.data.requestBody || '',
-      successCheck: { mode: 'off' },
-    }
-    delete data.requestValue
-    replaceNodeData(props.node.id, data)
-    return
-  }
-  // 切回项目接口：清掉外联字段与节点上误写的整份 requestConfig
-  const data = {
-    ...props.node.data,
-    callMode: 'project',
-    externalUrl: '',
-    requestBody: '',
-    successCheck: { mode: 'inherit' },
-  }
-  delete data.requestConfig
-  replaceNodeData(props.node.id, data)
+  replaceNodeData(
+    props.node.id,
+    buildHttpCallModeData(props.node.data, mode === 'external' ? 'external' : 'project'),
+  )
 }
 
 /** 切换业务码校验：inherit 按项目约定校验；off 关闭 */

@@ -1,17 +1,29 @@
 /**
  * 节点库与画布卡片的类型元数据：主题色、默认 data、断言预设。
+ * 类型 key 单表来自 `@/utils/flow/nodeTypes`（KNOWN_NODE_TYPES）；本文件只补展示色与 defaults。
  * NODE_TYPES.defaults 在 createNodeData 时作为新节点初始值；展示名用 NODE_TYPES[type].label。
  *
  * 画布配色规则：每种节点仅一种主色（NODE_COLORS），顶栏/徽章/chip 等均继承 --node-accent。
  * flow/env/asset 作用域色仅用于属性面板编辑区（FlowScopeBadge），不在画布节点内混色。
  */
-import { nextSnowflakeId } from '@/utils/flow/snowflakeId';
 import { DELAY_DEFAULT_MS } from '@/utils/flow/delayConstants';
 import { DEFAULT_FROM, DEFAULT_MAX_STEPS } from '@/utils/flow/flowContractDefaults';
 import { defaultHttpFallbackOut } from '@/utils/flow/httpEntryDefaults';
-import { defaultSubflowFallbackOut } from '@/utils/flow/subflowEntryDefaults';
 import { defaultInputFields } from '@/utils/flow/inputFields';
+import {
+  KNOWN_NODE_TYPES,
+  type KnownNodeType,
+} from '@/utils/flow/nodeTypes';
+import { nextSnowflakeId } from '@/utils/flow/snowflakeId';
+import { defaultSubflowFallbackOut } from '@/utils/flow/subflowEntryDefaults';
+
 import { SCRIPT_DEFAULT_TIMEOUT_MS } from './flowConfig';
+
+/** 与 utils/flow 共用的画布节点 type key（单一真相） */
+export type FlowNodeTypeKey = KnownNodeType;
+
+/** 再导出，避免业务侧同时记两套表 */
+export { KNOWN_NODE_TYPES, type KnownNodeType };
 
 /** 各节点类型的主题色（画布单色来源） */
 export const NODE_COLORS = {
@@ -45,32 +57,16 @@ export interface NodeTypeConfig {
   defaults: Record<string, unknown>;
 }
 
-/** 画布可创建的节点类型 key（入口 / 业务 / 返回 / 插件动作） */
-export type FlowNodeTypeKey =
-  | 'http'
-  | 'assert'
-  | 'delay'
-  | 'condition'
-  | 'assign'
-  | 'script'
-  | 'subflow'
-  | 'input'
-  | 'scenario-entry'
-  | 'http-entry'
-  | 'subflow-entry'
-  | 'http-return'
-  | 'subflow-return'
-  | 'pluginAction';
-
 /**
  * 各 type 的展示元数据与新建默认 data。
+ * key 集合必须覆盖 KNOWN_NODE_TYPES（satisfies 编译期钉死）。
  * 三种入口默认字段不同：
  * - scenario-entry：inSeedKeys（键提示）+ scenarios（含 inSeed 测值）
  * - http-entry：完整 fallbackOut（status/headers/body）
  * - subflow-entry：inputDecl + 业务对象 fallbackOut
  * 返回节点默认 from=flow.out（http-return 另带 status=200）。
  */
-export const NODE_TYPES: Record<FlowNodeTypeKey, NodeTypeConfig> = {
+export const NODE_TYPES = {
   'scenario-entry': {
     label: '场景入口',
     color: NODE_COLORS['scenario-entry'],
@@ -226,7 +222,10 @@ export const NODE_TYPES: Record<FlowNodeTypeKey, NodeTypeConfig> = {
       config: {},
     },
   },
-};
+} as const satisfies Record<FlowNodeTypeKey, NodeTypeConfig>;
+
+/** 编译期：KNOWN_NODE_TYPES 与 NODE_TYPES key 集合一致 */
+void (KNOWN_NODE_TYPES satisfies readonly FlowNodeTypeKey[]);
 
 /** assign 节点快捷预设：轮询计数与标志位 */
 export const ASSIGN_PRESETS = [

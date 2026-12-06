@@ -9,8 +9,8 @@ import { formatInputSummary } from '@/utils/flow/inputFields';
 
 export { formatAssignAssignment, getAssignAssignments } from '@/utils/flow/assign';
 
-import { ASSERT_LEFT_LABELS, defaultConditionBranches, NODE_TYPES } from '../constants/nodeTypes';
-import { formatConditionSummary } from './conditionUtils';
+import { ASSERT_LEFT_LABELS, NODE_TYPES } from '../constants/nodeTypes';
+import { formatConditionSummary, normalizeConditionBranches } from './conditionUtils';
 import { formatExternalSummary, isExternalCallMode } from './httpSummary';
 import { nextSnowflakeId } from '@/utils/flow/snowflakeId';
 
@@ -246,8 +246,9 @@ export function createNodeData(type: string, override: Record<string, unknown> =
   if (!cfg) throw new Error(`Unknown node type: ${type}`);
   const merged = { ...cfg.defaults, ...override };
   const data = { ...merged };
-  if (type === 'condition' && !data.branches) {
-    data.branches = defaultConditionBranches();
+  // condition：normalize* 写回默认 IF+ELSE（含空数组）；渲染路径用 getConditionBranches 只读
+  if (type === 'condition') {
+    normalizeConditionBranches(data);
   }
   // 场景入口无场景行时补一条默认冒烟项，便于保存与批量跑
   if (type === 'scenario-entry') {
