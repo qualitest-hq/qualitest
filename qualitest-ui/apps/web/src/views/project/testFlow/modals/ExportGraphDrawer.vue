@@ -32,7 +32,7 @@ import { computed, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 
 import { copyTextSync } from '@/utils/clipboard'
-import { toGraphJson } from '../graphAdapter'
+import { buildCanvasPersistGraph } from '../composables/buildCanvasPersistGraph'
 import { useFlowCanvasStore } from '../stores/flowCanvasStore'
 import { exportGraphAsPng } from '../utils/graphExportImage'
 
@@ -53,14 +53,8 @@ const exportBasename = computed(() => {
 })
 
 const exportText = computed(() => {
-  // 导出带上当前排版方式。边用画布上已经显示的，不含尚未灌入的待定边
-  const graph = toGraphJson({
-    nodes: store.nodes,
-    edges: store.edges,
-    viewport: store.viewport,
-    runConfig: store.runConfig,
-    layoutPreset: store.layoutPresetId,
-  })
+  // 与脏检查/开跑同源：有效边 + 当前入口 scenarios 叠加；不含 Staging persist 过滤
+  const graph = buildCanvasPersistGraph({ applyPersistFilter: false })
   return JSON.stringify(graph, null, 2)
 })
 

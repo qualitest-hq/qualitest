@@ -6,8 +6,7 @@
  */
 import type { GraphJson } from '@/utils/flow/graphTypes'
 
-import { toGraphJson } from '../graphAdapter'
-import { buildFlowGraphInput } from './stagingGraphInput'
+import { buildCanvasPersistGraph } from '../composables/buildCanvasPersistGraph'
 import { graphJsonToSnapshotString } from './graphFingerprint'
 import { stripViewportForCompare } from './reconcileFlowDirty'
 import type { useFlowCanvasStore } from '../stores/flowCanvasStore'
@@ -77,7 +76,7 @@ export function isLayoutOnlyDirtyFromStore(
   store: FlowCanvasStore,
   pendingStagingCount: number,
 ): boolean {
-  const graph = toGraphJson(buildFlowGraphInput(store))
+  const graph = buildCanvasPersistGraph({ applyPersistFilter: false })
   return isLayoutOnlyDirty({
     currentGraph: graph,
     savedGraphSnapshot: store.savedGraphSnapshot,

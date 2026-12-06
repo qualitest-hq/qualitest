@@ -24,6 +24,8 @@ export interface ConfirmFlowDesignUnitInput {
   viewport: GraphViewport;
   /** 当前排版方式，随确认后的图一起写回 */
   layoutPreset?: string | null;
+  /** 须透传：否则 toGraphJson 不会把 runConfig.scenarios 叠回场景入口 */
+  scenarioEntryNodeId?: string | null;
   testProjectId: string;
   patch: FlowDesignPatch;
   unitId: string;
@@ -63,6 +65,7 @@ export async function requestConfirmFlowDesignUnit(
     viewport: input.viewport,
     runConfig: input.runConfig,
     layoutPreset: input.layoutPreset,
+    scenarioEntryNodeId: input.scenarioEntryNodeId,
     stagingFilter: input.stagingFilter,
   });
 

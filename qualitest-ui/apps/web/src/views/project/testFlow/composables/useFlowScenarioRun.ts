@@ -9,11 +9,8 @@ import { getEnvPluginUi } from '@/api/project/pluginHost';
 import { triggerTestFlowRun } from '@/api/project/testFlowRun';
 import { validateSnapshotPreRun } from '@/utils/flow/snapshotPreRunValidate';
 
-import { toGraphJson } from '../graphAdapter';
-import {
-  buildFlowGraphInput,
-  flushRunConfigToSelectedScenarioEntry,
-} from '../utils/stagingGraphInput';
+import { flushRunConfigToSelectedScenarioEntry } from '../utils/stagingGraphInput';
+import { buildCanvasPersistGraph } from './buildCanvasPersistGraph';
 import { useFlowCanvasStore } from '../stores/flowCanvasStore';
 import { useRunLibraryStore } from '../stores/runLibraryStore';
 import { collectRunBlockingErrors } from '../utils/runReadiness';
@@ -58,10 +55,9 @@ export function useFlowScenarioRun() {
       }
     }
 
-    // 运行前对齐 store 入口 scenarios；序列化仍走拷贝叠加，校验 computed 不受影响
+    // 运行前对齐 store 入口 scenarios；序列化走统一出口（不含 Staging persist 过滤）
     flushRunConfigToSelectedScenarioEntry(store);
-    // 运行前的图带上当前排版方式，避免随后保存的运行快照丢掉这项
-    const graphForRun = toGraphJson(buildFlowGraphInput(store));
+    const graphForRun = buildCanvasPersistGraph({ applyPersistFilter: false });
     /**
      * 环境已开还原总闸时拉 UI 投影，判断是否已启用声明 onCheckpoint 的插件；
      * 拉取失败视为未启用，由后续静态校验拦下跑流。

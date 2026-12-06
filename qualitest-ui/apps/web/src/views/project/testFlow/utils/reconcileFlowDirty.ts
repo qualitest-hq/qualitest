@@ -6,8 +6,7 @@
  */
 import type { GraphJson } from '@/utils/flow/graphTypes';
 
-import { toGraphJson } from '../graphAdapter';
-import { buildFlowGraphInput } from './stagingGraphInput';
+import { buildCanvasPersistGraph } from '../composables/buildCanvasPersistGraph';
 import { graphJsonToSnapshotString } from './graphFingerprint';
 import type { useFlowCanvasStore } from '../stores/flowCanvasStore';
 
@@ -60,7 +59,7 @@ export function snapshotStringWithoutViewport(graph: GraphJson | Record<string, 
  */
 export async function snapshotStringFromStore(store: FlowCanvasStore): Promise<string> {
   await store.ensureEdgesHydrated();
-  const graph = toGraphJson(buildFlowGraphInput(store));
+  const graph = buildCanvasPersistGraph({ applyPersistFilter: false });
   return snapshotStringWithoutViewport(graph);
 }
 

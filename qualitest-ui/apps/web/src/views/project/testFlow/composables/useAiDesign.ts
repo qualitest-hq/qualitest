@@ -26,7 +26,7 @@ import {
   useAiChatSession,
 } from '@/composables/ai/useAiChatSession';
 
-import { toGraphJson } from '../graphAdapter';
+import { buildCanvasPersistGraph } from './buildCanvasPersistGraph';
 import { useAiDesignStream } from './useAiDesignStream';
 import { useFlowCanvasStore } from '../stores/flowCanvasStore';
 import { useAiStagingStore } from '../stores/aiStagingStore';
@@ -57,7 +57,6 @@ import type { ComposerDoc } from '../types/mentionTypes';
 import { COMPOSER_DOC_VERSION } from '../types/mentionTypes';
 import { createAiStagingHydration } from './useAiStagingHydration';
 import { openPendingStagingReview } from './useStagingNavigation';
-import { buildFlowGraphInput } from '../utils/stagingGraphInput';
 import {
   clearAllStagingState,
   hasPendingStagingFromMessageIndex,
@@ -361,10 +360,7 @@ export function useAiDesign() {
 
   /** 构建设计请求体；graph_json 排除尚未确认的 Staging，避免 AI 基于临时对象继续改图 */
   function buildDesignPayload(payload: ComposerSendPayload): TestFlowDesignRequestPayload {
-    const graphJson = toGraphJson({
-      ...buildFlowGraphInput(store),
-      stagingFilter: stagingStore.buildPersistFilter(),
-    });
+    const graphJson = buildCanvasPersistGraph();
     const isTemplate = store.canvasMode === 'template';
     const { getActiveScenario } = useRunConfig();
     const activeScenario = !isTemplate ? getActiveScenario() : undefined;

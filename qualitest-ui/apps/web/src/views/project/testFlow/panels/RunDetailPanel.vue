@@ -330,7 +330,7 @@ import {
   resolveFailureCategory,
   summarizeStep,
 } from '../utils/runStepDisplay'
-import { toGraphJson } from '../graphAdapter'
+import { buildCanvasPersistGraph } from '../composables/buildCanvasPersistGraph'
 import { highlightRunStep } from '../composables/followActiveRun'
 import { useFlowViewport } from '../composables/useFlowViewport'
 import { isGraphStructurallyStale } from '../utils/graphFingerprint'
@@ -538,14 +538,8 @@ watch(
       staleWarning.value = ''
       return
     }
-    // 对比时带上当前排版方式。边用画布上已经显示的
-    const graph = toGraphJson({
-      nodes: canvasStore.nodes,
-      edges: canvasStore.edges,
-      viewport: canvasStore.viewport,
-      runConfig: canvasStore.runConfig,
-      layoutPreset: canvasStore.layoutPresetId,
-    })
+    // 与脏检查同源：有效边 + 当前入口 scenarios；不含 Staging persist 过滤
+    const graph = buildCanvasPersistGraph({ applyPersistFilter: false })
     const stale = isGraphStructurallyStale(r.graphJsonSnapshot, graph)
     staleWarning.value = stale ? '图已变更，回放高亮可能错位' : ''
   },

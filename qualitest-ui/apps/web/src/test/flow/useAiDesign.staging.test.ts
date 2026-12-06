@@ -1,16 +1,15 @@
 /**
- * 测 buildFlowGraphInput + stagingFilter：AI 设计请求排除未 confirm 的 Staging。
+ * 测 buildCanvasPersistGraph：AI 设计请求排除未 confirm 的 Staging。
  * 边界：Pinia 内存态，无真实 API 调用。
- * 单跑：pnpm test useAiDesign.staging   （在 qualitest-ui 或 apps/web 下）
+ * 单跑：pnpm test useAiDesign.staging
  */
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import { setupFreshPinia } from '@/test/helpers/pinia';
+import { buildCanvasPersistGraph } from '@/views/project/testFlow/composables/buildCanvasPersistGraph';
 import type { FlowDesignPatch } from '@/views/project/testFlow/types/aiDesignTypes';
-import { toGraphJson } from '@/views/project/testFlow/graphAdapter';
 import { useAiStagingStore } from '@/views/project/testFlow/stores/aiStagingStore';
 import { useFlowCanvasStore } from '@/views/project/testFlow/stores/flowCanvasStore';
-import { buildFlowGraphInput } from '@/views/project/testFlow/utils/stagingGraphInput';
 
 describe('AI design graph_json staging filter', () => {
   beforeEach(() => {
@@ -18,8 +17,6 @@ describe('AI design graph_json staging filter', () => {
   });
 
   it('pending addNode 不出现在设计请求 graph_json 中', () => {
-    // 前提：画布含 pending addNode，启用 stagingFilter
-    // 期望：过滤后 graph_json 不含该节点
     const canvasStore = useFlowCanvasStore();
     const stagingStore = useAiStagingStore();
 
@@ -45,11 +42,8 @@ describe('AI design graph_json staging filter', () => {
       },
     ];
 
-    const withStaging = toGraphJson(buildFlowGraphInput(canvasStore));
-    const filtered = toGraphJson({
-      ...buildFlowGraphInput(canvasStore),
-      stagingFilter: stagingStore.buildPersistFilter(),
-    });
+    const withStaging = buildCanvasPersistGraph({ applyPersistFilter: false });
+    const filtered = buildCanvasPersistGraph();
 
     expect(withStaging.nodes.some((n) => n.id === '9001')).toBe(true);
     expect(filtered.nodes.some((n) => n.id === '9001')).toBe(false);
