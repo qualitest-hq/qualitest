@@ -9,13 +9,14 @@
 
 ## 节点壳
 
-所有画布节点统一壳字段；`data` 仅存该 `type` 的业务配置（不含 `selected` / `dragging`）。卡片副标题由 UI 运行时计算，不落盘。
+所有画布节点统一壳字段；`data` 仅存该 `type` 的业务配置（不含 `selected` / `dragging`）。卡片副标题由 UI 运行时计算，不落盘。  
+撤销 / 重做快照须保留顶层 `name`；只快照 `data` 会导致 undo 后校验报「缺少 name」。
 
 ```jsonc
 {
   "id": "n1",                 // 图内唯一
   "type": "http",             // FlowNodeType code
-  "name": "调用登录",          // 顶层必填；展示名 / Run 步骤名；不进 data
+  "name": "调用登录",          // 顶层必填；展示名 / Run 步骤名；不进 data；撤销快照也要带上
   "position": { "x": 0, "y": 0 },
   "data": { /* 见各节 */ }
 }

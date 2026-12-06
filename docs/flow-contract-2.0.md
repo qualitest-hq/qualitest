@@ -271,7 +271,8 @@ IF
 ```
 
 - **`name`**：节点顶层必填；Run 步骤名与画布标题共用；写在节点壳，不落在 `data`。  
-- **`data`**：仅存该 `type` 的业务配置；不含画布 UI 状态字段（如 `selected` / `dragging`）。卡片副标题由前端根据 `type` + `data` 运行时计算，不落盘。
+- **`data`**：仅存该 `type` 的业务配置；不含画布 UI 状态字段（如 `selected` / `dragging`）。卡片副标题由前端根据 `type` + `data` 运行时计算，不落盘。  
+- **画布撤销**：历史快照必须保留顶层 `name`（与 `id` / `type` / `position` / `data` 一并入栈）。漏掉时 undo 后校验会整批报「缺少 name」。
 
 ---
 
