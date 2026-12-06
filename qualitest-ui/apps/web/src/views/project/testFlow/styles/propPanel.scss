@@ -154,13 +154,6 @@
   }
 }
 
-/** @deprecated 请用 flow-kv-editor-root 并在子组件内引用 */
-@mixin flow-kv-editor {
-  .flow-kv-editor {
-    @include flow-kv-editor-root;
-  }
-}
-
 @mixin flow-prop-el-select($class-name: 'prop-el-select') {
   :deep(.#{$class-name}) {
     width: 100%;

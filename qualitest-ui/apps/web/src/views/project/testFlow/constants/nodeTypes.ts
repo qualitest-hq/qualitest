@@ -22,9 +22,6 @@ import { SCRIPT_DEFAULT_TIMEOUT_MS } from './flowConfig';
 /** 与 utils/flow 共用的画布节点 type key（单一真相） */
 export type FlowNodeTypeKey = KnownNodeType;
 
-/** 再导出，避免业务侧同时记两套表 */
-export { KNOWN_NODE_TYPES, type KnownNodeType };
-
 /** 各节点类型的主题色（画布单色来源） */
 export const NODE_COLORS = {
   http: '#0b6edc',

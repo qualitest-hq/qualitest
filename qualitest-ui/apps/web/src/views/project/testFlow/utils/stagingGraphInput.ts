@@ -4,18 +4,11 @@
  * 序列化路径只读：把 runConfig.scenarios 叠到 nodes 浅拷贝上，不写回 store
  *（避免 useFlowValidation 等 computed 触发递归更新）。
  *
- * 场景入口会话 API 已收敛到 scenarioSession；此处再导出以保持旧 import 路径。
+ * 场景会话 bind/flush 请直引 scenarioSession，勿再从此旁路导入。
  */
 import type { useFlowCanvasStore } from '../stores/flowCanvasStore';
 import type { ToGraphJsonInput } from '../graphAdapter';
 import { resolveSelectedScenarioEntryId } from './scenarioSession';
-
-export {
-  bindScenarioEntry,
-  flushRunConfigToSelectedScenarioEntry,
-  resolveSelectedScenarioEntryId,
-  type BindScenarioEntryOptions,
-} from './scenarioSession';
 
 type FlowCanvasStore = ReturnType<typeof useFlowCanvasStore>;
 

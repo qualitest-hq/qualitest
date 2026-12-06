@@ -24,7 +24,7 @@ export function revertPendingStagingForMessageIds(messageIds: ReadonlySet<string
  * 回滚当前所有 pending 单元在画布和 runConfig 上的视觉效果。
  * 只动画布，不修改 Staging store。
  */
-export function revertAllPendingStagingOnCanvas() {
+function revertAllPendingStagingOnCanvas() {
   const stagingStore = useAiStagingStore();
   for (const unit of Object.values(stagingStore.unitsById)) {
     if (unit.status === 'pending') {

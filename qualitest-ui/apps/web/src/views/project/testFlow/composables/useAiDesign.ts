@@ -75,8 +75,6 @@ import {
 import { restorePendingStagingIfNeeded as restorePendingStagingFromMessages } from '../utils/stagingSessionRestore';
 import { graphObjectIdFromUnit } from '../utils/stagingUnitIds';
 
-export { createClientMessageId, DRAFT_SESSION_ID, isPersistedSessionId } from '@/utils/ai/aiChatSession';
-
 /** 模块级会话状态：关闭面板不销毁，切换 testFlow 时由 resetPanel 清空 */
 const chatState = createAiChatSessionState<AiDesignMessageView>();
 const {

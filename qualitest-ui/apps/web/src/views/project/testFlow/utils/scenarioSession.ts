@@ -5,24 +5,19 @@
  * - scenario-entry.data.scenarios 是落盘副本；仅 bind 载入 / flush 写回 / 序列化叠加时碰
  * - 入口选中只经 bindScenarioEntry / ensureSelectedRunEntry
  */
-import { PLATFORM_ENTRY_TYPES } from '@/utils/flow/nodeTypes';
 import type { GraphRunScenario } from '@/utils/flow/graphTypes';
+import { isPlatformEntryType } from '@/utils/flow/nodeTypes';
 
 import { writeScenariosToScenarioEntry } from '../graphAdapter';
 import type { useFlowCanvasStore } from '../stores/flowCanvasStore';
 
 type FlowCanvasStore = ReturnType<typeof useFlowCanvasStore>;
 
-const ENTRY_TYPES = new Set(PLATFORM_ENTRY_TYPES);
+export { isPlatformEntryType };
 
 /** 画布上可选的平台入口节点 */
 export function listPlatformEntryNodes(store: FlowCanvasStore) {
-  return store.nodes.filter((n) => n?.type && ENTRY_TYPES.has(n.type));
-}
-
-/** 是否为平台入口节点类型 */
-export function isPlatformEntryType(type: string | undefined | null): boolean {
-  return !!type && ENTRY_TYPES.has(type);
+  return store.nodes.filter((n) => isPlatformEntryType(n?.type));
 }
 
 /** 当前选中的场景入口 id；未选中或非场景入口时为 null */
@@ -122,8 +117,8 @@ export function ensureSelectedRunEntry(
   store.selectedRunEntryNodeId = null;
 }
 
-/** 入口节点上落盘的 scenarios 副本（只读视图；当前编辑入口请用 resolveScenariosForEntryView） */
-export function readPersistedEntryScenarios(
+/** 入口节点上落盘的 scenarios 副本（只读；当前编辑入口请用 resolveScenariosForEntryView） */
+function readPersistedEntryScenarios(
   store: FlowCanvasStore,
   entryNodeId: string,
 ): GraphRunScenario[] {

@@ -9,7 +9,7 @@ import { getEnvPluginUi } from '@/api/project/pluginHost';
 import { triggerTestFlowRun } from '@/api/project/testFlowRun';
 import { validateSnapshotPreRun } from '@/utils/flow/snapshotPreRunValidate';
 
-import { flushRunConfigToSelectedScenarioEntry } from '../utils/stagingGraphInput';
+import { flushRunConfigToSelectedScenarioEntry } from '../utils/scenarioSession';
 import { buildCanvasPersistGraph } from './buildCanvasPersistGraph';
 import { useFlowCanvasStore } from '../stores/flowCanvasStore';
 import { useRunLibraryStore } from '../stores/runLibraryStore';

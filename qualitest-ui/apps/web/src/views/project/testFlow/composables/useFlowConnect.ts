@@ -21,16 +21,6 @@ export function useFlowConnect() {
   const store = useFlowCanvasStore();
   const { pushHistory } = useFlowHistory();
 
-  /** @deprecated 请用 clearConditionBranchTargetsByTarget；保留别名供旧调用方 */
-  function clearBranchTarget(nodeId: string, target: string) {
-    clearConditionBranchTargetsByTarget(store, nodeId, target);
-  }
-
-  /** @deprecated 请用 setConditionBranchTarget；保留别名供旧调用方 */
-  function setBranchTarget(nodeId: string, branchId: string, target: string) {
-    return setConditionBranchTarget(store, nodeId, branchId, target);
-  }
-
   /** 新建边：condition 源节点经同步器写 target 并投影；普通节点直接追加 */
   function onConnect(connection: Connection) {
     if (!connection.source || !connection.target) return;
@@ -77,5 +67,5 @@ export function useFlowConnect() {
     }
   }
 
-  return { onConnect, onEdgesChange, clearBranchTarget, setBranchTarget };
+  return { onConnect, onEdgesChange };
 }

@@ -15,7 +15,7 @@ import { getTestFlow, updateTestFlow, type TestFlowRecord } from '@/api/project/
 import { validateGraphJson } from '@/utils/flow/graphValidate';
 
 import { fromGraphJson } from '../graphAdapter';
-import { flushRunConfigToSelectedScenarioEntry } from '../utils/stagingGraphInput';
+import { flushRunConfigToSelectedScenarioEntry } from '../utils/scenarioSession';
 import { buildCanvasPersistGraph } from './buildCanvasPersistGraph';
 import { refreshSavedBaseline } from '../utils/reconcileFlowDirty';
 import { promptStagingPendingSave } from '../utils/promptStagingPendingSave';
