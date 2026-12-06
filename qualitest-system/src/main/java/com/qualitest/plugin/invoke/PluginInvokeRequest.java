@@ -6,7 +6,8 @@ import lombok.Getter;
 import java.util.Map;
 
 /**
- * 插件调用入参：指定在哪个环境调用哪个插件的哪项能力。
+ * 插件一次 Invoke 的入参。
+ * 标明在哪个环境、调哪个插件的哪项能力，以及能力参数与调用来源。
  */
 @Getter
 @Builder
@@ -16,14 +17,24 @@ public class PluginInvokeRequest {
     private final Long projectId;
     /** 测试环境 ID（必填） */
     private final Long envId;
-    /** 测流运行 ID；写入 CLI 配置，便于存档点按运行区分 */
+    /** 测流运行 ID；写入 CLI 临时配置，便于按本次运行区分产物 */
     private final Long runId;
     /** 插件标识（必填） */
     private final String pluginId;
-    /** 能力名，须在说明书 capabilities 内（必填） */
+    /** 能力名，须属于该插件说明书中的 capabilities（必填） */
     private final String capability;
-    /** 能力参数，如 saveId、storeKey、force */
+    /** 能力参数，例如 saveId、storeKey、force、by */
     private final Map<String, Object> args;
-    /** 调用来源标记，写入审计日志，如 onCheckpoint:节点标签 */
+    /**
+     * 调用来源，写入审计日志，并参与临时配置拼装规则。
+     * 常见取值：挂点名（onRunPrepare、onRunFinalize、onCheckpoint 等）、
+     * pluginAction、pluginHost、手工 Invoke 标记等。
+     */
     private final String source;
+    /**
+     * 跑流结局字符串，仅当 source 为 onRunFinalize 时写入 CLI 临时配置。
+     * 取值：success（图通过）、failed（图失败或异常）、aborted（用户中止）。
+     * 其它来源的 Invoke 即使带了本字段也不会写入配置。
+     */
+    private final String runOutcome;
 }

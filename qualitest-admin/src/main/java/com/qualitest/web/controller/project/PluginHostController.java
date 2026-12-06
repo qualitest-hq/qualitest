@@ -16,7 +16,10 @@ import com.qualitest.plugin.install.PluginPackageInstallService;
 import com.qualitest.plugin.invoke.PluginInvokeRequest;
 import com.qualitest.plugin.invoke.PluginInvokeResult;
 import com.qualitest.plugin.invoke.PluginInvoker;
+import com.qualitest.plugin.manifest.PluginChromeSupport;
 import com.qualitest.plugin.manifest.PluginManifest;
+import com.qualitest.plugin.manifest.PluginPaletteNode;
+import com.qualitest.plugin.manifest.PluginPaletteSupport;
 import com.qualitest.plugin.mount.ProjectMountSupport;
 import com.qualitest.plugin.push.ArtifactTokenStore;
 import com.qualitest.plugin.push.SutPushService;
@@ -90,6 +93,37 @@ public class PluginHostController extends BaseController {
     @GetMapping("/packages")
     public R<List<TestPluginPackageResult>> packages() {
         return R.ok(packageService.selectTestPluginPackageResultList(new TestPluginPackageParams()));
+    }
+
+    /**
+     * 宿主级插件 UI 目录（不依赖某个环境）。
+     * 返回已登记且 hostVersion 接纳当前宿主的各包调色板节点列表 paletteNodes。
+     * 模板画布没有场景环境 id 时用本接口判断 pluginAction 是否「插件不可用」。
+     */
+    @PreAuthorize("@ss.hasPermi('project:testPluginPackage:list')")
+    @GetMapping("/uiCatalog")
+    public R<Map<String, Object>> uiCatalog() {
+        List<Map<String, Object>> paletteNodes = new ArrayList<>();
+        List<TestPluginPackageResult> packages = packageService.selectTestPluginPackageResultList(new TestPluginPackageParams());
+        if (packages != null) {
+            for (TestPluginPackageResult pkg : packages) {
+                if (pkg == null || pkg.getPluginId() == null) {
+                    continue;
+                }
+                try {
+                    PluginManifest manifest = enableService.requireManifest(pkg.getPluginId());
+                    if (!PluginHostVersion.isCompatible(manifest)) {
+                        continue;
+                    }
+                    appendPaletteNodes(paletteNodes, pkg.getPluginId(), manifest);
+                } catch (Exception ignored) {
+                    // 跳过无法解析的说明书
+                }
+            }
+        }
+        Map<String, Object> result = new LinkedHashMap<>();
+        result.put("paletteNodes", paletteNodes);
+        return R.ok(result);
     }
 
     /**
@@ -373,10 +407,11 @@ public class PluginHostController extends BaseController {
     }
 
     /**
-     * 汇总当前环境插件 UI 投影：已启用徽章，以及各登记包的环境贡献行。
-     * 贡献行含启用状态、hostCompatible（hostVersion 是否接纳当前宿主）、hostVersion、hostCurrent、
-     * config、是否提供执行通道、挂载与 hooks 等，供环境页渲染。
-     * hostVersion 不兼容的已启用包不写入顶栏徽章列表。
+     * 汇总某环境下的插件 UI 投影。
+     * 对已启用且 hostVersion 兼容的包：输出顶栏徽章 badges、横幅 banners、调色板节点 paletteNodes。
+     * 对全部已登记包：输出环境页贡献行 env（启用状态、兼容标记、config、挂载、hooks、
+     * 以及该包全部 paletteNodes，供模板或可用性判断，不限是否启用）。
+     * hostVersion 不兼容的已启用包不进入 badges / banners / paletteNodes。
      */
     @PreAuthorize("@ss.hasPermi('project:testPluginEnvBinding:list')")
     @GetMapping("/env/{envId}/ui")
@@ -385,17 +420,21 @@ public class PluginHostController extends BaseController {
         List<TestPluginEnvBindingResult> enabledBindings = bindingService.selectTestPluginEnvBindingResultList(
                 TestPluginEnvBindingParams.builder().testProjectEnvId(envId).enabled(1).build());
         List<Map<String, Object>> badges = new ArrayList<>();
+        List<Map<String, Object>> banners = new ArrayList<>();
+        List<Map<String, Object>> paletteNodes = new ArrayList<>();
         for (TestPluginEnvBindingResult binding : enabledBindings) {
             if (binding.getEnabled() == null || binding.getEnabled() != 1) {
                 continue;
             }
             try {
                 PluginManifest manifest = enableService.requireManifest(binding.getPluginId());
-                // hostVersion 不兼容：不贡献顶栏徽章
+                // 宿主代际不接纳：本环境不展示该包的顶栏与调色板贡献
                 if (!PluginHostVersion.isCompatible(manifest)) {
                     continue;
                 }
                 appendChromeBadges(badges, binding.getPluginId(), manifest);
+                appendChromeBanners(banners, binding.getPluginId(), manifest);
+                appendPaletteNodes(paletteNodes, binding.getPluginId(), manifest);
             } catch (Exception ignored) {
                 // 跳过无法解析的说明书
             }
@@ -422,7 +461,7 @@ public class PluginHostController extends BaseController {
                     PluginManifest manifest = enableService.requireManifest(pkg.getPluginId());
                     TestPluginEnvBindingResult binding = bindingByPlugin.get(pkg.getPluginId());
                     boolean enabled = binding != null && binding.getEnabled() != null && binding.getEnabled() == 1;
-                    // 供前端展示「宿主不兼容」与禁用启用开关
+                    // hostCompatible=false 时前端禁用新启用并提示已启用也不会 Invoke
                     boolean hostCompatible = PluginHostVersion.isCompatible(manifest);
                     Map<String, Object> row = new LinkedHashMap<>();
                     row.put("pluginId", pkg.getPluginId());
@@ -442,6 +481,10 @@ public class PluginHostController extends BaseController {
                     row.put("pushProducts", manifest.getPushProducts());
                     Object envUi = manifest.getUi() == null ? null : manifest.getUi().get("env");
                     row.put("env", envUi);
+                    // 该包全部调色板节点（不论本环境是否启用），供可用性键计算
+                    List<Map<String, Object>> pkgPalette = new ArrayList<>();
+                    appendPaletteNodes(pkgPalette, pkg.getPluginId(), manifest);
+                    row.put("paletteNodes", pkgPalette);
                     envContributions.add(row);
                 } catch (Exception ignored) {
                     // 跳过无法解析的说明书
@@ -451,6 +494,8 @@ public class PluginHostController extends BaseController {
 
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("badges", badges);
+        result.put("banners", banners);
+        result.put("paletteNodes", paletteNodes);
         result.put("env", envContributions);
         return R.ok(result);
     }
@@ -508,27 +553,51 @@ public class PluginHostController extends BaseController {
         private Object body;
     }
 
+    /** 把说明书 chrome.badges 追加进顶栏徽章投影（带上 pluginId）。 */
     private void appendChromeBadges(List<Map<String, Object>> badges, String pluginId, PluginManifest manifest) {
-        if (manifest.getUi() == null) {
-            return;
+        for (Map<?, ?> badge : PluginChromeSupport.listBadgeMaps(manifest)) {
+            Map<String, Object> row = new LinkedHashMap<>();
+            row.put("pluginId", pluginId);
+            row.put("id", badge.get("id"));
+            row.put("text", badge.get("text"));
+            row.put("tone", badge.get("tone"));
+            badges.add(row);
         }
-        Object chrome = manifest.getUi().get("chrome");
-        if (!(chrome instanceof Map<?, ?> chromeMap)) {
-            return;
-        }
-        Object badgeList = chromeMap.get("badges");
-        if (!(badgeList instanceof List<?> list)) {
-            return;
-        }
-        for (Object item : list) {
-            if (item instanceof Map<?, ?> badge) {
-                Map<String, Object> row = new LinkedHashMap<>();
-                row.put("pluginId", pluginId);
-                row.put("id", badge.get("id"));
-                row.put("text", badge.get("text"));
-                row.put("tone", badge.get("tone"));
-                badges.add(row);
+    }
+
+    /**
+     * 把说明书 chrome.banner 追加进顶栏横幅投影。
+     * 缺 id 的条目跳过；输出含 pluginId、id、slot、text、tone。
+     */
+    private void appendChromeBanners(List<Map<String, Object>> banners, String pluginId, PluginManifest manifest) {
+        for (Map<?, ?> banner : PluginChromeSupport.listBannerMaps(manifest)) {
+            Object id = banner.get("id");
+            if (id == null || String.valueOf(id).isBlank()) {
+                continue;
             }
+            Map<String, Object> row = new LinkedHashMap<>();
+            row.put("pluginId", pluginId);
+            row.put("id", id);
+            row.put("slot", banner.get("slot"));
+            row.put("text", banner.get("text"));
+            row.put("tone", banner.get("tone"));
+            banners.add(row);
+        }
+    }
+
+    /**
+     * 把说明书 ui.palette.nodes 追加进调色板投影。
+     * 每项含 pluginId、贡献 id、展示名 label、能力名 capability、参数 schema。
+     */
+    private void appendPaletteNodes(List<Map<String, Object>> paletteNodes, String pluginId, PluginManifest manifest) {
+        for (PluginPaletteNode node : PluginPaletteSupport.listNodes(manifest)) {
+            Map<String, Object> row = new LinkedHashMap<>();
+            row.put("pluginId", pluginId);
+            row.put("id", node.getId());
+            row.put("label", node.getLabel());
+            row.put("capability", node.getCapability());
+            row.put("argsSchema", node.getArgsSchema());
+            paletteNodes.add(row);
         }
     }
 

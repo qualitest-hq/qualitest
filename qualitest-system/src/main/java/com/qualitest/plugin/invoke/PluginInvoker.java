@@ -181,8 +181,11 @@ public class PluginInvoker {
 
     /**
      * 拼给 CLI 的临时配置 JSON 字符串。
-     * 以环境绑定 config 为底，再合并当前项目挂载注入；挂载缺失时保留绑定内已有字段。
-     * 额外写入 pluginId、projectId、envId、runId、allowDestructive。
+     * 底稿是环境绑定里的 configJson，再合并当前项目对该插件的挂载字段；
+     * 调用时若项目挂载缺失，不中断，继续用绑定里已有字段。
+     * 平台固定再写入：pluginId、projectId、envId、runId（有则写）、allowDestructive。
+     * 当调用来源是 onRunFinalize 且请求带了非空 runOutcome 时，再写入 runOutcome；
+     * 其它来源不会写入该键，能力参数也不整包塞进本 JSON（参数走命令行）。
      */
     private String buildConfig(
             PluginInvokeRequest request,
@@ -211,6 +214,12 @@ public class PluginInvoker {
             config.put("runId", String.valueOf(request.getRunId()));
         }
         config.put("allowDestructive", PluginDestructiveGate.isAllowed(env));
+        // 仅跑后挂点把结局写入临时配置，其它 Invoke 不带该键
+        if ("onRunFinalize".equals(request.getSource())
+                && request.getRunOutcome() != null
+                && !request.getRunOutcome().isBlank()) {
+            config.put("runOutcome", request.getRunOutcome().trim());
+        }
         return config.toJSONString();
     }
 

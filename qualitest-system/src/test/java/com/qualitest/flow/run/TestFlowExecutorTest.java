@@ -10,8 +10,10 @@ import com.qualitest.flow.node.impl.AbstractStubNodeHandler;
 import com.qualitest.flow.snapshot.SnapshotCheckpointService;
 import com.qualitest.flow.node.impl.AssertNodeHandler;
 import com.qualitest.flow.model.FlowNodeType;
+import com.qualitest.plugin.finalize.PluginRunFinalizeService;
 import com.qualitest.project.domain.TestFlowRun;
 import com.qualitest.project.domain.TestFlowRunStep;
+import com.qualitest.project.domain.TestProjectEnv;
 import com.qualitest.project.service.ITestFlowRunService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -30,6 +32,7 @@ import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 
 /**
@@ -107,13 +110,18 @@ class TestFlowExecutorTest {
         SnapshotPreExecuteHookFactory hookFactory = new SnapshotPreExecuteHookFactory(
                 snapshotCheckpointService, new StepResultWriter());
         ResumeContinuationPlanner resumePlanner = new ResumeContinuationPlanner();
+        finalizeService = mock(PluginRunFinalizeService.class);
+        when(finalizeService.runFinalize(any(), any(), any())).thenReturn(List.of());
 
         executor = new TestFlowExecutor(
                 registry, new FlowGraphRunner(), runService, runPersistenceService,
                 runStatusUpdater, new StepResultWriter(), hookFactory, resumePlanner,
                 mock(com.qualitest.plugin.prepare.PluginRunPrepareService.class),
+                finalizeService,
                 mock(com.qualitest.plugin.enable.PluginEnableService.class));
     }
+
+    private PluginRunFinalizeService finalizeService;
 
     private static final class RunCaptorHolder {
         TestFlowRun run;
@@ -164,6 +172,9 @@ class TestFlowExecutorTest {
         assertNotNull(finished.getFlowSnapshot());
         assertTrue(finished.getFlowSnapshot().contains("code"));
 
+        // bootstrap 未带环境：不应调度跑后挂点
+        verify(finalizeService, never()).runFinalize(any(), any(), any());
+
         StepResultWriter writer = new StepResultWriter();
         assertTrue(writer.parseStepDetails(persistedSteps.get(0).getStepDetails()).containsKey("scenarioLoaded"));
         String details = persistedSteps.get(2).getStepDetails();
@@ -205,11 +216,46 @@ class TestFlowExecutorTest {
     }
 
     /**
+     * 前提：线性图通过；bootstrap 带上测试环境对象。
+     * 期望：写 passed 终态前调用跑后挂点，且 runOutcome 为 success。
+     */
+    @Test
+    @Order(3)
+    @DisplayName("有环境时终态前调度 Finalize(success)")
+    void execute_withEnv_runsFinalizeSuccess() {
+        GraphJson graph = loadGraph("flow/linear-run-graph.json");
+        FlowRunContext ctx = FlowRunContext.builder()
+                .env(Map.of("baseUrl", "http://localhost"))
+                .flow(new HashMap<>(Map.of("code", 0)))
+                .build();
+        TestProjectEnv env = TestProjectEnv.builder()
+                .testProjectEnvId(100L)
+                .testProjectId(1L)
+                .envName("开发环境")
+                .build();
+        RunBootstrapMeta bootstrap = new RunBootstrapMeta(
+                ResolvedRunScenario.builder()
+                        .scenarioId("sc-default")
+                        .scenarioName("默认场景")
+                        .testProjectEnvId(100L)
+                        .inSeed(Map.of("code", 0))
+                        .build(),
+                "开发环境",
+                env
+        );
+
+        ExecutionOutcome outcome = executor.execute(5003L, graph, ctx, bootstrap);
+
+        assertTrue(outcome.isPassed());
+        verify(finalizeService).runFinalize(eq(env), eq(5003L), eq("success"));
+    }
+
+    /**
      * 前提：线性图；后续 HTTP 节点执行时断言前序节点步骤已入库。
      * 期望：步骤在节点完成后立刻写入，而不是整段跑完再批量补插。
      */
     @Test
-    @Order(3)
+    @Order(4)
     @DisplayName("节点执行中前序步骤已落库")
     void execute_persistsStepBeforeNextNodeRuns() {
         registry = new NodeHandlerRegistry(List.of(
@@ -260,6 +306,7 @@ class TestFlowExecutorTest {
                 registry, new FlowGraphRunner(), runService, runPersistenceService,
                 runStatusUpdater, new StepResultWriter(), hookFactory, resumePlanner,
                 mock(com.qualitest.plugin.prepare.PluginRunPrepareService.class),
+                mock(com.qualitest.plugin.finalize.PluginRunFinalizeService.class),
                 mock(com.qualitest.plugin.enable.PluginEnableService.class));
 
         GraphJson graph = loadGraph("flow/linear-run-graph.json");

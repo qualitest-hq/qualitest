@@ -324,4 +324,28 @@ class PluginManifestParserTest {
         assertEquals(PluginErrorCode.MANIFEST_INVALID, ex.getErrorCode());
         assertTrue(ex.getMessage().contains("inheritFrom"));
     }
+
+    /**
+     * 前提：hooks[].name 写成平台不支持的名字（如 onRunFailed）。
+     * 期望：解析失败，错误码说明书无效，文案点明 hooks[].name。
+     */
+    @Test
+    @Order(14)
+    @DisplayName("拒收非法挂点名")
+    void parse_rejectsUnknownHookName() {
+        String json = """
+                {
+                  "pluginId": "qualitest.x",
+                  "pluginVersion": "1.0.0",
+                  "hostVersion": { "min": 1 },
+                  "displayName": "x",
+                  "capabilities": [{ "name": "a.read", "effect": "read" }],
+                  "hooks": [{ "name": "onRunFailed", "order": 1, "invoke": ["a.read"] }],
+                  "runtime": { "cli": { "bin": "x" } }
+                }
+                """;
+        PluginException ex = assertThrows(PluginException.class, () -> parser.parse(json));
+        assertEquals(PluginErrorCode.MANIFEST_INVALID, ex.getErrorCode());
+        assertTrue(ex.getMessage().contains("hooks[].name"));
+    }
 }

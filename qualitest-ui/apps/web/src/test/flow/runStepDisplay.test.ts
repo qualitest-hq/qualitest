@@ -26,6 +26,7 @@ describe('runStepDisplay', () => {
     expect(nodeTypeLabelZh('condition')).toBe('分支');
     expect(nodeTypeLabelZh('input')).toBe('等待输入');
     expect(nodeTypeLabelZh('runConfig')).toBe('场景加载');
+    expect(nodeTypeLabelZh('pluginInvoke')).toBe('插件调用');
     expect(nodeTypeLabelZh('')).toBe('-');
   });
 
@@ -66,6 +67,7 @@ describe('runStepDisplay', () => {
   it('isAuditStep / isBizCodeFailure / formatDurationMs 边界', () => {
     expect(isAuditStep('runConfig')).toBe(true);
     expect(isAuditStep('snapshot')).toBe(true);
+    expect(isAuditStep('pluginInvoke')).toBe(true);
     expect(isAuditStep('http')).toBe(false);
     expect(isBizCodeFailure({ error: { code: 'TF_BIZ_CODE' } })).toBe(true);
     expect(isBizCodeFailure({ http: { bizCheck: { passed: false } } })).toBe(true);

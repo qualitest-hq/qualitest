@@ -19,7 +19,8 @@ import java.util.regex.Pattern;
 /**
  * 解析插件说明书文本。
  * 先去掉 JSONC 行/块注释再按 JSON 解析；校验 pluginId、pluginVersion、hostVersion、展示名、能力名、
- * 挂点 invoke 必须属于本包 capabilities、有能力时必须有 runtime.cli.bin；失败抛「说明书无效」。
+ * 挂点名必须是平台允许的五种之一、挂点 invoke 必须属于本包 capabilities、
+ * 有能力时必须有 runtime.cli.bin；失败抛「说明书无效」。
  */
 @Component
 public class PluginManifestParser {
@@ -194,7 +195,16 @@ public class PluginManifestParser {
     }
 
     /**
+     * 平台识别的跑流挂点名全集。
+     * 说明书 hooks[].name 只能取其中之一；写错名字会在解析阶段直接失败，
+     * 避免装包成功却永远不会被调度。
+     */
+    private static final Set<String> ALLOWED_HOOK_NAMES = Set.of(
+            "onRunPrepare", "onRunFinalize", "onCheckpoint", "onFlowInspect", "onAwaitInput");
+
+    /**
      * 解析 hooks 数组。
+     * 挂点名必须是 ALLOWED_HOOK_NAMES 中的一种；
      * 每条的 invoke 必须是本包 capabilities 里的能力名；order 未写时默认为 100。
      */
     private List<PluginManifest.Hook> parseHooks(JSONArray arr, List<PluginManifest.Capability> capabilities) {
@@ -208,6 +218,11 @@ public class PluginManifestParser {
                 continue;
             }
             String name = o.getString("name");
+            if (name == null || name.isBlank() || !ALLOWED_HOOK_NAMES.contains(name)) {
+                throw new PluginException(PluginErrorCode.MANIFEST_INVALID,
+                        "hooks[].name 非法: " + name
+                                + "（允许: onRunPrepare / onRunFinalize / onCheckpoint / onFlowInspect / onAwaitInput）");
+            }
             int order = o.getIntValue("order", 100);
             JSONArray invokeArr = o.getJSONArray("invoke");
             List<String> invoke = new ArrayList<>();

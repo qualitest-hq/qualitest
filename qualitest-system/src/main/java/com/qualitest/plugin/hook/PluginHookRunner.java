@@ -45,16 +45,33 @@ public class PluginHookRunner {
     }
 
     /**
-     * 跑指定挂点；按 order 升序依次 invoke。
-     * 每个 job 的 args 由调用方通过 argsFactory 按绑定 config 生成。
+     * 跑指定挂点：按 hooks.order 升序依次 Invoke。
+     * 每个任务的能力参数由 argsFactory 根据环境绑定 config 生成；工厂为空则传空参数表。
      *
-     * @return 各次调用结果（capability 顺序）
+     * @return 各次调用结果，顺序与调度顺序一致
      */
     public List<HookInvokeOutcome> run(
             TestProjectEnv env,
             Long runId,
             String hookName,
             ArgsFactory argsFactory
+    ) {
+        return run(env, runId, hookName, argsFactory, null);
+    }
+
+    /**
+     * 跑指定挂点，并可附带跑流结局字符串。
+     * runOutcome 会放进 Invoke 请求；只有挂点名为 onRunFinalize 时，
+     * 运行入口才会把它写进 CLI 临时配置 JSON。
+     *
+     * @param runOutcome 跑流结局：success / failed / aborted；非跑后挂点传 null
+     */
+    public List<HookInvokeOutcome> run(
+            TestProjectEnv env,
+            Long runId,
+            String hookName,
+            ArgsFactory argsFactory,
+            String runOutcome
     ) {
         if (env == null || env.getTestProjectEnvId() == null || hookName == null) {
             return List.of();
@@ -66,8 +83,8 @@ public class PluginHookRunner {
             Map<String, Object> args = argsFactory == null
                     ? Map.of()
                     : argsFactory.build(job.getPluginId(), job.getCapability(), job.getConfig());
-            log.info("plugin hook={} pluginId={} capability={} runId={}",
-                    hookName, job.getPluginId(), job.getCapability(), runId);
+            log.info("plugin hook={} pluginId={} capability={} runId={} runOutcome={}",
+                    hookName, job.getPluginId(), job.getCapability(), runId, runOutcome);
             PluginInvokeResult result = pluginInvoker.invoke(PluginInvokeRequest.builder()
                     .projectId(env.getTestProjectId())
                     .envId(env.getTestProjectEnvId())
@@ -76,6 +93,7 @@ public class PluginHookRunner {
                     .capability(job.getCapability())
                     .args(args == null ? Map.of() : args)
                     .source(hookName)
+                    .runOutcome(runOutcome)
                     .build());
             outcomes.add(HookInvokeOutcome.builder()
                     .pluginId(job.getPluginId())
@@ -107,6 +125,16 @@ public class PluginHookRunner {
             }
             return args;
         });
+    }
+
+    /**
+     * 调度跑后挂点 onRunFinalize。
+     * 不额外拼能力参数；把 runOutcome 交给运行入口写入 CLI 临时配置。
+     *
+     * @param runOutcome success（图通过）/ failed（图失败或异常）/ aborted（用户中止）
+     */
+    public List<HookInvokeOutcome> runFinalize(TestProjectEnv env, Long runId, String runOutcome) {
+        return run(env, runId, "onRunFinalize", null, runOutcome);
     }
 
     /**

@@ -83,13 +83,26 @@ export function disableEnvPlugin(envId, data) {
 }
 
 /**
- * 查询环境已启用插件的前端投影（如画布顶栏徽章）。
+ * 查询某环境下的插件 UI 投影。
+ * 含已启用包的顶栏徽章 / 横幅 / 调色板节点，以及各登记包的环境页贡献行。
  *
  * @param {string|number} envId 环境 ID
  */
 export function getEnvPluginUi(envId) {
   return request({
     url: `/project/pluginHost/env/${envId}/ui`,
+    method: 'get',
+  })
+}
+
+/**
+ * 拉取宿主级插件 UI 目录（不绑某个环境）。
+ * 返回已登记且宿主兼容的各包调色板节点；
+ * 模板画布没有场景环境 id 时，用它判断 pluginAction 是否应显示「插件不可用」。
+ */
+export function getPluginUiCatalog() {
+  return request({
+    url: '/project/pluginHost/uiCatalog',
     method: 'get',
   })
 }

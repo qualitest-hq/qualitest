@@ -16,12 +16,32 @@
         <div class="palette-item__hint">{{ cfg.desc }}</div>
       </div>
     </div>
+    <!-- 已启用插件贡献的步骤：落点类型仍是 pluginAction，并预填插件 id / 贡献 id / 能力名 -->
+    <div
+        v-for="node in pluginPaletteNodes"
+        :key="`plugin-${node.pluginId}-${node.id}`"
+        :style="{ '--palette-accent': pluginActionColor }"
+        class="palette-item"
+        draggable="true"
+        @dblclick="onPluginDblClick(node)"
+        @dragstart="onPluginDragStart($event, node)"
+    >
+      <div :style="{ background: pluginActionColor }" class="palette-item__icon">PA</div>
+      <div class="palette-item__info">
+        <div class="palette-item__name">{{ node.label || node.id }}</div>
+        <div class="palette-item__hint">{{ node.pluginId }} · {{ node.capability }}</div>
+      </div>
+    </div>
   </div>
 </template>
 
 <script setup lang="ts">
-/** 左栏节点库：拖拽或双击向画布添加节点；入口类节点可重复添加，返回类节点仅在存在对应入口时出现 */
-import { computed } from 'vue'
+/**
+ * 左栏节点库。
+ * 上方是内置节点类型（拖拽或双击添加）；下方列出当前环境已启用插件贡献的步骤，
+ * 落点类型统一为 pluginAction，并预填插件 id、贡献 id、能力名。
+ */
+import { computed, inject, type Ref } from 'vue'
 
 import { NODE_TYPES, type FlowNodeTypeKey } from '../constants/nodeTypes'
 import { useFlowNodes } from '../composables/useFlowNodes'
@@ -30,9 +50,17 @@ import { useFlowCanvasStore } from '../stores/flowCanvasStore'
 const { addNodeAtCenter } = useFlowNodes()
 const store = useFlowCanvasStore()
 
+/** 由画布布局注入：当前环境已启用插件的调色板贡献列表 */
+const pluginPaletteNodes = inject<Ref<Array<Record<string, unknown>>>>(
+  'pluginPaletteNodes',
+  computed(() => []) as unknown as Ref<Array<Record<string, unknown>>>,
+)
+const pluginActionColor = NODE_TYPES.pluginAction.color
+
 /**
- * 节点库中可添加的节点类型列表：
- * HTTP 返回仅在画布有 HTTP 入口时出现，子流返回仅在画布有子流入口时出现，其余类型始终可添加。
+ * 内置节点类型列表。
+ * HTTP 返回仅在画布已有 HTTP 入口时出现；子流返回同理；其余类型始终可添加。
+ * 通用「插件步骤」始终保留，具体插件贡献另列于下方。
  */
 const paletteTypes = computed(() => {
   const onCanvas = new Set(store.nodes.map((n) => n.type));
@@ -47,15 +75,38 @@ const paletteTypes = computed(() => {
     });
 });
 
-/** 开始拖拽节点卡片：携带节点类型，供画布放置时创建对应节点 */
+/** 拖拽内置类型：只携带 nodeType */
 function onDragStart(event, type) {
   event.dataTransfer?.setData('nodeType', type)
   if (event.dataTransfer) event.dataTransfer.effectAllowed = 'copy'
 }
 
-/** 双击节点卡片：在画布可视区域中心添加该类型节点 */
+/** 双击内置类型：在画布中心添加该类型空节点 */
 function onDblClick(type) {
   addNodeAtCenter(type)
+}
+
+/** 把插件调色板项转成 pluginAction 节点的 data 预填（展示名单独进 name） */
+function pluginOverride(node: Record<string, unknown>) {
+  return {
+    name: String(node.label || node.id || '插件步骤'),
+    pluginId: String(node.pluginId || ''),
+    contributionId: String(node.id || ''),
+    capability: String(node.capability || ''),
+    config: {},
+  }
+}
+
+/** 拖拽插件贡献：nodeType=pluginAction，另带 pluginPalette JSON 预填 */
+function onPluginDragStart(event: DragEvent, node: Record<string, unknown>) {
+  event.dataTransfer?.setData('nodeType', 'pluginAction')
+  event.dataTransfer?.setData('pluginPalette', JSON.stringify(pluginOverride(node)))
+  if (event.dataTransfer) event.dataTransfer.effectAllowed = 'copy'
+}
+
+/** 双击插件贡献：中心添加已预填的 pluginAction */
+function onPluginDblClick(node: Record<string, unknown>) {
+  addNodeAtCenter('pluginAction', pluginOverride(node))
 }
 </script>
 
@@ -120,6 +171,8 @@ function onDblClick(type) {
 .palette-item__hint {
   font-size: 11px;
   color: var(--pd-text-muted);
-  line-height: 1.45;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 </style>

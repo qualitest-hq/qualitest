@@ -70,7 +70,7 @@ export type SummarizeStepInput = {
 const RELATED_VAR_VALUE_MAX = 80;
 
 /**
- * 审计类节点类型：场景加载、快照、续跑决策。
+ * 审计类节点类型：场景加载、快照、续跑决策、插件挂点调用。
  * 时间线中会弱化显示，不作为业务主路径强调。
  */
 const AUDIT_NODE_TYPES = new Set([
@@ -78,6 +78,7 @@ const AUDIT_NODE_TYPES = new Set([
   'snapshot',
   'resume_decision',
   'resumeDecision',
+  'pluginInvoke',
 ]);
 
 /**
@@ -111,6 +112,8 @@ export function nodeTypeLabelZh(nodeType: string | null | undefined): string {
     case 'resume_decision':
     case 'resumeDecision':
       return '续跑决策';
+    case 'pluginInvoke':
+      return '插件调用';
     default:
       return nodeType.trim();
   }

@@ -42,11 +42,22 @@
               v-for="badge in pluginBadges"
               :key="badge.pluginId + '-' + badge.id"
               class="flow-canvas-header__plugin-badge"
+              :class="'is-' + (badge.tone || 'info')"
               :title="badge.pluginId"
           >
             {{ badge.text }}
           </span>
         </div>
+      </div>
+      <!-- 当前环境已启用插件声明的顶栏横幅 -->
+      <div
+          v-for="banner in pluginBanners"
+          :key="'plugin-banner-' + banner.pluginId + '-' + banner.id"
+          class="flow-canvas-header__plugin-banner"
+          :class="'is-' + (banner.tone || 'info')"
+          role="status"
+      >
+        <span>{{ banner.text }}</span>
       </div>
       <!-- 外部写入冲突条幅：图 / 鉴权 / 素材 -->
       <div
@@ -336,7 +347,7 @@
 import { Background } from '@vue-flow/background'
 import { VueFlow } from '@vue-flow/core'
 import { MiniMap } from '@vue-flow/minimap'
-import { markRaw, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch, getCurrentInstance, computed } from 'vue'
+import { markRaw, nextTick, onBeforeUnmount, onMounted, provide, reactive, ref, watch, getCurrentInstance, computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 
@@ -380,7 +391,9 @@ import { useFlowMinimap } from './composables/useFlowMinimap'
 import { useFlowNodes } from './composables/useFlowNodes'
 import { useFlowScenarioRun } from './composables/useFlowScenarioRun'
 import { useRunConfig } from './composables/useRunConfig'
-import { getEnvPluginUi } from '@/api/project/pluginHost'
+import { getEnvPluginUi, getPluginUiCatalog } from '@/api/project/pluginHost'
+import { resolvePluginBanners } from '@/utils/plugin/bannerPlaceholders'
+import { keysFromPaletteNodes } from '@/utils/plugin/paletteUi'
 import { useFlowCanvasPermissions } from './composables/useFlowCanvasPermissions'
 import { useAiStagingCanvas } from './composables/useAiStagingCanvas'
 import { useAiStagingConfirm } from './composables/useAiStagingConfirm'
@@ -457,32 +470,84 @@ const { leaseBadge, pulseRemoteActivity } = useFlowEditLease({
 })
 
 const { getActiveScenario, loadProjectEnvs } = useRunConfig()
-/** 当前场景环境已启用插件贡献的顶栏徽章（如「存档点」） */
+/** 当前场景环境已启用插件的顶栏徽章文案列表 */
 const pluginBadges = ref([])
+/** 当前场景环境已启用插件的顶栏横幅列表（text / tone 等） */
+const pluginBanners = ref([])
+/** 当前场景环境已启用插件的调色板贡献，供左栏拖入预填 pluginAction */
+const pluginPaletteNodes = ref([])
+/**
+ * 画布上 pluginAction 是否可用的键集合。
+ * 键形如 pluginId::贡献id 与 pluginId::能力名。
+ * 可编辑画布：只含本环境已启用且兼容宿主的调色板；
+ * 模板画布：含已登记且兼容宿主的包调色板（未登记则节点显示不可用）。
+ */
+const pluginActionAvailability = ref({
+  keys: [],
+})
+
+provide('pluginPaletteNodes', pluginPaletteNodes)
+provide('pluginActionAvailability', pluginActionAvailability)
 
 /**
- * 按当前激活场景绑定的环境 id（场景 envId）拉取该环境已启用插件贡献的顶栏徽章。
+ * 刷新顶栏徽章/横幅、左栏插件调色板，以及 pluginAction 可用性键。
+ * 有场景环境 id：打环境 UI 投影接口，并对横幅文案做占位符替换；
+ * 模板且无环境 id：打宿主 UI 目录，只更新可用性键。
  */
-async function refreshPluginBadges() {
+async function refreshPluginUiContributions() {
   pluginBadges.value = []
+  pluginBanners.value = []
+  pluginPaletteNodes.value = []
+  pluginActionAvailability.value = { keys: [] }
   const envId = getActiveScenario()?.envId
-  if (!envId) return
   try {
-    const res = await getEnvPluginUi(envId)
-    pluginBadges.value = Array.isArray(res?.data?.badges) ? res.data.badges : []
+    if (envId) {
+      const res = await getEnvPluginUi(envId)
+      const data = res?.data || {}
+      pluginBadges.value = Array.isArray(data.badges) ? data.badges : []
+      pluginBanners.value = await resolvePluginBanners(envId, data.banners)
+      pluginPaletteNodes.value = Array.isArray(data.paletteNodes) ? data.paletteNodes : []
+      if (isTemplateCanvas.value) {
+        // 模板：按各登记包的 paletteNodes 算可用性（跳过宿主不兼容包）
+        const keys = new Set()
+        for (const pkg of Array.isArray(data.env) ? data.env : []) {
+          if (pkg?.hostCompatible === false) continue
+          for (const k of keysFromPaletteNodes(pkg.paletteNodes)) keys.add(k)
+        }
+        pluginActionAvailability.value = { keys: [...keys] }
+      } else {
+        pluginActionAvailability.value = { keys: keysFromPaletteNodes(pluginPaletteNodes.value) }
+      }
+      return
+    }
+    if (isTemplateCanvas.value) {
+      const res = await getPluginUiCatalog()
+      const nodes = Array.isArray(res?.data?.paletteNodes) ? res.data.paletteNodes : []
+      pluginActionAvailability.value = { keys: keysFromPaletteNodes(nodes) }
+    }
   } catch {
     pluginBadges.value = []
+    pluginBanners.value = []
+    pluginPaletteNodes.value = []
+    pluginActionAvailability.value = { keys: [] }
   }
 }
 
-/** 激活场景或其 envId 变化时刷新顶栏插件徽章 */
+/** 场景环境或是否模板画布变化时重新拉取插件 UI */
 watch(
-  () => getActiveScenario()?.envId,
+  () => [getActiveScenario()?.envId, isTemplateCanvas.value],
   () => {
-    refreshPluginBadges()
+    refreshPluginUiContributions()
   },
   { immediate: true },
 )
+
+/** 项目设置抽屉关闭后刷新：启用/停用插件后顶栏与调色板跟上 */
+watch(projectSettingDrawerVisible, (visible, wasVisible) => {
+  if (wasVisible === true && visible === false && !isTemplateCanvas.value) {
+    refreshPluginUiContributions()
+  }
+})
 
 /** 进入画布时预拉环境列表，供顶栏徽章与运行侧读取环境字段 */
 onMounted(() => {
@@ -1023,6 +1088,27 @@ function onPaneClick() {
   white-space: nowrap;
 }
 
+/* 徽章 / 横幅共用 tone 色板；缺省 tone 时徽章偏 info、横幅偏 warning */
+@mixin plugin-chrome-tones {
+  &.is-info {
+    color: #1e3a5f;
+    background: #eff6ff;
+    border-color: #93c5fd;
+  }
+
+  &.is-warning {
+    color: #92400e;
+    background: #fffbeb;
+    border-color: #fcd34d;
+  }
+
+  &.is-danger {
+    color: #991b1b;
+    background: #fef2f2;
+    border-color: #fca5a5;
+  }
+}
+
 .flow-canvas-header__plugin-badge {
   flex-shrink: 0;
   display: inline-flex;
@@ -1032,8 +1118,25 @@ function onPaneClick() {
   font-size: 12px;
   font-weight: 600;
   color: #1e3a5f;
-  background: #e0f2fe;
-  border: 1px solid #7dd3fc;
+  background: #eff6ff;
+  border: 1px solid #93c5fd;
+  @include plugin-chrome-tones;
+}
+
+.flow-canvas-header__plugin-banner {
+  flex: 1 1 100%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+  margin: 0 8px 4px;
+  border-radius: var(--pd-radius-sm);
+  font-size: 12px;
+  font-weight: 500;
+  color: #92400e;
+  background: #fffbeb;
+  border: 1px solid #fcd34d;
+  @include plugin-chrome-tones;
 }
 
 .flow-canvas-header__lease.is-self {

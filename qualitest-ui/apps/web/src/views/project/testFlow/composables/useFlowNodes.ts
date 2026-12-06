@@ -31,13 +31,17 @@ export function useFlowNodes() {
   const store = useFlowCanvasStore();
   const { pushHistory } = useFlowHistory();
 
-  /** 在指定坐标创建节点，选中并打开右栏属性 */
+  /**
+   * 在指定坐标创建节点，选中并打开右栏属性。
+   * dataOverride 可预填业务字段；其中的 name 只用于节点展示名，不会写进 data。
+   */
   function addNode(type: string, position: { x: number; y: number }, dataOverride: Record<string, unknown> = {}) {
     const cfg = NODE_TYPES[type as keyof typeof NODE_TYPES];
     if (!cfg) return null;
     const id = generateNodeId(type);
     const override = { ...dataOverride };
     const name = String(override.name ?? cfg.label).trim() || cfg.label;
+    delete override.name;
     const data = createNodeData(type, override);
     const node: FlowCanvasNode = {
       id,
@@ -54,23 +58,42 @@ export function useFlowNodes() {
     return id;
   }
 
-  /** 在画布可视区域中心创建节点（节点库双击入口） */
-  function addNodeAtCenter(type: string) {
+  /**
+   * 在画布可视区域中心创建节点（节点库双击入口）。
+   * dataOverride 可选，例如从插件调色板拖入时预填 pluginId / capability。
+   */
+  function addNodeAtCenter(type: string, dataOverride: Record<string, unknown> = {}) {
     const el = document.querySelector('.flow-canvas-vue-flow');
     const rect = el?.getBoundingClientRect();
     const cx = rect ? rect.left + rect.width / 2 : window.innerWidth / 2;
     const cy = rect ? rect.top + rect.height / 2 : window.innerHeight / 2;
     const pos = clientToFlowPosition(cx, cy, store);
-    return addNode(type, { x: pos.x - NODE_W / 2, y: pos.y - NODE_MIN_H / 2 });
+    return addNode(type, { x: pos.x - NODE_W / 2, y: pos.y - NODE_MIN_H / 2 }, dataOverride);
   }
 
-  /** 节点库拖放到画布：读取 dataTransfer.nodeType 并落点创建 */
+  /**
+   * 节点库拖放到画布。
+   * 必读 dataTransfer.nodeType；若带有 pluginPalette JSON，则作为 data 预填创建节点
+   *（用于插件调色板项落成已填好的 pluginAction）。
+   */
   function handleDrop(event: DragEvent) {
     event.preventDefault();
     const type = event.dataTransfer?.getData('nodeType');
     if (!type) return;
+    let override: Record<string, unknown> = {};
+    const rawPalette = event.dataTransfer?.getData('pluginPalette');
+    if (rawPalette) {
+      try {
+        const parsed = JSON.parse(rawPalette);
+        if (parsed && typeof parsed === 'object') {
+          override = parsed as Record<string, unknown>;
+        }
+      } catch {
+        // 预填 JSON 损坏时按空预填继续创建
+      }
+    }
     const pos = clientToFlowPosition(event.clientX, event.clientY, store);
-    addNode(type, { x: pos.x - NODE_W / 2, y: pos.y - NODE_MIN_H / 2 });
+    addNode(type, { x: pos.x - NODE_W / 2, y: pos.y - NODE_MIN_H / 2 }, override);
   }
 
   function handleDragOver(event: DragEvent) {

@@ -2,7 +2,7 @@
 
 > **状态**：与产品 **2.0.0** 同发（见 [flow-contract-2.0.md](./flow-contract-2.0.md)）。运行靠说明书 `runtime.cli`；通道由平台推断。  
 
-> **实现**：部分落地——zip/本机目录登记、环境启用、项目挂载、破坏性总闸、CLI + `local-exec` / `exec-agent`、存档点 Checkpoint/Restore、环境徽章与面板。官方包**不**内嵌主仓 jar。缺口见 **§10.8**。  
+> **实现**：已落地——zip/本机目录登记、环境启用、项目挂载、破坏性总闸、CLI + `local-exec` / `exec-agent`、Prepare/Finalize、存档点 Checkpoint、环境徽章/横幅/调色板与模板占位。官方包**不**内嵌主仓 jar。检查表见 **§10.8**。  
 > **不含**：JetBrains Helper、Cursor MCP（接入通道 ≠ 平台插件）。  
 > **已定结论**：§9 · **实现对照**：§10。  
 > **各插件数据结构 JSONC**：写在对应插件仓 `docs/design.md`（说明书与挂载 / config / args / `--config` 等）。
@@ -622,18 +622,18 @@ Prepare/Finalize：**§4.2** 排序。
 - [x] Invoker + `runtime.cli` + 通道推断
 - [x] `gate.destructive`
 - [x] 已启用包 hostVersion 运行期再验（Invoke / 挂点跳过 / 通道跳过）
-- [ ] Prepare/Finalize 全挂点调度
-- [ ] Host/Context 边界测试
+- [x] Prepare/Finalize 全挂点调度
+- [x] Host/Context 边界测试
 
 **前端**
 
 - [x] 环境启用 + 项目挂载
 - [x] 徽章 / `pluginAction`
-- [ ] 模板不可用占位加强
+- [x] 模板不可用占位加强
 - [x] 环境插件列表「hostVersion 不兼容 / 运行期无效」展示
 
 **官方包**
 
 - [x] 存档点 CLI + 徽章
-- [ ] 拨钟样本
-- [ ] 分机 `exec-agent` 全链路验收
+- [x] 拨钟样本（说明书含 Prepare/Finalize；宿主已调度 Finalize + `runOutcome`）
+- [x] 分机 `exec-agent` 全链路验收（通道推断单测 + `providesExecChannel` 启用探活；实机代理未起时仍走本机）
