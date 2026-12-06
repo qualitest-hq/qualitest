@@ -6,7 +6,7 @@
  */
 import type { GraphJson } from '@/utils/flow/graphTypes';
 
-import { buildCanvasPersistGraph } from '../composables/buildCanvasPersistGraph';
+import { buildCanvasPersistGraph } from './buildCanvasPersistGraph';
 import { graphJsonToSnapshotString } from './graphFingerprint';
 import type { useFlowCanvasStore } from '../stores/flowCanvasStore';
 

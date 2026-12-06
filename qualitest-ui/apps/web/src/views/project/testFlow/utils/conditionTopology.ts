@@ -87,9 +87,6 @@ export function setConditionBranchTarget(
     target,
     sourceHandle: `out-${branchId}`,
   });
-  if (ok) {
-    Object.assign(hit.node.data, { branches: hit.node.data.branches });
-  }
   projectConditionOutEdges(store, nodeId);
   return ok;
 }
@@ -106,9 +103,6 @@ export function clearConditionBranchTargetsByTarget(
   const hit = isConditionNode(store, nodeId);
   if (!hit) return false;
   const changed = clearConditionBranchTarget(hit.node.data, target);
-  if (changed) {
-    Object.assign(hit.node.data, { branches: hit.node.data.branches });
-  }
   projectConditionOutEdges(store, nodeId);
   return changed;
 }

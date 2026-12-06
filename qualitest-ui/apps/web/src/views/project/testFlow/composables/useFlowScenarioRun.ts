@@ -10,7 +10,7 @@ import { triggerTestFlowRun } from '@/api/project/testFlowRun';
 import { validateSnapshotPreRun } from '@/utils/flow/snapshotPreRunValidate';
 
 import { flushRunConfigToSelectedScenarioEntry } from '../utils/scenarioSession';
-import { buildCanvasPersistGraph } from './buildCanvasPersistGraph';
+import { buildCanvasPersistGraph } from '../utils/buildCanvasPersistGraph';
 import { useFlowCanvasStore } from '../stores/flowCanvasStore';
 import { useRunLibraryStore } from '../stores/runLibraryStore';
 import { collectRunBlockingErrors } from '../utils/runReadiness';

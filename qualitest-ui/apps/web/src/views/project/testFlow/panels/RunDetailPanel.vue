@@ -330,7 +330,7 @@ import {
   resolveFailureCategory,
   summarizeStep,
 } from '../utils/runStepDisplay'
-import { buildCanvasPersistGraph } from '../composables/buildCanvasPersistGraph'
+import { buildCanvasPersistGraph } from '../utils/buildCanvasPersistGraph'
 import { highlightRunStep } from '../composables/followActiveRun'
 import { useFlowViewport } from '../composables/useFlowViewport'
 import { isGraphStructurallyStale } from '../utils/graphFingerprint'

@@ -26,7 +26,7 @@ import {
   useAiChatSession,
 } from '@/composables/ai/useAiChatSession';
 
-import { buildCanvasPersistGraph } from './buildCanvasPersistGraph';
+import { buildCanvasPersistGraph } from '../utils/buildCanvasPersistGraph';
 import { useAiDesignStream } from './useAiDesignStream';
 import { useFlowCanvasStore } from '../stores/flowCanvasStore';
 import { useAiStagingStore } from '../stores/aiStagingStore';

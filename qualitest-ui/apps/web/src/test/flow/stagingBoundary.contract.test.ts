@@ -9,7 +9,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { setupFreshPinia } from '@/test/helpers/pinia'
-import { buildCanvasPersistGraph } from '@/views/project/testFlow/composables/buildCanvasPersistGraph'
+import { buildCanvasPersistGraph } from '@/views/project/testFlow/utils/buildCanvasPersistGraph'
 import {
   resetStagingConfirmGatesForTests,
   STAGING_CONFIRM_NEVER_AUTOSAVES,

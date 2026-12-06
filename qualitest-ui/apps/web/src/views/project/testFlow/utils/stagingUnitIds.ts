@@ -59,11 +59,6 @@ export function isScenarioStagingKind(kind: DiffItemKind | string): boolean {
   return SCENARIO_KINDS.has(kind as DiffItemKind);
 }
 
-/** @alias isScenarioStagingKind */
-export function isScenarioKind(kind: DiffItemKind | string): boolean {
-  return isScenarioStagingKind(kind);
-}
-
 export function stagingKindToCanvasMode(kind: AiStagingUnit['kind']): AiStagingCanvasMark['mode'] | null {
   if (kind === 'addNode' || kind === 'addEdge' || kind === 'addScenario') return 'add';
   if (kind === 'updateNode' || kind === 'updateEdge' || kind === 'updateScenario') {

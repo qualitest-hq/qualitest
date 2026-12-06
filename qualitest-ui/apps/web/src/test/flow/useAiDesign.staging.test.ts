@@ -6,7 +6,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import { setupFreshPinia } from '@/test/helpers/pinia';
-import { buildCanvasPersistGraph } from '@/views/project/testFlow/composables/buildCanvasPersistGraph';
+import { buildCanvasPersistGraph } from '@/views/project/testFlow/utils/buildCanvasPersistGraph';
 import type { FlowDesignPatch } from '@/views/project/testFlow/types/aiDesignTypes';
 import { useAiStagingStore } from '@/views/project/testFlow/stores/aiStagingStore';
 import { useFlowCanvasStore } from '@/views/project/testFlow/stores/flowCanvasStore';

@@ -32,7 +32,7 @@ import { computed, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 
 import { copyTextSync } from '@/utils/clipboard'
-import { buildCanvasPersistGraph } from '../composables/buildCanvasPersistGraph'
+import { buildCanvasPersistGraph } from '../utils/buildCanvasPersistGraph'
 import { useFlowCanvasStore } from '../stores/flowCanvasStore'
 import { exportGraphAsPng } from '../utils/graphExportImage'
 

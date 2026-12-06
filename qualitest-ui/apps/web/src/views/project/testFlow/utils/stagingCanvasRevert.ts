@@ -6,7 +6,7 @@
  */
 import type { AiStagingUnit } from '../types/aiStagingTypes';
 import { useFlowCanvasStore } from '../stores/flowCanvasStore';
-import { isScenarioKind, objectIdFromUnitId } from './stagingUnitIds';
+import { isScenarioStagingKind, objectIdFromUnitId } from './stagingUnitIds';
 import {
   removeStagingEdgeFromCanvas,
   removeStagingNodeFromCanvas,
@@ -43,7 +43,7 @@ export function revertStagingUnitOnCanvas(unit: AiStagingUnit) {
       // 待删高亮由 Staging 标记控制，reject 或清 store 后自然消失
       break;
     default:
-      if (isScenarioKind(unit.kind)) {
+      if (isScenarioStagingKind(unit.kind)) {
         rejectScenarioStagingUnit(unit);
       }
       break;

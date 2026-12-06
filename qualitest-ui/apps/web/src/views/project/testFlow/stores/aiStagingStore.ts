@@ -17,7 +17,7 @@ import { filterPatchForConfirm } from '../utils/filterPatchForConfirm';
 import { normalizeFlowDesignPatchIds } from '../utils/patchIdNormalize';
 import {
   graphObjectIdFromUnit,
-  isScenarioKind,
+  isScenarioStagingKind,
   objectIdFromUnitId,
   stagingKindToCanvasMode,
 } from '../utils/stagingUnitIds';
@@ -257,7 +257,7 @@ export const useAiStagingStore = defineStore('aiStaging', () => {
             u.status === 'pending' &&
             u.messageId !== messageId &&
             graphObjectIdFromUnit(u).scenarioId === scenarioId &&
-            isScenarioKind(u.kind),
+            isScenarioStagingKind(u.kind),
         );
         if (conflict) {
           revertStagingUnitOnCanvas(conflict);
@@ -304,7 +304,7 @@ export const useAiStagingStore = defineStore('aiStaging', () => {
       addEdgeCount: countByKind('addEdge'),
       updateEdgeCount: countByKind('updateEdge'),
       deleteEdgeCount: countByKind('deleteEdge'),
-      scenarioCount: units.filter((u) => isScenarioKind(u.kind)).length,
+      scenarioCount: units.filter((u) => isScenarioStagingKind(u.kind)).length,
     };
   }
 

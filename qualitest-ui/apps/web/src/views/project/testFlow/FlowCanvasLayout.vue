@@ -357,7 +357,7 @@ import { useProjectSettingDrawer } from '@/views/project/testProject/composables
 
 import { refreshSavedBaselineIfPristine } from './utils/reconcileFlowDirty'
 import { waitDoubleAnimationFrame } from './utils/waitDoubleAnimationFrame'
-import { buildCanvasPersistGraph } from './composables/buildCanvasPersistGraph'
+import { buildCanvasPersistGraph } from './utils/buildCanvasPersistGraph'
 import {
   flowDesignPatchHasChanges,
   hydratePatchToStaging,

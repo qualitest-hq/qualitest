@@ -16,7 +16,7 @@ import { validateGraphJson } from '@/utils/flow/graphValidate';
 
 import { fromGraphJson } from '../graphAdapter';
 import { flushRunConfigToSelectedScenarioEntry } from '../utils/scenarioSession';
-import { buildCanvasPersistGraph } from './buildCanvasPersistGraph';
+import { buildCanvasPersistGraph } from '../utils/buildCanvasPersistGraph';
 import { refreshSavedBaseline } from '../utils/reconcileFlowDirty';
 import { promptStagingPendingSave } from '../utils/promptStagingPendingSave';
 import { collectRunBlockingErrors } from '../utils/runReadiness';

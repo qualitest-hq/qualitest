@@ -21,7 +21,7 @@ import {
 import { stripViewportForCompare } from '../utils/reconcileFlowDirty'
 import { graphJsonToSnapshotString } from '../utils/graphFingerprint'
 import { hasPendingStagingEdgeUnits } from '../utils/stagingUnitIds'
-import { buildCanvasPersistGraph } from './buildCanvasPersistGraph'
+import { buildCanvasPersistGraph } from '../utils/buildCanvasPersistGraph'
 
 interface FlowValidationApi {
   issues: ComputedRef<FlowCanvasValidationIssue[]>

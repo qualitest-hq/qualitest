@@ -12,9 +12,9 @@ import type { GraphJson } from '@/utils/flow/graphTypes'
 
 import { toGraphJson } from '../graphAdapter'
 import type { StagingPersistFilter } from '../types/aiStagingTypes'
-import { buildFlowGraphInput } from '../utils/buildFlowGraphInput'
 import { useAiStagingStore } from '../stores/aiStagingStore'
 import { useFlowCanvasStore } from '../stores/flowCanvasStore'
+import { buildFlowGraphInput } from './buildFlowGraphInput'
 
 export type BuildCanvasPersistGraphOptions = {
   /** 默认 true。false=不做 Staging 排除 */
