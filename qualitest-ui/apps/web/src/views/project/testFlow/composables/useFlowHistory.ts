@@ -23,6 +23,8 @@ interface CanvasSnapshot {
   nodes: Array<{
     id: string;
     type: string;
+    /** 节点展示名（顶层字段，落盘与校验都读它） */
+    name?: string;
     position: { x: number; y: number };
     data?: Record<string, unknown>;
   }>;
@@ -46,11 +48,13 @@ const historyIndex = ref(-1);
 /** 回放撤销结果期间为 true，避免 undo 写回再次入栈 */
 const isRestoring = ref(false);
 
-/** 剥离 vue-flow 运行时字段，只保留拓扑相关数据 */
+/** 剥离 vue-flow 运行时字段，只保留拓扑与展示名 */
 function stripNodeForSnapshot(node: Node) {
+  const shellName = String((node as Node & { name?: string }).name ?? '').trim();
   return {
     id: node.id,
     type: node.type,
+    ...(shellName ? { name: shellName } : {}),
     position: { x: node.position.x, y: node.position.y },
     data: JSON.parse(JSON.stringify(node.data ?? {})),
   };

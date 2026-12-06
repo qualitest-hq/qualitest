@@ -57,4 +57,39 @@ describe('useFlowHistory staging snapshot', () => {
 
     expect(stagingStore.getUnit('addNode:9001')?.status).toBe('pending');
   });
+
+  it('undo 后仍保留节点顶层 name', async () => {
+    const canvasStore = useFlowCanvasStore();
+    const { pushHistory, undo, resetHistory } = useFlowHistory();
+
+    canvasStore.nodes = [
+      {
+        id: 'n1',
+        type: 'http',
+        name: '登录',
+        position: { x: 0, y: 0 },
+        data: { callMode: 'project' },
+      } as never,
+    ];
+    canvasStore.edges = [];
+    canvasStore.runConfig = ctx.runConfig;
+    resetHistory();
+
+    canvasStore.nodes = [
+      ...canvasStore.nodes,
+      {
+        id: 'n2',
+        type: 'delay',
+        name: '等待',
+        position: { x: 120, y: 0 },
+        data: {},
+      } as never,
+    ];
+    pushHistory();
+
+    await undo();
+
+    expect((canvasStore.nodes[0] as { name?: string }).name).toBe('登录');
+    expect(canvasStore.nodes.some((n) => n.id === 'n2')).toBe(false);
+  });
 });
