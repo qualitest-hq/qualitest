@@ -145,4 +145,65 @@ describe('applyConfirmResultWithHashGuard', () => {
     );
     expect(canvasStore.nodes.find((n) => n.id === '9002')?.position).toEqual({ x: 380, y: 0 });
   });
+
+  it('确认落盘保留其它 pending addScenario / updateScenario 画布叠写', async () => {
+    const canvasStore = useFlowCanvasStore();
+    const stagingStore = useAiStagingStore();
+    const baseline = {
+      activeScenarioId: 'sc1',
+      scenarios: [{ id: 'sc1', name: '默认', envId: '', inSeed: {}, remark: '' }],
+    };
+    stagingStore.hydrateStagingFromPatch(
+      'msg-sc',
+      {
+        scenarioPatch: {
+          addScenarios: [{ id: 'sc-new', name: '新场景', envId: '', inSeed: {} }],
+          updateScenarios: [{ id: 'sc1', name: '默认改名中', envId: 'env-x', inSeed: { a: 1 } }],
+        },
+      },
+      { nodes: [], edges: [], runConfig: baseline },
+    );
+
+    const addUnit = Object.values(stagingStore.unitsById).find((u) => u.kind === 'addScenario');
+    const updateUnit = Object.values(stagingStore.unitsById).find((u) => u.kind === 'updateScenario');
+    expect(addUnit?.status).toBe('pending');
+    expect(updateUnit?.status).toBe('pending');
+    const addId = String(addUnit!.unitId).replace(/^addScenario:/, '');
+    const updateId = String(updateUnit!.unitId).replace(/^updateScenario:/, '');
+
+    // 画布上已是用户编辑态（含 pending 新增与改名）
+    canvasStore.runConfig = {
+      activeScenarioId: addId,
+      scenarios: [
+        { id: updateId, name: '默认改名中', envId: 'env-x', inSeed: { a: 1 }, remark: '' },
+        { id: addId, name: '新场景草稿', envId: '', inSeed: {}, remark: '' },
+      ],
+    };
+
+    // 服务端 confirm 其它单元时只带回 baseline（场景在入口 data；无 pending 新增，update 回旧名）
+    await applyConfirmedGraph(
+      {
+        nodes: [
+          {
+            id: 'e1',
+            type: 'scenario-entry',
+            position: { x: 0, y: 0 },
+            data: {
+              scenarios: [{ id: updateId, name: '默认', envId: '', inSeed: {}, remark: '' }],
+            },
+          },
+        ],
+        edges: [],
+        meta: {},
+      },
+      canvasStore,
+      stagingStore,
+    );
+
+    const ids = canvasStore.runConfig.scenarios.map((s) => s.id).sort();
+    expect(ids).toEqual([addId, updateId].sort());
+    expect(canvasStore.runConfig.scenarios.find((s) => s.id === updateId)?.name).toBe('默认改名中');
+    expect(canvasStore.runConfig.scenarios.find((s) => s.id === addId)?.name).toBe('新场景草稿');
+    expect(canvasStore.runConfig.activeScenarioId).toBe(addId);
+  });
 });

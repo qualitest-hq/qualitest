@@ -279,7 +279,7 @@ export function useAiStagingConfirm() {
     }
   }
 
-  /** 确认单个 Staging 单元：校验 → 自动重试 → 落盘 → 入撤销栈 → 可选自动保存 */
+  /** 确认单个 Staging 单元：校验 → 自动重试 → 内存落盘 → 入撤销栈（不自动保存 test_flow） */
   async function submitConfirmUnit(unitId: string) {
     const unit = stagingStore.getUnit(unitId);
     if (!unit || unit.status !== 'pending' || unit.confirmInFlight) return;

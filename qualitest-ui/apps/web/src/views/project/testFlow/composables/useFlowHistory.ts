@@ -2,7 +2,7 @@
  * 画布撤销历史。
  *
  * 每次 pushHistory 深拷贝 nodes、edges、viewport、runConfig 以及 Staging 单元表入栈。
- * Ctrl+Z 回退时一并恢复 Staging 状态，避免撤销后单元状态与画布不一致。
+ * **正式纳入** stagingUnits（第 3 期拍板）：Ctrl+Z 必须与单元 pending/confirmed 一致，禁止剥离开单元的空快照。
  */
 import type { Edge, Node } from '@vue-flow/core';
 import { computed, nextTick, ref } from 'vue';

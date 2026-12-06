@@ -103,10 +103,10 @@ export async function requestConfirmOnce(
 }
 
 /**
- * 确认落盘时保留仍 pending 的 Staging 增项。
+ * 确认落盘时保留仍 pending 的 Staging 增项 / 场景编辑。
  *
- * 单单元 confirm 的 graph_json 不含其它未确认 addNode/addEdge；若整表替换画布，
- * 未确认节点会在 inFlight 期间短暂消失，配合视口聚焦会看起来像「节点平移」。
+ * 单单元 confirm 的 graph_json 经 confirm filter 不含其它未确认 addNode/addEdge/addScenario，
+ * 且 updateScenario 会回滚到 baseline。若整表替换画布，其它 pending 会丢或被盖掉。
  */
 export function mergePendingStagingIntoConfirmedGraph(
   applied: ReturnType<typeof fromGraphJson>,
@@ -118,12 +118,18 @@ export function mergePendingStagingIntoConfirmedGraph(
 
   const pendingNodeIds = new Set<string>();
   const pendingEdgeIds = new Set<string>();
+  const pendingAddScenarioIds = new Set<string>();
+  const pendingUpdateScenarioIds = new Set<string>();
   for (const unit of Object.values(stagingStore.unitsById)) {
     if (unit.status !== 'pending') continue;
     if (unit.kind === 'addNode') {
       pendingNodeIds.add(objectIdFromUnitId(unit.unitId));
     } else if (unit.kind === 'addEdge') {
       pendingEdgeIds.add(objectIdFromUnitId(unit.unitId));
+    } else if (unit.kind === 'addScenario') {
+      pendingAddScenarioIds.add(objectIdFromUnitId(unit.unitId));
+    } else if (unit.kind === 'updateScenario') {
+      pendingUpdateScenarioIds.add(objectIdFromUnitId(unit.unitId));
     }
   }
 
@@ -132,12 +138,34 @@ export function mergePendingStagingIntoConfirmedGraph(
   );
   const preservedEdges = canvasStore.getEffectiveEdges().filter(
     (e) => pendingEdgeIds.has(e.id) && !confirmedEdgeIds.has(e.id),
-  ); // 保留其它仍 pending 的新增边（含尚未灌入 store.edges 的）
+  );
 
+  const appliedScenarioIds = new Set(applied.runConfig.scenarios.map((s) => s.id));
+  let scenarios = applied.runConfig.scenarios.map((s) => {
+    if (!pendingUpdateScenarioIds.has(s.id)) return s;
+    const onCanvas = canvasStore.runConfig.scenarios.find((c) => c.id === s.id);
+    return onCanvas
+      ? (JSON.parse(JSON.stringify(onCanvas)) as (typeof applied.runConfig.scenarios)[number])
+      : s;
+  });
+  for (const s of canvasStore.runConfig.scenarios) {
+    if (pendingAddScenarioIds.has(s.id) && !appliedScenarioIds.has(s.id)) {
+      scenarios = [...scenarios, JSON.parse(JSON.stringify(s))];
+    }
+  }
+
+  const activeFromCanvas = canvasStore.runConfig.activeScenarioId;
+  const activeScenarioId = scenarios.some((s) => s.id === activeFromCanvas)
+    ? activeFromCanvas
+    : applied.runConfig.activeScenarioId;
 
   return {
     nodes: [...applied.nodes, ...preservedNodes],
     edges: [...applied.edges, ...preservedEdges],
+    runConfig: {
+      activeScenarioId,
+      scenarios,
+    },
   };
 }
 
@@ -155,7 +183,7 @@ export async function applyConfirmedGraph(
   canvasStore.setPendingEdges(merged.edges);
   canvasStore.nodes = merged.nodes;
   canvasStore.edges = [];
-  canvasStore.runConfig = applied.runConfig;
+  canvasStore.runConfig = merged.runConfig;
   // 有场景入口来源时同步当前跑流入口，保持场景列表与入口一致
   if (applied.scenarioEntryNodeId) {
     canvasStore.selectedRunEntryNodeId = applied.scenarioEntryNodeId;
