@@ -123,10 +123,22 @@
 
 只允许写 `{etc}/bind/{bindAlias}.json`，禁止任意路径。鉴权同 `exec`（Bearer）。
 
+### `uninstall`（卸载业务 CLI）
+
+```jsonc
+// POST …/uninstall
+{ "productId": "sdap" }
+// 响应
+{ "ok": true, "productId": "sdap", "binPath": "/usr/local/lib/sdap/bin/sdap", "removed": true }
+```
+
+按白名单产品删除 `opt/bin` 下二进制；文件不存在视为成功。宿主卸包勾选环境时调用。
+
 Host API（需项目权限）：
 
 - `POST /project/pluginHost/env/{envId}/sut-push/install`
 - `POST /project/pluginHost/env/{envId}/sut-push/bind`
+- 卸包勾选 CLI：`POST /project/pluginHost/uninstall`（体含 `uninstallCliEnvIds`）
 
 制品由 Host 用短时 token 暴露本机已落盘的二进制。
 

@@ -10,7 +10,7 @@ import com.qualitest.flow.node.impl.AbstractStubNodeHandler;
 import com.qualitest.flow.snapshot.SnapshotCheckpointService;
 import com.qualitest.flow.node.impl.AssertNodeHandler;
 import com.qualitest.flow.model.FlowNodeType;
-import com.qualitest.plugin.finalize.PluginRunFinalizeService;
+import com.qualitest.plugin.hook.PluginRunHookService;
 import com.qualitest.project.domain.TestFlowRun;
 import com.qualitest.project.domain.TestFlowRunStep;
 import com.qualitest.project.domain.TestProjectEnv;
@@ -110,18 +110,16 @@ class TestFlowExecutorTest {
         SnapshotPreExecuteHookFactory hookFactory = new SnapshotPreExecuteHookFactory(
                 snapshotCheckpointService, new StepResultWriter());
         ResumeContinuationPlanner resumePlanner = new ResumeContinuationPlanner();
-        finalizeService = mock(PluginRunFinalizeService.class);
-        when(finalizeService.runFinalize(any(), any(), any())).thenReturn(List.of());
+        runHookService = mock(PluginRunHookService.class);
 
         executor = new TestFlowExecutor(
                 registry, new FlowGraphRunner(), runService, runPersistenceService,
                 runStatusUpdater, new StepResultWriter(), hookFactory, resumePlanner,
-                mock(com.qualitest.plugin.prepare.PluginRunPrepareService.class),
-                finalizeService,
+                runHookService,
                 mock(com.qualitest.plugin.enable.PluginEnableService.class));
     }
 
-    private PluginRunFinalizeService finalizeService;
+    private PluginRunHookService runHookService;
 
     private static final class RunCaptorHolder {
         TestFlowRun run;
@@ -173,7 +171,7 @@ class TestFlowExecutorTest {
         assertTrue(finished.getFlowSnapshot().contains("code"));
 
         // bootstrap 未带环境：不应调度跑后挂点
-        verify(finalizeService, never()).runFinalize(any(), any(), any());
+        verify(runHookService, never()).runFinalize(any(), any(), any(), any());
 
         StepResultWriter writer = new StepResultWriter();
         assertTrue(writer.parseStepDetails(persistedSteps.get(0).getStepDetails()).containsKey("scenarioLoaded"));
@@ -247,7 +245,7 @@ class TestFlowExecutorTest {
         ExecutionOutcome outcome = executor.execute(5003L, graph, ctx, bootstrap);
 
         assertTrue(outcome.isPassed());
-        verify(finalizeService).runFinalize(eq(env), eq(5003L), eq("success"));
+        verify(runHookService).runFinalize(eq(env), eq(5003L), eq("success"), any());
     }
 
     /**
@@ -305,8 +303,7 @@ class TestFlowExecutorTest {
         executor = new TestFlowExecutor(
                 registry, new FlowGraphRunner(), runService, runPersistenceService,
                 runStatusUpdater, new StepResultWriter(), hookFactory, resumePlanner,
-                mock(com.qualitest.plugin.prepare.PluginRunPrepareService.class),
-                mock(com.qualitest.plugin.finalize.PluginRunFinalizeService.class),
+                mock(PluginRunHookService.class),
                 mock(com.qualitest.plugin.enable.PluginEnableService.class));
 
         GraphJson graph = loadGraph("flow/linear-run-graph.json");

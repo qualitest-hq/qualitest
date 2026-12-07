@@ -578,7 +578,7 @@ Script 节点 `ctx.*` 与接口前后置脚本 `api.*` 同名可用。入参出�
 
 ## 插件步骤（`pluginAction`）
 
-引擎落点类型：调用当前环境已启用插件的能力。节点库**不**提供空壳「插件步骤」；可添加项只来自插件说明书 `ui.palette.nodes`（拖入预填三元组）。具体 `config` / `argsSchema` 以各插件 `docs/design.md` 与说明书为准。
+引擎落点类型：调用当前环境已启用插件的能力。节点库**不**提供空壳「插件步骤」；可添加项只来自插件说明书 `ui.palette.nodes`（拖入预填三元组）。`pluginId` + `paletteNodeId` 必填并据此定位调色板步骤，`capability` 仅作展示（运行时以步骤声明为准）。步骤无 `argsSchema` 时为无参数步骤，不传 `config`。具体 `config` / `argsSchema` 以各插件 `docs/design.md` 与说明书为准。
 
 ```jsonc
 {
@@ -588,7 +588,7 @@ Script 节点 `ctx.*` 与接口前后置脚本 `api.*` 同名可用。入参出�
   "position": { "x": 240, "y": 0 },
   "data": {
     "pluginId": "qualitest.sut-db-archive-point",
-    "contributionId": "archive-create",
+    "paletteNodeId": "archive-create",
     "capability": "archive.create",
     "config": { "saveId": "cp-before-pay" }
   }

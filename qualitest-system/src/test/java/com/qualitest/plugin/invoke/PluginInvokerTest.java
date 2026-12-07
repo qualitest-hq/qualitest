@@ -4,16 +4,15 @@ import com.alibaba.fastjson2.JSON;
 import com.alibaba.fastjson2.JSONObject;
 import com.qualitest.plugin.PluginErrorCode;
 import com.qualitest.plugin.PluginException;
-import com.qualitest.plugin.PluginHostVersion;
 import com.qualitest.plugin.channel.EnvExecChannelSupport;
 import com.qualitest.plugin.channel.ExecAgentChannel;
 import com.qualitest.plugin.channel.LocalExecChannel;
 import com.qualitest.plugin.config.PluginProperties;
 import com.qualitest.plugin.enable.PluginEnableService;
+import com.qualitest.plugin.manifest.PluginHookName;
 import com.qualitest.plugin.manifest.PluginManifest;
 import com.qualitest.project.domain.TestPluginEnvBinding;
 import com.qualitest.project.domain.TestProjectEnv;
-import com.qualitest.project.service.ITestPluginPackageService;
 import com.qualitest.project.service.ITestProjectEnvService;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.MethodOrderer;
@@ -37,15 +36,18 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.atLeastOnce;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
- * 测 PluginInvoker：宿主代际拒绝调用、临时 config 字段边界、跑后挂点写入 runOutcome。
+ * 测 PluginInvoker：不可用插件拒绝调用、挂载不合格直接失败、临时 config 字段边界、跑后挂点写入 runOutcome。
  *
- * 边界：绑定已启用但 hostVersion 不接纳时仍拒绝；临时 config 不含 args / envConfig / projectMount / audit；
- * 只有调用来源为 onRunFinalize 时才写入 runOutcome。
+ * 边界：可用性由 requireActive 统一判定；临时 config 不含 args / envConfig / projectMount / audit；
+ * 只有 hookName 为 onRunFinalize 时才写入 runOutcome（source 字面量不参与判断）。
  *
  * 单跑：mvn test -DskipTests=false -pl qualitest-system -am -Dtest=PluginInvokerTest
  */
@@ -57,8 +59,6 @@ class PluginInvokerTest {
     private PluginEnableService enableService;
     @Mock
     private ITestProjectEnvService envService;
-    @Mock
-    private ITestPluginPackageService packageService;
     @Mock
     private LocalExecChannel localExecChannel;
     @Mock
@@ -72,54 +72,30 @@ class PluginInvokerTest {
     private PluginInvoker invoker;
 
     /**
-     * 前提：环境存在、绑定已启用，说明书 hostVersion.min 大于宿主当前代际。
-     * 期望：Invoke 抛 HOST_VERSION_MISMATCH，不进入能力与 CLI。
+     * 前提：环境存在，requireActive 因 hostVersion 不兼容抛 HOST_VERSION_MISMATCH。
+     * 期望：原样抛出，不起 CLI。
      */
     @Test
     @Order(1)
-    @DisplayName("已启用但 hostVersion 不兼容 → HOST_VERSION_MISMATCH")
-    void invoke_rejectsWhenHostVersionIncompatible() {
+    @DisplayName("插件不可用 → 原因码原样抛出且不起 CLI")
+    void invoke_rejectsWhenNotActive() {
         Long envId = 9L;
         String pluginId = "qualitest.x";
         when(envService.selectTestProjectEnvById(envId)).thenReturn(TestProjectEnv.builder()
-                .testProjectEnvId(envId)
-                .testProjectId(1L)
-                .build());
-        when(enableService.requireEnabledBinding(envId, pluginId)).thenReturn(TestPluginEnvBinding.builder()
-                .testProjectEnvId(envId)
-                .pluginId(pluginId)
-                .enabled(1)
-                .build());
-        when(enableService.requireManifest(pluginId)).thenReturn(PluginManifest.builder()
-                .pluginId(pluginId)
-                .pluginVersion("0.1.0")
-                .hostVersion(PluginManifest.HostVersionSpec.builder()
-                        .min(PluginHostVersion.CURRENT + 1)
-                        .build())
-                .capabilities(List.of(PluginManifest.Capability.builder()
-                        .name("a.read")
-                        .effect("read")
-                        .build()))
-                .runtime(PluginManifest.RuntimeSpec.builder()
-                        .cli(PluginManifest.CliSpec.builder().bin("x").build())
-                        .build())
-                .build());
+                .testProjectEnvId(envId).testProjectId(1L).build());
+        when(enableService.requireActive(envId, pluginId)).thenThrow(
+                new PluginException(PluginErrorCode.HOST_VERSION_MISMATCH, "不兼容"));
 
-        PluginException ex = assertThrows(PluginException.class, () -> invoker.invoke(PluginInvokeRequest.builder()
-                .envId(envId)
-                .pluginId(pluginId)
-                .capability("a.read")
-                .args(Map.of())
-                .source("test")
-                .build()));
+        PluginException ex = assertThrows(PluginException.class, () -> invoker.invoke(request(envId, pluginId)
+                .capability("a.read").source("test").build()));
 
         assertEquals(PluginErrorCode.HOST_VERSION_MISMATCH, ex.getErrorCode());
+        verify(localExecChannel, never()).exec(anyString(), any(), any(), anyLong());
     }
 
     /**
-     * 前提：说明书兼容当前宿主；绑定 config 含业务键；Invoke 带 runId、args，且误带了 runOutcome。
-     * 期望：临时 config 含平台键与绑定字段；不含独立 args/envConfig/projectMount/audit；
-     * 因来源不是 onRunFinalize，也不含 runOutcome。
+     * 前提：说明书兼容当前宿主；绑定 config 含业务键；Invoke 带 runId、args，source 写成 onRunFinalize 但无 hookName。
+     * 期望：临时 config 含平台键与绑定字段；不含独立对象键；因无 hookName，也不含 runOutcome。
      */
     @Test
     @Order(2)
@@ -127,18 +103,15 @@ class PluginInvokerTest {
     void invoke_configWhitelistWithoutRunOutcome() {
         Long envId = 11L;
         Long projectId = 2L;
-        Long runId = 100L;
         String pluginId = "qualitest.clock";
         stubSuccessfulInvoke(envId, projectId, pluginId, "{\"resetPolicy\":\"ntp\",\"custom\":\"keep\"}");
 
-        invoker.invoke(PluginInvokeRequest.builder()
+        invoker.invoke(request(envId, pluginId)
                 .projectId(projectId)
-                .envId(envId)
-                .runId(runId)
-                .pluginId(pluginId)
+                .runId(100L)
                 .capability("clock.read")
                 .args(Map.of("by", "P1D"))
-                .source("pluginAction")
+                .source("onRunFinalize")
                 .runOutcome("success")
                 .build());
 
@@ -146,7 +119,7 @@ class PluginInvokerTest {
         assertEquals(pluginId, config.getString("pluginId"));
         assertEquals(String.valueOf(projectId), config.getString("projectId"));
         assertEquals(String.valueOf(envId), config.getString("envId"));
-        assertEquals(String.valueOf(runId), config.getString("runId"));
+        assertEquals("100", config.getString("runId"));
         assertTrue(config.containsKey("allowDestructive"));
         assertEquals("ntp", config.getString("resetPolicy"));
         assertEquals("keep", config.getString("custom"));
@@ -158,37 +131,96 @@ class PluginInvokerTest {
     }
 
     /**
-     * 前提：调用来源为 onRunFinalize，且 runOutcome=failed。
-     * 期望：临时 config 含 runOutcome=failed，仍无独立 args / envConfig / projectMount / audit。
+     * 前提：hookName=onRunFinalize，且 runOutcome=failed。
+     * 期望：临时 config 含 runOutcome=failed，仍无独立对象键。
      */
     @Test
     @Order(3)
-    @DisplayName("onRunFinalize 写入 runOutcome")
+    @DisplayName("onRunFinalize 挂点写入 runOutcome")
     void invoke_finalizeWritesRunOutcome() {
         Long envId = 12L;
         Long projectId = 3L;
         String pluginId = "qualitest.clock";
         stubSuccessfulInvoke(envId, projectId, pluginId, "{}");
 
-        invoker.invoke(PluginInvokeRequest.builder()
+        invoker.invoke(request(envId, pluginId)
                 .projectId(projectId)
-                .envId(envId)
                 .runId(200L)
-                .pluginId(pluginId)
                 .capability("clock.reset")
-                .args(Map.of())
                 .source("onRunFinalize")
+                .hookName(PluginHookName.ON_RUN_FINALIZE)
                 .runOutcome("failed")
                 .build());
 
         JSONObject config = captureConfigText();
         assertEquals("failed", config.getString("runOutcome"));
         assertFalse(config.containsKey("args"));
-        assertFalse(config.containsKey("envConfig"));
-        assertFalse(config.containsKey("projectMount"));
-        assertFalse(config.containsKey("audit"));
         Set<String> required = Set.of("pluginId", "projectId", "envId", "runId", "allowDestructive", "runOutcome");
         assertTrue(config.keySet().containsAll(required));
+    }
+
+    /**
+     * 前提：插件可用，但合并项目挂载时抛 PROJECT_MOUNT_REQUIRED。
+     * 期望：调用直接失败，不再沿用绑定配置静默继续，也不起 CLI。
+     */
+    @Test
+    @Order(4)
+    @DisplayName("挂载缺失时调用失败而非静默继续")
+    void invoke_failsWhenMountMissing() {
+        Long envId = 13L;
+        String pluginId = "qualitest.clock";
+        when(envService.selectTestProjectEnvById(envId)).thenReturn(TestProjectEnv.builder()
+                .testProjectEnvId(envId).testProjectId(4L).build());
+        when(enableService.requireActive(envId, pluginId)).thenReturn(active(pluginId, "{}"));
+        doThrow(new PluginException(PluginErrorCode.PROJECT_MOUNT_REQUIRED, "缺挂载"))
+                .when(enableService).mergeMountIntoConfig(eq(4L), any(), any());
+
+        PluginException ex = assertThrows(PluginException.class, () -> invoker.invoke(request(envId, pluginId)
+                .capability("clock.read").source("test").build()));
+
+        assertEquals(PluginErrorCode.PROJECT_MOUNT_REQUIRED, ex.getErrorCode());
+        verify(localExecChannel, never()).exec(anyString(), any(), any(), anyLong());
+    }
+
+    /**
+     * 前提：绑定 configJson 不是合法 JSON。
+     * 期望：CONFIG_SCHEMA_INVALID，不起 CLI。
+     */
+    @Test
+    @Order(5)
+    @DisplayName("绑定 config 损坏时严格失败")
+    void invoke_failsOnBrokenBindingConfig() {
+        Long envId = 14L;
+        String pluginId = "qualitest.clock";
+        when(envService.selectTestProjectEnvById(envId)).thenReturn(TestProjectEnv.builder()
+                .testProjectEnvId(envId).testProjectId(5L).build());
+        when(enableService.requireActive(envId, pluginId)).thenReturn(active(pluginId, "{not json"));
+
+        PluginException ex = assertThrows(PluginException.class, () -> invoker.invoke(request(envId, pluginId)
+                .capability("clock.read").source("test").build()));
+
+        assertEquals(PluginErrorCode.CONFIG_SCHEMA_INVALID, ex.getErrorCode());
+        verify(localExecChannel, never()).exec(anyString(), any(), any(), anyLong());
+    }
+
+    private static PluginInvokeRequest.PluginInvokeRequestBuilder request(Long envId, String pluginId) {
+        return PluginInvokeRequest.builder().envId(envId).pluginId(pluginId).args(Map.of());
+    }
+
+    private static PluginEnableService.ActivePlugin active(String pluginId, String configJson) {
+        return new PluginEnableService.ActivePlugin(
+                TestPluginEnvBinding.builder().pluginId(pluginId).enabled(1).delStatus(0).configJson(configJson).build(),
+                PluginManifest.builder()
+                        .pluginId(pluginId)
+                        .pluginVersion("0.1.0")
+                        .capabilities(List.of(
+                                PluginManifest.Capability.builder().name("clock.read").effect("read").build(),
+                                PluginManifest.Capability.builder().name("clock.reset").effect("write")
+                                        .gate("destructive").build()))
+                        .runtime(PluginManifest.RuntimeSpec.builder()
+                                .cli(PluginManifest.CliSpec.builder().bin("qt-clock").pingArgs(List.of("ping")).build())
+                                .build())
+                        .build());
     }
 
     private void stubSuccessfulInvoke(Long envId, Long projectId, String pluginId, String configJson) {
@@ -197,33 +229,16 @@ class PluginInvokerTest {
                 .testProjectId(projectId)
                 .allowDestructiveReset(1)
                 .build());
-        when(enableService.requireEnabledBinding(envId, pluginId)).thenReturn(TestPluginEnvBinding.builder()
-                .testProjectEnvId(envId)
-                .pluginId(pluginId)
-                .enabled(1)
-                .configJson(configJson)
-                .build());
-        when(enableService.requireManifest(pluginId)).thenReturn(PluginManifest.builder()
-                .pluginId(pluginId)
-                .pluginVersion("0.1.0")
-                .hostVersion(PluginManifest.HostVersionSpec.builder().min(1).build())
-                .capabilities(List.of(
-                        PluginManifest.Capability.builder().name("clock.read").effect("read").build(),
-                        PluginManifest.Capability.builder().name("clock.reset").effect("write")
-                                .gate("destructive").build()))
-                .runtime(PluginManifest.RuntimeSpec.builder()
-                        .cli(PluginManifest.CliSpec.builder().bin("qt-clock").pingArgs(List.of("ping")).build())
-                        .build())
-                .build());
+        when(enableService.requireActive(envId, pluginId)).thenReturn(active(pluginId, configJson));
         when(channelSupport.resolve(envId)).thenReturn(EnvExecChannelSupport.ChannelEndpoint.local());
         when(pluginProperties.getExecTimeoutMs()).thenReturn(30_000L);
+        when(pluginProperties.getPingTimeoutMs()).thenReturn(30_000L);
         LocalExecChannel.ExecResult ok = LocalExecChannel.ExecResult.builder()
                 .exitCode(0)
                 .stdout("{\"ok\":true}")
                 .stderr("")
                 .build();
         when(localExecChannel.exec(anyString(), any(), anyString(), anyLong())).thenReturn(ok);
-        when(packageService.selectTestPluginPackageOne(any())).thenReturn(null);
     }
 
     private JSONObject captureConfigText() {

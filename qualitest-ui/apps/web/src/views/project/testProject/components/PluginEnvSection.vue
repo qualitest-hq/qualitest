@@ -2,7 +2,7 @@
   <section v-if="envId" class="env-section plugin-env-section">
     <div class="env-section-head">
       <h3 class="env-section-title">平台插件</h3>
-      <el-button :loading="loading" link type="primary" @click="reload">刷新</el-button>
+      <el-button :loading="loading" link type="primary" @click="reload()">刷新</el-button>
     </div>
     <el-alert v-if="errorText" :closable="false" :title="errorText" show-icon type="error" class="plugin-env-section__alert" />
     <el-empty v-if="!loading && !items.length" description="暂无已登记插件" :image-size="64" />
@@ -100,11 +100,12 @@ import { checkPermi } from '@/utils/permission'
 import {
   disableEnvPlugin,
   enableEnvPlugin,
-  getEnvPluginUi,
+  invokeEnvPlugin,
   pingSutPushAgent,
   sutPushBind,
   sutPushInstall,
 } from '@/api/project/pluginHost'
+import { usePluginEnvUi } from '@/utils/plugin/pluginEnvUi'
 /** 环境 configSchema 表单：JSON Schema 原样渲染 */
 import PluginSchemaForm from './PluginSchemaForm.vue'
 import PluginEnvRemotePanel from './PluginEnvRemotePanel.vue'
@@ -117,8 +118,8 @@ const props = defineProps({
   allowDestructiveReset: { type: Number, default: 0 },
 })
 
-const emit = defineEmits(['changed'])
 const { proxy } = getCurrentInstance() || {}
+const pluginEnvUi = usePluginEnvUi()
 
 const loading = ref(false)
 const errorText = ref('')
@@ -230,10 +231,8 @@ function remoteCtx(item) {
     pluginId: item.pluginId,
     envId: props.envId,
     config: parseJson(item.configJson),
-    invoke: async (capability, args = {}) => {
-      const { invokeEnvPlugin } = await import('@/api/project/pluginHost')
-      return invokeEnvPlugin(props.envId, { pluginId: item.pluginId, capability, args })
-    },
+    invoke: (capability, args = {}) =>
+      invokeEnvPlugin(props.envId, { pluginId: item.pluginId, capability, args }),
   }
 }
 
@@ -246,13 +245,18 @@ function parseJson(text) {
   }
 }
 
-async function reload() {
+/**
+ * 重拉本环境插件列表（强制取最新并写回共享缓存）。
+ * changed=true 表示刚启停过，同时通知画布等订阅方。
+ */
+async function reload({ changed = false } = {}) {
   if (!props.envId) return
   loading.value = true
   errorText.value = ''
   try {
-    const res = await getEnvPluginUi(props.envId)
-    const list = Array.isArray(res?.data?.env) ? res.data.env : []
+    const { env: list } = changed
+      ? await pluginEnvUi.refresh(props.envId)
+      : await pluginEnvUi.load(props.envId, { force: true })
     items.value = list
     for (const item of list) {
       // 服务端已存 config 灌入表单草稿，供编辑或只读展示
@@ -294,8 +298,7 @@ async function onToggle(item, val) {
       openPanels[item.pluginId] = null
       proxy?.$modal?.msgSuccess?.(`已停用 ${item.displayName || item.pluginId}`)
     }
-    await reload()
-    emit('changed')
+    await reload({ changed: true })
   } catch (e) {
     itemErrors[item.pluginId] = formatPluginError(e?.message) || '操作失败'
   } finally {

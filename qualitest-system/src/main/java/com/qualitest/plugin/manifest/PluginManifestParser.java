@@ -195,16 +195,8 @@ public class PluginManifestParser {
     }
 
     /**
-     * 平台识别的跑流挂点名全集。
-     * 说明书 hooks[].name 只能取其中之一；写错名字会在解析阶段直接失败，
-     * 避免装包成功却永远不会被调度。
-     */
-    private static final Set<String> ALLOWED_HOOK_NAMES = Set.of(
-            "onRunPrepare", "onRunFinalize", "onCheckpoint", "onFlowInspect", "onAwaitInput");
-
-    /**
      * 解析 hooks 数组。
-     * 挂点名必须是 ALLOWED_HOOK_NAMES 中的一种；
+     * 挂点名必须是 PluginHookName 中的一种；
      * 每条的 invoke 必须是本包 capabilities 里的能力名；order 未写时默认为 100。
      */
     private List<PluginManifest.Hook> parseHooks(JSONArray arr, List<PluginManifest.Capability> capabilities) {
@@ -218,10 +210,9 @@ public class PluginManifestParser {
                 continue;
             }
             String name = o.getString("name");
-            if (name == null || name.isBlank() || !ALLOWED_HOOK_NAMES.contains(name)) {
+            if (PluginHookName.fromCode(name) == null) {
                 throw new PluginException(PluginErrorCode.MANIFEST_INVALID,
-                        "hooks[].name 非法: " + name
-                                + "（允许: onRunPrepare / onRunFinalize / onCheckpoint / onFlowInspect / onAwaitInput）");
+                        "hooks[].name 非法: " + name + "（允许: " + PluginHookName.allowedLabel() + "）");
             }
             int order = o.getIntValue("order", 100);
             JSONArray invokeArr = o.getJSONArray("invoke");

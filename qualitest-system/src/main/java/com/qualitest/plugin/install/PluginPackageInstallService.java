@@ -21,14 +21,13 @@ import java.nio.file.Path;
 import java.nio.file.SimpleFileVisitor;
 import java.nio.file.StandardCopyOption;
 import java.nio.file.attribute.BasicFileAttributes;
-import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
 
 /**
- * 质衡本机插件包安装：接收上传的 zip，解压到安装根目录，并写入插件包登记表。
+ * 质衡本机插件包安装：接收上传的 zip，解压到插件目录，并写入插件包登记表。
  * <p>
  * 只负责质衡服务器本机落盘与登记，不向被测机安装 CLI、不写被测机 bind 文件。
  * 同 pluginId 再次安装时覆盖原目录内容并重新登记。
@@ -51,7 +50,7 @@ public class PluginPackageInstallService {
      * 安装上传的插件 zip。
      * <p>
      * 流程：校验扩展名与大小 → 解压到临时目录 → 定位含说明书的包根 → 解析说明书取插件 id →
-     * 复制到安装根下以插件 id 命名的子目录（已存在则先删）→ 按说明书登记到库表 → 清理临时目录。
+     * 复制到插件目录下以插件 id 命名的子目录（已存在则先删）→ 按说明书登记到库表 → 清理临时目录。
      *
      * @param file 表单字段名为 file 的 multipart 文件，须为 zip
      * @return 含插件 id、版本、展示名、落盘路径、登记主键、内容指纹的结果
@@ -77,16 +76,9 @@ public class PluginPackageInstallService {
             String manifestText = Files.readString(manifestPath, StandardCharsets.UTF_8);
             PluginManifest manifest = manifestParser.parse(manifestText);
 
-            Path installRoot = pluginPaths.resolveInstallRoot();
-            Files.createDirectories(installRoot);
-            Path target = installRoot.resolve(manifest.getPluginId()).normalize();
-            // 拒绝插件 id 中含 .. 等导致跳出安装根的路径
-            if (!target.startsWith(installRoot)) {
-                throw new PluginException(PluginErrorCode.MANIFEST_INVALID, "非法插件 id 路径");
-            }
-            if (Files.exists(target)) {
-                deleteRecursive(target);
-            }
+            Files.createDirectories(pluginPaths.resolvePluginRoot());
+            Path target = pluginPaths.resolvePackageDir(manifest.getPluginId());
+            PluginInstallDirs.deleteRecursive(target);
             Files.createDirectories(target.getParent());
             copyDirectory(packageRoot, target);
 
@@ -103,7 +95,7 @@ public class PluginPackageInstallService {
             log.info("已安装插件包 {}@{} -> {}", manifest.getPluginId(), manifest.getPluginVersion(), target);
             return result;
         } finally {
-            deleteRecursive(tempRoot);
+            PluginInstallDirs.deleteRecursive(tempRoot);
         }
     }
 
@@ -166,21 +158,5 @@ public class PluginPackageInstallService {
                 return FileVisitResult.CONTINUE;
             }
         });
-    }
-
-    /** 递归删除目录或文件；不存在则忽略。 */
-    private void deleteRecursive(Path root) throws IOException {
-        if (root == null || !Files.exists(root)) {
-            return;
-        }
-        try (var walk = Files.walk(root)) {
-            walk.sorted(Comparator.reverseOrder()).forEach(p -> {
-                try {
-                    Files.deleteIfExists(p);
-                } catch (IOException e) {
-                    throw new RuntimeException(e);
-                }
-            });
-        }
     }
 }

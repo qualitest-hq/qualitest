@@ -5,7 +5,7 @@
         class="plugin-host-page__alert"
         show-icon
         type="info"
-        title="在此上传并管理质衡本机的插件包（全站共用）。项目挂载 → 项目详情；环境启用 → 环境管理 · 平台插件。"
+        title="在此上传、卸载并管理质衡本机的插件包（全站共用）。卸载会清流上该插件步骤并可勾选卸被测 CLI；发现目录副本可能被重新发现。项目挂载 → 项目详情；环境启用 → 环境管理 · 平台插件。"
     />
     <PluginPackageRegistryPanel :can-install="canInstall" />
   </div>

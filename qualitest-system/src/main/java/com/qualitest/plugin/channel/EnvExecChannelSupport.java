@@ -4,22 +4,18 @@ import cn.hutool.core.util.StrUtil;
 import com.alibaba.fastjson2.JSONObject;
 import com.qualitest.plugin.PluginErrorCode;
 import com.qualitest.plugin.PluginException;
-import com.qualitest.plugin.PluginHostVersion;
 import com.qualitest.plugin.config.PluginConfigJson;
 import com.qualitest.plugin.enable.PluginEnableService;
-import com.qualitest.plugin.manifest.PluginManifest;
 import com.qualitest.project.domain.TestPluginEnvBinding;
 import lombok.Builder;
 import lombok.Getter;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
-import java.util.List;
-
 /**
- * 按环境已启用插件推断执行通道。
- * 若存在说明书标记 providesExecChannel=true、hostVersion 接纳当前宿主、
- * 且环境 config 中 baseUrl 非空的绑定，则走执行代理；否则为本机直接起 CLI。
+ * 按环境可用插件推断执行通道。
+ * 若存在说明书标记 providesExecChannel=true 且环境 config 中 baseUrl 非空的可用插件，
+ * 则走执行代理；否则为本机直接起 CLI。
  */
 @Component
 @RequiredArgsConstructor
@@ -76,8 +72,7 @@ public class EnvExecChannelSupport {
     }
 
     /**
-     * 要求当前环境必须是可用的执行代理通道。
-     * 仍是本机通道时抛「被测端 CLI 不可达」；通道插件未启用时抛「插件未启用」。
+     * 要求当前环境必须是可用的执行代理通道；仍是本机通道时抛「被测端 CLI 不可达」。
      */
     public ChannelEndpoint requireExecAgent(Long envId) {
         ChannelEndpoint ep = resolve(envId);
@@ -85,43 +80,18 @@ public class EnvExecChannelSupport {
             throw new PluginException(PluginErrorCode.CLI_UNREACHABLE,
                     "当前环境未启用执行通道插件或未配置 baseUrl");
         }
-        if (ep.getPluginId() == null || !enableService.isEnabled(envId, ep.getPluginId())) {
-            throw new PluginException(PluginErrorCode.PROVIDER_NOT_FOUND, "执行通道插件未启用");
-        }
         return ep;
     }
 
     /**
-     * 在已启用绑定中找第一个可作为执行代理通道的插件。
-     * 说明书无法解析、或 hostVersion 不接纳当前宿主的绑定跳过；
-     * 仅保留 providesExecChannel 为 true 的候选。
+     * 环境可用插件中声明 providesExecChannel 的那一个（启用时已保证至多一个）。
      */
     private TestPluginEnvBinding findExecChannelBinding(Long envId) {
-        List<TestPluginEnvBinding> rows = enableService.listEnabledBindings(envId);
-        if (rows == null) {
-            return null;
-        }
-        for (TestPluginEnvBinding row : rows) {
-            if (row == null || row.getDelStatus() == null || row.getDelStatus() != 0) {
-                continue;
-            }
-            if (row.getPluginId() == null || row.getPluginId().isBlank()) {
-                continue;
-            }
-            try {
-                PluginManifest manifest = enableService.requireManifest(row.getPluginId());
-                // hostVersion 不兼容：不参与通道推断
-                if (!PluginHostVersion.isCompatible(manifest)) {
-                    continue;
-                }
-                if (manifest.isProvidesExecChannel()) {
-                    return row;
-                }
-            } catch (PluginException ignored) {
-                // 包未登记或说明书无法解析则跳过该绑定
-            }
-        }
-        return null;
+        return enableService.listActive(envId).stream()
+                .filter(a -> a.manifest().isProvidesExecChannel())
+                .map(PluginEnableService.ActivePlugin::binding)
+                .findFirst()
+                .orElse(null);
     }
 
     /**

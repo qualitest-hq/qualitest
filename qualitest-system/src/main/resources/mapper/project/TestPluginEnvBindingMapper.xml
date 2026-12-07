@@ -43,6 +43,9 @@
             <if test="enabled != null ">
                 and enabled = #{enabled}
             </if>
+            <if test="delStatus != null ">
+                and del_status = #{delStatus}
+            </if>
         </where>
     </select>
 

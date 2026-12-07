@@ -97,6 +97,14 @@
 
 **停用**：摘 UI 与绑定；图上 `pluginAction` **即时**标失效（不落盘）。
 
+**卸包**（`POST /project/pluginHost/uninstall`，体含 `pluginId`、可选 `uninstallCliEnvIds`）：
+
+1. 对勾选且执行代理可达的环境，经代理 `POST /uninstall` 删被测侧业务二进制（失败记入 `cliUninstallFailed`，**不回滚**质衡侧）。
+2. 扫测试流图：删除该 `pluginId` 的 `pluginAction` 节点及相连边；若本包声明 `onCheckpoint` 且卸后无其它仍启用的存档挂点包，则清除 http/script/assign 上的 `snapshotBefore`。
+3. 软删该插件的项目挂载与环境绑定；软删登记；删除**插件目录**下该包文件夹（插件目录是唯一来源，重启发现不会让已卸载的包复活）。
+
+候选环境见 `GET /project/pluginHost/uninstall-candidates?pluginId=`（仍有未软删绑定的环境）。不建 CLI 安装账；未勾选 / 代理不通 / 未绑定的机器卸后不再追，需自行跑 `uninstall.sh`。
+
 ### 刻意不做
 
 - 为每个插件新增引擎节点类型（统一 `pluginAction`）
@@ -111,7 +119,7 @@
 | `gate` / 槽名 | kebab-case 或点分段 | `destructive`、`flow.badge.db-archive-point` |
 | 能力名 | `^[a-z][a-z0-9.-]*$` | `archive.create` |
 | 插件 id | 同上，建议 `qualitest.*` | `qualitest.sut-db-archive-point` |
-| 贡献短 id | `^[a-z][a-z0-9-]*$`，**禁止** `/` | `clock-advance` |
+| 调色板步骤 id | `^[a-z][a-z0-9-]*$`，**禁止** `/` | `clock-advance` |
 
 ---
 
@@ -124,7 +132,7 @@
 | 形态 | 规则 |
 | --- | --- |
 | zip 包 | 根目录**必须**含说明书；可选 `cli/`、`ui/`、`assets/`、`SHA256SUMS` |
-| 本机发现目录 | `qualitest.plugin.discovery-dirs` 扫描登记 |
+| 本机插件目录 | `qualitest.plugin.discovery-dirs` **只取第一项**（默认 `plugins`）：上传解压、启动扫描、卸载删除都在这一个目录 |
 
 官方包：**一插件一仓**；主仓不塞 classpath 虚包。
 
@@ -334,9 +342,9 @@ CLI 要求：`cli/install.sh`、`uninstall.sh` 可装可卸；Invoke 合并环�
 
 **禁止**为每插件新增 `FlowNodeType`。统一 `pluginAction` + `ui.palette.nodes`。
 
-`pluginAction` 是**引擎落点类型**（图存盘 / 卡片 / Invoker），**不是**节点库可添加的内置类型。节点库里插件步骤的**唯一来源**是当前环境已启用包的 `ui.palette.nodes`；拖入时预填 `pluginId` / `contributionId` / `capability`。没有声明 palette 的包不会在节点库出现对应步骤（通道型如执行代理靠徽章即可）。
+`pluginAction` 是**引擎落点类型**（图存盘 / 卡片 / Invoker），**不是**节点库可添加的内置类型。节点库里插件步骤的**唯一来源**是当前环境已启用包的 `ui.palette.nodes`；拖入时预填 `pluginId` / `paletteNodeId` / `capability`。没有声明 palette 的包不会在节点库出现对应步骤（通道型如执行代理靠徽章即可）。
 
-`ui.palette.nodes[]` 至少：`id`、`label`、`capability`、`argsSchema`。
+`ui.palette.nodes[]` 至少：`id`、`label`、`capability`；`capability` **必须**属于本包 `capabilities`，否则该步骤被忽略。`argsSchema` 可选。
 
 图节点：
 
@@ -344,15 +352,16 @@ CLI 要求：`cli/install.sh`、`uninstall.sh` 可装可卸；Invoke 合并环�
 {
   "type": "pluginAction",
   "pluginId": "qualitest.sut-sys-clock-dial",
-  "contributionId": "clock-advance",
+  "paletteNodeId": "clock-advance",
   "capability": "clock.advance",
   "config": { "by": "P2D" }
 }
 ```
 
-- `canonicalContributionId = pluginId + "/" + contributionId`（库存 `pluginId` + `contributionId`）。
-- 可用态按**当前环境**启用集**即时**计算；未启用 → 失效标；跑流 **`NODE_CAPABILITY_UNAVAILABLE`**。**禁止**把瞬时失效落图保存。
-- 属性面板从已启用调色板贡献中选择能力（带 `argsSchema` 表单）；**禁止**把空壳「插件步骤」当作节点库入口。
+- 一颗步骤**只按** `pluginId + paletteNodeId` 定位调色板步骤（前端可用性键 `pluginId::paletteNodeId`）；`capability` 仅作展示，运行时由后端从步骤取，**不按** `capability` 回退匹配。缺 `paletteNodeId` 或步骤不存在：画布灰显、保存报错、跑流失败。
+- 可用态按**当前环境**启用集**即时**计算；未启用 → 失效标；跑流 **`NODE_CAPABILITY_UNAVAILABLE`**。卡片与属性面板共用同一判定；投影未拉到时保持中性，不提示失效。**禁止**把瞬时失效落图保存。
+- **无参数步骤**：步骤未声明可用 `argsSchema`（既无 `type` 也无非空 `properties`）时，属性面板只显示「此步骤无需参数」，不提供手填 JSON；保存不校验 `config`，运行时不传参数。前后端判定规则一致。
+- 属性面板从已启用调色板步骤中选择能力（带 `argsSchema` 表单），改选时清空 `config`；**禁止**把空壳「插件步骤」当作节点库入口。
 - 插件 `ai.tools[]`：启用后进造流助手 / MCP；调用经 Invoker，**不改图**。
 
 ### 2.5 环境组合
@@ -396,8 +405,8 @@ Web 入口：**项目详情 → 插件挂载**（`/project/testProject/plugins/:
 
 | 端 | 安装 |
 | --- | --- |
-| 质衡侧 | zip → `POST /project/pluginHost/install`；`qualitest.plugin.install-dir` 支持相对/绝对路径，默认相对工作目录下的 `plugins`；Web：侧栏 **测试管理 → 插件管理** |
-| 被测 CLI | `cli/install.sh`；不用则 `uninstall` |
+| 质衡侧 | zip → `POST /project/pluginHost/install`；卸包 → `POST /project/pluginHost/uninstall`（可勾选环境卸被测 CLI）；插件目录 `qualitest.plugin.discovery-dirs`（只取第一项，环境变量 `QUALITEST_PLUGIN_DIR`）支持相对/绝对路径，默认相对工作目录下的 `plugins`；Web：侧栏 **测试管理 → 插件管理** |
+| 被测 CLI | 推送安装 / `cli/install.sh`；卸包对话框勾选经代理卸，或被测机自行 `uninstall.sh` |
 
 - Web **不写**被测盘；有 `exec-agent` 时可编排 `sut-push` 装 CLI / 写 bind。
 - MCP / 本机 Agent：配质衡侧 + 返回安装说明；**不**假装远程改盘。
@@ -406,7 +415,7 @@ Web 入口：**项目详情 → 插件挂载**（`/project/testProject/plugins/:
 
 | 层级 | 入口 | 说明 |
 | --- | --- | --- |
-| 宿主包登记 | 侧栏 **测试管理 → 插件管理**（`/testManages/pluginHost`） | 全站装包 / 发现 / 兼容；总管入口 |
+| 宿主包登记 | 侧栏 **测试管理 → 插件管理**（`/testManages/pluginHost`） | 全站装包 / 卸包 / 发现 / 兼容；总管入口 |
 | 项目挂载 | 项目详情 → **插件挂载** | 仅本项目 |
 | 环境启用 | 环境管理 → **平台插件** | 启用 / config / Invoke / sut-push |
 
@@ -415,7 +424,7 @@ Web 入口：**项目详情 → 插件挂载**（`/project/testProject/plugins/:
 | perms | 用途 |
 | --- | --- |
 | `project:testPluginPackage:list` | 包列表 / UI 目录 |
-| `project:testPluginPackage:edit` | 上传 zip / 发现 |
+| `project:testPluginPackage:edit` | 上传 zip / 卸包 / 发现 |
 | `project:testPluginProjectMount:query` | 读挂载 |
 | `project:testPluginProjectMount:edit` | 写挂载 |
 | `project:testPluginEnvBinding:list` | 环境绑定与 UI 投影 |
@@ -606,7 +615,7 @@ Web 入口：**项目详情 → 插件挂载**（`/project/testProject/plugins/:
 6. **Gate**：任一带 `destructive` → 环境破坏性闸须开 → 否则 `GATE_DENIED`。
 7. **uiSlots**：互斥 → `UI_SLOT_MUTEX`；banner 自动补槽（§3.2）。
 8. **Hooks**：`invoke` 归属 → 否则 `HOOK_ACTION_NOT_OWNED`。
-9. **providesExecChannel**：须 `baseUrl` 且 `ping` 成功。
+9. **providesExecChannel**：须 `baseUrl` 且 `ping` 成功；同一环境只允许一个可用的执行通道插件，已有则拒启用（`CONFIG_SCHEMA_INVALID`，提示先停用）。
 10. **Commit**：写绑定；UiRegistry。
 
 ### 10.4 Invoker
@@ -624,7 +633,13 @@ invoke(envId, pluginId, capability, args, source) → Result | Error(code)
 7. 写审计。
 8. 同环境 `effect: write` 串行（实现内锁）。
 
-挂点收集：说明书坏掉或 hostVersion 不兼容的绑定 **跳过**（不改 `enabled`）。通道推断：不兼容的 `providesExecChannel` **跳过**。
+**「可用」唯一口径**（`PluginEnableService.listActive` / `requireActive`）：绑定未软删且 `enabled=1`、包已登记未软删、说明书可解析、`hostVersion` 兼容。挂点调度、通道推断、Invoke、AI 工具目录、流检查、环境 UI 投影都只认这一口径；不可用的绑定 **跳过**（不改 `enabled`）。
+
+调用时绑定 `config` 须为合法 JSON，项目挂载缺失 / 损坏 / 不合格一律失败（`CONFIG_SCHEMA_INVALID` / `PROJECT_MOUNT_REQUIRED`），**不**静默沿用旧配置。
+
+跑流错误码映射（`PluginFlowErrorMapper`）：`CLI_UNREACHABLE` / `INVOKE_FAILED` 为执行失败（插件步骤 `TF_PLUGIN_ACTION_FAILED`，快照 `TF_SNAPSHOT_FAILED`）；其余原因码为不可用（`TF_NODE_CAPABILITY_UNAVAILABLE` / `TF_SNAPSHOT_PLUGIN_UNAVAILABLE`）。
+
+超时（`qualitest.plugin.*`）：`exec-timeout-ms`（默认 120000）能力调用；`ping-timeout-ms`（默认 30000）CLI 探活；`agent-install-timeout-ms`（默认 360000）经代理推送安装；`agent-admin-timeout-ms`（默认 60000）经代理写 bind / 卸载等管理操作。HTTP 侧在此基础上留余量。
 
 Prepare/Finalize：**§4.2** 排序。
 
@@ -649,6 +664,7 @@ Prepare/Finalize：**§4.2** 排序。
 - [x] JSONC 解析 + §10.2
 - [x] §10.3 启用序（关键路径）
 - [x] 包登记 + 环境绑定
+- [x] 卸包（清图上插件步骤 / 条件清 snapshotBefore + 软删挂载与绑定 + 勾选卸被测 CLI + 删插件目录中的包）
 - [x] Invoker + `runtime.cli` + 通道推断
 - [x] `gate.destructive`
 - [x] 已启用包 hostVersion 运行期再验（Invoke / 挂点跳过 / 通道跳过）
@@ -658,6 +674,7 @@ Prepare/Finalize：**§4.2** 排序。
 **前端**
 
 - [x] 环境启用 + 项目挂载
+- [x] 宿主包登记面板装包 / 卸包
 - [x] 徽章 / `pluginAction`
 - [x] 模板不可用占位加强
 - [x] 环境插件列表「hostVersion 不兼容 / 运行期无效」展示

@@ -1,5 +1,6 @@
 package com.qualitest.plugin.invoke;
 
+import com.qualitest.plugin.manifest.PluginHookName;
 import lombok.Builder;
 import lombok.Getter;
 
@@ -26,15 +27,15 @@ public class PluginInvokeRequest {
     /** 能力参数，例如 saveId、storeKey、force、by */
     private final Map<String, Object> args;
     /**
-     * 调用来源，写入审计日志，并参与临时配置拼装规则。
-     * 常见取值：挂点名（onRunPrepare、onRunFinalize、onCheckpoint 等）、
-     * pluginAction、pluginHost、手工 Invoke 标记等。
+     * 调用来源，仅写入审计日志。
+     * 常见取值：挂点名、pluginAction、pluginHost 等。
      */
     private final String source;
+    /** 由挂点调度时的挂点；非挂点调用为 null */
+    private final PluginHookName hookName;
     /**
-     * 跑流结局字符串，仅当 source 为 onRunFinalize 时写入 CLI 临时配置。
+     * 跑流结局字符串，仅当 hookName 为 onRunFinalize 时写入 CLI 临时配置。
      * 取值：success（图通过）、failed（图失败或异常）、aborted（用户中止）。
-     * 其它来源的 Invoke 即使带了本字段也不会写入配置。
      */
     private final String runOutcome;
 }

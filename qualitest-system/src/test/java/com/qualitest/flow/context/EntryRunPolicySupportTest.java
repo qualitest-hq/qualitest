@@ -5,6 +5,9 @@ import com.qualitest.flow.model.GraphNode;
 import com.qualitest.flow.model.GraphNodePosition;
 import com.qualitest.flow.run.GraphWalker;
 import com.qualitest.flow.snapshot.RunSnapshotPolicy;
+import com.qualitest.plugin.enable.PluginEnableService;
+import com.qualitest.plugin.manifest.PluginHookName;
+import com.qualitest.plugin.manifest.PluginManifest;
 import com.qualitest.project.domain.TestPluginEnvBinding;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.MethodOrderer;
@@ -21,7 +24,8 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * 测入口 maxSteps / 存档点插件 onSnapshotFailure 解析，以及旧场景字段忽略。
+ * 测入口 maxSteps / 快照插件 onSnapshotFailure 解析，以及旧场景字段忽略。
+ * 边界：onSnapshotFailure 只认声明 onCheckpoint 的可用插件，不认插件 id。
  * 单跑：mvn test -DskipTests=false -pl qualitest-system -am -Dtest=EntryRunPolicySupportTest
  */
 @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
@@ -50,22 +54,26 @@ class EntryRunPolicySupportTest {
 
     @Test
     @Order(3)
-    @DisplayName("存档点绑定解析 onSnapshotFailure；未启用则 null")
-    void onSnapshotFailureFromBindings() {
-        TestPluginEnvBinding enabled = TestPluginEnvBinding.builder()
-                .pluginId(EntryRunPolicySupport.ARCHIVE_POINT_PLUGIN_ID)
-                .enabled(1)
-                .delStatus(0)
-                .configJson("{\"onSnapshotFailure\":\"continue\"}")
-                .build();
-        assertEquals("continue", EntryRunPolicySupport.onSnapshotFailureFromBindings(List.of(enabled)));
+    @DisplayName("声明 onCheckpoint 的可用插件解析 onSnapshotFailure；未声明该挂点的插件忽略")
+    void onSnapshotFailureOf() {
+        // 前提：同一 config 分别挂在声明 / 未声明 onCheckpoint 的插件上
+        // 期望：只有声明了快照挂点的插件生效
+        String config = "{\"onSnapshotFailure\":\"continue\"}";
+        assertEquals("continue", EntryRunPolicySupport.onSnapshotFailureOf(
+                List.of(active("any.snapshot", PluginHookName.ON_CHECKPOINT, config))));
+        assertNull(EntryRunPolicySupport.onSnapshotFailureOf(
+                List.of(active("any.seed", PluginHookName.ON_RUN_PREPARE, config))));
+        assertNull(EntryRunPolicySupport.onSnapshotFailureOf(null));
+    }
 
-        TestPluginEnvBinding disabled = TestPluginEnvBinding.builder()
-                .pluginId(EntryRunPolicySupport.ARCHIVE_POINT_PLUGIN_ID)
-                .enabled(0)
-                .configJson("{\"onSnapshotFailure\":\"continue\"}")
+    private static PluginEnableService.ActivePlugin active(String pluginId, PluginHookName hook, String config) {
+        TestPluginEnvBinding binding = TestPluginEnvBinding.builder()
+                .pluginId(pluginId).enabled(1).delStatus(0).configJson(config).build();
+        PluginManifest manifest = PluginManifest.builder()
+                .pluginId(pluginId)
+                .hooks(List.of(PluginManifest.Hook.builder().name(hook.code()).order(100).invoke(List.of()).build()))
                 .build();
-        assertNull(EntryRunPolicySupport.onSnapshotFailureFromBindings(List.of(disabled)));
+        return new PluginEnableService.ActivePlugin(binding, manifest);
     }
 
     @Test

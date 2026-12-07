@@ -6,6 +6,7 @@ import org.apache.ibatis.type.Alias;
 import java.util.Date;
 import java.math.BigDecimal;
 import com.qualitest.common.annotation.Excel;
+import com.qualitest.plugin.manifest.PluginManifest;
 
 import java.io.Serializable;
 
@@ -74,5 +75,10 @@ public class TestPluginPackageResult implements Serializable {
      * 是否接纳当前宿主契约代际；解析失败视为 false。
      */
     private Boolean hostCompatible;
+
+    /**
+     * 后端已解析的说明书 projectMount；未声明或说明书无效为 null。列表投影用，不落库。
+     */
+    private PluginManifest.ProjectMountSpec projectMount;
 
 }

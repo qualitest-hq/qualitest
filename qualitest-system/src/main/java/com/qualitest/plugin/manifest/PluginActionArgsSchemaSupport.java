@@ -7,12 +7,13 @@ import org.springframework.stereotype.Component;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 /**
- * 按插件 palette 贡献上的 argsSchema 校验 pluginAction 节点的 data.config。
+ * pluginAction 节点保存时的调色板步骤校验：只认 pluginId + paletteNodeId。
  * <p>
- * 画布图校验与 AI 造流提交共用：插件未登记/未启用、贡献不存在或未声明 schema 均记错误；
- * 环境启用配置用的说明书顶层 configSchema 不在本类处理范围。
+ * 插件未登记、缺 paletteNodeId、步骤不存在记错误；步骤有 argsSchema 时按 schema 校验 config，
+ * 无 schema 为无参数步骤，不校验 config。环境启用配置用的说明书顶层 configSchema 不在本类处理范围。
  */
 @Component
 @RequiredArgsConstructor
@@ -22,7 +23,20 @@ public class PluginActionArgsSchemaSupport {
     private final PluginConfigSchemaValidator configSchemaValidator;
 
     /**
-     * 图结构校验入口：把 config 相对 argsSchema 的失败信息写入 errors。
+     * 按已登记说明书解析节点对应的调色板步骤；未登记或步骤不存在返回空。
+     */
+    public Optional<PluginPaletteNode> resolvePaletteNode(Map<String, Object> data) {
+        String pluginId = PluginActionDataKeys.str(data, PluginActionDataKeys.PLUGIN_ID);
+        String paletteNodeId = PluginActionDataKeys.str(data, PluginActionDataKeys.PALETTE_NODE_ID);
+        if (pluginId.isEmpty() || paletteNodeId.isEmpty()) {
+            return Optional.empty();
+        }
+        return pluginEnableService.findManifest(pluginId)
+                .map(m -> PluginPaletteSupport.findByPaletteNodeId(m, paletteNodeId));
+    }
+
+    /**
+     * 图结构校验入口：把步骤匹配与 config 校验的失败信息写入 errors。
      *
      * @param pathPrefix  报错路径前缀（如节点路径）
      * @param displayName 节点展示名
@@ -34,58 +48,34 @@ public class PluginActionArgsSchemaSupport {
         if (data == null || errors == null) {
             return;
         }
-        String pluginId = str(data.get("pluginId"));
-        String contributionId = str(data.get("contributionId"));
-        if (pluginId.isEmpty() || contributionId.isEmpty()) {
+        String pluginId = PluginActionDataKeys.str(data, PluginActionDataKeys.PLUGIN_ID);
+        String paletteNodeId = PluginActionDataKeys.str(data, PluginActionDataKeys.PALETTE_NODE_ID);
+        String head = pathPrefix + " 插件步骤「" + displayName + "」";
+        if (pluginId.isEmpty()) {
             return;
         }
-        PluginManifest manifest;
-        try {
-            manifest = pluginEnableService.requireManifest(pluginId);
-        } catch (Exception e) {
-            errors.add(pathPrefix + " 插件步骤「" + displayName + "」插件 " + pluginId + " 未登记或未启用");
+        if (paletteNodeId.isEmpty()) {
+            errors.add(head + "缺少 paletteNodeId");
             return;
         }
-        PluginPaletteNode node = PluginPaletteSupport.findByContributionId(manifest, contributionId);
+        Optional<PluginManifest> manifest = pluginEnableService.findManifest(pluginId);
+        if (manifest.isEmpty()) {
+            errors.add(head + "插件 " + pluginId + " 未登记");
+            return;
+        }
+        PluginPaletteNode node = PluginPaletteSupport.findByPaletteNodeId(manifest.get(), paletteNodeId);
         if (node == null) {
-            errors.add(pathPrefix + " 插件步骤「" + displayName + "」贡献 " + contributionId + " 在插件 " + pluginId + " 中不存在");
+            errors.add(head + "调色板步骤 " + paletteNodeId + " 在插件 " + pluginId + " 中不存在");
             return;
         }
         if (!node.hasArgsSchema()) {
-            errors.add(pathPrefix + " 插件步骤「" + displayName + "」贡献 " + contributionId + " 未声明 argsSchema");
             return;
         }
-        Object config = data.get("config");
-        if (config == null) {
-            config = Map.of();
-        }
+        Object config = data.get(PluginActionDataKeys.CONFIG);
         try {
-            configSchemaValidator.validate(node.getArgsSchema(), config);
+            configSchemaValidator.validate(node.getArgsSchema(), config == null ? Map.of() : config);
         } catch (PluginException e) {
-            errors.add(pathPrefix + " 插件步骤「" + displayName + "」config 不符合贡献 "
-                    + contributionId + " 的 argsSchema: " + e.getMessage());
+            errors.add(head + "config 不符合调色板步骤 " + paletteNodeId + " 的 argsSchema: " + e.getMessage());
         }
-    }
-
-    /**
-     * 造流 / 写图提交：config 必须通过给定 argsSchema，否则抛 IllegalArgumentException。
-     *
-     * @param argsSchema  贡献上的 JSON Schema
-     * @param config      待校验对象，null 按空对象
-     * @param errorPrefix 异常消息前缀，空则使用默认文案
-     */
-    public void requireConfigMatches(Map<String, Object> argsSchema, Object config, String errorPrefix) {
-        try {
-            configSchemaValidator.validate(argsSchema, config == null ? Map.of() : config);
-        } catch (PluginException e) {
-            String prefix = errorPrefix == null || errorPrefix.isBlank()
-                    ? "config 不符合 argsSchema: "
-                    : errorPrefix;
-            throw new IllegalArgumentException(prefix + e.getMessage());
-        }
-    }
-
-    private static String str(Object raw) {
-        return raw == null ? "" : String.valueOf(raw).trim();
     }
 }

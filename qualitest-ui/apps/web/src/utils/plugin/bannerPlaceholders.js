@@ -2,11 +2,10 @@ import { invokeEnvPlugin } from '@/api/project/pluginHost'
 
 /**
  * 解析插件顶栏横幅文案中的占位符，避免页面原样显示 {{…}}。
- * 当前支持 {{clock.now}}：对拨钟插件调 clock.read，取返回里的 now；
+ * 当前支持 {{clock.now}}：对声明该横幅的插件（banner.pluginId）调 clock.read，取返回里的 now；
  * 失败或未识别的占位符替换为「—」。
  */
 
-const CLOCK_PLUGIN_ID = 'qualitest.sut-sys-clock-dial'
 const CLOCK_NOW_TOKEN = '{{clock.now}}'
 const UNKNOWN_PLACEHOLDER = /\{\{[^}]+\}\}/g
 
@@ -35,31 +34,36 @@ function extractClockNow(payload) {
 }
 
 /**
- * 若横幅列表需要 {{clock.now}}，向当前环境读一次拨钟；否则不发请求。
+ * 向声明横幅的插件读一次 clock.read，取 now；失败返回「—」。
+ */
+async function readClockNow(envId, pluginId) {
+  try {
+    const res = await invokeEnvPlugin(envId, { pluginId, capability: 'clock.read', args: {} })
+    return extractClockNow(res?.data) || '—'
+  } catch {
+    return '—'
+  }
+}
+
+/**
+ * 按横幅所属插件加载占位符值；文案不含已知占位符的横幅不发请求，同一插件只读一次。
  *
  * @param {string|number|null|undefined} envId
  * @param {Array<{ pluginId?: string, text?: string }>} banners
- * @returns {Promise<Record<string, string>>} 占位符 → 替换值
+ * @returns {Promise<Record<string, Record<string, string>>>} pluginId → (占位符 → 替换值)
  */
 async function loadPlaceholderValues(envId, banners) {
-  const values = {}
-  const list = Array.isArray(banners) ? banners : []
-  const needsClock = list.some((b) => String(b?.text || '').includes(CLOCK_NOW_TOKEN))
-  if (!needsClock || envId == null || envId === '') {
-    return values
+  const byPlugin = {}
+  if (envId == null || envId === '') return byPlugin
+  const pluginIds = new Set()
+  for (const b of banners) {
+    const pid = String(b?.pluginId || '').trim()
+    if (pid && String(b?.text || '').includes(CLOCK_NOW_TOKEN)) pluginIds.add(pid)
   }
-  try {
-    const res = await invokeEnvPlugin(envId, {
-      pluginId: CLOCK_PLUGIN_ID,
-      capability: 'clock.read',
-      args: {},
-    })
-    const now = extractClockNow(res?.data)
-    values[CLOCK_NOW_TOKEN] = now || '—'
-  } catch {
-    values[CLOCK_NOW_TOKEN] = '—'
-  }
-  return values
+  await Promise.all([...pluginIds].map(async (pid) => {
+    byPlugin[pid] = { [CLOCK_NOW_TOKEN]: await readClockNow(envId, pid) }
+  }))
+  return byPlugin
 }
 
 /**
@@ -84,9 +88,9 @@ export function applyBannerPlaceholders(text, values = {}) {
 export async function resolvePluginBanners(envId, banners) {
   const list = Array.isArray(banners) ? banners.map((b) => ({ ...b })) : []
   if (!list.length) return list
-  const values = await loadPlaceholderValues(envId, list)
+  const byPlugin = await loadPlaceholderValues(envId, list)
   return list.map((b) => ({
     ...b,
-    text: applyBannerPlaceholders(b.text, values),
+    text: applyBannerPlaceholders(b.text, byPlugin[String(b?.pluginId || '').trim()]),
   }))
 }

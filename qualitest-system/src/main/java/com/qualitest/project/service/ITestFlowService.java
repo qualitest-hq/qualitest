@@ -1,6 +1,7 @@
 package com.qualitest.project.service;
 
 import java.util.List;
+import java.util.function.Predicate;
 
 import com.qualitest.ai.scenario.flow.model.FlowDesignPatch;
 import com.qualitest.flow.model.GraphJson;
@@ -90,6 +91,16 @@ public interface ITestFlowService {
      */
     record ApplyGraphPatchResult(GraphJson graph, long revision, List<String> errors) {
     }
+
+    /**
+     * 平台维护批改图：行锁内重读最新图交给 rewriter 就地修改；返回 true 才写库（graph_revision +1）并发布图提交事件。
+     * 不占画布编辑写锁、不做校验；流不存在、已删或图无法解析时跳过。
+     *
+     * @param testFlowId 测试流 id
+     * @param rewriter   就地改图，返回是否有改动
+     * @return 是否写库
+     */
+    boolean rewriteGraph(Long testFlowId, Predicate<GraphJson> rewriter);
 
     /**
      * 清空测试流所属目录（变为未分组）。

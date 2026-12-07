@@ -3,6 +3,7 @@ package com.qualitest.flow.input;
 import com.qualitest.flow.context.FlowRunContext;
 import com.qualitest.flow.model.GraphNode;
 import com.qualitest.plugin.hook.PluginHookRunner;
+import com.qualitest.plugin.manifest.PluginHookName;
 import com.qualitest.project.service.ITestProjectEnvService;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.MethodOrderer;
@@ -40,7 +41,7 @@ class AwaitInputHookSupportTest {
     void tryAutoFill_noHook_returnsEmpty() {
         PluginHookRunner hookRunner = mock(PluginHookRunner.class);
         ITestProjectEnvService envService = mock(ITestProjectEnvService.class);
-        when(hookRunner.hasEnabledHook(anyLong(), eq(AwaitInputHookSupport.HOOK_ON_AWAIT_INPUT)))
+        when(hookRunner.hasEnabledHook(anyLong(), eq(PluginHookName.ON_AWAIT_INPUT)))
                 .thenReturn(false);
 
         AwaitInputHookSupport support = new AwaitInputHookSupport(hookRunner, envService);

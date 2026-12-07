@@ -1,8 +1,9 @@
 package com.qualitest.flow.snapshot;
 
 import com.qualitest.flow.exception.FlowErrorCode;
+import com.qualitest.flow.exception.PluginFlowErrorMapper;
 import com.qualitest.flow.model.GraphNode;
-import com.qualitest.plugin.PluginErrorCode;
+import com.qualitest.plugin.PluginDestructiveGate;
 import com.qualitest.plugin.PluginException;
 import com.qualitest.plugin.snapshot.PluginSnapshotSupport;
 import com.qualitest.project.domain.TestProjectEnv;
@@ -40,7 +41,7 @@ public class SnapshotCheckpointService {
         if (env == null) {
             return failureAttempt(node, FlowErrorCode.TF_SNAPSHOT_PLUGIN_UNAVAILABLE, "环境不存在", policy);
         }
-        if (!SnapshotEnvSupport.isResetAllowed(env)) {
+        if (!PluginDestructiveGate.isAllowed(env)) {
             return null;
         }
         if (!pluginSnapshotSupport.isCheckpointProviderEnabled(env.getTestProjectEnvId())) {
@@ -68,30 +69,13 @@ public class SnapshotCheckpointService {
             return CheckpointAttempt.success(node, ref, provider, scope, label, durationMs);
         } catch (PluginException e) {
             long durationMs = Math.max(0, System.currentTimeMillis() - t0);
-            FlowErrorCode code = mapPluginError(e.getErrorCode());
-            return CheckpointAttempt.failure(node, code, e.getMessage(),
+            return CheckpointAttempt.failure(node, PluginFlowErrorMapper.forCheckpoint(e), e.getMessage(),
                     provider, scope, label, durationMs, policy);
         } catch (Exception e) {
             long durationMs = Math.max(0, System.currentTimeMillis() - t0);
             return CheckpointAttempt.failure(node, FlowErrorCode.TF_SNAPSHOT_FAILED, e.getMessage(),
                     provider, scope, label, durationMs, policy);
         }
-    }
-
-    /**
-     * 将插件原因码映射为跑流存档错误码。
-     * 未启用/未登记/缺挂载/总闸拒绝 → 插件不可用；CLI 或代理不可达 → 存档失败。
-     */
-    private FlowErrorCode mapPluginError(PluginErrorCode code) {
-        if (code == null) {
-            return FlowErrorCode.TF_SNAPSHOT_FAILED;
-        }
-        return switch (code) {
-            case PROVIDER_NOT_FOUND, PACKAGE_NOT_FOUND, PROJECT_MOUNT_REQUIRED -> FlowErrorCode.TF_SNAPSHOT_PLUGIN_UNAVAILABLE;
-            case GATE_DENIED -> FlowErrorCode.TF_SNAPSHOT_PLUGIN_UNAVAILABLE;
-            case CLI_UNREACHABLE -> FlowErrorCode.TF_SNAPSHOT_FAILED;
-            default -> FlowErrorCode.TF_SNAPSHOT_FAILED;
-        };
     }
 
     private CheckpointAttempt failureAttempt(GraphNode node, FlowErrorCode code, String message, RunSnapshotPolicy policy) {

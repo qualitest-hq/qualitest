@@ -57,7 +57,6 @@ class PluginInvokeSupportTest {
     void invoke_success_forwardsInvoker() {
         stubTool();
         when(pluginInvoker.invoke(any())).thenReturn(PluginInvokeResult.builder()
-                .ok(true)
                 .exitCode(0)
                 .stdout("{\"ok\":true}")
                 .build());

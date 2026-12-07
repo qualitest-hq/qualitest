@@ -42,6 +42,9 @@
             <if test="contentHash != null and contentHash != ''">
                 and content_hash = #{contentHash}
             </if>
+            <if test="delStatus != null ">
+                and del_status = #{delStatus}
+            </if>
         </where>
     </select>
 

@@ -93,17 +93,17 @@ public class PluginManifest {
         return null;
     }
 
-    /** 是否声明了指定挂点名。 */
-    public boolean hasHook(String hookName) {
-        if (hookName == null) {
-            return false;
+    /** 是否声明了指定挂点。 */
+    public boolean hasHook(PluginHookName hook) {
+        return !hooksOf(hook).isEmpty();
+    }
+
+    /** 声明在指定挂点上的 hooks 条目，保持说明书顺序。 */
+    public List<Hook> hooksOf(PluginHookName hook) {
+        if (hook == null) {
+            return List.of();
         }
-        for (Hook h : getHooks()) {
-            if (hookName.equals(h.getName())) {
-                return true;
-            }
-        }
-        return false;
+        return getHooks().stream().filter(h -> hook.code().equals(h.getName())).toList();
     }
 
     /** 是否具备被测旁 CLI 运行规格。 */
@@ -139,6 +139,11 @@ public class PluginManifest {
         /** 解析后的总闸名；未声明时按 none。 */
         public String resolvedGate() {
             return gate == null || gate.isBlank() || "none".equalsIgnoreCase(gate) ? "none" : gate;
+        }
+
+        /** 是否受环境破坏性总闸约束 */
+        public boolean isDestructive() {
+            return "destructive".equals(resolvedGate());
         }
     }
 

@@ -7,10 +7,10 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * 从插件说明书 ui 段解析画布 palette 贡献列表。
+ * 从插件说明书 ui 段解析画布调色板步骤列表。
  * <p>
  * 读取路径：manifest.ui.palette.nodes。缺 ui / palette / nodes 时返回空列表。
- * 单项缺 id 或 capability 则跳过；`argsSchema` 缺省时该项无可校验 schema。
+ * 单项缺 id、缺 capability 或 capability 不属于本包 capabilities 则跳过；`argsSchema` 缺省时为无参数步骤。
  */
 public final class PluginPaletteSupport {
 
@@ -21,7 +21,7 @@ public final class PluginPaletteSupport {
      * 解析说明书中的 palette 节点列表。
      *
      * @param manifest 已解析说明书，可为 null
-     * @return 不可变列表；无贡献时为空
+     * @return 不可变列表；无步骤时为空
      */
     @SuppressWarnings("unchecked")
     public static List<PluginPaletteNode> listNodes(PluginManifest manifest) {
@@ -43,7 +43,7 @@ public final class PluginPaletteSupport {
             }
             String id = str(m.get("id"));
             String capability = str(m.get("capability"));
-            if (id.isEmpty() || capability.isEmpty()) {
+            if (id.isEmpty() || capability.isEmpty() || manifest.findCapability(capability) == null) {
                 continue;
             }
             String label = str(m.get("label"));
@@ -62,23 +62,23 @@ public final class PluginPaletteSupport {
     }
 
     /**
-     * 按 contributionId 在说明书 palette 中查找；找不到返回 null。
+     * 按 paletteNodeId 在说明书 palette 中查找；找不到返回 null。
      * 内部会重新解析 palette 列表。
      */
-    public static PluginPaletteNode findByContributionId(PluginManifest manifest, String contributionId) {
-        return findByContributionId(listNodes(manifest), contributionId);
+    public static PluginPaletteNode findByPaletteNodeId(PluginManifest manifest, String paletteNodeId) {
+        return findByPaletteNodeId(listNodes(manifest), paletteNodeId);
     }
 
     /**
-     * 在已解析的 palette 列表中按 contributionId（即节点 id）查找。
+     * 在已解析的 palette 列表中按 paletteNodeId（即说明书 palette 节点 id）查找。
      * 调用方已持有 listNodes 结果时用本重载，避免重复解析。
      */
-    public static PluginPaletteNode findByContributionId(List<PluginPaletteNode> nodes, String contributionId) {
-        if (contributionId == null || contributionId.isBlank() || nodes == null) {
+    public static PluginPaletteNode findByPaletteNodeId(List<PluginPaletteNode> nodes, String paletteNodeId) {
+        if (paletteNodeId == null || paletteNodeId.isBlank() || nodes == null) {
             return null;
         }
         for (PluginPaletteNode n : nodes) {
-            if (contributionId.equals(n.getId())) {
+            if (paletteNodeId.equals(n.getId())) {
                 return n;
             }
         }

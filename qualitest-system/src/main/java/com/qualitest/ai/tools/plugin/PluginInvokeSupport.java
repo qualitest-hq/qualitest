@@ -134,22 +134,17 @@ public class PluginInvokeSupport {
     private static String successJson(String pluginId, String capability, String toolName, Long envId,
                                       PluginInvokeResult result) {
         Map<String, Object> body = new LinkedHashMap<>();
-        body.put("ok", result != null && result.isOk());
+        body.put("ok", true);
         body.put("toolName", toolName);
         body.put("pluginId", pluginId);
         body.put("capability", capability);
         body.put("envId", envId);
-        if (result != null) {
-            body.put("exitCode", result.getExitCode());
-            if (result.getStdout() != null && !result.getStdout().isBlank()) {
-                body.put("stdout", trim(result.getStdout(), 4000));
-            }
-            if (result.getStderr() != null && !result.getStderr().isBlank()) {
-                body.put("stderr", trim(result.getStderr(), 2000));
-            }
-            if (result.getParsedJson() != null && !result.getParsedJson().isBlank()) {
-                body.put("parsedJson", trim(result.getParsedJson(), 4000));
-            }
+        body.put("exitCode", result.getExitCode());
+        if (result.getStdout() != null && !result.getStdout().isBlank()) {
+            body.put("stdout", trim(result.getStdout(), 4000));
+        }
+        if (result.getStderr() != null && !result.getStderr().isBlank()) {
+            body.put("stderr", trim(result.getStderr(), 2000));
         }
         return JSON.toJSONString(body);
     }

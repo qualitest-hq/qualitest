@@ -61,20 +61,84 @@
           <el-tag v-else size="small" type="success">兼容</el-tag>
         </template>
       </el-table-column>
+      <el-table-column v-if="canInstall" label="操作" width="100" fixed="right">
+        <template #default="{ row }">
+          <el-button
+              :loading="uninstallingId === row.pluginId"
+              link
+              size="small"
+              type="danger"
+              @click="openUninstallDialog(row)"
+          >
+            卸载
+          </el-button>
+        </template>
+      </el-table-column>
     </el-table>
+
+    <el-dialog
+        v-model="uninstallVisible"
+        :close-on-click-modal="false"
+        title="卸载插件包"
+        width="560px"
+        @closed="resetUninstallDialog"
+    >
+      <p class="plugin-uninstall__lead">
+        将清除测试流中该插件步骤、软删挂载与环境绑定、删除质衡插件目录中的该包。
+        未列出的被测机请自行执行 uninstall.sh。
+      </p>
+      <p v-if="uninstallTarget" class="plugin-uninstall__target">
+        <strong>{{ uninstallTarget.displayName || uninstallTarget.pluginId }}</strong>
+        <code>{{ uninstallTarget.pluginId }}</code>
+      </p>
+      <el-checkbox v-model="uninstallCliEnabled" :disabled="!uninstallCandidates.length">
+        同时卸载被测 CLI
+      </el-checkbox>
+      <div v-loading="candidatesLoading" class="plugin-uninstall__envs">
+        <el-empty
+            v-if="!candidatesLoading && !uninstallCandidates.length"
+            description="无绑定环境；仅清除质衡侧"
+            :image-size="48"
+        />
+        <el-checkbox-group v-else v-model="selectedCliEnvIds" :disabled="!uninstallCliEnabled">
+          <div
+              v-for="env in uninstallCandidates"
+              :key="env.envId"
+              class="plugin-uninstall__env"
+          >
+            <el-checkbox :disabled="!env.canUninstallCli" :label="String(env.envId)">
+              {{ env.projectName || '项目' }} / {{ env.envName || env.envId }}
+              <span class="plugin-panel__muted">
+                · {{ env.channelKind || '-' }}
+                <template v-if="env.canUninstallCli"> · 代理可达</template>
+                <template v-else> · 需自行卸 CLI</template>
+              </span>
+            </el-checkbox>
+          </div>
+        </el-checkbox-group>
+      </div>
+      <template #footer>
+        <el-button @click="uninstallVisible = false">取消</el-button>
+        <el-button :loading="!!uninstallingId" type="danger" @click="submitUninstall">
+          确认卸载
+        </el-button>
+      </template>
+    </el-dialog>
   </section>
 </template>
 
 <script setup>
 /**
- * 宿主级插件包登记面板：上传 zip、发现、刷新列表；展示 hostVersion 与兼容态。
+ * 宿主级插件包登记面板：上传 zip、发现、卸载（可勾选卸被测 CLI）、刷新列表。
  * 归属 pluginHost（全站包总管），不依赖具体测试项目。
  */
-import { getCurrentInstance, onMounted, ref } from 'vue'
+import { getCurrentInstance, onMounted, ref, watch } from 'vue'
 import {
   discoverPluginPackages,
   installPluginPackage,
   listPluginPackages,
+  listPluginUninstallCandidates,
+  uninstallPluginPackage,
 } from '@/api/project/pluginHost'
 
 const props = defineProps({
@@ -88,9 +152,28 @@ const { proxy } = getCurrentInstance() || {}
 const loading = ref(false)
 const installSaving = ref(false)
 const discoverSaving = ref(false)
+/** 正在卸载的插件 id；空串表示无进行中的卸载 */
+const uninstallingId = ref('')
 const packages = ref([])
 const zipFile = ref(null)
 const zipFileList = ref([])
+
+const uninstallVisible = ref(false)
+const uninstallTarget = ref(null)
+const candidatesLoading = ref(false)
+const uninstallCandidates = ref([])
+const uninstallCliEnabled = ref(false)
+const selectedCliEnvIds = ref([])
+
+watch(uninstallCliEnabled, (on) => {
+  if (!on) {
+    selectedCliEnvIds.value = []
+    return
+  }
+  selectedCliEnvIds.value = uninstallCandidates.value
+      .filter((e) => e.canUninstallCli)
+      .map((e) => String(e.envId))
+})
 
 function onZipChange(uploadFile, uploadFiles) {
   zipFile.value = uploadFile?.raw || null
@@ -160,6 +243,65 @@ function runDiscover() {
     })
 }
 
+function resetUninstallDialog() {
+  uninstallTarget.value = null
+  uninstallCandidates.value = []
+  uninstallCliEnabled.value = false
+  selectedCliEnvIds.value = []
+  candidatesLoading.value = false
+}
+
+/**
+ * 打开卸包对话框并拉取绑定环境候选。
+ */
+function openUninstallDialog(row) {
+  const pluginId = String(row?.pluginId || '').trim()
+  if (!pluginId) return
+  resetUninstallDialog()
+  uninstallTarget.value = row
+  uninstallVisible.value = true
+  candidatesLoading.value = true
+  listPluginUninstallCandidates(pluginId)
+    .then((res) => {
+      uninstallCandidates.value = Array.isArray(res?.data) ? res.data : []
+    })
+    .catch((err) => {
+      uninstallCandidates.value = []
+      proxy?.$modal?.msgError?.(err?.message || err?.msg || '加载候选环境失败')
+    })
+    .finally(() => {
+      candidatesLoading.value = false
+    })
+}
+
+function submitUninstall() {
+  const pluginId = String(uninstallTarget.value?.pluginId || '').trim()
+  if (!pluginId) return
+  const cliIds = uninstallCliEnabled.value ? [...selectedCliEnvIds.value] : []
+  uninstallingId.value = pluginId
+  uninstallPluginPackage(pluginId, cliIds)
+    .then((res) => {
+      if (res?.code === 200) {
+        const failed = Array.isArray(res.data?.cliUninstallFailed) ? res.data.cliUninstallFailed : []
+        if (failed.length) {
+          proxy?.$modal?.msgWarning?.(
+              `已卸载 ${pluginId}；${failed.length} 个环境卸 CLI 失败，请到被测机自行处理`,
+          )
+        } else {
+          proxy?.$modal?.msgSuccess?.(`已卸载 ${pluginId}`)
+        }
+        uninstallVisible.value = false
+        reload()
+      } else {
+        proxy?.$modal?.msgError?.(res?.msg || '卸载失败')
+      }
+    })
+    .catch((err) => proxy?.$modal?.msgError?.(err?.message || err?.msg || '卸载失败'))
+    .finally(() => {
+      uninstallingId.value = ''
+    })
+}
+
 onMounted(() => {
   reload()
 })
@@ -168,3 +310,25 @@ defineExpose({ reload, packages })
 </script>
 
 <style scoped src="../../plugin-panel.css"></style>
+<style scoped>
+.plugin-uninstall__lead {
+  margin: 0 0 12px;
+  font-size: 13px;
+  color: var(--el-text-color-secondary);
+  line-height: 1.5;
+}
+.plugin-uninstall__target {
+  margin: 0 0 12px;
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+  flex-wrap: wrap;
+}
+.plugin-uninstall__envs {
+  margin-top: 12px;
+  min-height: 48px;
+}
+.plugin-uninstall__env {
+  margin: 6px 0;
+}
+</style>

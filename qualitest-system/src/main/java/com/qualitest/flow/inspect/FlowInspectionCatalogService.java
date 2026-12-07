@@ -1,11 +1,8 @@
 package com.qualitest.flow.inspect;
 
-import com.qualitest.plugin.manifest.PluginManifest;
-import com.qualitest.plugin.manifest.PluginManifestParser;
-import com.qualitest.project.domain.TestPluginPackage;
+import com.qualitest.plugin.enable.PluginEnableService;
 import com.qualitest.project.domain.TestProject;
 import com.qualitest.project.mapper.TestProjectMapper;
-import com.qualitest.project.service.ITestPluginPackageService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -24,8 +21,7 @@ import java.util.Map;
 @RequiredArgsConstructor
 public class FlowInspectionCatalogService {
 
-    private final ITestPluginPackageService pluginPackageService;
-    private final PluginManifestParser manifestParser;
+    private final PluginEnableService enableService;
     private final TestProjectMapper testProjectMapper;
     private final InspectionSeverityResolver severityResolver;
 
@@ -67,22 +63,12 @@ public class FlowInspectionCatalogService {
      */
     public List<PluginInspectionBundle> listPluginBundles() {
         List<PluginInspectionBundle> out = new ArrayList<>();
-        List<TestPluginPackage> packages = pluginPackageService.selectTestPluginPackageList(
-                TestPluginPackage.builder().delStatus(0).build());
-        if (packages == null) {
-            return out;
-        }
-        for (TestPluginPackage pkg : packages) {
-            if (pkg == null || pkg.getManifestJson() == null || pkg.getManifestJson().isBlank()) {
-                continue;
-            }
+        for (PluginEnableService.LivePackage live : enableService.listLivePackages()) {
             try {
-                PluginManifest manifest = manifestParser.parse(pkg.getManifestJson());
-                List<FlowInspectionDef> defs = PluginInspectionManifestSupport.parseFromManifest(manifest);
-                out.add(new PluginInspectionBundle(manifest, defs));
+                List<FlowInspectionDef> defs = PluginInspectionManifestSupport.parseFromManifest(live.manifest());
+                out.add(new PluginInspectionBundle(live.manifest(), defs));
             } catch (RuntimeException e) {
-                log.warn("跳过坏插件说明书 pluginId={} pkgId={}: {}",
-                        pkg.getPluginId(), pkg.getTestPluginPackageId(), e.toString());
+                log.warn("跳过流检查声明无效的插件 pluginId={}: {}", live.pkg().getPluginId(), e.toString());
             }
         }
         return out;

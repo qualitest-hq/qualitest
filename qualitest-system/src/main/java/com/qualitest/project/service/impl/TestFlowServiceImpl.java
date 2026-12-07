@@ -47,6 +47,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Predicate;
 import java.util.function.Supplier;
 
 /**
@@ -372,6 +373,30 @@ public class TestFlowServiceImpl implements ITestFlowService {
                     errors,
                     FlowGraphCommitPatchHolder.fromCapture(patch, merged));
         }));
+    }
+
+    @Transactional(rollbackFor = Exception.class)
+    @Override
+    public boolean rewriteGraph(Long testFlowId, Predicate<GraphJson> rewriter) {
+        if (testFlowId == null || rewriter == null) {
+            return false;
+        }
+        TestFlow locked = testFlowMapper.selectTestFlowGraphForUpdate(testFlowId);
+        if (locked == null || (locked.getDelStatus() != null && locked.getDelStatus() != 0)
+                || StrUtil.isBlank(locked.getGraphJson())) {
+            return false;
+        }
+        GraphJson graph;
+        try {
+            graph = GraphJson.parse(locked.getGraphJson());
+        } catch (Exception e) {
+            return false;
+        }
+        if (graph == null || !rewriter.test(graph)) {
+            return false;
+        }
+        persistGraphIncrement(locked, locked.getTestProjectId(), graph, List.of(), null);
+        return true;
     }
 
     /**

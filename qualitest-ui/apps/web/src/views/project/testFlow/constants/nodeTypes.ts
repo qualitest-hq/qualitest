@@ -58,7 +58,7 @@ export interface NodeTypeConfig {
   defaults: Record<string, unknown>;
   /**
    * 是否进入节点库「内置可添加」目录；默认 true。
-   * false：仅作引擎落点 / 画布卡片元数据（如 pluginAction，由插件 palette 贡献添加）。
+   * false：仅作引擎落点 / 画布卡片元数据（如 pluginAction，由插件调色板步骤添加）。
    */
   inPalette?: boolean;
 }
@@ -219,11 +219,11 @@ export const NODE_TYPES = {
     label: L.pluginAction,
     color: NODE_COLORS.pluginAction,
     icon: 'PA',
-    desc: '调用已启用插件能力 · 由插件调色板贡献添加',
+    desc: '调用已启用插件能力 · 由插件调色板步骤添加',
     inPalette: false,
     defaults: {
       pluginId: '',
-      contributionId: '',
+      paletteNodeId: '',
       capability: '',
       config: {},
     },

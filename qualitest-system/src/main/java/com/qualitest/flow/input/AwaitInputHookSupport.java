@@ -1,11 +1,10 @@
 package com.qualitest.flow.input;
 
-import com.alibaba.fastjson2.JSON;
 import com.alibaba.fastjson2.JSONObject;
 import com.qualitest.flow.context.FlowRunContext;
 import com.qualitest.flow.model.GraphNode;
 import com.qualitest.plugin.hook.PluginHookRunner;
-import com.qualitest.plugin.invoke.PluginInvokeResult;
+import com.qualitest.plugin.manifest.PluginHookName;
 import com.qualitest.project.domain.TestProjectEnv;
 import com.qualitest.project.service.ITestProjectEnvService;
 import lombok.RequiredArgsConstructor;
@@ -20,18 +19,15 @@ import java.util.Optional;
 /**
  * Input 节点可选自动填表：调度宿主挂点 {@code onAwaitInput}。
  * <p>
- * 轮到 Input 时先问本环境是否已启用该挂点；未启用则返回 empty，调用方再按 pausePermitted 决定暂停或失败。
- * 已启用时向插件传入 nodeId、fields、hintText（暂停提示文案）及插件自身 config；
- * 解析插件成功结果 JSON 中的 {@code inputs} 对象作为自动填表值。
+ * 本环境无可用插件声明该挂点时返回 empty，调用方再按 pausePermitted 决定暂停或失败。
+ * 有则向插件传入 nodeId、fields、hintText（暂停提示文案）及插件自身 config；
+ * 取第一个成功且回包含非空 {@code inputs} 的插件结果作为自动填表值，单个插件失败不影响其余插件。
  * 插件只负责给出字段值，不得改 Run 状态；校验写入 flow、置 passed / paused / failed 由 Input 节点处理器完成。
  */
 @Slf4j
 @Service
 @RequiredArgsConstructor
 public class AwaitInputHookSupport {
-
-    /** 宿主挂点名：轮到 Input 时先问插件能否填表 */
-    public static final String HOOK_ON_AWAIT_INPUT = "onAwaitInput";
 
     private final PluginHookRunner pluginHookRunner;
     private final ITestProjectEnvService testProjectEnvService;
@@ -47,7 +43,7 @@ public class AwaitInputHookSupport {
         if (ctx == null || ctx.getTestProjectEnvId() == null) {
             return Optional.empty();
         }
-        if (!pluginHookRunner.hasEnabledHook(ctx.getTestProjectEnvId(), HOOK_ON_AWAIT_INPUT)) {
+        if (!pluginHookRunner.hasEnabledHook(ctx.getTestProjectEnvId(), PluginHookName.ON_AWAIT_INPUT)) {
             return Optional.empty();
         }
         TestProjectEnv env = testProjectEnvService.selectTestProjectEnvById(ctx.getTestProjectEnvId());
@@ -55,32 +51,22 @@ public class AwaitInputHookSupport {
             return Optional.empty();
         }
         Map<String, Object> data = node != null && node.getData() != null ? node.getData() : Map.of();
-        List<PluginHookRunner.HookInvokeOutcome> outcomes;
-        try {
-            outcomes = pluginHookRunner.run(
-                    env,
-                    ctx.getTestFlowRunId(),
-                    HOOK_ON_AWAIT_INPUT,
-                    (pluginId, capability, config) -> {
-                        Map<String, Object> args = new LinkedHashMap<>();
-                        args.put("nodeId", node != null ? node.getId() : null);
-                        args.put("fields", data.get("fields"));
-                        // 暂停提示文案：hintText
-                        args.put(InputNodeHintTextSupport.KEY_HINT_TEXT, InputNodeHintTextSupport.read(data));
-                        if (config != null && !config.isEmpty()) {
-                            args.put("config", config);
-                        }
-                        return args;
-                    });
-        } catch (Exception e) {
-            log.warn("onAwaitInput 调度失败 envId={}", ctx.getTestProjectEnvId(), e);
-            return Optional.empty();
-        }
-        if (outcomes == null || outcomes.isEmpty()) {
-            return Optional.empty();
-        }
-        for (PluginHookRunner.HookInvokeOutcome outcome : outcomes) {
-            Optional<Map<String, Object>> inputs = extractInputs(outcome);
+        List<PluginHookRunner.HookAttempt> attempts = pluginHookRunner.runTolerant(
+                env,
+                ctx.getTestFlowRunId(),
+                PluginHookName.ON_AWAIT_INPUT,
+                (pluginId, capability, config) -> {
+                    Map<String, Object> args = new LinkedHashMap<>();
+                    args.put("nodeId", node != null ? node.getId() : null);
+                    args.put("fields", data.get("fields"));
+                    args.put(InputNodeHintTextSupport.KEY_HINT_TEXT, InputNodeHintTextSupport.read(data));
+                    if (config != null && !config.isEmpty()) {
+                        args.put("config", config);
+                    }
+                    return args;
+                });
+        for (PluginHookRunner.HookAttempt attempt : attempts) {
+            Optional<Map<String, Object>> inputs = extractInputs(attempt);
             if (inputs.isPresent()) {
                 return inputs;
             }
@@ -89,36 +75,17 @@ public class AwaitInputHookSupport {
     }
 
     /**
-     * 从单次挂点调用结果中取出 {@code inputs} 对象。
-     * 优先读 parsedJson，否则读 stdout；JSON 无 inputs 或失败则 empty。
+     * 从单次成功调用的标准输出 JSON 中取出 {@code inputs} 对象；失败、无 inputs 或为空则 empty。
      */
-    private static Optional<Map<String, Object>> extractInputs(PluginHookRunner.HookInvokeOutcome outcome) {
-        if (outcome == null || outcome.getResult() == null) {
+    private static Optional<Map<String, Object>> extractInputs(PluginHookRunner.HookAttempt attempt) {
+        if (!attempt.ok() || attempt.result() == null) {
             return Optional.empty();
         }
-        PluginInvokeResult result = outcome.getResult();
-        if (!result.isOk()) {
+        JSONObject json = attempt.result().jsonOrNull();
+        JSONObject inputs = json == null ? null : json.getJSONObject("inputs");
+        if (inputs == null || inputs.isEmpty()) {
             return Optional.empty();
         }
-        String jsonText = result.getParsedJson();
-        if (jsonText == null || jsonText.isBlank()) {
-            jsonText = result.getStdout();
-        }
-        if (jsonText == null || jsonText.isBlank()) {
-            return Optional.empty();
-        }
-        try {
-            JSONObject jo = JSON.parseObject(jsonText);
-            if (jo == null) {
-                return Optional.empty();
-            }
-            JSONObject inputs = jo.getJSONObject("inputs");
-            if (inputs == null || inputs.isEmpty()) {
-                return Optional.empty();
-            }
-            return Optional.of(new LinkedHashMap<>(inputs));
-        } catch (Exception e) {
-            return Optional.empty();
-        }
+        return Optional.of(new LinkedHashMap<>(inputs));
     }
 }

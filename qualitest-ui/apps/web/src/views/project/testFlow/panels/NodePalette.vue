@@ -16,10 +16,10 @@
         <div class="palette-item__hint">{{ cfg.desc }}</div>
       </div>
     </div>
-    <!-- 已启用插件贡献的步骤：落点类型仍是 pluginAction，并预填插件 id / 贡献 id / 能力名 -->
+    <!-- 已启用插件调色板步骤：落点类型仍是 pluginAction，并预填插件 id / 步骤 id / 能力名 -->
     <div
         v-for="node in pluginPaletteNodes"
-        :key="`plugin-${node.pluginId}-${node.id}`"
+        :key="availabilityKey(node.pluginId, node.id)"
         :style="{ '--palette-accent': pluginActionColor }"
         class="palette-item"
         draggable="true"
@@ -29,7 +29,7 @@
       <div :style="{ background: pluginActionColor }" class="palette-item__icon">PA</div>
       <div class="palette-item__info">
         <div class="palette-item__name">{{ node.label || node.id }}</div>
-        <div class="palette-item__hint">{{ node.pluginId }} · {{ node.capability }}</div>
+        <div class="palette-item__hint">{{ pluginActionSummary(pluginPaletteToNodeOverride(node)) }}</div>
       </div>
     </div>
   </div>
@@ -39,11 +39,15 @@
 /**
  * 左栏节点库。
  * 内置段只含 inPalette 目录类型；插件步骤只来自当前环境已启用包的 ui.palette.nodes，
- * 落点类型统一为 pluginAction，并预填插件 id、贡献 id、能力名。无贡献时不另写空态文案。
+ * 落点类型统一为 pluginAction，并预填插件 id、步骤 id、能力名。无步骤时不另写空态文案。
  */
 import { computed, inject, type Ref } from 'vue'
 
-import { pluginPaletteToNodeOverride } from '@/utils/plugin/paletteUi'
+import {
+  availabilityKey,
+  pluginActionSummary,
+  pluginPaletteToNodeOverride,
+} from '@/utils/plugin/paletteUi'
 import { NODE_TYPES, type FlowNodeTypeKey } from '../constants/nodeTypes'
 import { useFlowNodes } from '../composables/useFlowNodes'
 import { useFlowCanvasStore } from '../stores/flowCanvasStore'
@@ -51,7 +55,7 @@ import { useFlowCanvasStore } from '../stores/flowCanvasStore'
 const { addNodeAtCenter } = useFlowNodes()
 const store = useFlowCanvasStore()
 
-/** 由画布布局注入：当前环境已启用插件的调色板贡献列表 */
+/** 由画布布局注入：当前环境已启用插件的调色板步骤列表 */
 const pluginPaletteNodes = inject<Ref<Array<Record<string, unknown>>>>(
   'pluginPaletteNodes',
   computed(() => []) as unknown as Ref<Array<Record<string, unknown>>>,
@@ -88,14 +92,14 @@ function onDblClick(type) {
   addNodeAtCenter(type)
 }
 
-/** 拖拽插件贡献：nodeType=pluginAction，另带 pluginPalette JSON 预填 */
+/** 拖拽插件调色板步骤：nodeType=pluginAction，另带 pluginPalette JSON 预填 */
 function onPluginDragStart(event: DragEvent, node: Record<string, unknown>) {
   event.dataTransfer?.setData('nodeType', 'pluginAction')
   event.dataTransfer?.setData('pluginPalette', JSON.stringify(pluginPaletteToNodeOverride(node)))
   if (event.dataTransfer) event.dataTransfer.effectAllowed = 'copy'
 }
 
-/** 双击插件贡献：中心添加已预填的 pluginAction */
+/** 双击插件调色板步骤：中心添加已预填的 pluginAction */
 function onPluginDblClick(node: Record<string, unknown>) {
   addNodeAtCenter('pluginAction', pluginPaletteToNodeOverride(node))
 }

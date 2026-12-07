@@ -8,6 +8,7 @@ import com.qualitest.flow.context.ResolvedRunScenario;
 import com.qualitest.flow.context.RunScenarioBootstrap;
 import com.qualitest.flow.exception.FlowErrorCode;
 import com.qualitest.flow.exception.FlowExecutionException;
+import com.qualitest.flow.exception.PluginFlowErrorMapper;
 import com.qualitest.flow.graph.GraphLookupUtils;
 import com.qualitest.flow.input.InputFieldTypes;
 import com.qualitest.flow.model.GraphJson;
@@ -18,11 +19,9 @@ import com.qualitest.flow.snapshot.FlowRunSnapshotState;
 import com.qualitest.flow.snapshot.RunSnapshotPolicy;
 import com.qualitest.plugin.PluginException;
 import com.qualitest.plugin.enable.PluginEnableService;
-import com.qualitest.plugin.finalize.PluginRunFinalizeService;
-import com.qualitest.plugin.prepare.PluginRunPrepareService;
+import com.qualitest.plugin.hook.PluginRunHookService;
 import com.qualitest.project.domain.TestFlowRun;
 import com.qualitest.project.domain.TestFlowRunStep;
-import com.qualitest.project.domain.TestPluginEnvBinding;
 import com.qualitest.project.domain.TestProjectEnv;
 import com.qualitest.project.service.ITestFlowRunService;
 import lombok.RequiredArgsConstructor;
@@ -55,8 +54,7 @@ public class TestFlowExecutor {
     private final StepResultWriter stepResultWriter;
     private final SnapshotPreExecuteHookFactory snapshotPreExecuteHookFactory;
     private final ResumeContinuationPlanner resumeContinuationPlanner;
-    private final PluginRunPrepareService pluginRunPrepareService;
-    private final PluginRunFinalizeService pluginRunFinalizeService;
+    private final PluginRunHookService pluginRunHookService;
     private final PluginEnableService pluginEnableService;
 
     /**
@@ -75,18 +73,12 @@ public class TestFlowExecutor {
                         testFlowRunId, bootstrap.getScenario(), bootstrap.getEnvName(), ctx);
                 runPersistenceService.insertStep(bootstrapStep);
             }
-            long nextStepIndex = 1L;
             if (env != null) {
-                List<StepResult> prepareSteps = pluginRunPrepareService.runPrepare(env, testFlowRunId);
-                if (prepareSteps != null) {
-                    for (StepResult prepareStep : prepareSteps) {
-                        persistStep(testFlowRunId, nextStepIndex++, prepareStep);
-                    }
-                }
+                pluginRunHookService.runPrepare(env, testFlowRunId,
+                        step -> persistStep(testFlowRunId, stepIndexHolder.getAndIncrement(), step));
             }
-            stepIndexHolder.set(nextStepIndex);
             return advanceRun(testFlowRunId, snapshot, ctx, bootstrap, RunContinuation.fresh(),
-                    new FlowRunSnapshotState(), nextStepIndex, startedAt, runT0, stepIndexHolder);
+                    new FlowRunSnapshotState(), stepIndexHolder.get(), startedAt, runT0, stepIndexHolder);
         });
     }
 
@@ -199,12 +191,11 @@ public class TestFlowExecutor {
     ) {
         ResolvedRunScenario scenario = bootstrap != null ? bootstrap.getScenario() : null;
         TestProjectEnv env = bootstrap != null ? bootstrap.getEnv() : null;
-        List<TestPluginEnvBinding> bindings = null;
-        if (env != null && env.getTestProjectEnvId() != null) {
-            bindings = pluginEnableService.listEnabledBindings(env.getTestProjectEnvId());
-        }
+        List<PluginEnableService.ActivePlugin> activePlugins = env != null
+                ? pluginEnableService.listActive(env.getTestProjectEnvId())
+                : List.of();
         RunSnapshotPolicy policy = EntryRunPolicySupport.compose(
-                snapshot, EntryRunPolicySupport.resolveEntryNodeId(ctx, scenario), bindings);
+                snapshot, EntryRunPolicySupport.resolveEntryNodeId(ctx, scenario), activePlugins);
 
         FlowNodePreExecuteHook snapshotHook = snapshotPreExecuteHookFactory.create(
                 testFlowRunId, env, policy, snapshotState);
@@ -253,7 +244,7 @@ public class TestFlowExecutor {
         try {
             persistFinalize(env, testFlowRunId, "success", stepIndexRef);
         } catch (PluginException e) {
-            String errorCode = FlowErrorCode.TF_PLUGIN_ACTION_FAILED.getCode();
+            String errorCode = PluginFlowErrorMapper.forPluginAction(e).getCode();
             String errorMessage = e.getMessage() != null ? e.getMessage() : "onRunFinalize 失败";
             runStatusUpdater.markFinished(testFlowRunId, RunStatus.FAILED.getCode(), startedAt, runT0, ctx,
                     errorCode, errorMessage);
@@ -299,7 +290,7 @@ public class TestFlowExecutor {
             errorCode = fex.getErrorCode().getCode();
             errorMessage = fex.getMessage() != null ? fex.getMessage() : errorMessage;
         } else if (e instanceof PluginException pex) {
-            errorCode = FlowErrorCode.TF_PLUGIN_ACTION_FAILED.getCode();
+            errorCode = PluginFlowErrorMapper.forPluginAction(pex).getCode();
             errorMessage = pex.getMessage() != null ? pex.getMessage() : errorMessage;
         } else if (e.getMessage() != null && !e.getMessage().isBlank()) {
             errorMessage = e.getMessage();
@@ -325,13 +316,8 @@ public class TestFlowExecutor {
         if (env == null || runId == null) {
             return;
         }
-        List<StepResult> steps = pluginRunFinalizeService.runFinalize(env, runId, runOutcome);
-        if (steps == null) {
-            return;
-        }
-        for (StepResult step : steps) {
-            persistStep(runId, stepIndexRef.getAndIncrement(), step);
-        }
+        pluginRunHookService.runFinalize(env, runId, runOutcome,
+                step -> persistStep(runId, stepIndexRef.getAndIncrement(), step));
     }
 
     /**

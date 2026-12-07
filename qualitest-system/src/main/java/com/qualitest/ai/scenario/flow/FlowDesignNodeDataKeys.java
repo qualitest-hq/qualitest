@@ -1,5 +1,7 @@
 package com.qualitest.ai.scenario.flow;
 
+import com.qualitest.plugin.manifest.PluginActionDataKeys;
+
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Iterator;
@@ -75,11 +77,12 @@ public final class FlowDesignNodeDataKeys {
 
     /**
      * 插件步骤（pluginAction）data 允许键。
-     * pluginId / capability 必填；contributionId 标识 palette 贡献；
-     * config 为该贡献的步骤参数；alwaysRun 控制失败后继续阶段是否仍执行。
+     * pluginId / paletteNodeId 标识调色板步骤；capability 仅作展示；
+     * config 为该步骤的参数；alwaysRun 控制失败后继续阶段是否仍执行。
      */
     private static final Set<String> PLUGIN_ACTION = Set.of(
-            "pluginId", "contributionId", "capability", "config", "alwaysRun");
+            PluginActionDataKeys.PLUGIN_ID, PluginActionDataKeys.PALETTE_NODE_ID,
+            PluginActionDataKeys.CAPABILITY, PluginActionDataKeys.CONFIG, "alwaysRun");
 
     /** http-return：out 来源路径、可选 HTTP 状态码、alwaysRun */
     private static final Set<String> HTTP_RETURN = Set.of("from", "status", "alwaysRun");

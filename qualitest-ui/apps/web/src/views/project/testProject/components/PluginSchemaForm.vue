@@ -19,6 +19,7 @@
  */
 import { computed } from 'vue'
 import VueFormPkg from '@lljj/vue3-form-element'
+import { isUsableArgsSchema } from '@/utils/plugin/paletteUi'
 
 /**
  * 解析第三方表单组件的真实导出。
@@ -50,12 +51,7 @@ const emit = defineEmits(['update:modelValue'])
 const footerHidden = { show: false }
 
 /** 判断 schema 是否值得渲染：至少有属性字段，或声明了类型 */
-const hasSchema = computed(() => {
-  const s = props.schema
-  if (!s || typeof s !== 'object') return false
-  if (s.properties && typeof s.properties === 'object' && Object.keys(s.properties).length) return true
-  return !!s.type
-})
+const hasSchema = computed(() => isUsableArgsSchema(props.schema))
 
 /** 传给底层表单的布局与禁用态；标签置顶以适配窄卡片 */
 const formProps = computed(() => ({

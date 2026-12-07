@@ -118,8 +118,7 @@ class TestFlowExecutorPauseResumeTest {
                 new StepResultWriter(),
                 new SnapshotPreExecuteHookFactory(snapshotCheckpointService, new StepResultWriter()),
                 new ResumeContinuationPlanner(),
-                mock(com.qualitest.plugin.prepare.PluginRunPrepareService.class),
-                mock(com.qualitest.plugin.finalize.PluginRunFinalizeService.class),
+                mock(com.qualitest.plugin.hook.PluginRunHookService.class),
                 mock(com.qualitest.plugin.enable.PluginEnableService.class));
     }
 

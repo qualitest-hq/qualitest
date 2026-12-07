@@ -1,21 +1,11 @@
 package com.qualitest.flow.inspect;
 
 import cn.hutool.core.util.StrUtil;
-import com.alibaba.fastjson2.JSON;
-import com.alibaba.fastjson2.JSONException;
-import com.alibaba.fastjson2.JSONObject;
 import com.qualitest.flow.model.GraphJson;
 import com.qualitest.flow.model.GraphNode;
 import com.qualitest.flow.validate.FlowIssue;
-import com.qualitest.plugin.PluginException;
+import com.qualitest.plugin.enable.PluginEnableService;
 import com.qualitest.plugin.manifest.PluginManifest;
-import com.qualitest.plugin.mount.ProjectMountSupport;
-import com.qualitest.project.domain.TestPluginProjectMount;
-import com.qualitest.project.params.TestPluginEnvBindingParams;
-import com.qualitest.project.params.TestPluginProjectMountParams;
-import com.qualitest.project.result.TestPluginEnvBindingResult;
-import com.qualitest.project.service.ITestPluginEnvBindingService;
-import com.qualitest.project.service.ITestPluginProjectMountService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
@@ -33,8 +23,7 @@ import java.util.Set;
 public class PlatformPluginInspectionEvaluator {
 
     private final FlowInspectionCatalogService catalogService;
-    private final ITestPluginProjectMountService mountService;
-    private final ITestPluginEnvBindingService bindingService;
+    private final PluginEnableService enableService;
 
     /**
      * 收集平台侧流检查问题。
@@ -92,46 +81,17 @@ public class PlatformPluginInspectionEvaluator {
             PluginManifest manifest,
             Long testProjectId,
             FlowIssue.Stage stage) {
-        if (manifest == null || manifest.getProjectMount() == null) {
+        PluginEnableService.MountState state = enableService.readMount(testProjectId, manifest);
+        if (state.status() == PluginEnableService.MountStatus.NOT_DECLARED
+                || state.status() == PluginEnableService.MountStatus.OK) {
             return null;
         }
-        TestPluginProjectMount mount = mountService.selectTestPluginProjectMountOne(
-                TestPluginProjectMountParams.builder()
-                        .testProjectId(testProjectId)
-                        .pluginId(def.getPluginId())
-                        .build());
-        JSONObject mountObj = parseMountJson(mount);
-        try {
-            ProjectMountSupport.requireValidMount(manifest.getProjectMount(), mountObj);
-            return null;
-        } catch (PluginException e) {
-            String msg = StrUtil.blankToDefault(e.getMessage(), "挂载未完成");
-            return FlowIssue.error(
-                    def.getCode(),
-                    stage,
-                    null,
-                    "插件「" + StrUtil.blankToDefault(manifest.getDisplayName(), def.getPluginId())
-                            + "」" + msg);
-        }
-    }
-
-    /**
-     * 读取未删除挂载记录中的 JSON。
-     * 无记录、已删除、内容空白或 JSON 损坏时返回 null，后续按挂载缺失处理。
-     */
-    private static JSONObject parseMountJson(TestPluginProjectMount mount) {
-        if (mount == null || mount.getDelStatus() == null || mount.getDelStatus() != 0) {
-            return null;
-        }
-        String json = mount.getMountJson();
-        if (StrUtil.isBlank(json)) {
-            return null;
-        }
-        try {
-            return JSON.parseObject(json);
-        } catch (JSONException e) {
-            return null;
-        }
+        return FlowIssue.error(
+                def.getCode(),
+                stage,
+                null,
+                "插件「" + StrUtil.blankToDefault(manifest.getDisplayName(), def.getPluginId())
+                        + "」" + StrUtil.blankToDefault(state.message(), "挂载未完成"));
     }
 
     /**
@@ -169,21 +129,11 @@ public class PlatformPluginInspectionEvaluator {
         return false;
     }
 
-    /** 收集本项目任意环境下已启用的插件 id */
+    /** 收集本项目任一未删环境里可用的插件 id */
     private Set<String> enabledPluginIdsInProject(Long testProjectId) {
         Set<String> ids = new HashSet<>();
-        List<TestPluginEnvBindingResult> list = bindingService.selectTestPluginEnvBindingResultList(
-                TestPluginEnvBindingParams.builder()
-                        .testProjectId(testProjectId)
-                        .enabled(1)
-                        .build());
-        if (list == null) {
-            return ids;
-        }
-        for (TestPluginEnvBindingResult r : list) {
-            if (r != null && r.getPluginId() != null) {
-                ids.add(r.getPluginId());
-            }
+        for (PluginEnableService.ActivePlugin active : enableService.listActiveOnProject(testProjectId)) {
+            ids.add(active.pluginId());
         }
         return ids;
     }

@@ -1,4 +1,4 @@
-package com.qualitest.flow.snapshot;
+package com.qualitest.plugin;
 
 import com.qualitest.project.domain.TestProjectEnv;
 import org.junit.jupiter.api.DisplayName;
@@ -11,37 +11,37 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * 测 SnapshotEnvSupport：破坏性重置开关。
+ * 测 PluginDestructiveGate：环境破坏性总闸，是快照与破坏性能力共用的唯一判定。
  * 边界：allowDestructiveReset=1/0。
- * 单跑：mvn test -DskipTests=false -pl qualitest-system -am -Dtest=SnapshotEnvSupportTest
+ * 单跑：mvn test -DskipTests=false -pl qualitest-system -am -Dtest=PluginDestructiveGateTest
  */
 @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
-class SnapshotEnvSupportTest {
+class PluginDestructiveGateTest {
 
     /**
      * 前提：allowDestructiveReset=1。
-     * 期望：isResetAllowed=true。
+     * 期望：isAllowed=true。
      */
     @Test
     @Order(1)
-    @DisplayName("允许重置时 isResetAllowed 为 true")
-    void isResetAllowed_flagEnabled() {
+    @DisplayName("总闸开启时允许")
+    void isAllowed_flagEnabled() {
         TestProjectEnv env = TestProjectEnv.builder()
                 .envUrl("http://localhost:8801")
                 .allowDestructiveReset(1)
                 .build();
-        assertTrue(SnapshotEnvSupport.isResetAllowed(env), "allowDestructiveReset=1 时应允许重置");
+        assertTrue(PluginDestructiveGate.isAllowed(env), "allowDestructiveReset=1 时应允许");
     }
 
     /**
      * 前提：allowDestructiveReset=0。
-     * 期望：isResetAllowed=false。
+     * 期望：isAllowed=false。
      */
     @Test
     @Order(2)
-    @DisplayName("禁止重置时 isResetAllowed 为 false")
-    void isResetAllowed_flagDisabled() {
+    @DisplayName("总闸关闭时禁止")
+    void isAllowed_flagDisabled() {
         TestProjectEnv env = TestProjectEnv.builder().allowDestructiveReset(0).build();
-        assertFalse(SnapshotEnvSupport.isResetAllowed(env), "allowDestructiveReset=0 时应禁止重置");
+        assertFalse(PluginDestructiveGate.isAllowed(env), "allowDestructiveReset=0 时应禁止");
     }
 }

@@ -7,7 +7,7 @@
       :class="{ 'is-plugin-unavailable': unavailable }"
   >
     <div class="flow-node__summary">{{ summary }}</div>
-    <div v-if="unavailable" class="plugin-action-unavailable" title="插件未启用或贡献不可用">
+    <div v-if="unavailable" class="plugin-action-unavailable" title="插件未启用或调色板步骤不可用">
       插件不可用
     </div>
   </BaseFlowNode>
@@ -17,42 +17,35 @@
 /**
  * 插件动作节点卡片。
  * 摘要展示 pluginId 与 capability；
- * 若已填 pluginId，且不在当前画布注入的可用性键里，则灰显并标「插件不可用」。
- * 可用性键由布局按环境已启用调色板（或模板下已登记包调色板）算出。
+ * 投影已拉到且 pluginId::paletteNodeId 不在可用集合时，灰显并标「插件不可用」（与属性面板同一判定）。
+ * 可用性由布局按环境已启用调色板（或模板下已登记包调色板）算出。
  */
 import { computed, inject, unref } from 'vue';
 import BaseFlowNode from './BaseFlowNode.vue';
-import { isPluginActionUnavailable } from '@/utils/plugin/paletteUi';
+import {
+  AVAILABILITY_UNKNOWN,
+  isPluginActionUnavailable,
+  pluginActionSummary,
+} from '@/utils/plugin/paletteUi';
 
 const props = defineProps({
   /** 节点唯一 id */
   id: { type: String, required: true },
-  /** 节点业务数据：pluginId、contributionId、capability、config 等 */
+  /** 节点业务数据：pluginId、paletteNodeId、capability、config 等 */
   data: { type: Object, required: true },
   /** 当前节点是否被选中 */
   selected: { type: Boolean, default: false },
 });
 
-/** 布局注入的可用性：{ keys: string[] }，键为 pluginId::贡献id 或 pluginId::能力名 */
-const pluginActionAvailability = inject('pluginActionAvailability', { keys: [] });
+/** 布局注入的可用性：{ loaded, keys }，键为 pluginId::paletteNodeId */
+const pluginActionAvailability = inject('pluginActionAvailability', AVAILABILITY_UNKNOWN);
 
-/**
- * 卡片摘要：有插件 id 与能力时显示「id · 能力」；
- * 只有插件 id 时只显示 id；都未配则提示去配置。
- */
-const summary = computed(() => {
-  const pluginId = String(props.data?.pluginId || '').trim();
-  const capability = String(props.data?.capability || '').trim();
-  if (pluginId && capability) return `${pluginId} · ${capability}`;
-  if (pluginId) return pluginId;
-  return '配置插件能力';
-});
+/** 卡片摘要；未配置时提示去配置 */
+const summary = computed(() => pluginActionSummary(props.data) || '配置插件能力');
 
-/** 是否显示「插件不可用」（键规则见 isPluginActionUnavailable） */
-const unavailable = computed(() => {
-  const avail = unref(pluginActionAvailability) || { keys: [] };
-  return isPluginActionUnavailable(avail.keys, props.data);
-});
+const unavailable = computed(() =>
+  isPluginActionUnavailable(unref(pluginActionAvailability), props.data),
+);
 </script>
 
 <style scoped lang="scss">

@@ -1,6 +1,5 @@
 package com.qualitest.plugin.push;
 
-import com.alibaba.fastjson2.JSON;
 import com.alibaba.fastjson2.JSONObject;
 import com.qualitest.plugin.PluginErrorCode;
 import com.qualitest.plugin.PluginException;
@@ -12,11 +11,7 @@ import com.qualitest.plugin.config.PluginProperties;
 import com.qualitest.plugin.enable.PluginEnableService;
 import com.qualitest.plugin.manifest.PluginManifest;
 import com.qualitest.project.domain.TestPluginPackage;
-import com.qualitest.project.domain.TestPluginProjectMount;
 import com.qualitest.project.domain.TestProjectEnv;
-import com.qualitest.project.params.TestPluginProjectMountParams;
-import com.qualitest.project.service.ITestPluginPackageService;
-import com.qualitest.project.service.ITestPluginProjectMountService;
 import com.qualitest.project.service.ITestProjectEnvService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -27,7 +22,6 @@ import java.nio.file.Path;
 import java.security.MessageDigest;
 import java.util.HexFormat;
 import java.util.LinkedHashMap;
-import java.util.List;
 import java.util.Map;
 import java.util.function.BiFunction;
 
@@ -46,8 +40,6 @@ public class SutPushService {
     private final PluginPaths pluginPaths;
     private final ArtifactTokenStore artifactTokenStore;
     private final ITestProjectEnvService envService;
-    private final ITestPluginPackageService packageService;
-    private final ITestPluginProjectMountService mountService;
     private final PluginEnableService enableService;
 
     /**
@@ -80,6 +72,48 @@ public class SutPushService {
         out.put("sha256", artifact.sha256());
         out.put("execAgent", resp);
         return out;
+    }
+
+    /**
+     * 经执行代理卸载该插件的被测端产品二进制（删除代理侧 opt/bin 下制品）。
+     * 制品 id 取说明书 push.products[0]，否则 runtime.cli.bin；代理不可达或无制品时抛错。
+     */
+    public void pushUninstall(Long envId, String pluginId) {
+        if (pluginId == null || pluginId.isBlank()) {
+            throw new PluginException(PluginErrorCode.CONFIG_SCHEMA_INVALID, "pluginId 必填");
+        }
+        EnvExecChannelSupport.ChannelEndpoint ep = requireReachableExecAgent(envId);
+        Map<String, Object> payload = new LinkedHashMap<>();
+        payload.put("productId", resolveProductIdForPlugin(pluginId.trim()));
+        execAgentChannel.uninstall(ep.getBaseUrl(), ep.getToken(), payload);
+    }
+
+    /**
+     * 探测环境执行通道：返回通道种类，执行代理时附带是否 ping 通；不抛错。
+     */
+    public ExecAgentProbe probeExecAgent(Long envId) {
+        EnvExecChannelSupport.ChannelEndpoint ep = channelSupport.resolve(envId);
+        if (ep.getKind() != ExecChannelKind.EXEC_AGENT) {
+            return new ExecAgentProbe(ep.getKind().getWire(), false, false);
+        }
+        boolean reachable;
+        try {
+            execAgentChannel.ping(ep.getBaseUrl(), ep.getToken());
+            reachable = true;
+        } catch (Exception e) {
+            reachable = false;
+        }
+        return new ExecAgentProbe(ep.getKind().getWire(), true, reachable);
+    }
+
+    /**
+     * 执行通道探测结果。
+     *
+     * @param channelKind 通道种类 wire 值
+     * @param execAgent   是否为执行代理通道
+     * @param reachable   执行代理是否 ping 通；本机通道恒为 false
+     */
+    public record ExecAgentProbe(String channelKind, boolean execAgent, boolean reachable) {
     }
 
     /**
@@ -178,11 +212,7 @@ public class SutPushService {
      * 在登记包中按 productId 定位制品文件，计算 sha256 与版本。
      */
     private ProductArtifact resolveArtifact(String productId) {
-        List<TestPluginPackage> packages = listRegisteredPackages();
-        if (packages.isEmpty()) {
-            throw new PluginException(PluginErrorCode.PACKAGE_NOT_FOUND, "无已登记插件包");
-        }
-        ProductArtifact found = forEachRegisteredManifest(packages, (pkg, manifest) -> {
+        ProductArtifact found = forEachRegisteredManifest((pkg, manifest) -> {
             for (PluginManifest.PushProduct product : manifest.getPushProducts()) {
                 if (!productId.equals(product.getProductId())) {
                     continue;
@@ -209,8 +239,8 @@ public class SutPushService {
      * 从声明了 bindAlias 挂载字段的登记包中，读取该项目已保存的 bindAlias。
      */
     private String loadDefaultBindAlias(Long projectId) {
-        return forEachRegisteredManifest(listRegisteredPackages(), (pkg, manifest) -> {
-            if (manifest.getProjectMount() == null || manifest.getProjectMount().getFields().isEmpty()) {
+        return forEachRegisteredManifest((pkg, manifest) -> {
+            if (manifest.getProjectMount() == null) {
                 return null;
             }
             boolean hasBindAlias = manifest.getProjectMount().getFields().stream()
@@ -218,26 +248,39 @@ public class SutPushService {
             if (!hasBindAlias) {
                 return null;
             }
-            TestPluginProjectMount mount = mountService.selectTestPluginProjectMountOne(
-                    TestPluginProjectMountParams.builder()
-                            .testProjectId(projectId)
-                            .pluginId(pkg.getPluginId())
-                            .build());
-            if (mount == null || mount.getMountJson() == null) {
+            PluginEnableService.MountState state = enableService.readMount(projectId, manifest);
+            if (state.status() != PluginEnableService.MountStatus.OK) {
                 return null;
             }
-            JSONObject obj = JSON.parseObject(mount.getMountJson());
-            if (obj == null) {
-                return null;
-            }
-            String alias = obj.getString("bindAlias");
+            String alias = state.mount().getString("bindAlias");
             return alias != null && !alias.isBlank() ? alias.trim() : null;
         });
     }
 
+    /**
+     * 解析某插件的推送卸载 productId：优先 push.products[0]，否则 runtime.cli.bin。
+     */
+    private String resolveProductIdForPlugin(String pluginId) {
+        PluginManifest manifest = enableService.requireManifest(pluginId);
+        if (!manifest.getPushProducts().isEmpty()) {
+            String id = manifest.getPushProducts().get(0).getProductId();
+            if (id != null && !id.isBlank()) {
+                return id.trim();
+            }
+        }
+        if (manifest.hasCliRuntime()) {
+            String bin = manifest.getRuntime().getCli().getBin();
+            if (bin != null && !bin.isBlank()) {
+                return bin.trim();
+            }
+        }
+        throw new PluginException(PluginErrorCode.CONFIG_SCHEMA_INVALID,
+                "插件无 push.products / runtime.cli.bin，无法卸载被测 CLI: " + pluginId);
+    }
+
     /** 取第一个仍声明 push.products 的登记包中的首个 productId。 */
     private String resolveDefaultProductId() {
-        String found = forEachRegisteredManifest(listRegisteredPackages(), (pkg, manifest) -> {
+        String found = forEachRegisteredManifest((pkg, manifest) -> {
             if (manifest.getPushProducts().isEmpty()) {
                 return null;
             }
@@ -249,30 +292,12 @@ public class SutPushService {
         return found;
     }
 
-    /** 查出全部登记包列表；库返回 null 时当作空列表。 */
-    private List<TestPluginPackage> listRegisteredPackages() {
-        List<TestPluginPackage> packages = packageService.selectTestPluginPackageList(new TestPluginPackage());
-        return packages == null ? List.of() : packages;
-    }
-
     /**
-     * 遍历未软删的登记包并解析说明书；visitor 返回非 null 时提前结束。
-     * 说明书解析失败的包跳过。
+     * 遍历已登记且说明书可解析的包；visitor 返回非 null 时提前结束。
      */
-    private <T> T forEachRegisteredManifest(
-            List<TestPluginPackage> packages,
-            BiFunction<TestPluginPackage, PluginManifest, T> visitor) {
-        for (TestPluginPackage pkg : packages) {
-            if (pkg == null || (pkg.getDelStatus() != null && pkg.getDelStatus() != 0)) {
-                continue;
-            }
-            PluginManifest manifest;
-            try {
-                manifest = enableService.requireManifest(pkg.getPluginId());
-            } catch (Exception e) {
-                continue;
-            }
-            T hit = visitor.apply(pkg, manifest);
+    private <T> T forEachRegisteredManifest(BiFunction<TestPluginPackage, PluginManifest, T> visitor) {
+        for (PluginEnableService.LivePackage live : enableService.listLivePackages()) {
+            T hit = visitor.apply(live.pkg(), live.manifest());
             if (hit != null) {
                 return hit;
             }
@@ -281,7 +306,7 @@ public class SutPushService {
     }
 
     /**
-     * 定位制品文件：优先 cli-bin-dir 下按文件名，再查插件安装目录下 artifact / artifactWin 相对路径。
+     * 定位制品文件：优先 cli-bin-dir 下按文件名，再查插件目录下该包的 artifact / artifactWin 相对路径。
      */
     private Path findProductBinary(String pluginId, PluginManifest.PushProduct product) {
         String dir = pluginProperties.getCliBinDir();
@@ -301,7 +326,7 @@ public class SutPushService {
                 }
             }
         }
-        Path installRoot = pluginPaths.resolveInstallRoot().resolve(pluginId);
+        Path installRoot = pluginPaths.resolvePackageDir(pluginId);
         Path[] candidates = {
                 unixName == null ? null : installRoot.resolve(unixName),
                 winName == null ? null : installRoot.resolve(winName),

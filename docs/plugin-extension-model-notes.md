@@ -39,11 +39,11 @@
 
 | 口子 | 状态 | 说明 |
 | --- | --- | --- |
-| `onRunPrepare` | 部分落地 | 跑前 |
-| `onRunFinalize` | 部分落地 | **无论成败**都走；Context 带 `runOutcome`（success / failed / aborted） |
-| `onCheckpoint` | 部分落地 | 快照 |
-| `onFlowInspect` | 部分落地 | 流检查；与 `ui.inspections` 配合 |
-| `onAwaitInput` | 部分落地 | 等人输入 |
+| `onRunPrepare` | 已有 | 跑前 |
+| `onRunFinalize` | 已有 | **无论成败**都走；Context 带 `runOutcome`（success / failed / aborted） |
+| `onCheckpoint` | 已有 | 快照 |
+| `onFlowInspect` | 已有 | 流检查；与 `ui.inspections` 配合 |
+| `onAwaitInput` | 已有 | 等人输入 |
 
 用 Finalize 吃掉拟增里的 `onRunFailed`、`onNotify`：通知 / 出站 Host worker 挂 Finalize（看 `runOutcome`），不必再开终态专用枚举。
 
@@ -115,7 +115,7 @@
 | `configSchema` | 已有 | 环境配置 JSON Schema |
 | `projectMount` + `inject` | 已有 | 项目挂载；禁止 inheritFrom |
 | `argsSchema` | 已有 | 节点/工具参数 |
-| Host/Context 白名单（推送） | 部分落地 | Invoke 时平台塞入：envId、runId、projectId、pluginId、capability、args、envConfig、projectMount、受控 audit；边界测试未齐 |
+| Host/Context 白名单（推送） | 部分落地 | Invoke 时平台塞入：envId、runId、projectId、pluginId、capability、args、envConfig、projectMount、受控 audit；边界测试已有，完整对象键仍收紧 |
 | Secret 槽声明 | 拟增 | 平台注入密钥，禁止进流程图 |
 | `configSchema` 版本与迁移提示 | 拟增 | 大改配置时的升级路径 |
 
@@ -172,7 +172,7 @@
 | --- | --- | --- |
 | 启用集 / 停用摘 UI | 已有 | 图上 pluginAction 即时失效 |
 | zip / 发现目录装包 | 已有 | 登记说明书 |
-| 卸包与贡献清理 | 拟增 | 装得下也要卸得净 |
+| 卸包与贡献清理 | 已有 | 清图上插件步骤 / 条件清 snapshotBefore + 软删挂载与绑定 + 勾选环境卸被测 CLI + 删插件目录中的包（唯一目录，重启不复活） |
 | SHA256 / 签名强制校验 | 拟增 | 第三方包信任 |
 | 配额/并发声明 | 拟增 | 环境限流前策略 |
 | 插件开发调试面 | 拟增 | 宿主侧跟踪 Invoke |
@@ -191,7 +191,7 @@
 
 ### 2.11 建议落地顺序（拟增）
 
-1. `runtime.placement`（host/sut）+ Finalize 补齐落地（Context 带 `runOutcome`；出站/通知挂 Finalize）  
+1. `runtime.placement`（host/sut）+ 出站/通知挂 Finalize（Finalize + `runOutcome` 已落地）  
 2. `ui.report.sections` / 导出贡献  
 3. **数据面只读投影**（先 `runSummary` / `failures`，再 flowMeta / auditSlice）  
 4. 附件回写、Secret 槽、更细 gate、Webhook；Staging 提案若 AI/插件要改图再开  
@@ -318,14 +318,14 @@ Jenkins、SonarQube、Elasticsearch（装完常要重启节点）、IntelliJ、E
 
 口子级清单与拟增顺序见 **§2 / §2.11**（数据面查/改见 **§2.7**）。本节只排工程优先级，不重复枚举。
 
-**先补契约已承诺的**
+**先补契约已承诺的**（已落地）
 
-- Prepare/Finalize 等挂点调度落地
+- Prepare/Finalize 等挂点调度、Finalize `runOutcome`
 - 拨钟 / exec-agent 验收、模板不可用占位
 
 **再补运维**
 
-- 卸包与贡献清理
+- ~~卸包与贡献清理~~（已落地：清图 + 软删挂载绑定 + 勾选卸 CLI + 删插件目录中的包）
 - 审计可查
 - zip 校验和强制
 

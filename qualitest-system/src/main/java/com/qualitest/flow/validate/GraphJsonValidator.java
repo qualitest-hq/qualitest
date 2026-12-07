@@ -35,6 +35,7 @@ import java.util.Set;
 import java.util.regex.Pattern;
 
 import com.qualitest.plugin.manifest.PluginActionArgsSchemaSupport;
+import com.qualitest.plugin.manifest.PluginActionDataKeys;
 import org.springframework.stereotype.Component;
 
 /**
@@ -945,8 +946,8 @@ public class GraphJsonValidator {
 
     /**
      * 校验 pluginAction 节点 data：
-     * pluginId、capability 必填；config 若出现须为对象；
-     * 有 contributionId 且说明书声明了 argsSchema 时，再按 schema 检查 config。
+     * pluginId 必填；config 若出现须为对象；
+     * 有说明书校验器时，再按 paletteNodeId 匹配调色板步骤并按其 argsSchema 检查 config。
      */
     private void validatePluginActionNodeFields(
             String p,
@@ -955,19 +956,13 @@ public class GraphJsonValidator {
             List<String> errors
     ) {
         String name = displayName;
-        Object pluginId = data != null ? data.get("pluginId") : null;
-        if (pluginId == null || String.valueOf(pluginId).isBlank()) {
+        if (PluginActionDataKeys.str(data, PluginActionDataKeys.PLUGIN_ID).isEmpty()) {
             errors.add(p + " 插件步骤「" + name + "」缺少 pluginId");
         }
-        Object capability = data != null ? data.get("capability") : null;
-        if (capability == null || String.valueOf(capability).isBlank()) {
-            errors.add(p + " 插件步骤「" + name + "」缺少 capability");
-        }
-        if (data != null && data.containsKey("config") && data.get("config") != null
-                && !(data.get("config") instanceof Map<?, ?>)) {
+        Object config = data != null ? data.get(PluginActionDataKeys.CONFIG) : null;
+        if (config != null && !(config instanceof Map<?, ?>)) {
             errors.add(p + " 插件步骤「" + name + "」config 须为对象（字段跟插件声明）");
         }
-        // 可选：按 palette 贡献的 argsSchema 校验 config
         if (pluginActionArgsSchemaSupport != null) {
             pluginActionArgsSchemaSupport.appendGraphConfigErrors(p, name, data, errors);
         }

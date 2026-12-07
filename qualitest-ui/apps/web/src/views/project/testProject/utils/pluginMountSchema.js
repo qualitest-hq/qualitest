@@ -1,45 +1,20 @@
 /**
- * 项目插件挂载：从说明书 projectMount.fields 收成 JSON Schema，供 PluginSchemaForm 使用。
+ * 项目插件挂载：把后端已解析的 projectMount.fields 收成 JSON Schema，供 PluginSchemaForm 使用。
+ * 说明书由后端统一解析（/packages 返回 projectMount），前端不再自行解析 manifestJson。
  */
 
 /**
- * 去掉 JSONC 风格行注释，便于 JSON.parse。
+ * 把正则收成全匹配：后端按整串匹配校验，JSON Schema 的 pattern 是子串搜索。
+ * 去掉已有首尾锚点后整体包成 ^(?:…)$，含 | 的模式也按整串匹配。
  *
- * @param {string} text
+ * @param {string} pattern
  * @returns {string}
  */
-export function stripJsonc(text) {
-  return String(text || '')
-    .split('\n')
-    .map((line) => {
-      const trimmed = line.trim()
-      if (trimmed.startsWith('//')) return ''
-      const idx = line.indexOf('//')
-      if (idx >= 0) {
-        const before = line.slice(0, idx)
-        const quotes = (before.match(/"/g) || []).length
-        if (quotes % 2 === 0) return before
-      }
-      return line
-    })
-    .join('\n')
-}
-
-/**
- * 从已登记包的 manifestJson 取出 projectMount；失败返回 null。
- *
- * @param {{ manifestJson?: string|object }} pkg
- * @returns {object|null}
- */
-export function parseProjectMount(pkg) {
-  const text = pkg?.manifestJson
-  if (!text) return null
-  try {
-    const obj = typeof text === 'string' ? JSON.parse(stripJsonc(text)) : text
-    return obj?.projectMount || null
-  } catch {
-    return null
-  }
+export function anchorPattern(pattern) {
+  const p = String(pattern || '')
+  if (!p) return p
+  const core = p.replace(/^\^/, '').replace(/(?<!\\)\$$/, '')
+  return `^(?:${core})$`
 }
 
 /**
@@ -58,7 +33,7 @@ export function mountFieldsToSchema(projectMount) {
     properties[f.name] = {
       type: 'string',
       title: f.name,
-      ...(f.pattern ? { pattern: f.pattern } : {}),
+      ...(f.pattern ? { pattern: anchorPattern(f.pattern) } : {}),
     }
     if (f.required) required.push(f.name)
   }
@@ -68,13 +43,13 @@ export function mountFieldsToSchema(projectMount) {
 /**
  * 从已登记包列表得到需要挂载编辑的卡片。
  *
- * @param {Array} packages
+ * @param {Array<{ pluginId: string, displayName?: string, projectMount?: object }>} packages
  * @returns {Array<{ pluginId: string, displayName: string, projectMount: object, mountSchema: object }>}
  */
 export function buildMountCards(packages) {
   return (packages || [])
     .map((pkg) => {
-      const projectMount = parseProjectMount(pkg)
+      const projectMount = pkg?.projectMount || null
       const mountSchema = mountFieldsToSchema(projectMount)
       if (!mountSchema) return null
       return {

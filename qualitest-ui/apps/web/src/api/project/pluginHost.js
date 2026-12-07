@@ -1,7 +1,7 @@
 import request from '@/utils/request'
 
 /**
- * 查询已登记的插件包列表。
+ * 查询已登记的插件包列表；每行带后端已解析的 hostCompatible / projectMount。
  */
 export function listPluginPackages() {
   return request({
@@ -33,24 +33,43 @@ export function installPluginPackage(file) {
 }
 
 /**
- * 手动再跑插件发现（扫描安装目录与发现目录并 upsert 登记表）。
+ * 卸包候选环境（该插件仍有绑定），供勾选是否卸被测 CLI。
+ *
+ * @param {string} pluginId 插件标识
+ */
+export function listPluginUninstallCandidates(pluginId) {
+  return request({
+    url: '/project/pluginHost/uninstall-candidates',
+    method: 'get',
+    params: { pluginId },
+  })
+}
+
+/**
+ * 卸载已登记插件包：清图上残留、软删挂载/绑定与登记，可选对勾选环境卸被测 CLI。
+ *
+ * @param {string} pluginId 插件标识
+ * @param {Array<string|number>} [uninstallCliEnvIds] 要卸 CLI 的环境 id
+ */
+export function uninstallPluginPackage(pluginId, uninstallCliEnvIds = []) {
+  return request({
+    url: '/project/pluginHost/uninstall',
+    method: 'post',
+    data: {
+      pluginId,
+      uninstallCliEnvIds: Array.isArray(uninstallCliEnvIds) ? uninstallCliEnvIds : [],
+    },
+    timeout: 120000,
+  })
+}
+
+/**
+ * 手动再跑插件发现（扫描插件目录并 upsert 登记表）。
  */
 export function discoverPluginPackages() {
   return request({
     url: '/project/pluginHost/discover',
     method: 'post',
-  })
-}
-
-/**
- * 查询指定环境下的插件绑定列表。
- *
- * @param {string|number} envId 环境 ID
- */
-export function listEnvPluginBindings(envId) {
-  return request({
-    url: `/project/pluginHost/env/${envId}/bindings`,
-    method: 'get',
   })
 }
 
@@ -84,7 +103,7 @@ export function disableEnvPlugin(envId, data) {
 
 /**
  * 查询某环境下的插件 UI 投影。
- * 含已启用包的顶栏徽章 / 横幅 / 调色板节点，以及各登记包的环境页贡献行。
+ * 含已启用包的顶栏徽章 / 横幅 / 调色板节点，以及各登记包的环境页行。
  *
  * @param {string|number} envId 环境 ID
  */
@@ -104,20 +123,6 @@ export function getPluginUiCatalog() {
   return request({
     url: '/project/pluginHost/uiCatalog',
     method: 'get',
-  })
-}
-
-/**
- * 读取项目对某插件的挂载配置（如库存档点的 bindAlias）。
- *
- * @param {string|number} projectId 项目 ID
- * @param {string} pluginId 插件标识
- */
-export function getProjectPluginMount(projectId, pluginId) {
-  return request({
-    url: `/project/pluginHost/project/${projectId}/mount`,
-    method: 'get',
-    params: { pluginId },
   })
 }
 

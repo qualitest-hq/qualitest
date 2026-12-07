@@ -37,6 +37,9 @@
             <if test="mountJson != null and mountJson != ''">
                 and mount_json = #{mountJson}
             </if>
+            <if test="delStatus != null ">
+                and del_status = #{delStatus}
+            </if>
         </where>
     </select>
 

@@ -5,8 +5,8 @@
 import { computed } from 'vue';
 import { ElMessage } from 'element-plus';
 
-import { getEnvPluginUi } from '@/api/project/pluginHost';
 import { triggerTestFlowRun } from '@/api/project/testFlowRun';
+import { hasEnabledHook, loadPluginEnvUi } from '@/utils/plugin/pluginEnvUi';
 import { validateSnapshotPreRun } from '@/utils/flow/snapshotPreRunValidate';
 
 import { flushRunConfigToSelectedScenarioEntry } from '../utils/scenarioSession';
@@ -59,20 +59,14 @@ export function useFlowScenarioRun() {
     flushRunConfigToSelectedScenarioEntry(store);
     const graphForRun = buildCanvasPersistGraph({ applyPersistFilter: false });
     /**
-     * 环境已开还原总闸时拉 UI 投影，判断是否已启用声明 onCheckpoint 的插件；
+     * 环境已开还原总闸时强制重拉 UI 投影，判断是否有可用（启用且宿主兼容）插件声明 onCheckpoint；
      * 拉取失败视为未启用，由后续静态校验拦下跑流。
      */
     let checkpointPluginEnabled = false;
     if (envId && Number(env?.allowDestructiveReset) === 1) {
       try {
-        const uiRes = await getEnvPluginUi(envId);
-        const envPlugins = Array.isArray(uiRes?.data?.env) ? uiRes.data.env : [];
-        checkpointPluginEnabled = envPlugins.some(
-          (p: { enabled?: boolean; hooks?: Array<{ name?: string }> }) =>
-            !!p?.enabled &&
-            Array.isArray(p.hooks) &&
-            p.hooks.some((h) => h?.name === 'onCheckpoint'),
-        );
+        const { env: envPlugins } = await loadPluginEnvUi(envId, { force: true });
+        checkpointPluginEnabled = hasEnabledHook(envPlugins, 'onCheckpoint');
       } catch {
         checkpointPluginEnabled = false;
       }

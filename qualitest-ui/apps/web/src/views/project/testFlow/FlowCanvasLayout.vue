@@ -392,9 +392,10 @@ import { useFlowNodes } from './composables/useFlowNodes'
 import { useFlowScenarioRun } from './composables/useFlowScenarioRun'
 import { useRunConfig } from './composables/useRunConfig'
 import { useEnsureSelectedRunEntry } from './composables/useEnsureSelectedRunEntry'
-import { getEnvPluginUi, getPluginUiCatalog } from '@/api/project/pluginHost'
+import { getPluginUiCatalog } from '@/api/project/pluginHost'
 import { resolvePluginBanners } from '@/utils/plugin/bannerPlaceholders'
-import { keysFromPaletteNodes } from '@/utils/plugin/paletteUi'
+import { AVAILABILITY_UNKNOWN, availabilityFromKeys, keysFromPaletteNodes } from '@/utils/plugin/paletteUi'
+import { usePluginEnvUi } from '@/utils/plugin/pluginEnvUi'
 import { useFlowCanvasPermissions } from './composables/useFlowCanvasPermissions'
 import { useAiStagingCanvas } from './composables/useAiStagingCanvas'
 import { useAiStagingConfirm } from './composables/useAiStagingConfirm'
@@ -486,80 +487,79 @@ useEnsureSelectedRunEntry()
 const pluginBadges = ref([])
 /** 当前场景环境已启用插件的顶栏横幅列表（text / tone 等） */
 const pluginBanners = ref([])
-/** 当前场景环境已启用插件的调色板贡献，供左栏拖入预填 pluginAction */
+/** 当前场景环境已启用插件的调色板步骤，供左栏拖入预填 pluginAction */
 const pluginPaletteNodes = ref([])
 /**
- * 画布上 pluginAction 是否可用的键集合。
- * 键形如 pluginId::贡献id 与 pluginId::能力名。
+ * 画布上 pluginAction 的可用性：{ loaded, keys }，键形如 pluginId::paletteNodeId。
  * 可编辑画布：只含本环境已启用且兼容宿主的调色板；
  * 模板画布：含已登记且兼容宿主的包调色板（未登记则节点显示不可用）。
+ * 未拉到投影（无环境、请求失败）时 loaded=false，节点保持中性。
  */
-const pluginActionAvailability = ref({
-  keys: [],
-})
+const pluginActionAvailability = ref(AVAILABILITY_UNKNOWN)
 
 provide('pluginPaletteNodes', pluginPaletteNodes)
 provide('pluginActionAvailability', pluginActionAvailability)
 
+const pluginEnvUi = usePluginEnvUi()
+/** 每次刷新自增；切环境过快时丢弃旧请求的结果 */
+let pluginUiSeq = 0
+
 /**
- * 刷新顶栏徽章/横幅、左栏插件调色板，以及 pluginAction 可用性键。
- * 有场景环境 id：打环境 UI 投影接口，并对横幅文案做占位符替换；
- * 模板且无环境 id：打宿主 UI 目录，只更新可用性键。
+ * 刷新顶栏徽章/横幅、左栏插件调色板，以及 pluginAction 可用性。
+ * 有场景环境 id：取环境 UI 投影（共享缓存），并对横幅文案做占位符替换；
+ * 模板且无环境 id：打宿主 UI 目录，只更新可用性。
  */
-async function refreshPluginUiContributions() {
+async function refreshPluginUi() {
+  const seq = ++pluginUiSeq
   pluginBadges.value = []
   pluginBanners.value = []
   pluginPaletteNodes.value = []
-  pluginActionAvailability.value = { keys: [] }
+  pluginActionAvailability.value = AVAILABILITY_UNKNOWN
   const envId = getActiveScenario()?.envId
   try {
     if (envId) {
-      const res = await getEnvPluginUi(envId)
-      const data = res?.data || {}
-      pluginBadges.value = Array.isArray(data.badges) ? data.badges : []
-      pluginBanners.value = await resolvePluginBanners(envId, data.banners)
-      pluginPaletteNodes.value = Array.isArray(data.paletteNodes) ? data.paletteNodes : []
+      const data = await pluginEnvUi.load(envId)
+      const banners = await resolvePluginBanners(envId, data.banners)
+      if (seq !== pluginUiSeq) return
+      pluginBadges.value = data.badges
+      pluginBanners.value = banners
+      pluginPaletteNodes.value = data.paletteNodes
       if (isTemplateCanvas.value) {
         // 模板：按各登记包的 paletteNodes 算可用性（跳过宿主不兼容包）
         const keys = new Set()
-        for (const pkg of Array.isArray(data.env) ? data.env : []) {
+        for (const pkg of data.env) {
           if (pkg?.hostCompatible === false) continue
           for (const k of keysFromPaletteNodes(pkg.paletteNodes)) keys.add(k)
         }
-        pluginActionAvailability.value = { keys: [...keys] }
+        pluginActionAvailability.value = availabilityFromKeys([...keys])
       } else {
-        pluginActionAvailability.value = { keys: keysFromPaletteNodes(pluginPaletteNodes.value) }
+        pluginActionAvailability.value = availabilityFromKeys(keysFromPaletteNodes(data.paletteNodes))
       }
       return
     }
     if (isTemplateCanvas.value) {
       const res = await getPluginUiCatalog()
+      if (seq !== pluginUiSeq) return
       const nodes = Array.isArray(res?.data?.paletteNodes) ? res.data.paletteNodes : []
-      pluginActionAvailability.value = { keys: keysFromPaletteNodes(nodes) }
+      pluginActionAvailability.value = availabilityFromKeys(keysFromPaletteNodes(nodes))
     }
   } catch {
+    if (seq !== pluginUiSeq) return
     pluginBadges.value = []
     pluginBanners.value = []
     pluginPaletteNodes.value = []
-    pluginActionAvailability.value = { keys: [] }
+    pluginActionAvailability.value = AVAILABILITY_UNKNOWN
   }
 }
 
-/** 场景环境或是否模板画布变化时重新拉取插件 UI */
+/** 场景环境、是否模板画布变化，或任一环境插件启停（投影失效）时重新拉取插件 UI */
 watch(
-  () => [getActiveScenario()?.envId, isTemplateCanvas.value],
+  () => [getActiveScenario()?.envId, isTemplateCanvas.value, pluginEnvUi.version.value],
   () => {
-    refreshPluginUiContributions()
+    refreshPluginUi()
   },
   { immediate: true },
 )
-
-/** 项目设置抽屉关闭后刷新：启用/停用插件后顶栏与调色板跟上 */
-watch(projectSettingDrawerVisible, (visible, wasVisible) => {
-  if (wasVisible === true && visible === false && !isTemplateCanvas.value) {
-    refreshPluginUiContributions()
-  }
-})
 
 /** 进入画布时预拉环境列表，供顶栏徽章与运行侧读取环境字段 */
 onMounted(() => {
