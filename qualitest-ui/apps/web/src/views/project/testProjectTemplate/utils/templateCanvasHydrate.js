@@ -38,38 +38,25 @@ export function isLoginFlowSkeleton(nodes) {
   return ids.has('cond_token') && ids.has('probe_http') && ids.has('login_http')
 }
 
-function resolveCatalogMethod(api) {
-  if (!api || typeof api !== 'object') return 'GET'
-  const cfg = api.requestConfig
-  if (cfg && typeof cfg === 'object' && cfg.method) {
-    return String(cfg.method).trim().toUpperCase()
-  }
-  return String(api.httpMethod || 'GET').trim().toUpperCase()
-}
-
 function catalogIndex(catalog) {
   const byId = new Map()
-  const byIdentity = new Map()
   ;(catalog || []).forEach((entry) => {
     const api = entry?.api
     if (!api || typeof api !== 'object') return
     const syntheticId = String(entry.syntheticId ?? api.testProjectApiId ?? '').trim()
     if (syntheticId) byId.set(syntheticId, api)
-    const method = String(api.httpMethod || resolveCatalogMethod(api)).trim().toUpperCase()
-    const path = String(api.apiPath || '').trim()
-    if (path) byIdentity.set(`${method} ${path}`, api)
   })
-  return { byId, byIdentity }
+  return byId
 }
 
 /**
- * 将 store 内 HTTP 节点与 templateApis catalog 对齐（补合成 id / apiName / summary）。
- * 仅有 method+path 时按 catalog 回填合成 id（作者期合法绑定）。
+ * 把模板画布上的 HTTP 节点和预制口目录对齐：按合成 id 补 apiName。
+ * 不按方法和路径猜测绑定。节点上的 httpMethod、apiPath 删掉，方法和路径只留在预制口上。
  * @returns 是否有节点被改写
  */
 export function syncTemplateHttpNodesFromCatalog(nodes, catalog) {
-  const { byId, byIdentity } = catalogIndex(catalog)
-  if (!byId.size && !byIdentity.size) return false
+  const byId = catalogIndex(catalog)
+  if (!byId.size) return false
 
   let changed = false
   ;(nodes || []).forEach((node) => {
@@ -77,18 +64,22 @@ export function syncTemplateHttpNodesFromCatalog(nodes, catalog) {
     const data = node.data && typeof node.data === 'object' ? node.data : {}
     if (String(data.callMode || 'project').toLowerCase() !== 'project') return
 
-    let api = null
-    const rawId = String(data.testProjectApiId ?? '').trim()
-    if (rawId && byId.has(rawId)) {
-      api = byId.get(rawId)
-    } else {
-      const method = String(data.httpMethod || 'GET').trim().toUpperCase()
-      const path = String(data.apiPath || '').trim()
-      if (path) api = byIdentity.get(`${method} ${path}`) ?? null
-    }
-    if (!api) return
-
     let nodeChanged = false
+    if (data.httpMethod != null || data.apiPath != null) {
+      delete data.httpMethod
+      delete data.apiPath
+      nodeChanged = true
+    }
+    const rawId = String(data.testProjectApiId ?? '').trim()
+    const api = rawId && byId.has(rawId) ? byId.get(rawId) : null
+    if (!api) {
+      if (nodeChanged) {
+        node.data = data
+        changed = true
+      }
+      return
+    }
+
     const syntheticId = String(api.testProjectApiId ?? rawId).trim()
     if (syntheticId && data.testProjectApiId !== syntheticId) {
       data.testProjectApiId = syntheticId
@@ -97,13 +88,6 @@ export function syncTemplateHttpNodesFromCatalog(nodes, catalog) {
     const apiName = String(api.apiName || data.apiName || '').trim()
     if (apiName && data.apiName !== apiName) {
       data.apiName = apiName
-      nodeChanged = true
-    }
-    const method = String(api.httpMethod || resolveCatalogMethod(api) || data.httpMethod || 'GET')
-      .trim()
-      .toUpperCase()
-    if (data.httpMethod !== method) {
-      data.httpMethod = method
       nodeChanged = true
     }
     if (apiName && (!node.name || String(node.name).trim() === '' || node.name === 'HTTP')) {

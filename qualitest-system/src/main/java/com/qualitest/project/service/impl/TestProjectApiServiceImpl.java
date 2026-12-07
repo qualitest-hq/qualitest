@@ -158,8 +158,9 @@ public class TestProjectApiServiceImpl implements ITestProjectApiService {
     }
 
     /**
-     * 保存前：若本次带了 request/response，把其中的测值拆进 test_value_config，结构列只留定义。
-     * 只改写本次提交的列；未传的结构列不动。未传测值时用库里已有测值作合并底稿。
+     * 保存前：若本次带了 request 或 response，把参数行上的值和示例拆进 test_value_config。
+     * 定义列只留参数名、类型、是否必填和 schema。只改写本次提交的列。
+     * 未传 testValueConfig 时，用库里已有试填值做合并底稿，空白格子不删旧值。
      */
     private void peelStructureTestValues(TestProjectApi api, String existingTestValueJson) {
         if (api == null) {

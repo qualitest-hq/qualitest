@@ -1032,7 +1032,6 @@ public class FlowDesignPatchNormalizer {
                         if (data.get("apiName") == null) {
                             data.put("apiName", api.getApiName());
                         }
-                        // 不自动写入 apiPath：路径只跟资产，节点不存路径
                         boundApi = api;
                     }
                 }

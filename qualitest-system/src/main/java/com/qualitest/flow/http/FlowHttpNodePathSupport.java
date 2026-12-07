@@ -1,31 +1,22 @@
 package com.qualitest.flow.http;
 
 /**
- * 测试流 project 模式 HTTP 节点的路径字段处理。
- * <p>
- * 发出请求时的 URL 路径只取所绑 API 资产上的 apiPath。
- * 节点 data 里不保存 apiPath；若残留该字段则删除。
+ * 绑定了项目接口的 HTTP 节点不在节点上保存路径和方法。
+ * 路径在接口 apiPath，方法在接口 request_config.method。
+ * 规范化、暂存合并时删掉节点 data 里的 apiPath、httpMethod，跑流不读这两项。
+ * 外联 HTTP 不调用本类，仍使用节点自己的 httpMethod 和 URL。
  */
 public final class FlowHttpNodePathSupport {
 
     private FlowHttpNodePathSupport() {
     }
 
-    /**
-     * 从节点 data（Map）删除 apiPath。
-     */
+    /** 从节点 data 删除 apiPath 与 httpMethod。 */
     public static void stripNodeApiPath(java.util.Map<String, Object> data) {
-        if (data != null) {
-            data.remove("apiPath");
+        if (data == null) {
+            return;
         }
-    }
-
-    /**
-     * 从节点 data（JSONObject）删除 apiPath。
-     */
-    public static void stripNodeApiPath(com.alibaba.fastjson2.JSONObject data) {
-        if (data != null) {
-            data.remove("apiPath");
-        }
+        data.remove("apiPath");
+        data.remove("httpMethod");
     }
 }

@@ -53,7 +53,7 @@ describe('recoverLoginFlowEdgesIfMissing', () => {
 })
 
 describe('syncTemplateHttpNodesFromCatalog', () => {
-  it('仅有 method+path 时按 catalog 回填合成 id 与 apiName', () => {
+  it('没有合成 id 时不按 method+path 绑定，并删掉节点上的结构副本', () => {
     const nodes = [
       {
         id: 'login_http',
@@ -70,9 +70,9 @@ describe('syncTemplateHttpNodesFromCatalog', () => {
     const changed = syncTemplateHttpNodesFromCatalog(nodes, catalog)
 
     expect(changed).toBe(true)
-    expect(nodes[0].data.testProjectApiId).toBe('2100000000000004101')
-    expect(nodes[0].data.apiName).toBe('登录')
-    expect(nodes[0].name).toBe('登录')
+    expect(nodes[0].data.testProjectApiId).toBeUndefined()
+    expect(nodes[0].data.httpMethod).toBeUndefined()
+    expect(nodes[0].data.apiPath).toBeUndefined()
   })
 })
 
@@ -105,6 +105,7 @@ describe('hydrateTemplateFlowsGraphs', () => {
               data: {
                 name: '探活',
                 callMode: 'project',
+                testProjectApiId: '2100000000000004104',
                 httpMethod: 'GET',
                 apiPath: '/getInfo',
               },
@@ -116,6 +117,7 @@ describe('hydrateTemplateFlowsGraphs', () => {
               data: {
                 name: '登录',
                 callMode: 'project',
+                testProjectApiId: '2100000000000004101',
                 httpMethod: 'POST',
                 apiPath: '/login',
               },
@@ -133,14 +135,18 @@ describe('hydrateTemplateFlowsGraphs', () => {
     const probe = graph.nodes.find((n) => n.id === 'probe_http')
     const login = graph.nodes.find((n) => n.id === 'login_http')
     expect(probe?.data.testProjectApiId).toBe('2100000000000004104')
+    expect(probe?.data.apiPath).toBeUndefined()
+    expect(probe?.data.httpMethod).toBeUndefined()
     expect(login?.data.testProjectApiId).toBe('2100000000000004101')
+    expect(login?.data.apiPath).toBeUndefined()
+    expect(login?.data.httpMethod).toBeUndefined()
     expect(probe?.position).toEqual({ x: 480, y: 60 })
     expect(login?.position).toEqual({ x: 680, y: 440 })
   })
 })
 
 describe('hydrateTemplateFlowGraph', () => {
-  it('已绑定 id 时不重复改写', () => {
+  it('已绑定 id 时删掉节点上的 method 与 path', () => {
     const graph = {
       nodes: [
         {
@@ -162,6 +168,9 @@ describe('hydrateTemplateFlowGraph', () => {
       edges: [],
     }
 
-    expect(hydrateTemplateFlowGraph(graph, catalog)).toBe(false)
+    expect(hydrateTemplateFlowGraph(graph, catalog)).toBe(true)
+    expect(graph.nodes[0].data.httpMethod).toBeUndefined()
+    expect(graph.nodes[0].data.apiPath).toBeUndefined()
+    expect(graph.nodes[0].data.testProjectApiId).toBe('2100000000000004101')
   })
 })

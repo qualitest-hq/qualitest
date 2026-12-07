@@ -9,7 +9,12 @@ import { formatInputSummary } from '@/utils/flow/inputFields';
 
 export { formatAssignAssignment, getAssignAssignments } from '@/utils/flow/assign';
 
+import { getActivePinia } from 'pinia';
+
+import { findTemplateApiDetail } from '@/views/project/testProjectTemplate/utils/synthesizeTemplateApiTree';
+
 import { ASSERT_LEFT_LABELS, NODE_TYPES } from '../constants/nodeTypes';
+import { useFlowCanvasStore } from '../stores/flowCanvasStore';
 import { formatConditionSummary, normalizeConditionBranches } from './conditionUtils';
 import { formatExternalSummary, isExternalCallMode } from './httpSummary';
 import { nextSnowflakeId } from '@/utils/flow/snowflakeId';
@@ -138,7 +143,30 @@ function countFilledRows(rows: Array<Record<string, unknown>> | undefined) {
   ).length;
 }
 
-/** HTTP 节点卡片副标题：project 为 method + 名称/路径；external 为 method ↗ host/path */
+/**
+ * 从当前画布的接口目录取所绑接口的方法和路径。
+ * 项目节点上不存这两项。没有活动的状态仓库时显示为破折号。
+ */
+function boundApiSummary(apiId: unknown) {
+  if (!getActivePinia()) return null;
+  const store = useFlowCanvasStore();
+  const id = String(apiId ?? '').trim();
+  if (!id) return null;
+  if (store.canvasMode === 'template') {
+    const detail = findTemplateApiDetail(store.templateApiCatalog, id) as Record<string, unknown> | null;
+    if (!detail) return null;
+    return {
+      httpMethod: String(detail.httpMethod || ''),
+      apiPath: String(detail.apiPath || ''),
+      apiName: String(detail.apiName || ''),
+    };
+  }
+  const row = store.projectApiCatalog.find((item) => item.testProjectApiId === id);
+  if (!row) return null;
+  return { httpMethod: row.httpMethod, apiPath: row.apiPath, apiName: row.apiName };
+}
+
+/** HTTP 节点卡片副标题。绑定项目接口时读接口目录里的方法和路径；外联节点读自己的 httpMethod 和 URL。 */
 export function formatHttpRequestLine(data: Record<string, unknown>) {
   if (isExternalCallMode(data?.callMode)) {
     const method = String(data.httpMethod || 'GET').toUpperCase();
@@ -149,13 +177,11 @@ export function formatHttpRequestLine(data: Record<string, unknown>) {
     return line;
   }
   if (!data?.testProjectApiId) return '请选择项目接口';
-  const method = data.httpMethod || '—';
-  // 薄节点通常无 apiPath，用 apiName 展示；若有残留 apiPath 则优先显示
-  const path = (data.apiPath && String(data.apiPath).trim())
-    || data.apiName
-    || '—';
+  const api = boundApiSummary(data.testProjectApiId);
+  const method = api?.httpMethod || '—';
+  const path = (api?.apiPath && api.apiPath.trim()) || api?.apiName || '—';
   let line = `${String(method).toUpperCase()} ${path}`;
-  // 参数个数：requestValue 四桶 + 节点 headers/cookies 行
+  // 参数个数：节点试填值里的请求头、query、path，加上节点 headers、cookies 行
   const rv = (data.requestValue as Record<string, unknown>) || {};
   const query = (rv.query as Record<string, unknown>) || {};
   const pathBucket = (rv.path as Record<string, unknown>) || {};

@@ -17,7 +17,6 @@ import com.qualitest.project.domain.TestProjectApi;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 
 /**
@@ -25,10 +24,9 @@ import java.util.Map;
  * <p>
  * project 模式：
  * <ul>
- *   <li>测值整理为 data.requestValue 四桶整份（headers/query/path/body）</li>
- *   <li>临时 requestBody 并入 body 桶后删除</li>
- *   <li>删除节点上整份 requestConfig 与 apiPath（跑流不读这两项）</li>
- *   <li>必要时从所绑接口补全 httpMethod</li>
+ *   <li>试填值整理为 data.requestValue（请求头、query、path、正文）</li>
+ *   <li>临时 requestBody 并入正文后删除</li>
+ *   <li>删除节点上的 requestConfig、apiPath、httpMethod。方法与路径只留在所绑接口上</li>
  * </ul>
  * 另处理 extracts 路径规范化、successCheck 默认 mode、
  * retryUntil（次数/间隔上下限、无意义配置删除）。
@@ -95,8 +93,6 @@ public final class FlowDesignHttpNodeNormalizer {
             return;
         }
 
-        syncHttpMethodFromApi(data, api);
-
         // 读现有 requestValue；临时 requestBody 并入 body 桶后落盘整份四桶
         JSONObject nodeRv = RequestValueSupport.fromNodeData(data, api);
         Object rb = data.get("requestBody");
@@ -123,32 +119,6 @@ public final class FlowDesignHttpNodeNormalizer {
     /** 无项目鉴权 JSON 时规范化：不自动补登录 extract。 */
     public static void normalize(Map<String, Object> data, TestProjectApi api) {
         normalize(data, api, null);
-    }
-
-    /**
-     * 节点未写 httpMethod 时，从 API 的 requestConfig.method 补上。
-     */
-    private static void syncHttpMethodFromApi(Map<String, Object> data, TestProjectApi api) {
-        Object existing = data.get("httpMethod");
-        if (existing != null && !String.valueOf(existing).isBlank()) {
-            data.put("httpMethod", String.valueOf(existing).trim().toUpperCase(Locale.ROOT));
-            return;
-        }
-        if (api == null || api.getRequestConfig() == null || api.getRequestConfig().isBlank()) {
-            return;
-        }
-        try {
-            JSONObject rc = JSON.parseObject(api.getRequestConfig());
-            if (rc == null) {
-                return;
-            }
-            String method = rc.getString("method");
-            if (method != null && !method.isBlank()) {
-                data.put("httpMethod", method.trim().toUpperCase(Locale.ROOT));
-            }
-        } catch (Exception ignored) {
-            // keep unset
-        }
     }
 
     /**

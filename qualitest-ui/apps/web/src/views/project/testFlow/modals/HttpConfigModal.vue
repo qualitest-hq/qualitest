@@ -5,7 +5,7 @@
         <div class="http-modal__head">
           <div class="http-modal__head-main">
             <div id="httpModalTitle" class="http-modal__title">HTTP 接口配置</div>
-            <div class="http-modal__subtitle">编辑完整有效请求；保存时只写入与资产默认不同的测值；路径跟随所绑 API</div>
+            <div class="http-modal__subtitle">编辑完整有效请求；测值留在节点，结构写回所绑接口</div>
           </div>
           <div class="http-modal__actions">
             <button class="btn btn--ghost" type="button" @click="clearOverrides">清除测值覆盖</button>
@@ -105,14 +105,16 @@
 <script setup lang="ts">
 /**
  * HTTP 节点接口配置弹窗。
- * 编辑时展示完整有效请求；保存时落盘整份 requestValue（四桶），不写 requestConfig / apiPath。
- * 路径输入框只读，展示所绑 API 资产路径。
+ * 编辑时展示完整请求：接口定义加上本节点试填值。
+ * 保存时试填值写入节点 requestValue，不回写接口试填值。
+ * 方法、路径、参数名、类型、是否必填、body.mode 和 schema 写回所绑接口。
+ * 同一接口被多条流引用时，结构改一处处处生效。外联 HTTP 不走这个弹窗。
  * 打开后若本节点有语义健康告警（孤儿测值、抽取路径等），在工作台顶部列出。
  */
 import { computed, ref, watch } from 'vue'
 import { ElMessage } from 'element-plus'
 
-import { getTestProjectApiTree } from '@/api/project/testProjectApi'
+import { getTestProjectApiTree, updateTestProjectApi } from '@/api/project/testProjectApi'
 
 import DebugKvSheet from '../components/DebugKvSheet.vue'
 import HttpConfigBodyPanel from '../components/HttpConfigBodyPanel.vue'
@@ -127,11 +129,14 @@ import {
   commitHttpWorkbenchData,
   countFilledRows,
   HTTP_METHODS,
+  structureRequestConfigForAsset,
 } from '../utils/httpWorkbenchUtils'
 import { resolveCanvasApiDetail } from '../utils/resolveCanvasApiDetail'
 import { flattenApiTree } from '../utils/apiPickerUtils'
 import { getMethodBadgeClass } from '../constants/flowConfig'
 import { isDefaultNodeName } from '../utils/nodeDisplayName'
+import { useTemplateFlowDraftStore } from '@/views/project/testProjectTemplate/stores/templateFlowDraftStore'
+import { synthesizeTemplateApiCatalog } from '@/views/project/testProjectTemplate/utils/synthesizeTemplateApiTree'
 
 const props = defineProps({
   visible: { type: Boolean, default: false },
@@ -226,6 +231,7 @@ async function loadApiTree() {
   }
 }
 
+/** 换绑接口。草稿用新接口的定义，不把路径和方法抄到节点 data 上。 */
 async function selectApi(apiId) {
   try {
     const detail = await resolveCanvasApiDetail(apiId)
@@ -237,10 +243,11 @@ async function selectApi(apiId) {
     assetBaseline.value = baseline
     const node = store.nodes.find((n) => n.id === props.nodeId)
     const nodeData = node?.data
-      ? { ...node.data, testProjectApiId: String(apiId), apiPath: detail.apiPath || node.data.apiPath }
-      : { testProjectApiId: String(apiId), apiPath: detail.apiPath || '' }
+      ? { ...node.data, testProjectApiId: String(apiId) }
+      : { testProjectApiId: String(apiId) }
+    delete nodeData.apiPath
+    delete nodeData.httpMethod
     draft.value = buildWorkbenchFromApiAndNode(detail, nodeData)
-    // 换绑 API 时以资产路径为准展示
     draft.value.apiPath = baseline.apiPath
     activeTab.value = 'headers'
   } catch {
@@ -297,8 +304,38 @@ function clearOverrides() {
   ElMessage.success('已恢复为资产默认测值（保存后生效）')
 }
 
-/** 校验草稿后，经统一出口把工作台写入节点 requestValue */
-function save() {
+/**
+ * 把草稿里的方法、路径和参数定义写回所绑接口，先去掉行上的值和 JSON 示例。
+ * 不传 testValueConfig，接口已有试填值保持不动。节点试填值由随后的 commit 写入 requestValue。
+ * 项目模式调更新接口；模板模式写回当前模板草稿里的对应预制口，并刷新画布接口目录。
+ */
+async function persistHttpStructure(current: NonNullable<typeof draft.value>) {
+  const requestConfig = structureRequestConfigForAsset(current.requestConfig)
+  if (store.canvasMode === 'template') {
+    const draftStore = useTemplateFlowDraftStore()
+    const apis = draftStore.patchTemplateApiStructure(
+      String(current.testProjectApiId),
+      current.apiPath,
+      requestConfig,
+    )
+    if (!apis) {
+      throw new Error('未找到所绑预制接口')
+    }
+    const { tree, catalog } = synthesizeTemplateApiCatalog(apis)
+    store.setTemplateApiContext(tree, catalog)
+    return
+  }
+  await updateTestProjectApi({
+    testProjectApiId: current.testProjectApiId,
+    testProjectId: store.testProjectId,
+    apiPath: current.apiPath,
+    requestConfig: JSON.stringify(requestConfig),
+  })
+  await store.loadProjectApiCatalog()
+}
+
+/** 校验草稿后，测值写入节点，结构写回所绑接口。 */
+async function save() {
   if (!draft.value?.testProjectApiId) {
     ElMessage.warning('请先选择项目接口')
     return
@@ -311,6 +348,13 @@ function save() {
   const node = store.nodes.find((n) => n.id === props.nodeId)
   if (!node) {
     close()
+    return
+  }
+  try {
+    await persistHttpStructure(draft.value)
+  } catch (error) {
+    const message = error instanceof Error ? error.message : '写回接口结构失败'
+    ElMessage.error(message)
     return
   }
   replaceNodeData(

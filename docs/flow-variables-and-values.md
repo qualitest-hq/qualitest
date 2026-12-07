@@ -68,20 +68,22 @@
 
 ---
 
-## 3. HTTP 请求测值从哪来
+## 3. HTTP 结构与测值
 
-**调试台**用接口测值（`testValueConfig.request` 四桶：`headers` / `query` / `path` / `body`）。  
-**跑流**只用节点上的一份测值：
+**结构**只在接口上：method、apiPath、参数名/类型/必填、`body.mode` 与 schema。绑定该接口的节点开跑和再打开都用这份结构。在节点弹窗里改这些，写回所绑接口；同一接口被多条流引用时，改一处处处生效。外联 HTTP（无 `testProjectApiId`）没有接口可同步，只用节点自己的 URL / method / body。
+
+**测值分开存。** 接口上的试填值在 `testValueConfig`，节点上的试填值在 `data.requestValue`。两边都按位置分四块：请求头、query、path、正文（字段名 `headers` / `query` / `path` / `body`）。互不覆盖。拖节点时可以从接口试填值拷一份到节点；之后改接口不会改旧节点，改节点也不会改接口。换账号、换环境用 `{{asset.*}}` / `{{env.*}}`。
+
+保存接口时，参数行上的值和 JSON 示例先从定义里拆出去，单独存成试填值。定义里只留参数名、类型、是否必填和 schema。空着的格子不会把库里已有的试填值删掉。这一步只在服务端做。节点弹窗把结构写回接口时，先去掉行上的值和 `json.example`，所以不会把节点试填值写进接口。
 
 ```text
-节点 data.requestValue.{ headers, query, path, body }
-  → 叠进接口结构（不改 mode）
-  → 解析 {{…}}，组包发出
+调试台：用接口试填值填进参数行编辑 → 保存时服务端拆出试填值
+跑流：用节点试填值填进接口定义（不改 body.mode）→ 严格解析 {{…}} → HttpWirePacker 拼 URL 和请求头
 ```
 
-拖节点时可从接口测值**拷贝**成 `requestValue`；之后改接口测值不会静默改旧节点。换账号/环境用 `{{asset.*}}` / `{{env.*}}`。
+调试发出前的 URL、query、path、Cookie 也走 `HttpWirePacker`（`POST /test/http-wire`）。占位符仍在前端宽松替换（未定义当空串）。跑流占位符未定义则 `TF_PLACEHOLDER_UNDEFINED`。
 
-`body.mode` 决定发不发 body；有正文但 mode 为 none/空 → 不发。结构层 `json.example` 仅样例/调试叠回编辑暂存，peel 后清空；跑流 JSON 正文**直读四桶 `body`**，不写回结构。
+`body.mode` 决定发不发正文。有正文但 mode 为 none 或空，则不发。跑流的 JSON 正文读节点试填值里的正文，不读定义上的示例。
 
 ---
 
@@ -114,5 +116,5 @@
 | `TF_PLACEHOLDER_UNDEFINED: {{…token…}}` | 是否已有对应凭证来源（extract / inSeed / env）；登录口是否误补 Bearer |
 | 调试发出了、跑流报 `TF_PLACEHOLDER_UNDEFINED` | 有意分轨（正式更严）；见上文「调试 vs 跑流」三场景；两边请求内容是否其实不同 |
 | HTTP 200 但业务码失败 | 失败用例是否应关「业务 Code 校验」 |
-| 某字段没出现在请求里 | `requestValue` 四桶形状不对；或字段写错桶 |
+| 某字段没出现在请求里 | 试填值放错位置（请求头、query、path、正文）；或该位置的值不是对象 |
 | 文件变成普通字符串 | form-data 该行 `type=file`，且值为 `{{asset.*.storagePath}}` |

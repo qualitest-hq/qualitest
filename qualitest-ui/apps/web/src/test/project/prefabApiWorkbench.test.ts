@@ -42,19 +42,16 @@ describe('prefabToWorkbenchDetail', () => {
 
 describe('applyWorkbenchPersistToPrefab', () => {
   it('无 ID 的 persist 字符串列可合并回对象', () => {
-    // 前提：工作台已拆测值，带 testValueConfig 字符串列
+    // 前提：工作台草稿的测值还在结构 example 上
     const api = buildLoginApi()
     const persistPart = {
       apiPath: '/api/login',
       requestConfig: JSON.stringify({
         method: 'PUT',
         configVersion: 1,
-        body: { mode: 'json', json: { schema: { type: 'object' } } },
+        body: { mode: 'json', json: { schema: { type: 'object' }, example: { a: 1 } } },
       }),
       responseConfig: JSON.stringify({ configVersion: 1, responses: [] }),
-      testValueConfig: JSON.stringify({
-        request: { body: { a: 1 } },
-      }),
       headers: JSON.stringify({ Authorization: 'Bearer x' }),
       cookies: JSON.stringify({}),
       preRequestScript: '',
@@ -63,13 +60,13 @@ describe('applyWorkbenchPersistToPrefab', () => {
 
     const result = applyWorkbenchPersistToPrefab(api, persistPart)
 
-    // 期望：路径与对象列已写回，测值在 testValueConfig
+    // 期望：路径与对象列已写回，example 留在结构上，测值列清空
     expect(result.ok).toBe(true)
     if (result.ok) {
       expect(result.api.apiPath).toBe('/api/login')
       expect(result.api.requestConfig.method).toBe('PUT')
-      expect(result.api.requestConfig.body?.json?.example).toBeUndefined()
-      expect(result.api.testValueConfig.request.body).toEqual({ a: 1 })
+      expect(result.api.requestConfig.body?.json?.example).toEqual({ a: 1 })
+      expect(result.api.testValueConfig).toBeNull()
       expect(result.api.headers).toEqual({ Authorization: 'Bearer x' })
       expect(result.api.cookies).toEqual({})
       expect(result.api.postRequestScript).toBe('return true')
@@ -89,25 +86,25 @@ describe('applyWorkbenchPersistToPrefab', () => {
     if (!result.ok) expect(result.error).toMatch(/请求体/)
   })
 
-  it('缺少 testValueConfig 时拒绝', () => {
+  it('缺少 requestConfig 时拒绝', () => {
+    // 前提：保存载荷没有请求结构
     const result = applyWorkbenchPersistToPrefab(buildLoginApi(), {
       apiPath: '/login',
-      requestConfig: '{}',
       headers: '{}',
       cookies: '{}',
     })
+    // 期望：不写回预制口
     expect(result.ok).toBe(false)
-    if (!result.ok) expect(result.error).toMatch(/testValueConfig/)
+    if (!result.ok) expect(result.error).toMatch(/requestConfig/)
   })
 
   it('非法 requestConfig JSON 回退为空对象仍合并成功', () => {
-    // 前提：requestConfig 不是合法 JSON，但已有 testValueConfig
+    // 前提：requestConfig 不是合法 JSON
     const result = applyWorkbenchPersistToPrefab(buildLoginApi(), {
       apiPath: '/login',
       requestConfig: '{',
       headers: '{}',
       cookies: '{}',
-      testValueConfig: '{}',
       responseConfig: '{}',
     })
 

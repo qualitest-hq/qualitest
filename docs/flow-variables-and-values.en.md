@@ -50,12 +50,22 @@ HTTP **extracts**, **Assign**, child-graph extracts (shared `asset`), scenario *
 
 ---
 
-## 3. Where HTTP request values come from
+## 3. HTTP structure vs test values
 
-Debug console uses API `testValueConfig.request` (buckets: `headers` / `query` / `path` / `body`).
-Flow run uses only the node’s **`requestValue`** (same four buckets) → resolve `{{…}}` → send.
+**Structure** lives only on the API: method, apiPath, parameter name/type/required, `body.mode`, and schema. Bound nodes run and reopen from that structure. Editing those fields in the node dialog writes them back to the bound API, so every flow that references the API sees the change. External HTTP (no `testProjectApiId`) keeps URL, method, and body on the node.
 
-`body.mode` decides whether a body is sent. Structural `json.example` is sample / debug edit scratch (cleared on peel); flow run JSON body is read straight from the four-bucket `body` (not written back into structure).
+**Sample values stay in two places.** The API stores them in `testValueConfig`. The node stores them in `data.requestValue`. Each copy is split by where the value goes: headers, query, path, and body (field names `headers` / `query` / `path` / `body`). They do not overwrite each other. Dragging a node may copy the API samples onto the node once. Later edits stay on the side you edited. Account and environment changes use `{{asset.*}}` / `{{env.*}}`.
+
+On save, the server lifts row values and the JSON example off the definition and stores them as sample values. The definition keeps the parameter name, type, required flag, and schema. A blank cell does not delete a sample already stored. The node dialog strips row values and `json.example` before writing the definition back, so node samples are not copied onto the API.
+
+```text
+debug: fill the editor from the API samples → server splits samples out on save
+run: fill the API definition from the node samples (body.mode unchanged) → strict {{…}} → HttpWirePacker builds the URL and headers
+```
+
+Debug URL, query, path, and Cookie packing also uses `HttpWirePacker` (`POST /test/http-wire`). An undefined placeholder becomes an empty string in the debug console. A flow run fails with `TF_PLACEHOLDER_UNDEFINED`.
+
+`body.mode` decides whether a body is sent. A body with mode none or blank is not sent. A flow run reads the JSON body from the node sample, not from the example on the definition.
 
 ---
 
@@ -83,5 +93,5 @@ Invalid / missing `nodes.<id>` → canvas validation bar (structure).
 | ------- | ----------- |
 | `TF_PLACEHOLDER_UNDEFINED: {{…token…}}` | Missing source (extract / inSeed / env); wrong-side Bearer |
 | Debug sent it, Run reports `TF_PLACEHOLDER_UNDEFINED` | Intentional split (formal is stricter); see “Debug vs Run” above; confirm both sides still use the same `{{…}}` |
-| Missing field on the wire | Bad `requestValue` bucket shape |
+| Missing field on the wire | Sample value is in the wrong place (headers, query, path, or body), or that place is not an object |
 | File became a plain string | form-data row `type=file` + `{{asset.*.storagePath}}` |

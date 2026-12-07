@@ -143,10 +143,9 @@ export function emptyPrefabFlow(templateApis = [], overrides = {}) {
  * Condition(凭证 exists) → 探活(statusCheck 白名单 200/401/403，关业务码) →
  * Condition(status=200 且 expectedMatch) 否则登录。
  * 默认把 token 抽到 asset.{entryKey}.{fieldPath}。
+ * 探活和登录节点只写 testProjectApiId，不在节点上保存方法和路径。
  */
 export function buildLoginGraphJson({
-  method,
-  apiPath,
   extracts,
   from,
   expr,
@@ -156,8 +155,6 @@ export function buildLoginGraphJson({
   timeoutMs = 30000,
   successCheckMode = 'inherit',
   nodeName = '登录',
-  probeMethod = 'GET',
-  probePath = '/getInfo',
   /** 预制登录 API 合成 id */
   loginApiId,
   /** 预制探活 API 合成 id */
@@ -169,8 +166,6 @@ export function buildLoginGraphJson({
   const assetEntry = String(entryKey || 'adminAuth').trim() || 'adminAuth'
   const assetField = String(fieldPath || 'token').trim() || 'token'
   const assetLeft = `asset.${assetEntry}.${assetField}`
-  const safeProbeMethod = String(probeMethod || 'GET').trim().toUpperCase() || 'GET'
-  const safeProbePath = String(probePath || '/getInfo').trim() || '/getInfo'
   let extractList = Array.isArray(extracts)
     ? extracts.filter((e) => e && (e.expr || e.name || e.entryKey))
     : null
@@ -242,8 +237,6 @@ export function buildLoginGraphJson({
         position: { ...LOGIN_FLOW_NODE_LAYOUT.probe_http },
         data: {
           callMode: 'project',
-          httpMethod: safeProbeMethod,
-          apiPath: safeProbePath,
           ...(String(probeApiId || '').trim()
             ? {
                 testProjectApiId: String(probeApiId).trim(),
@@ -285,8 +278,6 @@ export function buildLoginGraphJson({
         position: { ...LOGIN_FLOW_NODE_LAYOUT.login_http },
         data: {
           callMode: 'project',
-          httpMethod: String(method || 'POST').trim().toUpperCase() || 'POST',
-          apiPath: String(apiPath || '').trim(),
           ...(String(loginApiId || '').trim()
             ? {
                 testProjectApiId: String(loginApiId).trim(),

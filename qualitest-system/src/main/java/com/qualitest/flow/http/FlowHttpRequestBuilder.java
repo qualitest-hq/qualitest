@@ -17,8 +17,6 @@ import com.qualitest.project.support.TestProjectApiEffectiveConfigResolver;
 import lombok.Getter;
 
 import java.net.URI;
-import java.net.URLEncoder;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -32,17 +30,14 @@ import java.util.Map;
  * <p>
  * <b>project 模式</b>（{@link FlowHttpCallMode#PROJECT}）：
  * URL = env.baseUrl + 所绑 API 的 apiPath；
- * method / query / path / body 来自节点 data.requestValue 四桶（节点未写该字段时回落接口测值）；
- * 结构层 body.json.example 不作为发出正文；跑流 JSON 正文直读四桶 body；
- * 不读节点上的整份 requestConfig，也不读节点 apiPath。
+ * 方法只读接口 request_config.method，空则 GET。路径只读接口 apiPath。不读节点上的 httpMethod、apiPath。
+ * 请求头、query、path、正文来自节点 data.requestValue（节点没写时回落接口试填值）。
+ * 定义上的 body.json.example 不作为发出正文；JSON 正文读节点试填值里的 body。
  * <p>
  * <b>external 模式</b>（{@link FlowHttpCallMode#EXTERNAL}）：
  * URL = 节点 externalUrl；method / headers / body 在节点 data 上配置。
  * <p>
- * 正式 Run 使用 strict 占位符：未定义变量直接失败。
- * <p>
- * 装箱与调试台对齐：Cookie 行合成单条 {@code Cookie} 头；path/query 空格用 {@code %20}
- *（不用 {@code URLEncoder} 的 {@code +}）；空 query 值不发出。
+ * 正式跑流：{{…}} 未定义则失败。先替换各字段，再交给 {@link HttpWirePacker} 拼 URL 和请求头。
  */
 public final class FlowHttpRequestBuilder {
 
@@ -78,11 +73,11 @@ public final class FlowHttpRequestBuilder {
             throw new FlowExecutionException(FlowErrorCode.TF_HTTP_UNBOUND, "未绑定 testProjectApiId");
         }
 
-        // 一次算出叠层结构 + 四桶；JSON 正文直读四桶 body
+        // 用接口定义叠上节点试填值。JSON 正文读试填值里的 body，不读定义上的示例。
         TestProjectApiEffectiveConfigResolver.IssuedHttpOverlay issued =
                 TestProjectApiEffectiveConfigResolver.issueForRun(api, nodeData);
         JSONObject requestConfig = issued.requestConfig();
-        String method = resolveMethod(requestConfig, nodeData);
+        String method = resolveMethod(requestConfig);
         String apiPath = resolveApiPath(api);
 
         String baseUrl = EnvUrlSupport.ensureHttpSchemeForRequest(
@@ -92,11 +87,16 @@ public final class FlowHttpRequestBuilder {
             throw new FlowExecutionException(FlowErrorCode.TF_STEP_ERROR, "环境 baseUrl 未配置");
         }
 
-        String urlPath = applyPathParams(apiPath, requestConfig, ctx);
-        String query = buildQueryString(requestConfig, ctx);
-        String fullUrl = baseUrl + urlPath + (query.isEmpty() ? "" : "?" + query);
-
-        Map<String, String> headers = mergeHeaders(api, nodeData, ctx);
+        // 占位符已替换。URL 与请求头交给 HttpWirePacker。Cookie 已合进请求头，这里不再传 Cookie 行。
+        HttpWirePacker.PackedHttpWire packed = HttpWirePacker.pack(
+                baseUrl,
+                apiPath,
+                resolveRows(requestConfig.getJSONArray("pathParams"), ctx),
+                resolveRows(requestConfig.getJSONArray("queryParams"), ctx),
+                mergeHeaders(api, nodeData, ctx),
+                List.of());
+        String fullUrl = packed.fullUrl();
+        Map<String, String> headers = packed.headers();
         DebugHttpForwardParams.DebugBodySpec bodySpec =
                 buildBody(requestConfig, method, ctx, headers, issued.bodyBucket());
 
@@ -252,77 +252,42 @@ public final class FlowHttpRequestBuilder {
         }
     }
 
-    private static String resolveMethod(JSONObject requestConfig, Map<String, Object> nodeData) {
-        String method = requestConfig.getString("method");
+    /** 方法只读接口 request_config.method。空则 GET。 */
+    private static String resolveMethod(JSONObject requestConfig) {
+        String method = requestConfig == null ? null : requestConfig.getString("method");
         if (method == null || method.isBlank()) {
-            Object hm = nodeData.get("httpMethod");
-            method = hm != null ? String.valueOf(hm) : "GET";
+            return "GET";
         }
         return method.trim().toUpperCase();
     }
 
-    /**
-     * 解析请求路径：只用所绑 API 的 apiPath，忽略节点 data.apiPath。
-     */
+    /** 路径取所绑接口的 apiPath，并补上前导斜杠。节点上的路径不参与。 */
     private static String resolveApiPath(TestProjectApi api) {
-        // project：路径始终跟所绑资产
-        String path = null;
-        if (api != null && api.getApiPath() != null) {
-            path = api.getApiPath().trim();
-        }
-        if (path == null || path.isBlank()) {
-            path = "/";
-        }
-        if (!path.startsWith("/")) {
-            path = "/" + path;
-        }
-        return path;
+        return HttpWirePacker.normalizePath(api != null ? api.getApiPath() : null);
     }
 
-    private static String applyPathParams(String apiPath, JSONObject requestConfig, FlowRunContext ctx) {
-        String urlPath = apiPath;
-        JSONArray pathParams = requestConfig.getJSONArray("pathParams");
-        if (pathParams == null) {
-            return urlPath;
+    /** 按严格规则替换参数行上的 {{…}}。未定义则失败。替换后再拼 URL。 */
+    private static List<Map<String, Object>> resolveRows(JSONArray rows, FlowRunContext ctx) {
+        List<Map<String, Object>> resolved = new ArrayList<>();
+        if (rows == null) {
+            return resolved;
         }
-        for (int i = 0; i < pathParams.size(); i++) {
-            JSONObject row = pathParams.getJSONObject(i);
-            if (row == null || Boolean.FALSE.equals(row.getBoolean("_enabled"))) {
+        for (int i = 0; i < rows.size(); i++) {
+            JSONObject row = rows.getJSONObject(i);
+            if (row == null) {
                 continue;
             }
-            String name = row.getString("name");
-            if (name == null || name.isBlank()) {
-                continue;
+            Object raw = row.get("value");
+            String val = STRICT.resolve(raw == null ? "" : String.valueOf(raw), ctx);
+            Map<String, Object> copy = new LinkedHashMap<>();
+            copy.put("name", row.getString("name"));
+            copy.put("value", val);
+            if (row.containsKey("_enabled")) {
+                copy.put("_enabled", row.get("_enabled"));
             }
-            String val = STRICT.resolve(String.valueOf(row.getOrDefault("value", "")), ctx);
-            urlPath = urlPath.replace("{" + name + "}", encodePathQuery(val));
+            resolved.add(copy);
         }
-        return urlPath;
-    }
-
-    private static String buildQueryString(JSONObject requestConfig, FlowRunContext ctx) {
-        JSONArray params = requestConfig.getJSONArray("queryParams");
-        if (params == null || params.isEmpty()) {
-            return "";
-        }
-        List<String> pairs = new ArrayList<>();
-        for (int i = 0; i < params.size(); i++) {
-            JSONObject row = params.getJSONObject(i);
-            if (row == null || Boolean.FALSE.equals(row.getBoolean("_enabled"))) {
-                continue;
-            }
-            String name = row.getString("name");
-            if (name == null || name.isBlank()) {
-                continue;
-            }
-            String val = STRICT.resolve(String.valueOf(row.getOrDefault("value", "")), ctx);
-            // 跳过空值：与调试台一致；部分框架常把 BaseEntity.params(Map) 暴露为 query，空串会触发类型转换 500
-            if (val == null || val.isBlank()) {
-                continue;
-            }
-            pairs.add(encodePathQuery(name) + "=" + encodePathQuery(val));
-        }
-        return String.join("&", pairs);
+        return resolved;
     }
 
     private static Map<String, String> mergeHeaders(TestProjectApi api, Map<String, Object> nodeData, FlowRunContext ctx) {
@@ -341,11 +306,10 @@ public final class FlowHttpRequestBuilder {
             nodeHeaderRows = AuthHeaderResolver.applyToHeaderRows(nodeHeaderRows, resolved).headers();
         }
         appendHeaderRows(headers, nodeHeaderRows, ctx);
-        // Cookie 行合成标准 Cookie 头（与调试台同形），禁止 cookie 名当独立头
         List<Map<String, Object>> cookieRows = new ArrayList<>();
         cookieRows.addAll(parseHeaderRows(api != null ? api.getCookies() : null));
         cookieRows.addAll(parseHeaderRows(nodeData != null ? nodeData.get("cookies") : null));
-        appendCookieRows(headers, cookieRows, ctx);
+        HttpWirePacker.appendCookieRows(headers, resolveHeaderRows(cookieRows, ctx));
         return headers;
     }
 
@@ -367,47 +331,22 @@ public final class FlowHttpRequestBuilder {
         }
     }
 
-    /**
-     * 把 cookie KV 行合成 {@code Cookie: name=value; …}，追加到已有 Cookie 头。
-     * 与调试台拼法一致；不把 cookie 名写成独立 HTTP 头。
-     */
-    private static void appendCookieRows(Map<String, String> headers, List<Map<String, Object>> rows, FlowRunContext ctx) {
-        if (rows == null || rows.isEmpty()) {
-            return;
+    /** 按严格规则替换请求头和 Cookie 行里的 {{…}}。未定义则失败。 */
+    private static List<Map<String, Object>> resolveHeaderRows(List<Map<String, Object>> rows, FlowRunContext ctx) {
+        List<Map<String, Object>> resolved = new ArrayList<>();
+        if (rows == null) {
+            return resolved;
         }
-        List<String> parts = new ArrayList<>();
         for (Map<String, Object> row : rows) {
-            if (row == null || Boolean.FALSE.equals(row.get("_enabled"))) {
+            if (row == null) {
                 continue;
             }
-            String name = headerRowName(row);
-            if (name.isEmpty()) {
-                continue;
-            }
-            // 行本身已是 Cookie 头时，值里已是 name=value 串，原样并入
-            if ("cookie".equalsIgnoreCase(name)) {
-                String raw = STRICT.resolve(String.valueOf(row.getOrDefault("value", "")), ctx).trim();
-                if (!raw.isEmpty()) {
-                    parts.add(raw);
-                }
-                continue;
-            }
-            String val = STRICT.resolve(String.valueOf(row.getOrDefault("value", "")), ctx);
-            parts.add(name + "=" + val);
+            Object raw = row.get("value");
+            Map<String, Object> copy = new LinkedHashMap<>(row);
+            copy.put("value", STRICT.resolve(raw == null ? "" : String.valueOf(raw), ctx));
+            resolved.add(copy);
         }
-        if (parts.isEmpty()) {
-            return;
-        }
-        String joined = String.join("; ", parts);
-        String existingKey = findHeaderKey(headers, "Cookie");
-        if (existingKey != null) {
-            String existing = headers.get(existingKey);
-            if (existing != null && !existing.isBlank()) {
-                headers.put(existingKey, existing + "; " + joined);
-                return;
-            }
-        }
-        headers.put("Cookie", joined);
+        return resolved;
     }
 
     /** 从 KV 行取头名：优先 name，其次 key */
@@ -662,8 +601,8 @@ public final class FlowHttpRequestBuilder {
     }
 
     /**
-     * 按四桶 body 组装 JSON 请求体；不读结构层 example。
-     * 桶为空时发 "{}"。
+     * 用节点试填值里的 body 组装 JSON 正文，不读定义上的 example。
+     * body 为空时发 "{}"。
      */
     private static DebugHttpForwardParams.DebugBodySpec buildJsonBody(
             Object bodyBucket, FlowRunContext ctx, Map<String, String> headers) {
@@ -683,7 +622,7 @@ public final class FlowHttpRequestBuilder {
         return spec;
     }
 
-    /** 四桶 body 收成 JSON 文本；空则 "{}"。 */
+    /** 把试填值里的 body 收成 JSON 文本。空则 "{}"。 */
     private static String stringifyBodyBucket(Object bodyBucket) {
         if (bodyBucket == null) {
             return "{}";
@@ -802,15 +741,6 @@ public final class FlowHttpRequestBuilder {
         } catch (Exception e) {
             return null;
         }
-    }
-
-    /**
-     * path/query 百分号编码：空格为 {@code %20}（对齐 {@code encodeURIComponent}），
-     * 不用表单编码里的 {@code +}。
-     */
-    private static String encodePathQuery(String value) {
-        return URLEncoder.encode(value == null ? "" : value, StandardCharsets.UTF_8)
-                .replace("+", "%20");
     }
 
     /** build 方法的返回值：转发参数 + 写入 step_details 的请求快照字段 */

@@ -1,11 +1,12 @@
 /**
  * Staging 节点/边 draft 与 baseline 字段合并（apply / restore 共用）。
- * project HTTP 浅合并后删除整份 requestConfig、临时 requestBody、apiPath。
+ * 绑定项目接口的 HTTP 节点合并后删除整份 requestConfig、临时 requestBody、apiPath、httpMethod。
+ * 方法与路径只留在所绑接口上。外联 HTTP 保留节点自己的 httpMethod。
  */
 import type { Edge, Node } from '@vue-flow/core';
 import { isExternalCallMode } from './httpSummary';
 
-/** 合并节点 type / position / data；project HTTP 会剥掉厚请求字段与路径 */
+/** 合并节点 type / position / data。项目接口节点去掉定义副本和路径、方法。 */
 export function mergeNodeFields(
   existing: Node,
   fields: {
@@ -23,6 +24,7 @@ export function mergeNodeFields(
     delete data.requestConfig;
     delete data.requestBody;
     delete data.apiPath;
+    delete data.httpMethod;
   }
 
   return {

@@ -2,8 +2,6 @@ import {updateTestProjectApi} from '@/api/project/testProjectApi'
 import {sanitizeBodyJsonSchemaForPersist} from '@/views/project/testProject/utils/jsonSchemaTree'
 import {sanitizeParamRowForPersist} from '@/views/project/testProject/utils/fieldTypeConstraints'
 import {REQUEST_CONFIG_VERSION} from '@/views/project/testProject/utils/apiConfigConstants'
-import {peelTestValuesFromStructure} from '@/views/project/testProject/utils/peelTestValueConfig'
-
 /** 保存前剥离 KV 行上的 UI 专用字段（_enabled、exampleValue 等），不入库 */
 export function stripRowsInternal(rows) {
   if (!Array.isArray(rows)) return rows
@@ -99,8 +97,10 @@ export function useApiDebugPersist(props, emit, draft, proxy) {
   }
 
   /**
-   * 收集当前调试草稿并拆测值：结构只留定义，测值进 testValueConfig。
-   * @param responseConfigOverride 可选；设计页/预制口传入当前响应稿，否则用详情里的 responseConfig
+   * 收集当前调试草稿。参数行上的值和 JSON 示例原样提交，不在浏览器里拆成 testValueConfig。
+   * 服务端保存时再拆：定义只留参数名、类型、是否必填和 schema，试填值进 test_value_config。
+   * 不传 testValueConfig，服务端用库里已有试填值做合并底稿，空白格子不会删掉旧值。
+   * @param responseConfigOverride 可选；设计页或预制口传入当前响应稿，否则用详情里的 responseConfig
    */
   function buildPersistPayload(responseConfigOverride) {
     try {
@@ -109,16 +109,15 @@ export function useApiDebugPersist(props, emit, draft, proxy) {
       return {error: '请求体 JSON 格式无效'}
     }
     const rc = cloneRequestConfigForSave(draftRequestConfig.value)
-    const peeled = peelTestValuesFromStructure(
-        rc,
-        responseConfigOverride !== undefined ? responseConfigOverride : props.apiDetail?.responseConfig,
-        props.apiDetail?.testValueConfig,
-    )
+    const responseRaw = responseConfigOverride !== undefined
+        ? responseConfigOverride
+        : props.apiDetail?.responseConfig
     return {
       apiPath: draftApiPath.value,
-      requestConfig: JSON.stringify(peeled.requestConfig),
-      responseConfig: JSON.stringify(peeled.responseConfig),
-      testValueConfig: JSON.stringify(peeled.testValueConfig),
+      requestConfig: JSON.stringify(rc),
+      responseConfig: responseRaw == null
+          ? undefined
+          : (typeof responseRaw === 'string' ? responseRaw : JSON.stringify(responseRaw)),
       headers: JSON.stringify(rowsToKeyValueObject(draftHeaderRows.value)),
       cookies: JSON.stringify(rowsToKeyValueObject(draftCookieRows.value)),
       preRequestScript: draftPreRequestScript.value ?? '',
@@ -137,6 +136,7 @@ export function useApiDebugPersist(props, emit, draft, proxy) {
       return
     }
     apiDebugSaving.value = true
+    // 不传 testValueConfig。试填值留在 requestConfig、responseConfig 上，由服务端拆出。
     const payload = {
       testProjectApiId: props.apiDetail.testProjectApiId,
       testProjectId: props.apiDetail.testProjectId,
@@ -151,7 +151,6 @@ export function useApiDebugPersist(props, emit, draft, proxy) {
       headers: part.headers,
       cookies: part.cookies,
       responseConfig: part.responseConfig ?? props.apiDetail.responseConfig,
-      testValueConfig: part.testValueConfig,
       preRequestScript:
           part.preRequestScript !== undefined ? part.preRequestScript : props.apiDetail.preRequestScript,
       postRequestScript:

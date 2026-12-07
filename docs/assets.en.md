@@ -53,7 +53,7 @@ List assets before inventing `{{asset.*}}` keys.
 
 ## 4. vs API defaults and node overrides
 
-API `testValueConfig.request` (four buckets) may use `{{asset.*}}` for the main account. Per-flow values go in node `requestValue`. Do not store “disabled user” as default `clientAuth`.
+API `testValueConfig.request` (headers, query, path, and body) may use `{{asset.*}}` for the main account. Per-flow values go in node `requestValue`. Do not store “disabled user” as default `clientAuth`.
 
 ---
 

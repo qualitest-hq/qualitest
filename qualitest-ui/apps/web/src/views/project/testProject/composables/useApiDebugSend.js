@@ -11,7 +11,7 @@ import {
   collectUnresolvedPlaceholders,
   resolvePlaceholderInString
 } from '@/views/project/testProject/utils/debugPlaceholderResolve'
-import {packDebugHttpWire} from '@/views/project/testProject/utils/packDebugHttpWire'
+import {packHttpWire} from '@/api/test/httpWire'
 
 /**
  * API 调试发送：组装 URL/选项、执行请求与前后置脚本。
@@ -53,7 +53,12 @@ export function useApiDebugSend(props, draft, bodyJson, proxy, script) {
     }
   }
 
-  function buildSendUrlAndOptions() {
+  /**
+   * 先让服务端拼 URL 和请求头，再在本地组请求体。
+   * 服务端不替换 {{…}}。随后 resolveSendPlaceholders 再宽松替换：未定义当成空串。
+   * JSON、表单和文件仍在浏览器组，文件对象不能先交给拼 URL 的接口。
+   */
+  async function buildSendUrlAndOptions() {
     const envId = props.testProjectEnvId
     const env = props.envList.find((e) => String(e.testProjectEnvId) === String(envId))
     const envBase = (env?.envUrl || '').trim()
@@ -61,16 +66,21 @@ export function useApiDebugSend(props, draft, bodyJson, proxy, script) {
       return {error: '请先选择环境'}
     }
     const base = ensureHttpSchemeForRequest(envBase).replace(/\/$/, '')
-    const packed = packDebugHttpWire({
-      baseUrl: base,
-      apiPath: draftApiPath.value || '',
-      pathParams: draftRequestConfig.value.pathParams,
-      queryParams: draftRequestConfig.value.queryParams,
-      headers: {...pickHeadersForSend(draftHeaderRows.value)},
-      cookieRows: draftCookieRows.value
-    })
+    let packed
+    try {
+      packed = await packHttpWire({
+        baseUrl: base,
+        apiPath: draftApiPath.value || '',
+        pathParams: draftRequestConfig.value.pathParams,
+        queryParams: draftRequestConfig.value.queryParams,
+        headers: {...pickHeadersForSend(draftHeaderRows.value)},
+        cookieRows: draftCookieRows.value
+      })
+    } catch (err) {
+      return {error: err?.message || '装箱失败'}
+    }
     const fullUrl = packed.fullUrl
-    const headers = packed.headers
+    const headers = packed.headers || {}
 
     const method = (draftRequestConfig.value.method || 'GET').toUpperCase()
     const body = draftRequestConfig.value.body
@@ -215,7 +225,7 @@ export function useApiDebugSend(props, draft, bodyJson, proxy, script) {
   }
 
   async function handleDebugSend() {
-    const built = buildSendUrlAndOptions()
+    const built = await buildSendUrlAndOptions()
     if (built.error) {
       if (built.error === '请先选择环境') {
         proxy.$modal.msgWarning(built.error)

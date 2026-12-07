@@ -11,6 +11,8 @@ import { computed, nextTick } from 'vue';
 import type { GraphScenarioConfig, GraphViewport } from '@/utils/flow/graphTypes';
 
 import { getTestProject, myProjectContext } from '@/api/project/testProject';
+import { getTestProjectApiTree } from '@/api/project/testProjectApi';
+import { flattenApiTree, type FlatApiItem } from '../utils/apiPickerUtils';
 import { parseProjectCapabilities } from '../../testProject/utils/projectCapabilities';
 
 import { partitionTemplateParams, mergeEnvPreviewRows, templateEnvsToEnvParamRows } from '../../testProjectTemplate/utils/templateParamUtils';
@@ -89,8 +91,10 @@ export const useFlowCanvasStore = defineStore('flowCanvas', () => {
   const capabilities = ref<string[]>([]);
   /** 项目权限是否已拉取完成（未完成时画布门禁暂不按空权限拦截） */
   const capabilitiesLoaded = ref(false);
-  /** 画布上下文：project=测试项目流；template=项目模板预制流（只读浏览） */
+  /** 画布上下文：project=测试项目流；template=项目模板预制流。模板里改 HTTP 结构写回草稿中的预制口。 */
   const canvasMode = ref<FlowCanvasMode>('project');
+  /** 项目画布的接口目录。项目 HTTP 节点不存方法与路径，卡片和属性面板只从这里读。 */
+  const projectApiCatalog = ref<FlatApiItem[]>([]);
   /** 模板模式下由 templateApis 合成的接口目录（供 Http 配置展示绑定） */
   const templateApiCatalog = ref<TemplateApiCatalogEntry[]>([]);
   const templateApiTree = ref<unknown[]>([]);
@@ -221,6 +225,7 @@ export const useFlowCanvasStore = defineStore('flowCanvas', () => {
     capabilities.value = [];
     capabilitiesLoaded.value = false;
     canvasMode.value = 'project';
+    projectApiCatalog.value = [];
     templateApiCatalog.value = [];
     templateApiTree.value = [];
     templateParamContext.value = null;
@@ -416,7 +421,22 @@ export const useFlowCanvasStore = defineStore('flowCanvas', () => {
     aiDesignPanelOpen.value = false;
   }
 
-  /** 拉取项目 auth_config，供节点卡片解析凭证作用域 */
+  /** 拉取项目接口树，供 HTTP 卡片和属性面板显示方法与路径。模板画布不拉。 */
+  async function loadProjectApiCatalog() {
+    if (canvasMode.value === 'template' || !testProjectId.value) {
+      projectApiCatalog.value = [];
+      return;
+    }
+    try {
+      const res = await getTestProjectApiTree({ testProjectId: testProjectId.value });
+      const tree = res?.data ?? res ?? [];
+      projectApiCatalog.value = flattenApiTree(Array.isArray(tree) ? tree : []);
+    } catch {
+      projectApiCatalog.value = [];
+    }
+  }
+
+  /** 拉取项目 auth_config，供节点卡片解析凭证作用域。 */
   async function loadProjectAuthConfig() {
     if (canvasMode.value === 'template') {
       projectAuthConfig.value = '';
@@ -495,6 +515,8 @@ export const useFlowCanvasStore = defineStore('flowCanvas', () => {
     selectedRunEntryNodeId,
     testFlowId,
     testProjectId,
+    projectApiCatalog,
+    loadProjectApiCatalog,
     flowName,
     capabilities,
     capabilitiesLoaded,

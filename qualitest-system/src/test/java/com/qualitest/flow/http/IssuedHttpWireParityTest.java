@@ -24,7 +24,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * 测发出装箱契约：同结构行 → Cookie / path / query 形态与调试台规则一致。
+ * 测发出装箱契约：同结构行 → Cookie / path / query 形态。
  * 边界：内存 API/节点；共享夹具 http-wire-cases.json；无网络。
  * 单跑：mvn test -DskipTests=false -pl qualitest-system -am -Dtest=IssuedHttpWireParityTest
  */
@@ -117,7 +117,7 @@ class IssuedHttpWireParityTest {
 
     /**
      * 前提：query 含有值与空值行。
-     * 期望：仅发出有值参数（与调试台跳过空值一致）。
+     * 期望：仅发出有值参数。
      */
     @Test
     @Order(3)
@@ -201,7 +201,7 @@ class IssuedHttpWireParityTest {
 
     /**
      * 前提：共享夹具 http-wire-cases.json 列出 Cookie / path / query 装箱用例。
-     * 期望：跑流发出的 URL 与 Cookie 头与 expect（及前端 packDebugHttpWire）一致。
+     * 期望：跑流发出的 URL 与 Cookie 头与 expect 一致。
      */
     @Test
     @Order(5)

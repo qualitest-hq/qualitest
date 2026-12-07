@@ -31,6 +31,21 @@ class ApiTestValuePeelSupportTest {
     }
 
     @Test
+    @DisplayName("模板预制口带值结构拆进测值")
+    void peelTemplateApisKeepsStructureClean() throws Exception {
+        // 前提：预制口 requestConfig 行上带着测值，testValueConfig 为空
+        String raw = """
+                [{"apiName":"列表","apiPath":"/list","requestConfig":
+                  {"queryParams":[{"name":"q","value":"1","type":"string"}]}}]
+                """;
+        // 期望：结构去掉 value，测值进 testValueConfig.request.query
+        String out = ApiTestValuePeelSupport.peelTemplateApisJson(raw);
+        JsonNode api = ApiConfigJsonSupport.readTree(out).get(0);
+        assertFalse(api.path("requestConfig").path("queryParams").path(0).has("value"));
+        assertEquals("1", api.path("testValueConfig").path("request").path("query").path("q").asText());
+    }
+
+    @Test
     @DisplayName("响应 example 进 examplesById，结构侧删掉")
     void peelResponseExamples() throws Exception {
         String response = """

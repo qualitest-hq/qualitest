@@ -1,10 +1,11 @@
 /**
  * HTTP 节点请求工作台。
- * 打开时用接口结构（或有效配置）叠上节点 data.requestValue 四桶做编辑草稿；
- * 保存时从草稿抽出整份 requestValue（headers/query/path/body）写回节点，
- * 不写相对接口默认的差分，也不在节点上保留整份 requestConfig。
+ * 打开时用接口定义，再把节点 requestValue（请求头、query、path、正文）填进参数行。
+ * 保存时试填值整份写入节点 requestValue，节点上不留 requestConfig、apiPath、httpMethod。
+ * 方法、路径和参数定义另写回所绑接口，写回前去掉行上的值和 JSON 示例。
  */
 import { REQUEST_CONFIG_VERSION } from '@/views/project/testProject/utils/apiConfigConstants'
+import { cloneRequestConfigForSave } from '@/views/project/testProject/composables/useApiDebugPersist'
 import {
   emptyKVRow,
   ensureBodyShape,
@@ -13,7 +14,7 @@ import {
   parseFlexibleJson,
 } from '@/views/project/testProject/utils/apiDetailRequestWorkbench'
 import { HTTP_METHODS } from '@/views/project/testProject/utils/httpMethodMeta'
-import { applyRequestValueToStructure } from '@/views/project/testProject/utils/peelTestValueConfig'
+import { applyRequestValueToStructure } from '@/views/project/testProject/utils/applyRequestValueToStructure'
 import {
   fromNodeData,
   toPersistRequestValue,
@@ -43,13 +44,13 @@ export function countFilledRows(rows: KvRow[] | undefined) {
 
 /**
  * 配置弹窗编辑草稿。
- * 内存中是可编辑的完整请求（结构行 + 测值已叠入）；
- * 落盘时抽出四桶写入 data.requestValue。
+ * 内存中是可编辑的完整请求：接口定义加上已填进参数行的试填值。
+ * 落盘时抽出请求头、query、path、正文，写入节点 data.requestValue。
  */
 export interface HttpWorkbenchDraft {
   testProjectApiId: string;
   apiName: string;
-  /** 接口 path；保存节点时写入 data.apiPath，供卡片展示路径，不参与鉴权猜算 */
+  /** 所绑接口 path，只用于写回接口，不写入节点 */
   apiPath: string;
   /** 接口 auth.mode（none/inherit/override）；保存节点时写入 data.apiAuthMode */
   apiAuthMode: string;
@@ -70,9 +71,9 @@ export interface HttpWorkbenchDraft {
 }
 
 /**
- * 从接口详情构建编辑草稿（详情里的 requestConfig 可为有效配置）。
- * 同时带出 apiPath、authConfig.mode、authConfig.authProfileId，
- * 保存节点时写回 data，供画布鉴权标签按「已配置事实」展示。
+ * 从接口详情构建编辑草稿。详情里的试填值已经填在参数行上。
+ * apiPath 只留在草稿里，保存时写回接口，不写入节点。
+ * authConfig.mode 与 authProfileId 保存时写入节点，供画布鉴权标签展示。
  */
 export function buildWorkbenchFromApiDetail(apiDetail: Record<string, unknown> | null): HttpWorkbenchDraft {
   if (!apiDetail) {
@@ -120,7 +121,8 @@ export function buildWorkbenchFromApiDetail(apiDetail: Record<string, unknown> |
 }
 
 /**
- * 把四桶测值叠进草稿：参数行写 value，headers 桶同步进 headerRows。
+ * 把节点试填值填进草稿：query、path 写入参数行，请求头同步进 headerRows。
+ * 只用于打开编辑，不写回接口。
  */
 export function applyRequestValueToWorkbench(
   draft: HttpWorkbenchDraft,
@@ -183,9 +185,6 @@ export function buildWorkbenchFromApiAndNode(
     draft.testProjectApiId = String(nodeData.testProjectApiId);
   }
   if (nodeData.apiName) draft.apiName = String(nodeData.apiName);
-  if (nodeData.httpMethod) {
-    draft.requestConfig.method = String(nodeData.httpMethod).toUpperCase();
-  }
 
   const rc = (parseFlexibleJson(apiDetail?.requestConfig) as Record<string, unknown>) || draft.requestConfig;
   const rv = fromNodeData(nodeData, apiDetail?.testValueConfig, rc as Record<string, unknown>);
@@ -249,9 +248,9 @@ function collectParamRowPools(draft: HttpWorkbenchDraft): KvRow[][] {
 }
 
 /**
- * 从草稿抽出整份四桶节点测值。
- * query/path 来自参数行；headers 合并声明头与 headerRows；
- * body 按 mode 取 urlencoded/formData 字段或 json.example。
+ * 从草稿抽出节点试填值，按请求头、query、path、正文存放。
+ * query、path 来自参数行；请求头合并声明头与 headerRows；
+ * 正文按 body.mode 取 urlencoded、formData 字段或 json.example。
  */
 export function buildRequestValueFromDraft(draft: HttpWorkbenchDraft): RequestValue {
   const query = collectFilledParamDefaults(draft.requestConfig.queryParams);
@@ -283,8 +282,34 @@ export function buildRequestValueFromDraft(draft: HttpWorkbenchDraft): RequestVa
 }
 
 /**
- * 把编辑草稿写回节点 data：写入整份 requestValue，删除 requestConfig / requestBody。
- * 同时写回 apiPath、apiAuthMode、authProfileId（鉴权展示用配置事实；无值则删键）。
+ * 抽出写回接口的请求定义：去掉参数行 value 和 json.example。
+ * 这样服务端拆试填值时不会把节点上的试填值写进接口。接口已有试填值保持不动。
+ */
+export function structureRequestConfigForAsset(requestConfig: HttpWorkbenchDraft['requestConfig']) {
+  const stripped = cloneRequestConfigForSave(requestConfig) as Record<string, unknown>;
+  const dropValue = (rows: unknown) => {
+    if (!Array.isArray(rows)) return;
+    for (const row of rows) {
+      if (row && typeof row === 'object') delete (row as Record<string, unknown>).value;
+    }
+  };
+  dropValue(stripped.queryParams);
+  dropValue(stripped.pathParams);
+  dropValue(stripped.declaredHeaders);
+  const body = stripped.body as Record<string, unknown> | undefined;
+  if (body) {
+    dropValue(body.formData);
+    dropValue(body.urlencoded);
+    const json = body.json as Record<string, unknown> | undefined;
+    if (json) delete json.example;
+  }
+  return stripped;
+}
+
+/**
+ * 把编辑草稿写回节点 data：试填值写入 requestValue（请求头、query、path、正文），删除 requestConfig 和 requestBody。
+ * 项目节点不存 apiPath、httpMethod，方法与路径只在所绑接口上。
+ * 鉴权 mode 与 Profile 有值则落盘，无值则删键。
  */
 export function applyWorkbenchToNodeData(
   data: Record<string, unknown>,
@@ -293,9 +318,9 @@ export function applyWorkbenchToNodeData(
 ) {
   data.testProjectApiId = draft.testProjectApiId;
   data.apiName = draft.apiName;
-  data.httpMethod = draft.requestConfig.method;
   data.callMode = 'project';
-  data.apiPath = draft.apiPath;
+  delete data.apiPath;
+  delete data.httpMethod;
   // 鉴权 mode：有则落盘，无则去掉旧值
   if (draft.apiAuthMode) {
     data.apiAuthMode = draft.apiAuthMode;
@@ -378,7 +403,7 @@ export function buildHttpCallModeData(
 }
 
 /**
- * 按 requestValue 四桶与节点 headers/cookies 行统计数量，供属性面板摘要。
+ * 按节点试填值里的请求头、query、path、正文，加上节点 headers、cookies 行，统计数量，供属性面板摘要。
  */
 export function countHttpParamStats(data: Record<string, unknown>) {
   const rv = fromNodeData(data);

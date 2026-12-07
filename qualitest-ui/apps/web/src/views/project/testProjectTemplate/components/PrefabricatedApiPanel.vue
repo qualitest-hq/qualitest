@@ -401,7 +401,6 @@ import {
   readAuthOverrideHeader,
   responseConfigToEditorText,
 } from '../utils/prefabApiWorkbench'
-import { peelTestValuesFromStructure } from '@/views/project/testProject/utils/peelTestValueConfig'
 import { getApiHttpMethodBadgeClass } from '@/views/project/testProject/utils/httpMethodMeta'
 import {
   DEFAULT_API_GROUP,
@@ -851,23 +850,16 @@ function handleMove(from, delta) {
   setCurrentTableRow()
 }
 
-/** 响应 JSON 编辑即时：拆 example 进测值，结构只留定义 */
+/** 响应 JSON 编辑即时写回预制口。示例留在定义上，保存模板时由服务端拆成试填值。 */
 function onResponseConfigTextChange(text) {
   if (props.readOnly) return
   responseConfigText.value = text
   if (selectedIndex.value < 0 || !selectedApi.value) return
   const parsed = parseResponseConfigEditorText(text)
   if (!parsed.ok) return
-  const peeled = peelTestValuesFromStructure(
-    selectedApi.value.requestConfig,
-    parsed.value,
-    selectedApi.value.testValueConfig,
-  )
   replaceApisAt(selectedIndex.value, {
     ...selectedApi.value,
-    requestConfig: peeled.requestConfig,
-    responseConfig: peeled.responseConfig,
-    testValueConfig: peeled.testValueConfig,
+    responseConfig: parsed.value,
   })
 }
 

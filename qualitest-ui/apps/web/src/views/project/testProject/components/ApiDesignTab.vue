@@ -390,7 +390,7 @@ function handleSaveDesign() {
     proxy.$modal.msgError(e.message || '响应配置 JSON 无效')
     return
   }
-  // 用设计页当前响应稿一起拆测值，避免仍用详情里过期的 responseConfig
+  // 用设计页当前响应稿，避免仍用详情里过期的 responseConfig
   const part = debugTabRef.value?.buildPersistPayload?.(responseConfigStr)
   if (!part) {
     proxy.$modal.msgError('无法读取请求配置')
@@ -411,6 +411,7 @@ function handleSaveDesign() {
 
   saving.value = true
   const designHintsJson = buildDesignHintsJson(designHintsText.value)
+  // 不传 testValueConfig。定义上仍带着试填值，服务端拆进 test_value_config，并用库里已有试填值做合并底稿。
   const payload = {
     testProjectApiId: props.apiDetail.testProjectApiId,
     testProjectId: props.apiDetail.testProjectId,
@@ -425,7 +426,6 @@ function handleSaveDesign() {
     headers: part.headers,
     cookies: part.cookies,
     responseConfig: part.responseConfig,
-    testValueConfig: part.testValueConfig,
     preRequestScript: part.preRequestScript ?? '',
     postRequestScript: part.postRequestScript ?? '',
     authConfig: authConfigStr,

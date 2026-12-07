@@ -1,0 +1,108 @@
+/**
+ * 把一份试填值填进请求定义，供编辑草稿显示。
+ * 试填值按位置分四块：headers、query、path、body。
+ * headers 填进 declaredHeaders，query、path 填进对应参数行。
+ * body 按当前 body.mode 填进行或 json.example。不改 mode。mode 为 none 时不写正文。
+ * 只用于打开编辑，不参与写回接口。
+ */
+import { isRequestValueEmpty } from './requestValue'
+
+export function applyRequestValueToStructure(requestConfig, requestValue) {
+  const request = asObject(requestConfig)
+  if (!request || isRequestValueEmpty(requestValue)) return requestConfig
+
+  const headers = asObject(requestValue.headers)
+  if (headers && Object.keys(headers).length) {
+    applyParamDefaultsToArray(ensureParamArray(request, 'declaredHeaders'), headers)
+  }
+  const query = asObject(requestValue.query)
+  if (query && Object.keys(query).length) {
+    applyParamDefaultsToArray(ensureParamArray(request, 'queryParams'), query)
+  }
+  const path = asObject(requestValue.path)
+  if (path && Object.keys(path).length) {
+    applyParamDefaultsToArray(ensureParamArray(request, 'pathParams'), path)
+  }
+  if (Object.prototype.hasOwnProperty.call(requestValue, 'body') && requestValue.body != null) {
+    applyBodyBucketToRequest(request, requestValue.body)
+  }
+  return request
+}
+
+function asObject(v) {
+  return v && typeof v === 'object' && !Array.isArray(v) ? v : null
+}
+
+function ensureObj(parent, key) {
+  if (!parent[key] || typeof parent[key] !== 'object' || Array.isArray(parent[key])) {
+    parent[key] = {}
+  }
+  return parent[key]
+}
+
+function cloneJson(v) {
+  try {
+    return JSON.parse(JSON.stringify(v))
+  } catch {
+    return v
+  }
+}
+
+function ensureParamArray(parent, key) {
+  if (!Array.isArray(parent[key])) {
+    parent[key] = []
+  }
+  return parent[key]
+}
+
+function upsertParamRow(rows, name, value) {
+  const row = rows.find((r) => r && String(r.name || '').trim() === name)
+  if (row) {
+    row.value = value
+    if (row._enabled === false) row._enabled = true
+    return
+  }
+  rows.push({
+    name,
+    value,
+    type: 'string',
+    _enabled: true,
+  })
+}
+
+function applyParamDefaultsToArray(rows, params) {
+  if (!Array.isArray(rows) || !params) return
+  for (const [name, value] of Object.entries(params)) {
+    const key = String(name || '').trim()
+    if (!key) continue
+    upsertParamRow(rows, key, value)
+  }
+}
+
+function applyBodyBucketToRequest(request, bodyValue) {
+  const body = ensureObj(request, 'body')
+  const mode = String(body.mode || '').toLowerCase()
+  if (mode === 'x-www-form-urlencoded' || mode === 'urlencoded') {
+    applyBodyObjectToRows(body, 'urlencoded', bodyValue)
+    return
+  }
+  if (mode === 'form-data' || mode === 'multipart/form-data') {
+    applyBodyObjectToRows(body, 'formData', bodyValue)
+    return
+  }
+  if (body.mode && body.mode !== 'json' && mode !== 'none') return
+  if (mode === 'none') return
+  const jsonPart = asObject(body.json) || {}
+  jsonPart.example = cloneJson(bodyValue)
+  body.json = jsonPart
+}
+
+function applyBodyObjectToRows(body, field, bodyValue) {
+  if (!bodyValue || typeof bodyValue !== 'object' || Array.isArray(bodyValue)) return
+  const rows = ensureParamArray(body, field)
+  for (const [rawName, value] of Object.entries(bodyValue)) {
+    const name = String(rawName || '').trim()
+    if (!name) continue
+    upsertParamRow(rows, name, value == null ? '' : value)
+  }
+}

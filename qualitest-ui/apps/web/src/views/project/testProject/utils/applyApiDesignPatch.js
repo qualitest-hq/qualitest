@@ -1,7 +1,7 @@
 /**
  * 将 AI API 设计 patch 变更合并进 apiDetail 草稿（不落库）。
  * 测值类 target：testValue.request.headers|query|path 写入对应参数行 value；
- * testValue.request.body 写入 body.json.example；保存时再 peel 进四桶。
+ * testValue.request.body 写入 body.json.example。保存接口时由服务端把行上的值和示例拆进 testValueConfig。
  */
 import { pruneConstraintsForType } from './fieldTypeConstraints'
 

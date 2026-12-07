@@ -49,7 +49,7 @@ class FlowDesignHttpNodeNormalizerTest {
         assertNull(data.get("requestBody"));
         assertNull(data.get("requestConfig"));
         assertNull(data.get("apiPath"));
-        assertEquals("POST", data.get("httpMethod"));
+        assertNull(data.get("httpMethod"));
         @SuppressWarnings("unchecked")
         Map<String, Object> rv = (Map<String, Object>) data.get("requestValue");
         assertTrue(rv.containsKey("body"));

@@ -30,7 +30,7 @@
       <div v-if="node.data.testProjectApiId" class="api-preview">
         <div class="api-preview__row">
           <span :class="methodBadgeClass">{{ httpMethod }}</span>
-          <span class="api-preview__path">{{ node.data.apiPath || '—' }}</span>
+          <span class="api-preview__path">{{ boundApiPath }}</span>
         </div>
         <div class="api-preview__name">{{ node.data.apiName || '未命名接口' }}</div>
         <div
@@ -219,6 +219,7 @@ import ApiScriptWorkbench from '@/components/script/ApiScriptWorkbench.vue'
 import DebugKvSheet from '../../components/DebugKvSheet.vue'
 import AlwaysRunPropertySection from './AlwaysRunPropertySection.vue'
 import SnapshotPropertySection from './SnapshotPropertySection.vue'
+import { useFlowCanvasStore } from '../../stores/flowCanvasStore'
 import { useFlowNodes } from '../../composables/useFlowNodes'
 import { useFlowTrialBody } from '../../composables/useFlowTrialBody'
 import { getMethodBadgeClass } from '../../constants/flowConfig'
@@ -267,10 +268,27 @@ const nodeHealthIssues = computed(() => issuesForNode(issues.value, props.node?.
 
 const callMode = computed(() => (isExternalCallMode(props.node?.data?.callMode) ? 'external' : 'project'))
 
-const httpMethod = computed(() => {
-  const d = props.node?.data || {}
-  return String(d.httpMethod || '—').toUpperCase()
+const store = useFlowCanvasStore()
+
+/** 所绑接口的方法和路径。项目节点不存这两项，模板读预制口目录，项目读接口树目录。 */
+const boundApi = computed(() => {
+  const id = props.node?.data?.testProjectApiId
+  if (!id) return null
+  if (store.canvasMode === 'template') {
+    const detail = store.templateApiCatalog.find((item) => String(item.syntheticId) === String(id))
+    const api = detail?.api || null
+    if (!api) return null
+    return {
+      httpMethod: String(api.httpMethod || ''),
+      apiPath: String(api.apiPath || ''),
+    }
+  }
+  return store.projectApiCatalog.find((item) => item.testProjectApiId === String(id)) || null
 })
+
+const httpMethod = computed(() => String(boundApi.value?.httpMethod || '—').toUpperCase())
+
+const boundApiPath = computed(() => boundApi.value?.apiPath || '—')
 
 const externalMethod = computed(() => String(props.node?.data?.httpMethod || 'POST').toUpperCase())
 

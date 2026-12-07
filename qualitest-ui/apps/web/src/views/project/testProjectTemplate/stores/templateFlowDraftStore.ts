@@ -116,6 +116,31 @@ export const useTemplateFlowDraftStore = defineStore('templateFlowDraft', () => 
     return null
   }
 
+  /**
+   * 把预制口的路径和请求定义写回模板草稿。
+   * requestConfig 不含参数值和 JSON 示例，不改该口已有的 testValueConfig。
+   * 找不到草稿或找不到该口时返回 null。
+   */
+  function patchTemplateApiStructure(apiId: string, apiPath: string, requestConfig: unknown) {
+    const current = getDraft()
+    if (!current) return null
+    let matched = false
+    const apis = (current.form.templateApis || []).map((raw) => {
+      const api = raw as Record<string, unknown>
+      if (String(api.testProjectApiId ?? '') !== String(apiId)) return raw
+      matched = true
+      return { ...api, apiPath, requestConfig }
+    })
+    if (!matched) return null
+    persist({
+      ...current,
+      form: { ...current.form, templateApis: apis },
+      dirtyFromCanvas: true,
+      updatedAt: Date.now(),
+    })
+    return apis
+  }
+
   /** 抽屉消费完草稿后把脏标记清掉（有旧 session 时也能清） */
   function clearCanvasDirtyFlag() {
     const current = getDraft()
@@ -132,6 +157,7 @@ export const useTemplateFlowDraftStore = defineStore('templateFlowDraft', () => 
     draft,
     openCanvas,
     getDraft,
+    patchTemplateApiStructure,
     clearCanvasDirtyFlag,
     clear,
   }

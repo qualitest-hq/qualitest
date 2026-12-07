@@ -4,7 +4,7 @@
  * 单跑：pnpm test httpOverlay
  */
 import { describe, expect, it } from 'vitest'
-import { applyRequestValueToStructure } from '@/views/project/testProject/utils/peelTestValueConfig'
+import { applyRequestValueToStructure } from '@/views/project/testProject/utils/applyRequestValueToStructure'
 import fixture from '@flow-fixtures/http-overlay-cases.json'
 
 type OverlayCase = (typeof fixture.overlayCases)[number]

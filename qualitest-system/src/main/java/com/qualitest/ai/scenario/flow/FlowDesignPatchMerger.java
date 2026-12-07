@@ -313,8 +313,8 @@ public class FlowDesignPatchMerger {
     }
 
     /**
-     * project HTTP 节点：删除整份 requestConfig、临时 requestBody、apiPath。
-     * external 模式不动。
+     * 绑定项目接口的 HTTP 节点：删除整份 requestConfig、临时 requestBody、apiPath、httpMethod。
+     * 方法与路径只留在所绑接口上。外联 HTTP 不动，仍保留节点自己的 httpMethod。
      */
     static void stripProjectHttpThickFields(String type, Map<String, Object> data) {
         if (data == null) {

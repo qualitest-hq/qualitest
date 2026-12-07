@@ -3,13 +3,47 @@
  * 负责：预制接口 ↔ 工作台详情形状互转、鉴权 mode 补丁、设计提示文本互转、响应配置编辑文本。
  */
 
+import { applyRequestValueToStructure } from '../../testProject/utils/applyRequestValueToStructure'
 import { parseFlexibleJson } from '../../testProject/utils/apiDetailRequestWorkbench'
+import { fromTestValueRequest } from '../../testProject/utils/requestValue'
 
 /** 把 JSON 字符串或对象解析成对象；失败返回 fallback */
 export function parsePersistJsonColumn(raw, fallback = {}) {
   const parsed = parseFlexibleJson(raw)
   if (parsed && typeof parsed === 'object') return parsed
   return fallback
+}
+
+function cloneJson(value) {
+  if (value == null) return value
+  const parsed = parseFlexibleJson(value)
+  const source = parsed && typeof parsed === 'object' ? parsed : value
+  try {
+    return JSON.parse(JSON.stringify(source))
+  } catch {
+    return source
+  }
+}
+
+/**
+ * 把预制口已存的试填值填进定义副本，供工作台编辑。
+ * 模板读取不会像项目接口详情那样先填好参数行，所以在这里填一次。
+ * 只改副本，不改模板模型。
+ */
+function overlayPrefabForEdit(api) {
+  const requestConfig = cloneJson(api.requestConfig) || {}
+  const responseConfig = cloneJson(api.responseConfig) || { configVersion: 1, responses: [] }
+  applyRequestValueToStructure(requestConfig, fromTestValueRequest(api.testValueConfig, requestConfig))
+  const examples = parseFlexibleJson(api.testValueConfig)?.response?.examplesById
+  const list = Array.isArray(responseConfig.responses) ? responseConfig.responses : []
+  if (examples && typeof examples === 'object') {
+    for (const entry of list) {
+      if (!entry || typeof entry !== 'object' || entry.example != null) continue
+      const id = entry.id != null ? String(entry.id).trim() : ''
+      if (id && examples[id] != null) entry.example = cloneJson(examples[id])
+    }
+  }
+  return { requestConfig, responseConfig }
 }
 
 /** 预制接口对象转成工作台用的 apiDetail 形状（不造假主键） */
@@ -24,6 +58,7 @@ export function prefabToWorkbenchDetail(api) {
       postRequestScript: '',
     }
   }
+  const overlaid = overlayPrefabForEdit(api)
   return {
     apiName: api.apiName ?? '',
     apiPath: api.apiPath ?? '',
@@ -31,10 +66,10 @@ export function prefabToWorkbenchDetail(api) {
     apiDescription: api.apiDescription ?? '',
     protocolType: api.protocolType ?? 'http',
     apiStatus: api.apiStatus ?? 'normal',
-    requestConfig: api.requestConfig ?? null,
+    requestConfig: overlaid.requestConfig,
     headers: api.headers ?? {},
     cookies: api.cookies ?? {},
-    responseConfig: api.responseConfig ?? null,
+    responseConfig: overlaid.responseConfig,
     preRequestScript: api.preRequestScript ?? '',
     postRequestScript: api.postRequestScript ?? '',
     authConfig: api.authConfig ?? { mode: 'inherit' },
@@ -45,7 +80,8 @@ export function prefabToWorkbenchDetail(api) {
 
 /**
  * 把工作台保存结果写回预制接口对象。
- * 要求 payload 已含拆好的 testValueConfig（结构里不再带调试测值）。
+ * 参数行上的值和示例留在定义里，testValueConfig 置空，避免下次打开时用旧试填值再填一遍。
+ * 模板真正落库时，服务端再把这些值拆进 testValueConfig。
  * @returns {{ ok: true, api: object } | { ok: false, error: string }}
  */
 export function applyWorkbenchPersistToPrefab(api, persistPart) {
@@ -58,8 +94,8 @@ export function applyWorkbenchPersistToPrefab(api, persistPart) {
   if (persistPart.error) {
     return { ok: false, error: String(persistPart.error) }
   }
-  if (persistPart.testValueConfig == null) {
-    return { ok: false, error: '缺少 testValueConfig（须先 peel）' }
+  if (persistPart.requestConfig == null) {
+    return { ok: false, error: '缺少 requestConfig' }
   }
 
   return {
@@ -71,7 +107,7 @@ export function applyWorkbenchPersistToPrefab(api, persistPart) {
       responseConfig: persistPart.responseConfig != null
         ? parsePersistJsonColumn(persistPart.responseConfig, {})
         : (api.responseConfig ?? {}),
-      testValueConfig: parsePersistJsonColumn(persistPart.testValueConfig, {}),
+      testValueConfig: null,
       headers: parsePersistJsonColumn(persistPart.headers, {}),
       cookies: parsePersistJsonColumn(persistPart.cookies, {}),
       preRequestScript: persistPart.preRequestScript ?? api.preRequestScript ?? null,

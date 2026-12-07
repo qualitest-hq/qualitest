@@ -8,6 +8,7 @@ import { describe, expect, it } from 'vitest'
 import {
   buildHttpCallModeData,
   commitHttpWorkbenchData,
+  structureRequestConfigForAsset,
   type HttpWorkbenchDraft,
 } from '@/views/project/testFlow/utils/httpWorkbenchUtils'
 
@@ -48,7 +49,8 @@ describe('httpNodeCommit', () => {
     )
     expect(data.callMode).toBe('project')
     expect(data.testProjectApiId).toBe('api-1')
-    expect(data.httpMethod).toBe('POST')
+    expect(data.httpMethod).toBeUndefined()
+    expect(data.apiPath).toBeUndefined()
     expect(data.requestConfig).toBeUndefined()
     expect(data.requestBody).toBeUndefined()
     expect(data.requestValue).toBeTruthy()
@@ -68,5 +70,27 @@ describe('httpNodeCommit', () => {
     expect(data.testProjectApiId).toBe('')
     expect(data.requestValue).toBeUndefined()
     expect(data.httpMethod).toBe('GET')
+  })
+
+  it('写回接口的结构去掉测值，节点测值仍在 requestValue', () => {
+    // 前提：草稿里既有新 query 名，也有节点测值
+    const draft = sampleDraft({
+      requestConfig: {
+        configVersion: 1,
+        method: 'POST',
+        queryParams: [{ name: 'q', value: 'node-only', type: 'string', _enabled: true }],
+        pathParams: [],
+        body: { mode: 'json', json: { schema: { type: 'object' }, example: { a: 1 } } },
+      },
+    })
+    const structure = structureRequestConfigForAsset(draft.requestConfig)
+    const node = commitHttpWorkbenchData({ callMode: 'project' }, draft)
+
+    // 期望：结构有参数名、没有 value/example；节点只留 requestValue
+    expect(structure.queryParams[0].name).toBe('q')
+    expect(structure.queryParams[0].value).toBeUndefined()
+    expect(structure.body.json.example).toBeUndefined()
+    expect(node.requestValue.query.q).toBe('node-only')
+    expect(node.requestValue.body).toEqual({ a: 1 })
   })
 })

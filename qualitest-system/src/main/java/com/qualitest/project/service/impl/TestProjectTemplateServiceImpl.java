@@ -2,6 +2,7 @@ package com.qualitest.project.service.impl;
 
 import cn.hutool.core.util.IdUtil;
 import cn.hutool.core.util.StrUtil;
+import com.qualitest.api.util.ApiTestValuePeelSupport;
 import com.qualitest.common.exception.ServiceException;
 import com.qualitest.common.utils.DateUtils;
 import com.qualitest.project.domain.TestProjectTemplate;
@@ -146,6 +147,7 @@ public class TestProjectTemplateServiceImpl implements ITestProjectTemplateServi
         if (!allowFlows) {
             entity.setTemplateFlows("[]");
         }
+        peelTemplateApis(entity);
         validateWritable(entity, null);
         if (Objects.isNull(entity.getTestProjectTemplateId())) {
             entity.setTestProjectTemplateId(IdUtil.getSnowflakeNextId());
@@ -175,6 +177,7 @@ public class TestProjectTemplateServiceImpl implements ITestProjectTemplateServi
         if (!allowFlows) {
             entity.setTemplateFlows(existing.getTemplateFlows());
         }
+        peelTemplateApis(entity);
         validateWritable(entity, existing.getTestProjectTemplateId());
         entity.setUpdateTime(DateUtils.getNowDate());
         return testProjectTemplateMapper.updateTestProjectTemplate(entity);
@@ -340,6 +343,17 @@ public class TestProjectTemplateServiceImpl implements ITestProjectTemplateServi
         for (Long id : idList) {
             assertCustomDeletable(id);
         }
+    }
+
+    /**
+     * 模板新增或修改写入前，把每条预制口参数行上的值和响应示例拆进该口的 testValueConfig。
+     * 定义里只留参数名、类型、是否必填和 schema。
+     */
+    private void peelTemplateApis(TestProjectTemplate entity) {
+        if (entity == null || StrUtil.isBlank(entity.getTemplateApis())) {
+            return;
+        }
+        entity.setTemplateApis(ApiTestValuePeelSupport.peelTemplateApisJson(entity.getTemplateApis()));
     }
 
     /**

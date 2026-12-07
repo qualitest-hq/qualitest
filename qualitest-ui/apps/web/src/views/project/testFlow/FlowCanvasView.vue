@@ -69,7 +69,7 @@ function onBeforeUnload(event) {
   event.returnValue = ''
 }
 
-/** 加载指定测试流：先出图，再并行拉鉴权/项目名/环境/Run */
+/** 加载指定测试流：先出图，再并行拉鉴权、接口目录、项目名、环境。卡片上的方法和路径来自接口目录。 */
 async function initFlow() {
   const testFlowId = String(route.params.testFlowId ?? '')
   const testProjectId = String(route.params.testProjectId ?? '')
@@ -81,6 +81,7 @@ async function initFlow() {
     await loadFlow(testFlowId)
     await Promise.all([
       store.loadProjectAuthConfig(),
+      store.loadProjectApiCatalog(),
       store.loadMemberCapabilities(),
       loadProjectName(testProjectId),
       loadProjectEnvs(),

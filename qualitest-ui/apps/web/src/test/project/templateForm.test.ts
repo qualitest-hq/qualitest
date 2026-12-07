@@ -155,8 +155,10 @@ describe('buildLoginGraphJson', () => {
     expect(byId.cond_token.type).toBe('condition')
     expect(byId.probe_http.data.statusCheck).toEqual({ mode: 'whitelist', values: [200, 401, 403] })
     expect(byId.probe_http.data.successCheck).toEqual({ mode: 'off' })
-    expect(byId.probe_http.data.apiPath).toBe('/getInfo')
-    expect(byId.login_http.data.apiPath).toBe('/login')
+    expect(byId.probe_http.data.apiPath).toBeUndefined()
+    expect(byId.probe_http.data.httpMethod).toBeUndefined()
+    expect(byId.login_http.data.apiPath).toBeUndefined()
+    expect(byId.login_http.data.httpMethod).toBeUndefined()
     expect(byId.login_http.data.timeoutMs).toBe(30000)
     expect(byId.login_http.data.successCheck).toEqual({ mode: 'inherit' })
     expect(byId.login_http.data.extracts[0]).toMatchObject({
