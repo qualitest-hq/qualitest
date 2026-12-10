@@ -14,10 +14,36 @@ import java.util.Set;
 /**
  * AI 提交节点时 data 字段白名单。
  * <p>
- * 规范化阶段删除不在名单内的键，并把删除的键名记入警告，
- * 避免臆造字段进入预览图。未知节点类型返回空名单，不做剔除。
+ * 规范化阶段删除不在名单内的键：臆造键记警告；2.0 已废弃键记硬错误（不软兼容）。
+ * 未知节点类型返回空名单，不做剔除。
  */
 public final class FlowDesignNodeDataKeys {
+
+    /**
+     * 2.0 已废弃、出现即拒的键（导入/AI/保存均不双读）。
+     */
+    public static final Set<String> LEGACY_FORBIDDEN = Set.of(
+            "callMode",
+            "statusCheck",
+            "requestBody",
+            "requestConfig",
+            "apiAuthMode",
+            "authProfileId",
+            "externalUrl",
+            "preScript",
+            "postScript",
+            "headers",
+            "cookies",
+            "apiName",
+            "apiPath",
+            "httpMethod",
+            "designHints",
+            "testValueConfig",
+            "configVersion",
+            "examplesById",
+            "declaredHeaders",
+            "removedParams",
+            "archivedExamples");
 
     /** 展示名写在节点顶层；data 白名单仅含各 type 业务键 */
     private static final Set<String> COMMON = Set.of();
@@ -33,7 +59,7 @@ public final class FlowDesignNodeDataKeys {
     private static final Set<String> HTTP = Set.of(
             "testProjectApiId", "requestValue", "extracts", "extractsOnFailure",
             "successCheck", "timeoutMs", "preRequestScript", "postRequestScript",
-            "apiPath", "alwaysRun", "snapshotBefore", "retryUntil");
+            "alwaysRun", "snapshotBefore", "retryUntil");
 
     /** 外联 HTTP（http-external）节点 data 允许键。 */
     private static final Set<String> HTTP_EXTERNAL = Set.of(
@@ -109,6 +135,11 @@ public final class FlowDesignNodeDataKeys {
             "fallbackOut", "doc", "inputDecl", ENTRY_MAX_STEPS);
 
     private FlowDesignNodeDataKeys() {
+    }
+
+    /** 是否为 2.0 已废弃、须硬拒的键名。 */
+    public static boolean isLegacyForbidden(String key) {
+        return key != null && LEGACY_FORBIDDEN.contains(key);
     }
 
     /**

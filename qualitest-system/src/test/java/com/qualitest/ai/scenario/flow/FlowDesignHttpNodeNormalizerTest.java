@@ -19,16 +19,20 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * 测 FlowDesignHttpNodeNormalizer：HTTP 节点测值落 requestValue、extracts 规范化。
- * 边界：requestBody、四桶、提取路径、external。
+ * 边界：薄节点路径副本、四桶、提取路径、external。
  * 单跑：mvn test -DskipTests=false -pl qualitest-system -am -Dtest=FlowDesignHttpNodeNormalizerTest
  */
 @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
 class FlowDesignHttpNodeNormalizerTest {
 
+    /**
+     * 前提：节点误带 apiName/apiPath/httpMethod 副本。
+     * 期望：规范后剥掉路径方法副本，补 successCheck.bizCode 缺省 inherit；不吞废弃键（由白名单硬拒）。
+     */
     @Test
     @Order(1)
-    @DisplayName("requestBody 不并入 requestValue，规范后剔除")
-    void normalize_dropsRequestBodyWithoutMerge() {
+    @DisplayName("规范后剥路径方法副本并补 successCheck")
+    void normalize_stripsPathCopies_andDefaultsSuccessCheck() {
         TestProjectApi api = TestProjectApi.builder()
                 .testProjectApiId(2001L)
                 .apiName("客户端用户登录")
@@ -38,21 +42,17 @@ class FlowDesignHttpNodeNormalizerTest {
                         """)
                 .build();
 
-        Map<String, Object> data = new HashMap<>();        data.put("testProjectApiId", "2001");
+        Map<String, Object> data = new HashMap<>();
+        data.put("testProjectApiId", "2001");
         data.put("apiName", "客户端用户登录");
         data.put("apiPath", "/api/account/auth/login");
-        data.put("requestBody", "{\"mobile\":\"13800000001\",\"password\":\"Test@123456\"}");
+        data.put("httpMethod", "POST");
 
         FlowDesignHttpNodeNormalizer.normalize(data, api);
 
-        assertNull(data.get("requestBody"));
-        assertNull(data.get("requestConfig"));
         assertNull(data.get("apiName"));
         assertNull(data.get("apiPath"));
         assertNull(data.get("httpMethod"));
-        @SuppressWarnings("unchecked")
-        Map<String, Object> rv = (Map<String, Object>) data.get("requestValue");
-        assertTrue(rv == null || !String.valueOf(rv.get("body")).contains("Test@123456"));
         @SuppressWarnings("unchecked")
         Map<String, Object> successCheck = (Map<String, Object>) data.get("successCheck");
         Map<String, Object> bizCode = (Map<String, Object>) successCheck.get("bizCode");
@@ -74,13 +74,12 @@ class FlowDesignHttpNodeNormalizerTest {
                         """)
                 .build();
 
-        Map<String, Object> data = new HashMap<>();        data.put("testProjectApiId", "1");
+        Map<String, Object> data = new HashMap<>();
+        data.put("testProjectApiId", "1");
         data.put("requestValue", Map.of("query", Map.of("mobile", "{{flow.mobile}}")));
-        data.put("requestConfig", Map.of("method", "GET"));
 
         FlowDesignHttpNodeNormalizer.normalize(data, api);
 
-        assertNull(data.get("requestConfig"));
         @SuppressWarnings("unchecked")
         Map<String, Object> rv = (Map<String, Object>) data.get("requestValue");
         @SuppressWarnings("unchecked")
@@ -103,12 +102,11 @@ class FlowDesignHttpNodeNormalizerTest {
                         """)
                 .build();
 
-        Map<String, Object> data = new HashMap<>();        data.put("requestValue", Map.of("query", Map.of("q", "hello")));
-        data.put("requestConfig", Map.of("queryParams", List.of(Map.of("name", "q", "value", "hello"))));
+        Map<String, Object> data = new HashMap<>();
+        data.put("requestValue", Map.of("query", Map.of("q", "hello")));
 
         FlowDesignHttpNodeNormalizer.normalize(data, api);
 
-        assertNull(data.get("requestConfig"));
         @SuppressWarnings("unchecked")
         Map<String, Object> rv = (Map<String, Object>) data.get("requestValue");
         @SuppressWarnings("unchecked")
@@ -120,7 +118,8 @@ class FlowDesignHttpNodeNormalizerTest {
     @Order(4)
     @DisplayName("extracts expr 原样保留，非 $ 开头交给图校验报错")
     void normalize_extractsKeepsNonJsonPathExpr() {
-        Map<String, Object> data = new HashMap<>();        data.put("extracts", List.of(Map.of("name", "flow.mobile", "expr", "responses.mobile")));
+        Map<String, Object> data = new HashMap<>();
+        data.put("extracts", List.of(Map.of("name", "flow.mobile", "expr", "responses.mobile")));
 
         FlowDesignHttpNodeNormalizer.normalize(data, null);
 
@@ -137,7 +136,8 @@ class FlowDesignHttpNodeNormalizerTest {
     @Order(6)
     @DisplayName("提取路径保持原样不补 data")
     void normalizeExtracts_keepsExprUnchanged() {
-        Map<String, Object> data = new HashMap<>();        data.put("extracts", List.of(
+        Map<String, Object> data = new HashMap<>();
+        data.put("extracts", List.of(
                 Map.of("name", "flow.adminToken", "expr", "$.token"),
                 Map.of("name", "flow.token", "expr", "$.data.token"),
                 Map.of("name", "flow.mobile", "expr", "$.mobile")

@@ -177,7 +177,6 @@ class FlowDesignPatchMergerTest {
                 .build();
         Map<String, Object> patchData = new java.util.HashMap<>();
         patchData.put("requestConfig", Map.of("method", "GET"));
-        patchData.put("requestBody", "{\"a\":1}");
         patchData.put("requestValue", Map.of("query", Map.of("q", "2")));
         GraphNode update = GraphNode.builder().id("1001").data(patchData).build();
 
@@ -185,7 +184,6 @@ class FlowDesignPatchMergerTest {
 
         Map<String, Object> merged = existing.getData();
         assertNull(merged.get("requestConfig"));
-        assertNull(merged.get("requestBody"));
         @SuppressWarnings("unchecked")
         Map<String, Object> rv = (Map<String, Object>) merged.get("requestValue");
         assertEquals("2", ((Map<?, ?>) rv.get("query")).get("q"));

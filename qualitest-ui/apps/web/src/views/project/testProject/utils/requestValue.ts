@@ -118,15 +118,13 @@ export function normalizeRequestValue(
   return out
 }
 
-/** 从接口 request_value 列解析测值 */
+/** 从接口 request_value 列解析测值（只认顶层桶，不读旧版 request 套层） */
 export function fromApiRequestValue(
   requestValue: unknown,
   requestConfig?: Record<string, unknown> | null,
 ): RequestValue {
   const root = asObject(typeof requestValue === 'string' ? safeParse(requestValue) : requestValue)
   if (!root) return {}
-  const legacy = asObject(root.request)
-  if (legacy) return normalizeRequestValue(legacy, requestConfig)
   return normalizeRequestValue(root, requestConfig)
 }
 

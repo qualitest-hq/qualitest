@@ -36,7 +36,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 /**
- * 测 HttpNodeHandler：绑定 API / 外联转发、extracts（含 setCookie）、preScript、业务码、
+ * 测 HttpNodeHandler：绑定 API / 外联转发、extracts（含 setCookie）、前置脚本、业务码、
  * 以及 retryUntil（多轮通过、单次 until 失败、状态码耗尽、硬错误不重试）。
  * 边界：依赖 Mock，不发真实网络。
  * 单跑：mvn test -DskipTests=false -pl qualitest-system -am -Dtest=HttpNodeHandlerTest
@@ -194,7 +194,7 @@ class HttpNodeHandlerTest {
     }
 
     /**
-     * 前提：外联节点配 externalUrl，上下文已授权外联。
+     * 前提：外联节点配 url，上下文已授权外联。
      * 期望：passed；extracts 写入 flow；nodeType=http-external。
      */
     @Test
@@ -246,7 +246,7 @@ class HttpNodeHandlerTest {
 
     /**
      * 前提：外联节点带 preRequestScript 添加 X-Ext。
-     * 期望：passed；转发参数含 X-Ext；preScript 摘要非空。
+     * 期望：passed；转发参数含 X-Ext；报告 preScript 摘要非空。
      */
     @Test
     @Order(7)
@@ -440,12 +440,12 @@ class HttpNodeHandlerTest {
     }
 
     /**
-     * 前提：转发 401；节点 statusCheck.whitelist=[200,401]，successCheck=off。
+     * 前提：转发 401；节点 successCheck.status.whitelist=[200,401]，bizCode=off。
      * 期望：步骤 passed；lastResponse.status=401；可供后续 Condition。
      */
     @Test
     @Order(13)
-    @DisplayName("statusCheck=whitelist：401 仍 passed")
+    @DisplayName("successCheck.status=whitelist：401 仍 passed")
     void execute_whitelist_allows401() {
         TestProjectApi api = TestProjectApi.builder()
                 .testProjectApiId(1001L)
@@ -473,12 +473,12 @@ class HttpNodeHandlerTest {
     }
 
     /**
-     * 前提：转发 500；节点 statusCheck.whitelist=[200,401]。
+     * 前提：转发 500；节点 successCheck.status.whitelist=[200,401]。
      * 期望：failed；TF_HTTP_STATUS。
      */
     @Test
     @Order(14)
-    @DisplayName("statusCheck=whitelist：500 仍失败")
+    @DisplayName("successCheck.status=whitelist：500 仍失败")
     void execute_whitelist_rejects500() {
         TestProjectApi api = TestProjectApi.builder()
                 .testProjectApiId(1001L)
@@ -501,12 +501,12 @@ class HttpNodeHandlerTest {
     }
 
     /**
-     * 前提：转发 503；节点 statusCheck.mode=off。
+     * 前提：转发 503；节点 successCheck.status.mode=off。
      * 期望：passed。
      */
     @Test
     @Order(15)
-    @DisplayName("statusCheck=off：非 2xx 仍 passed")
+    @DisplayName("successCheck.status=off：非 2xx 仍 passed")
     void execute_statusCheckOff_passes() {
         TestProjectApi api = TestProjectApi.builder()
                 .testProjectApiId(1001L)

@@ -41,7 +41,7 @@
 - 造流、修流、修失败、用户要「跑通/验证」时：必要 `submit_*`（及缺省时的 upsert）完成后 **立刻** `run_test_flow`。
 <!-- /mcp:autorun -->
 <!-- mcp:import -->
-- **`import_apis` 成功即写接口库**；不会改写接口上的设计提示字段（设计提示用专门的追加工具写入）。
+- **`import_apis` 成功即写接口库**。
 <!-- /mcp:import -->
 - 纯答疑（解释节点/字段、只要建议不改库）时：只用只读工具。
 - 拓扑只用 `get_graph_summary` / `get_node_detail`。

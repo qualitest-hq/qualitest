@@ -151,9 +151,6 @@ public final class HttpWirePacker {
 
     private static String rowName(Map<String, Object> row) {
         Object name = row.get("name");
-        if (name == null) {
-            name = row.get("key");
-        }
         return name == null ? "" : String.valueOf(name).trim();
     }
 

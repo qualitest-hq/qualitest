@@ -210,8 +210,6 @@ class FlowDesignPatchNormalizerTest {
                 .position(GraphNodePosition.builder().x(40).y(80).build())
                 .name("登录").data(new HashMap<>(Map.of(
                         "testProjectApiId", String.valueOf(API_ID),
-                        "requestConfig", Map.of("method", "POST"),
-                        "apiPath", "/api/account/auth/login",
                         "extracts", List.of(Map.of(
                                 "name", "asset.clientAuth.token",
                                 "expr", "$.data.token",
@@ -249,8 +247,7 @@ class FlowDesignPatchNormalizerTest {
                 .type("http")
                 .position(GraphNodePosition.builder().x(40).y(80).build())
                 .name("登录").data(new HashMap<>(Map.of(
-                        "testProjectApiId", String.valueOf(API_ID),
-                        "apiPath", "/api/account/auth/login")))
+                        "testProjectApiId", String.valueOf(API_ID))))
                 .build();
         GraphJson base = graphWithMeta();
         base.getNodes().add(existingHttp);
@@ -346,13 +343,13 @@ class FlowDesignPatchNormalizerTest {
     }
 
     /**
-     * 前提：updateNodes 仅含 requestValue 增量，并误带 requestBody / requestConfig。
-     * 期望：规范化后剔除厚字段，successCheck 默认，requestValue 保留。
+     * 前提：updateNodes 误带废弃 requestBody / requestConfig。
+     * 期望：硬拒（不软剥），ok=false。
      */
     @Test
     @Order(81)
-    @DisplayName("updateNode 增量 patch 后重规范化 HTTP")
-    void normalize_updateNodeIncremental_reNormalizesHttp() {
+    @DisplayName("updateNode 含废弃字段硬拒")
+    void normalize_updateNode_legacyFields_rejected() {
         when(mapper.selectTestProjectApiById(API_ID)).thenReturn(TestProjectApi.builder()
                 .testProjectApiId(API_ID)
                 .testProjectId(PROJECT_ID)
@@ -380,9 +377,46 @@ class FlowDesignPatchNormalizerTest {
 
         FlowDesignPatchNormalizer.NormalizeResult result = normalizer.normalize(patch, base, PROJECT_ID);
 
+        assertFalse(result.ok());
+        assertTrue(result.graph().getErrors().stream()
+                .anyMatch(e -> e.contains("已废弃字段") && e.contains("requestBody")));
+    }
+
+    /**
+     * 前提：updateNodes 仅含合法 requestValue 增量。
+     * 期望：规范化后补 successCheck，requestValue 保留。
+     */
+    @Test
+    @Order(82)
+    @DisplayName("updateNode 合法增量重规范化 HTTP")
+    void normalize_updateNodeIncremental_reNormalizesHttp() {
+        when(mapper.selectTestProjectApiById(API_ID)).thenReturn(TestProjectApi.builder()
+                .testProjectApiId(API_ID)
+                .testProjectId(PROJECT_ID)
+                .apiName("用户登录")
+                .apiPath("/api/account/auth/login")
+                .requestConfig("{\"method\":\"POST\",\"queryParams\":[],\"pathParams\":[],\"headerParams\":[]}")
+                .build());
+        GraphNode existingHttp = GraphNode.builder()
+                .id("9102")
+                .type("http")
+                .position(GraphNodePosition.builder().x(40).y(80).build())
+                .name("登录")
+                .data(new HashMap<>(Map.of("testProjectApiId", String.valueOf(API_ID))))
+                .build();
+        GraphJson base = graphWithMeta();
+        base.getNodes().add(existingHttp);
+
+        Map<String, Object> updateData = new HashMap<>();
+        updateData.put("requestValue", Map.of("query", Map.of("k", "v")));
+        GraphNode update = GraphNode.builder().id("9102").data(updateData).build();
+        FlowDesignPatch patch = new FlowDesignPatch();
+        patch.setUpdateNodes(new ArrayList<>(List.of(update)));
+
+        FlowDesignPatchNormalizer.NormalizeResult result = normalizer.normalize(patch, base, PROJECT_ID);
+
+        // 本例底图仅含孤立 HTTP 节点，整图校验会报无入边；此处只断言增量规范化结果
         Map<String, Object> normalized = result.patch().getUpdateNodes().get(0).getData();
-        assertNull(normalized.get("requestBody"));
-        assertNull(normalized.get("requestConfig"));
         assertNotNull(normalized.get("requestValue"));
         @SuppressWarnings("unchecked")
         Map<String, Object> successCheck = (Map<String, Object>) normalized.get("successCheck");

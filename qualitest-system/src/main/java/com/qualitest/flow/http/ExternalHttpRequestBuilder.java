@@ -204,22 +204,14 @@ public final class ExternalHttpRequestBuilder {
         if (bodyObj == null) {
             return null;
         }
-        String rawText;
-        if (bodyObj instanceof String s) {
-            if (s.isBlank()) {
-                return null;
-            }
-            rawText = STRICT.resolve(s, ctx);
-        } else if (bodyObj instanceof Map<?, ?> || bodyObj instanceof List<?>) {
-            // 兼容误写成对象的旧草稿：序列化后仍按 raw 发出，不做 kind=json 解析
-            rawText = STRICT.resolve(String.valueOf(bodyObj), ctx);
-        } else {
-            String s = String.valueOf(bodyObj);
-            if (s.isBlank()) {
-                return null;
-            }
-            rawText = STRICT.resolve(s, ctx);
+        if (!(bodyObj instanceof String s)) {
+            throw new FlowExecutionException(FlowErrorCode.TF_STEP_ERROR,
+                    "外联 HTTP requestValue.body 须为字符串（签名场景原样发送），勿传对象/数组");
         }
+        if (s.isBlank()) {
+            return null;
+        }
+        String rawText = STRICT.resolve(s, ctx);
         if (rawText == null || rawText.isBlank()) {
             return null;
         }

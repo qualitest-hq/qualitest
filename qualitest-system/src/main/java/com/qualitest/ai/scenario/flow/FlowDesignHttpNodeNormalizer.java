@@ -48,7 +48,7 @@ public final class FlowDesignHttpNodeNormalizer {
         normalizeHttpProjectLite(data);
     }
 
-    /** 兼容旧调用：按项目 HTTP 轻量规范化。 */
+    /** 无 type 时按项目 HTTP 轻量规范化。 */
     public static void normalizeWithoutApi(Map<String, Object> data) {
         normalizeWithoutApi(FlowNodeType.HTTP.getCode(), data);
     }
@@ -106,8 +106,6 @@ public final class FlowDesignHttpNodeNormalizer {
         } else {
             data.remove(RequestValueSupport.NODE_KEY);
         }
-        data.remove("requestConfig");
-        data.remove("requestBody");
         FlowHttpNodePathSupport.stripNodeApiPath(data);
     }
 
@@ -115,20 +113,15 @@ public final class FlowDesignHttpNodeNormalizer {
         normalizeExtracts(data);
         ensureSuccessCheckDefault(data, SuccessCheckResolver.BIZ_MODE_INHERIT);
         HttpRetryUntilSupport.normalizeForDesign(data);
-        data.remove("headers");
-        data.remove("cookies");
-        data.remove("apiAuthMode");
-        data.remove("authProfileId");
     }
 
     /**
-     * 剔除顶层 statusCheck；为缺失的 successCheck.bizCode.mode 写入默认值。
+     * 为缺失的 successCheck.bizCode.mode 写入默认值（不处理已废弃的顶层 statusCheck）。
      */
     static void ensureSuccessCheckDefault(Map<String, Object> data, String defaultBizMode) {
         if (data == null) {
             return;
         }
-        data.remove("statusCheck");
         Map<String, Object> successCheck = new LinkedHashMap<>();
         Object existing = data.get("successCheck");
         if (existing instanceof Map<?, ?> map) {

@@ -195,8 +195,26 @@ public final class FlowHttpRequestBuilder {
             }
             Object raw = bucket.get(key);
             String val = STRICT.resolve(raw == null ? "" : String.valueOf(raw), ctx);
-            headers.put(key.trim(), val);
+            putHeaderCaseInsensitive(headers, key.trim(), val);
         }
+    }
+
+    /** 同名头（大小写不敏感）先删再写，保证 requestValue.headers 能盖过托管鉴权头。 */
+    static void putHeaderCaseInsensitive(Map<String, String> headers, String name, String value) {
+        if (headers == null || name == null || name.isBlank()) {
+            return;
+        }
+        String target = name.trim();
+        List<String> toRemove = new ArrayList<>();
+        for (String existing : headers.keySet()) {
+            if (existing != null && existing.equalsIgnoreCase(target)) {
+                toRemove.add(existing);
+            }
+        }
+        for (String existing : toRemove) {
+            headers.remove(existing);
+        }
+        headers.put(target, value != null ? value : "");
     }
 
     private static void appendBucketAsCookieHeader(

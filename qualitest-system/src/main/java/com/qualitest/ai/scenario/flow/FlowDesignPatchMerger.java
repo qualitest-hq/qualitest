@@ -289,7 +289,7 @@ public class FlowDesignPatchMerger {
 
     /**
      * 更新已有节点：非空 type/position 覆盖；data 做浅合并。
-     * project HTTP 合并后删除整份 requestConfig、临时 requestBody、apiPath。
+     * project HTTP 合并后删除整份 requestConfig、apiPath、httpMethod（薄节点）。
      */
     static void applyNodeUpdate(GraphNode existing, GraphNode update) {
         if (update.getType() != null && !update.getType().isBlank()) {
@@ -313,8 +313,8 @@ public class FlowDesignPatchMerger {
     }
 
     /**
-     * 绑定项目接口的 HTTP 节点：删除整份 requestConfig、临时 requestBody、apiPath、httpMethod。
-     * http-external 节点不剥 method/url。
+     * 绑定项目接口的 HTTP 节点：删除整份 requestConfig、apiPath、httpMethod（薄节点）。
+     * http-external 节点不剥 method/url。废弃键由白名单硬拒，此处不吞。
      */
     static void stripProjectHttpThickFields(String type, Map<String, Object> data) {
         if (data == null) {
@@ -329,7 +329,6 @@ public class FlowDesignPatchMerger {
             }
         }
         data.remove("requestConfig");
-        data.remove("requestBody");
         FlowHttpNodePathSupport.stripNodeApiPath(data);
     }
 

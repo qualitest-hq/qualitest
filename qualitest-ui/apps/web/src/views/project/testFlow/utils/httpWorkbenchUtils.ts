@@ -63,6 +63,8 @@ export interface HttpWorkbenchDraft {
   };
   headerRows: KvRow[];
   cookieRows: KvRow[];
+  /** 节点测值鉴权桶；保存时原样写回 requestValue.auth */
+  auth?: RequestValue['auth'];
 }
 
 /**
@@ -118,6 +120,13 @@ export function applyRequestValueToWorkbench(
   requestValue: RequestValue | null | undefined,
 ) {
   if (!requestValue || typeof requestValue !== 'object') return;
+  if (requestValue.auth && typeof requestValue.auth === 'object') {
+    try {
+      draft.auth = JSON.parse(JSON.stringify(requestValue.auth)) as RequestValue['auth'];
+    } catch {
+      draft.auth = { ...requestValue.auth };
+    }
+  }
   collectParamRowPools(draft);
   applyRequestValueToStructure(draft.requestConfig, requestValue);
   // headers 桶：既写入结构 headerParams，也合并进草稿 headerRows（发出头）
@@ -162,17 +171,6 @@ export function applyRequestValueToWorkbench(
 export function applyBodyToDraft(draft: HttpWorkbenchDraft, body: unknown) {
   draft.requestConfig.body = ensureBodyShape(draft.requestConfig.body);
   applyRequestValueToStructure(draft.requestConfig, { body });
-}
-
-/** 临时 requestBody 字符串写入草稿 body（能 parse 则存对象） */
-export function applyRequestBodyTextToDraft(draft: HttpWorkbenchDraft, requestBody: unknown) {
-  if (requestBody == null || !String(requestBody).trim()) return;
-  const bodyText = String(requestBody).trim();
-  try {
-    applyBodyToDraft(draft, JSON.parse(bodyText));
-  } catch {
-    applyBodyToDraft(draft, bodyText);
-  }
 }
 
 /**
@@ -222,10 +220,6 @@ export function copyApiBindingToNodeData(
   } else {
     delete nodeData.postRequestScript;
   }
-  delete nodeData.headers;
-  delete nodeData.cookies;
-  delete nodeData.apiAuthMode;
-  delete nodeData.authProfileId;
 }
 
 /** 从草稿 KV 行收集已填参数名→值 */
@@ -299,6 +293,14 @@ export function buildRequestValueFromDraft(draft: HttpWorkbenchDraft): RequestVa
 
   const cookies = collectFilledParamDefaults(draft.cookieRows);
   if (Object.keys(cookies).length) rv.cookies = cookies;
+
+  if (draft.auth && typeof draft.auth === 'object' && Object.keys(draft.auth).length) {
+    try {
+      rv.auth = JSON.parse(JSON.stringify(draft.auth)) as RequestValue['auth'];
+    } catch {
+      rv.auth = { ...draft.auth };
+    }
+  }
 
   if (mode === 'urlencoded' || mode === 'x-www-form-urlencoded') {
     const fields = collectFilledParamDefaults((body.urlencoded as KvRow[]) || []);
@@ -376,9 +378,8 @@ export function structureRequestConfigForAsset(requestConfig: HttpWorkbenchDraft
 }
 
 /**
- * 把编辑草稿写回节点 data：试填值写入 requestValue（请求头、query、path、正文），删除 requestConfig 和 requestBody。
+ * 把编辑草稿写回节点 data：试填值写入 requestValue（请求头、query、path、正文）。
  * 项目节点不存 apiPath、httpMethod，方法与路径只在所绑接口上。
- * 鉴权 mode 与 Profile 有值则落盘，无值则删键。
  */
 export function applyWorkbenchToNodeData(
   data: Record<string, unknown>,
@@ -389,10 +390,6 @@ export function applyWorkbenchToNodeData(
   delete data.apiName;
   delete data.apiPath;
   delete data.httpMethod;
-  delete data.apiAuthMode;
-  delete data.authProfileId;
-  delete data.headers;
-  delete data.cookies;
 
   const rv = toPersistRequestValue(buildRequestValueFromDraft(draft));
   if (rv) {
@@ -401,7 +398,6 @@ export function applyWorkbenchToNodeData(
     delete data[NODE_REQUEST_VALUE_KEY];
   }
   delete data.requestConfig;
-  delete data.requestBody;
 }
 
 /**

@@ -1,6 +1,10 @@
 import {updateTestProjectApi} from '@/api/project/testProjectApi'
 import {sanitizeBodyJsonSchemaForPersist} from '@/views/project/testProject/utils/jsonSchemaTree'
 import {sanitizeParamRowForPersist} from '@/views/project/testProject/utils/fieldTypeConstraints'
+import {
+  fromApiRequestValue,
+  toPersistRequestValue
+} from '@/views/project/testProject/utils/requestValue'
 /** 保存前剥离 KV 行上的 UI 专用字段（_enabled、exampleValue 等），不入库 */
 export function stripRowsInternal(rows) {
   if (!Array.isArray(rows)) return rows
@@ -95,9 +99,27 @@ export function useApiDebugPersist(props, emit, draft, proxy) {
   }
 
   /**
-   * 收集当前调试草稿。参数行上的值和 JSON 示例原样提交，不在浏览器里拆成 requestValue。
-   * 服务端保存时再拆：定义只留参数名、类型、是否必填和 schema，试填值进 request_value。
-   * 不传 requestValue，服务端用库里已有试填值做合并底稿，空白格子不会删掉旧值。
+   * 按托管鉴权行勾选同步 requestValue.auth：取消勾选 → mode=none；勾选 → 去掉测值覆盖。
+   * 不改写接口 authConfig。无托管行时不主动改 auth 桶。
+   */
+  function buildRequestValueForPersist() {
+    const rc = draftRequestConfig.value
+    const rv = fromApiRequestValue(props.apiDetail?.requestValue, rc)
+    const managed = (draftHeaderRows.value || []).find((r) => r?._managed)
+    if (!managed) {
+      return toPersistRequestValue(rv)
+    }
+    if (managed._enabled === false) {
+      rv.auth = {mode: 'none'}
+    } else {
+      delete rv.auth
+    }
+    return toPersistRequestValue(rv)
+  }
+
+  /**
+   * 收集当前调试草稿。参数行上的值和 JSON 示例原样提交；服务端再拆进 request_value。
+   * 有托管鉴权行时额外传 requestValue，只为同步 auth 测值桶（mode=none / 清除覆盖）。
    * @param responseConfigOverride 可选；设计页或预制口传入当前响应稿，否则用详情里的 responseConfig
    */
   function buildPersistPayload(responseConfigOverride) {
@@ -110,6 +132,8 @@ export function useApiDebugPersist(props, emit, draft, proxy) {
     const responseRaw = responseConfigOverride !== undefined
         ? responseConfigOverride
         : props.apiDetail?.responseConfig
+    const hasManagedAuth = (draftHeaderRows.value || []).some((r) => r?._managed)
+    const requestValue = hasManagedAuth ? buildRequestValueForPersist() : undefined
     return {
       apiPath: draftApiPath.value,
       requestConfig: JSON.stringify(rc),
@@ -119,7 +143,10 @@ export function useApiDebugPersist(props, emit, draft, proxy) {
       headers: JSON.stringify(rowsToKeyValueObject(draftHeaderRows.value)),
       cookies: JSON.stringify(rowsToKeyValueObject(draftCookieRows.value)),
       preRequestScript: draftPreRequestScript.value ?? '',
-      postRequestScript: draftPostRequestScript.value ?? ''
+      postRequestScript: draftPostRequestScript.value ?? '',
+      ...(hasManagedAuth
+          ? {requestValue: requestValue ? JSON.stringify(requestValue) : '{}'}
+          : {})
     }
   }
 
@@ -134,7 +161,7 @@ export function useApiDebugPersist(props, emit, draft, proxy) {
       return
     }
     apiDebugSaving.value = true
-    // 不传 requestValue。试填值留在 requestConfig、responseConfig 上，由服务端拆出。
+    // 试填值主要留在 requestConfig/responseConfig 上由服务端拆出；有托管鉴权时另带 requestValue 同步 auth。
     const payload = {
       testProjectApiId: props.apiDetail.testProjectApiId,
       testProjectId: props.apiDetail.testProjectId,
@@ -152,7 +179,8 @@ export function useApiDebugPersist(props, emit, draft, proxy) {
       preRequestScript:
           part.preRequestScript !== undefined ? part.preRequestScript : props.apiDetail.preRequestScript,
       postRequestScript:
-          part.postRequestScript !== undefined ? part.postRequestScript : props.apiDetail.postRequestScript
+          part.postRequestScript !== undefined ? part.postRequestScript : props.apiDetail.postRequestScript,
+      ...(part.requestValue !== undefined ? {requestValue: part.requestValue} : {})
     }
     updateTestProjectApi(payload)
         .then((res) => {

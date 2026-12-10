@@ -215,7 +215,7 @@ public class FlowDesignPatchNormalizer {
         normalizeScenarioPatch(patch);
         forEachPatchNode(patch, baseGraph, (node, type, warningsBucket) -> {
             List<String> removed = FlowDesignNodeDataKeys.stripUnknown(type, node.getData());
-            noteStrippedKeys(warningsBucket, node.getId(), removed);
+            noteStrippedKeys(warningsBucket, idErrors, node.getId(), removed);
         }, warnings);
         // update 若把非空数组改成空数组，视为误清空，在补全 extracts 等之前拦截
         validateUpdateArrayNotAccidentallyCleared(patch, baseGraph, idErrors);
@@ -327,13 +327,31 @@ public class FlowDesignPatchNormalizer {
         }
     }
 
-    /** 把剔除的未知 data 键名写成一条 warning */
-    private static void noteStrippedKeys(List<String> warnings, String nodeId, List<String> removed) {
-        if (warnings == null || removed == null || removed.isEmpty()) {
+    /**
+     * 剔除键分流：2.0 废弃键进 idErrors（硬拒）；其余臆造键仅 warning。
+     */
+    private static void noteStrippedKeys(
+            List<String> warnings, List<String> idErrors, String nodeId, List<String> removed) {
+        if (removed == null || removed.isEmpty()) {
             return;
         }
-        warnings.add("节点 " + (nodeId != null ? nodeId : "?")
-                + " 已忽略未知 data 字段：" + String.join(", ", removed));
+        List<String> legacy = new ArrayList<>();
+        List<String> unknown = new ArrayList<>();
+        for (String key : removed) {
+            if (FlowDesignNodeDataKeys.isLegacyForbidden(key)) {
+                legacy.add(key);
+            } else {
+                unknown.add(key);
+            }
+        }
+        String label = nodeId != null ? nodeId : "?";
+        if (!legacy.isEmpty() && idErrors != null) {
+            idErrors.add("节点 " + label + " 含已废弃字段（请按 2.0 契约重配，不兼容旧版）："
+                    + String.join(", ", legacy));
+        }
+        if (!unknown.isEmpty() && warnings != null) {
+            warnings.add("节点 " + label + " 已忽略未知 data 字段：" + String.join(", ", unknown));
+        }
     }
 
     /** 收集基准图全部边 id */
@@ -976,9 +994,6 @@ public class FlowDesignPatchNormalizer {
         if (updateData.containsKey("testProjectApiId") || effectiveData.containsKey("testProjectApiId")) {
             updateData.put("testProjectApiId", effectiveData.get("testProjectApiId"));
         }
-        if (effectiveData.get("apiPath") != null) {
-            updateData.put("apiPath", effectiveData.get("apiPath"));
-        }
         // 规范化只作用于「底图 + 增量」合并副本：把派生结果写回增量，否则厚字段会原样落进合并
         for (String key : List.of("requestValue", "extracts", "retryUntil")) {
             if (updateData.containsKey(key) && effectiveData.containsKey(key)) {
@@ -987,12 +1002,6 @@ public class FlowDesignPatchNormalizer {
         }
         if (effectiveData.containsKey("successCheck")) {
             updateData.put("successCheck", effectiveData.get("successCheck"));
-        }
-        for (String key : List.of("requestBody", "requestConfig", "headers", "cookies",
-                "statusCheck", "apiAuthMode", "authProfileId")) {
-            if (!effectiveData.containsKey(key)) {
-                updateData.remove(key);
-            }
         }
         update.setData(updateData);
     }
@@ -1012,22 +1021,13 @@ public class FlowDesignPatchNormalizer {
                 : FlowNodeType.HTTP.getCode();
         String nodeLabel = GraphNodeShellSupport.displayName(node);
 
-        Object callModeObj = data.get("callMode");
-        if (callModeObj != null && !String.valueOf(callModeObj).trim().isBlank()) {
-            warnings.add("节点「" + nodeLabel + "」已废弃 callMode，外联请使用 type=http-external");
-        }
-        if (hasLegacyExternalFields(data)) {
-            warnings.add("节点「" + nodeLabel + "」含已废弃外联字段，请改用 http-external 节点");
-        }
-
         if (FlowNodeType.HTTP_EXTERNAL.matches(type)) {
             Object url = data.get("url");
             if (url == null || String.valueOf(url).isBlank()) {
                 warnings.add("外联 HTTP 节点「" + nodeLabel + "」缺少 url");
             }
             if (data.get("testProjectApiId") != null) {
-                data.remove("testProjectApiId");
-                warnings.add("外联 HTTP 节点「" + nodeLabel + "」不可填写 testProjectApiId，已删除");
+                warnings.add("外联 HTTP 节点「" + nodeLabel + "」不可填写 testProjectApiId");
             }
             FlowDesignHttpNodeNormalizer.normalizeHttpExternal(data);
             return;
@@ -1058,23 +1058,6 @@ public class FlowDesignPatchNormalizer {
         }
 
         FlowDesignHttpNodeNormalizer.normalizeHttpProject(data, boundApi);
-    }
-
-    private static boolean hasLegacyExternalFields(Map<String, Object> data) {
-        if (data == null) {
-            return false;
-        }
-        for (String key : List.of("externalUrl", "preScript", "postScript")) {
-            Object val = data.get(key);
-            if (val == null) {
-                continue;
-            }
-            if (val instanceof String s && s.isBlank()) {
-                continue;
-            }
-            return true;
-        }
-        return false;
     }
 
     /**

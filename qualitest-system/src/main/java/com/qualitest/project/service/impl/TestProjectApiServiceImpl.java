@@ -321,7 +321,8 @@ public class TestProjectApiServiceImpl implements ITestProjectApiService {
 
     /**
      * 接口详情读路径附上托管鉴权头，供调试台展示。
-     * 按本接口 auth.mode 与项目 Profile 解析；mode=none 或未命中时为 null。
+     * 测值 {@code requestValue.auth} 非空且非 {@code none} 时按其解析；
+     * {@code none} 时仍按接口 {@code authConfig} 解析模板，便于勾回发送。
      */
     private void fillManagedAuthHeader(TestProjectApiResult result) {
         if (result == null) {
@@ -334,24 +335,30 @@ public class TestProjectApiServiceImpl implements ITestProjectApiService {
                 projectAuthJson = project.getAuthConfig();
             }
         }
-        String authJson = effectiveAuthJsonForDebug(result);
+        String authJson = authJsonForManagedHeaderTemplate(result);
         result.setManagedAuthHeader(ManagedAuthHeaderSupport.resolve(
                 authJson, projectAuthJson, result.getApiPath()));
     }
 
-    /** 调试台鉴权：接口 requestValue.auth 非空时覆盖 authConfig。 */
-    private static String effectiveAuthJsonForDebug(TestProjectApiResult result) {
+    /**
+     * 调试台托管头模板用的鉴权 JSON。
+     * {@code requestValue.auth} 非空且 mode≠none → 用测值；否则用接口 authConfig。
+     */
+    static String authJsonForManagedHeaderTemplate(TestProjectApiResult result) {
         if (result == null) {
             return null;
         }
         var rv = com.qualitest.flow.http.RequestValueSupport.fromApiRequestValue(
-                com.qualitest.project.domain.TestProjectApi.builder()
+                TestProjectApi.builder()
                         .requestValue(result.getRequestValue())
                         .requestConfig(result.getRequestConfig())
                         .build());
         var auth = rv.getJSONObject(com.qualitest.flow.http.RequestValueSupport.KEY_AUTH);
         if (auth != null && !auth.isEmpty()) {
-            return auth.toJSONString();
+            String mode = auth.getString("mode");
+            if (mode == null || !"none".equalsIgnoreCase(mode.trim())) {
+                return auth.toJSONString();
+            }
         }
         return result.getAuthConfig();
     }

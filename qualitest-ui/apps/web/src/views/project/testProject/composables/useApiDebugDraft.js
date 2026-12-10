@@ -13,6 +13,13 @@ import {
 } from '@/views/project/testProject/utils/apiDetailRequestWorkbench'
 import {useApiDebugTrailingEmptyRows} from '@/views/project/testProject/composables/useApiDebugTrailingEmptyRows'
 import {buildManagedRow} from '@/views/project/testProject/utils/debugManagedAuthRow'
+import {fromApiRequestValue} from '@/views/project/testProject/utils/requestValue'
+
+/** 从接口 requestValue 取出 auth 测值桶 */
+function parseRequestValueAuth(requestValue) {
+  const rv = fromApiRequestValue(requestValue)
+  return rv.auth && typeof rv.auth === 'object' ? rv.auth : null
+}
 
 /**
  * API 调试草稿状态：路径/请求配置/Headers/Cookies/脚本/响应/Body JSON 文本与 binary 等。
@@ -160,13 +167,21 @@ export function useApiDebugDraft(props) {
     writeDebugUiPrefs(d.testProjectId, all)
   }
 
+  function resolveManagedAuthEnabled(detail) {
+    const auth = parseRequestValueAuth(detail?.requestValue)
+    if (auth && String(auth.mode || '').trim().toLowerCase() === 'none') {
+      return false
+    }
+    return readManagedAuthEnabled(detail)
+  }
+
   function initDraftFromApiDetail(detail) {
     resetDebugResponse()
     binaryBodyFile.value = null
     const s = buildRequestWorkbenchStateFromDetail(detail)
     draftApiPath.value = s.draftApiPath
     draftRequestConfig.value = s.draftRequestConfig
-    const managed = buildManagedRow(detail?.managedAuthHeader, readManagedAuthEnabled(detail))
+    const managed = buildManagedRow(detail?.managedAuthHeader, resolveManagedAuthEnabled(detail))
     const headerRows = (s.draftHeaderRows || []).filter((row) => !row?._managed)
     draftHeaderRows.value = managed ? [managed, ...headerRows] : headerRows
     draftCookieRows.value = s.draftCookieRows

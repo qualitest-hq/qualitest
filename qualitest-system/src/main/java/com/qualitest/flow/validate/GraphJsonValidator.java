@@ -1105,7 +1105,7 @@ public class GraphJsonValidator {
             errors.add(p + " HTTP 节点「" + displayName
                     + "」含 data.headers 或 data.cookies，请改用 requestValue.headers / requestValue.cookies");
         }
-        for (String legacy : List.of("apiAuthMode", "authProfileId")) {
+        for (String legacy : List.of("apiAuthMode", "authProfileId", "requestBody")) {
             Object val = data.get(legacy);
             if (val == null) {
                 continue;
@@ -1113,8 +1113,11 @@ public class GraphJsonValidator {
             if (val instanceof String s && s.isBlank()) {
                 continue;
             }
+            String hint = "requestBody".equals(legacy)
+                    ? "请改用 requestValue.body"
+                    : "请改用 requestValue.auth";
             errors.add(p + " HTTP 节点「" + displayName + "」含已废弃字段「" + legacy
-                    + "」，请改用 requestValue.auth");
+                    + "」，" + hint);
         }
     }
 

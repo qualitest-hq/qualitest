@@ -246,6 +246,23 @@ class FlowHttpRequestBuilderThinNodeTest {
                 .findFirst()
                 .orElseThrow()
                 .getValue());
+
+        // 小写头名也应盖掉托管 Authorization，且只保留一条
+        nodeData.put("requestValue", Map.of(
+                "headers", Map.of("authorization", "Bearer {{flow.lowerToken}}")
+        ));
+        ctx.getFlow().put("lowerToken", "tok-lower");
+        FlowHttpRequestBuilder.BuiltHttpRequest builtLower =
+                FlowHttpRequestBuilder.buildFromProject(ctx, api, nodeData);
+        long authCount = builtLower.getForwardParams().getHeaders().stream()
+                .filter(h -> "Authorization".equalsIgnoreCase(h.getName()))
+                .count();
+        assertEquals(1, authCount);
+        assertEquals("Bearer tok-lower", builtLower.getForwardParams().getHeaders().stream()
+                .filter(h -> "Authorization".equalsIgnoreCase(h.getName()))
+                .findFirst()
+                .orElseThrow()
+                .getValue());
     }
 
     /**

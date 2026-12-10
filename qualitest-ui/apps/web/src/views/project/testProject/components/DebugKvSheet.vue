@@ -38,7 +38,7 @@
             <div class="debug-kv-cell" :style="keyCellStyle(rows[index])">
               <div v-if="rows[index]._managed" class="debug-kv-managed-name">
                 <span>{{ rows[index].name }}</span>
-                <el-tooltip content="鉴权模式在「设计」页修改" placement="top">
+                <el-tooltip content="取消勾选后本次不发鉴权（保存写入 requestValue.auth=none）；接口鉴权配置请在「设计」页修改" placement="top">
                   <span class="debug-kv-managed-tag">{{ managedTag(rows[index]) }}</span>
                 </el-tooltip>
               </div>
@@ -220,7 +220,7 @@
           <div class="debug-kv-cell" :style="keyCellStyle(row)">
             <div v-if="row._managed" class="debug-kv-managed-name">
               <span>{{ row.name }}</span>
-              <el-tooltip content="鉴权模式在「设计」页修改" placement="top">
+              <el-tooltip content="取消勾选后本次不发鉴权（保存写入 requestValue.auth=none）；接口鉴权配置请在「设计」页修改" placement="top">
                 <span class="debug-kv-managed-tag">{{ managedTag(row) }}</span>
               </el-tooltip>
             </div>
