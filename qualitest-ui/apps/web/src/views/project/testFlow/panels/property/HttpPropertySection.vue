@@ -1,38 +1,11 @@
 <template>
   <div class="http-prop-card">
-    <div class="field">
-      <label>调用目标</label>
-      <div class="call-mode-toggle">
-        <label class="call-mode-opt">
-          <input
-              :checked="callMode === 'project'"
-              name="callMode"
-              type="radio"
-              value="project"
-              @change="setCallMode('project')"
-          />
-          项目接口
-        </label>
-        <label class="call-mode-opt">
-          <input
-              :checked="callMode === 'external'"
-              name="callMode"
-              type="radio"
-              value="external"
-              @change="setCallMode('external')"
-          />
-          外联 URL
-        </label>
-      </div>
-    </div>
-
-    <template v-if="callMode === 'project'">
       <div v-if="node.data.testProjectApiId" class="api-preview">
         <div class="api-preview__row">
           <span :class="methodBadgeClass">{{ httpMethod }}</span>
           <span class="api-preview__path">{{ boundApiPath }}</span>
         </div>
-        <div class="api-preview__name">{{ node.data.apiName || '未命名接口' }}</div>
+        <div class="api-preview__name">{{ boundApiDisplayName }}</div>
         <div
             v-if="authLabel"
             :class="{ 'http-prop-auth--conflict': authScope.conflict }"
@@ -57,59 +30,7 @@
       <button class="btn btn--primary" style="width:100%" type="button" @click="emit('open-http-config', node.id)">
         {{ node.data.testProjectApiId ? '编辑接口与参数' : '选择接口并配置参数' }}
       </button>
-      <div class="field__hint">请求参数仅存于本 HTTP 节点，不改项目 API 资产定义</div>
-    </template>
-
-    <template v-else>
-      <div class="field">
-        <label>HTTP 方法</label>
-        <select :value="externalMethod" @change="onExternalMethodChange">
-          <option v-for="m in HTTP_METHODS" :key="m" :value="m">{{ m }}</option>
-        </select>
-      </div>
-      <div class="field">
-        <label>外联 URL</label>
-        <input
-            :value="node.data.externalUrl || ''"
-            placeholder="https://oauth.example.com/token 或 {{env.oauthTokenUrl}}"
-            type="text"
-            @input="onExternalUrlInput"
-        />
-        <div class="field__hint">支持 http/https 任意地址；凭证用 asset.* / env.* 占位符</div>
-      </div>
-      <div class="field">
-        <label>Headers</label>
-        <DebugKvSheet v-model="headersModel" label-key="headers" />
-      </div>
-      <div class="field">
-        <label>Request Body</label>
-        <textarea
-            :value="node.data.requestBody || ''"
-            placeholder="grant_type=client_credentials&client_id={{asset.oauth.clientId}}"
-            rows="5"
-            @input="onRequestBodyInput"
-        />
-      </div>
-      <div class="field http-prop-scripts">
-        <label>前置脚本（preScript）</label>
-        <ApiScriptWorkbench
-            :min-height="120"
-            :model-value="node.data.preScript || ''"
-            phase="pre"
-            @update:model-value="onPreScriptChange"
-        />
-      </div>
-      <div class="field http-prop-scripts">
-        <label>后置脚本（postScript）</label>
-        <ApiScriptWorkbench
-            :min-height="120"
-            :model-value="node.data.postScript || ''"
-            phase="post"
-            @update:model-value="onPostScriptChange"
-        />
-        <div class="field__hint">使用 api.request / api.response 对象，与项目接口调试脚本一致</div>
-      </div>
-    </template>
+      <div class="field__hint">参数声明、响应约定与鉴权配置保存时写回所绑接口；本节点测值与脚本仅存节点</div>
   </div>
 
   <div class="field">
@@ -125,7 +46,7 @@
     <div class="field__hint">单次 HTTP 请求最长等待；留空则执行时沿用环境配置</div>
   </div>
 
-  <div v-if="callMode === 'project'" class="field-group">
+  <div class="field-group">
     <div class="field-group__title">成功判定</div>
     <div class="field">
       <label>HTTP 状态校验</label>
@@ -207,16 +128,13 @@
 
 <script setup>
 /**
- * HTTP 节点属性面板：调用模式、接口/外联参数、超时、成功判定（状态码与业务码）、
- * 重试直到通过（次数、间隔、通过条件）、响应提取、执行前快照、始终执行。
+ * 项目 HTTP 节点属性：接口绑定、超时、成功判定、重试、提取、快照、始终执行。
  */
-import { computed, onMounted } from 'vue'
+import { computed } from 'vue'
 
 import DebugAssertEditor from '@/views/project/testProject/components/DebugAssertEditor.vue'
 import DebugExtractEditor from '@/views/project/testProject/components/DebugExtractEditor.vue'
 
-import ApiScriptWorkbench from '@/components/script/ApiScriptWorkbench.vue'
-import DebugKvSheet from '../../components/DebugKvSheet.vue'
 import AlwaysRunPropertySection from './AlwaysRunPropertySection.vue'
 import SnapshotPropertySection from './SnapshotPropertySection.vue'
 import { useFlowCanvasStore } from '../../stores/flowCanvasStore'
@@ -232,13 +150,7 @@ import {
   RETRY_UNTIL_MAX_ATTEMPTS,
   RETRY_UNTIL_MAX_INTERVAL_MS,
 } from '@/utils/flow/retryUntilConstants'
-import {
-  buildHttpCallModeData,
-  countHttpParamStats,
-  emptyKVRow,
-  HTTP_METHODS,
-} from '../../utils/httpWorkbenchUtils'
-import { isExternalCallMode } from '../../utils/httpSummary'
+import { countHttpParamStats } from '../../utils/httpWorkbenchUtils'
 
 const props = defineProps({
   node: { type: Object, required: true },
@@ -248,25 +160,15 @@ const { trialBody, trialSource } = useFlowTrialBody({ node: () => props.node })
 
 const emit = defineEmits(['open-http-config'])
 
-const { patchNodeData, replaceNodeData } = useFlowNodes()
+const { patchNodeData } = useFlowNodes()
 const { issues } = useFlowValidation()
 
 const { authScope, authLabel } = useNodeAuthScope(() =>
   props.node ? { id: props.node.id, data: props.node.data } : undefined,
 )
 
-/** 打开属性时若缺 callMode，默认补成 project（项目接口调用） */
-onMounted(() => {
-  const raw = props.node?.data?.callMode
-  if (raw == null || String(raw).trim() === '') {
-    patchNodeData(props.node.id, { callMode: 'project' })
-  }
-})
-
 /** 当前选中节点上的画布校验问题（含 API 语义；ERROR + WARNING） */
 const nodeHealthIssues = computed(() => issuesForNode(issues.value, props.node?.id))
-
-const callMode = computed(() => (isExternalCallMode(props.node?.data?.callMode) ? 'external' : 'project'))
 
 const store = useFlowCanvasStore()
 
@@ -281,16 +183,28 @@ const boundApi = computed(() => {
     return {
       httpMethod: String(api.httpMethod || ''),
       apiPath: String(api.apiPath || ''),
+      apiName: String(api.apiName || ''),
     }
   }
-  return store.projectApiCatalog.find((item) => item.testProjectApiId === String(id)) || null
+  const row = store.projectApiCatalog.find((item) => item.testProjectApiId === String(id))
+  if (!row) return null
+  return {
+    httpMethod: row.httpMethod,
+    apiPath: row.apiPath,
+    apiName: row.apiName,
+  }
+})
+
+const boundApiDisplayName = computed(() => {
+  const name = String(boundApi.value?.apiName || '').trim()
+  if (name) return name
+  const shell = String(props.node?.name || '').trim()
+  return shell || '未命名接口'
 })
 
 const httpMethod = computed(() => String(boundApi.value?.httpMethod || '—').toUpperCase())
 
 const boundApiPath = computed(() => boundApi.value?.apiPath || '—')
-
-const externalMethod = computed(() => String(props.node?.data?.httpMethod || 'POST').toUpperCase())
 
 const methodBadgeClass = computed(() => getMethodBadgeClass(httpMethod.value))
 
@@ -310,21 +224,26 @@ const timeoutVal = computed(() => {
  * off：关闭业务码校验。
  * 未配置时按 inherit 展示。
  */
+function currentSuccessCheck() {
+  const sc = props.node?.data?.successCheck
+  return sc && typeof sc === 'object' && !Array.isArray(sc) ? { ...sc } : {}
+}
+
 const successCheckMode = computed(() => {
-  const mode = props.node?.data?.successCheck?.mode
+  const mode = props.node?.data?.successCheck?.bizCode?.mode
   if (mode === 'off') return 'off'
   return 'inherit'
 })
 
 /** HTTP 状态门禁：2xx（默认）/ whitelist / off */
 const statusCheckMode = computed(() => {
-  const mode = props.node?.data?.statusCheck?.mode
+  const mode = props.node?.data?.successCheck?.status?.mode
   if (mode === 'off' || mode === 'whitelist') return mode
   return '2xx'
 })
 
 const statusCheckValuesText = computed(() => {
-  const values = props.node?.data?.statusCheck?.values
+  const values = props.node?.data?.successCheck?.status?.successValues
   if (!Array.isArray(values) || !values.length) return '200,401'
   return values.join(',')
 })
@@ -419,89 +338,58 @@ function onRetryIntervalMsChange(e) {
   })
 }
 
-const headersModel = computed({
-  get() {
-    const rows = props.node?.data?.headers
-    return Array.isArray(rows) && rows.length ? rows : [emptyKVRow()]
-  },
-  set(val) {
-    applyPatch({ headers: val })
-  },
-})
-
 function applyPatch(patch) {
   patchNodeData(props.node.id, patch)
 }
 
-/** 切换项目接口 / 外联：整份替换 data，清掉另一模式下的字段 */
-function setCallMode(mode) {
-  replaceNodeData(
-    props.node.id,
-    buildHttpCallModeData(props.node.data, mode === 'external' ? 'external' : 'project'),
-  )
+function patchSuccessCheck(partial) {
+  const next = { ...currentSuccessCheck(), ...partial }
+  applyPatch({ successCheck: next })
 }
 
 /** 切换业务码校验：inherit 按项目约定校验；off 关闭 */
 function onSuccessCheckModeChange(e) {
-  applyPatch({ successCheck: { mode: e.target.value === 'off' ? 'off' : 'inherit' } })
+  const biz = { ...(currentSuccessCheck().bizCode || {}) }
+  biz.mode = e.target.value === 'off' ? 'off' : 'inherit'
+  patchSuccessCheck({ bizCode: biz })
 }
 
 /** 切换 HTTP 状态门禁（2xx / 白名单 / 关闭） */
 function onStatusCheckModeChange(e) {
   const mode = e.target.value
+  if (mode === '2xx') {
+    const { status, ...rest } = currentSuccessCheck()
+    patchSuccessCheck(rest)
+    return
+  }
   if (mode === 'off') {
-    applyPatch({ statusCheck: { mode: 'off' } })
+    patchSuccessCheck({ status: { mode: 'off' } })
     return
   }
-  if (mode === 'whitelist') {
-    const existing = props.node?.data?.statusCheck?.values
-    // 探活默认白名单：200 活着，401/403 去登录
-    const values =
-      Array.isArray(existing) && existing.length ? existing : [200, 401, 403]
-    applyPatch({ statusCheck: { mode: 'whitelist', values } })
-    return
-  }
-  applyPatch({ statusCheck: { mode: '2xx' } })
+  const existing = props.node?.data?.successCheck?.status?.successValues
+  const successValues =
+    Array.isArray(existing) && existing.length ? existing : [200, 401, 403]
+  patchSuccessCheck({ status: { mode: 'whitelist', successValues } })
 }
 
 /** 编辑白名单状态码文本（如 200,401,403）；空输入回落到探活默认白名单 */
 function onStatusCheckValuesChange(e) {
   const raw = String(e.target.value || '')
-  const values = raw
+  const successValues = raw
     .split(/[,，\s]+/)
     .map((s) => Number(s.trim()))
     .filter((n) => Number.isInteger(n) && n > 0)
-  applyPatch({
-    statusCheck: {
+  patchSuccessCheck({
+    status: {
       mode: 'whitelist',
-      values: values.length ? values : [200, 401, 403],
+      successValues: successValues.length ? successValues : [200, 401, 403],
     },
   })
-}
-
-function onExternalMethodChange(e) {
-  applyPatch({ httpMethod: e.target.value })
-}
-
-function onExternalUrlInput(e) {
-  applyPatch({ externalUrl: e.target.value })
-}
-
-function onRequestBodyInput(e) {
-  applyPatch({ requestBody: e.target.value })
 }
 
 function onTimeoutInput(e) {
   const raw = e.target.value
   applyPatch({ timeoutMs: raw === '' ? null : Number(raw) })
-}
-
-function onPreScriptChange(val) {
-  applyPatch({ preScript: val })
-}
-
-function onPostScriptChange(val) {
-  applyPatch({ postScript: val })
 }
 </script>
 
@@ -510,19 +398,6 @@ function onPostScriptChange(val) {
   display: flex;
   flex-direction: column;
   gap: 10px;
-}
-
-.call-mode-toggle {
-  display: flex;
-  gap: 16px;
-}
-
-.call-mode-opt {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 12px;
-  cursor: pointer;
 }
 
 .field-group {
@@ -663,24 +538,4 @@ function onPostScriptChange(val) {
   }
 }
 
-textarea {
-  width: 100%;
-  padding: 6px 8px;
-  border-radius: 6px;
-  border: 1px solid var(--pd-border-subtle);
-  font-size: 11px;
-  font-family: ui-monospace, Consolas, monospace;
-  resize: vertical;
-  box-sizing: border-box;
-}
-
-.http-prop-scripts {
-  :deep(.api-script-workbench) {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  :deep(.api-script-workbench__aside) {
-    display: none;
-  }
-}
 </style>

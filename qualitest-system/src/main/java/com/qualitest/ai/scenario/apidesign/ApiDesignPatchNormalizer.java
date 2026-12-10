@@ -31,7 +31,8 @@ public class ApiDesignPatchNormalizer {
     private static final Set<String> FLAT_PARAM_TARGETS = Set.of(
             "request.queryParams",
             "request.pathParams",
-            "request.declaredHeaders",
+            "request.headerParams",
+            "request.cookieParams",
             "request.body.formData",
             "request.body.urlencoded"
     );
@@ -44,30 +45,33 @@ public class ApiDesignPatchNormalizer {
 
     /**
      * 测值落点：headers/query/path 按参数名写测值；body 写正文测值；
-     * response.examplesById 按响应条目 id 写示例。
+     * responseValue.examples 按响应条目 id 写示例。
      */
     private static final Set<String> TEST_VALUE_TARGETS = Set.of(
-            "testValue.request.headers",
-            "testValue.request.query",
-            "testValue.request.path",
-            "testValue.request.body",
-            "testValue.response.examplesById"
+            "requestValue.headers",
+            "requestValue.cookies",
+            "requestValue.query",
+            "requestValue.path",
+            "requestValue.body",
+            "responseValue.examples"
     );
 
     /** 小写 target → 规范写法（容忍大小写混用） */
     private static final Map<String, String> TARGET_ALIASES = Map.ofEntries(
             Map.entry("request.queryparams", "request.queryParams"),
             Map.entry("request.pathparams", "request.pathParams"),
-            Map.entry("request.declaredheaders", "request.declaredHeaders"),
+            Map.entry("request.headerparams", "request.headerParams"),
+            Map.entry("request.cookieparams", "request.cookieParams"),
             Map.entry("request.body.formdata", "request.body.formData"),
             Map.entry("request.body.urlencoded", "request.body.urlencoded"),
             Map.entry("request.body.schema", "request.body.schema"),
             Map.entry("response.schema", "response.schema"),
-            Map.entry("testvalue.request.headers", "testValue.request.headers"),
-            Map.entry("testvalue.request.query", "testValue.request.query"),
-            Map.entry("testvalue.request.path", "testValue.request.path"),
-            Map.entry("testvalue.request.body", "testValue.request.body"),
-            Map.entry("testvalue.response.examplesbyid", "testValue.response.examplesById"),
+            Map.entry("requestvalue.headers", "requestValue.headers"),
+            Map.entry("requestvalue.cookies", "requestValue.cookies"),
+            Map.entry("requestvalue.query", "requestValue.query"),
+            Map.entry("requestvalue.path", "requestValue.path"),
+            Map.entry("requestvalue.body", "requestValue.body"),
+            Map.entry("responsevalue.examples", "responseValue.examples"),
             Map.entry("script", "script"),
             Map.entry("meta", "meta")
     );
@@ -259,10 +263,9 @@ public class ApiDesignPatchNormalizer {
             return null;
         }
         String path = StrUtil.trimToNull(change.getPath());
-        if ("testValue.request.headers".equals(target)
-                || "testValue.request.query".equals(target)
-                || "testValue.request.path".equals(target)
-                || "testValue.response.examplesById".equals(target)) {
+        if ((target.startsWith("requestValue.")
+                && !"requestValue.body".equals(target))
+                || "responseValue.examples".equals(target)) {
             if (path == null) {
                 errors.add(target + " 缺少 path");
                 return null;
@@ -276,9 +279,9 @@ public class ApiDesignPatchNormalizer {
         String unitId = StrUtil.trimToNull(change.getUnitId());
         if (unitId == null) {
             if (path != null) {
-                unitId = "testValue:" + target.substring("testValue.".length()) + "." + path;
+                unitId = target + "." + path;
             } else {
-                unitId = "testValue:" + target.substring("testValue.".length());
+                unitId = target;
             }
         }
 

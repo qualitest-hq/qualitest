@@ -1,11 +1,11 @@
 /**
  * 预制接口与请求/响应工作台之间的适配（对象草稿，不依赖项目主键）。
- * 负责：预制接口 ↔ 工作台详情形状互转、鉴权 mode 补丁、设计提示文本互转、响应配置编辑文本。
+ * 负责：预制接口 ↔ 工作台详情形状互转、鉴权 mode 补丁、响应配置编辑文本。
  */
 
 import { applyRequestValueToStructure } from '../../testProject/utils/applyRequestValueToStructure'
 import { parseFlexibleJson } from '../../testProject/utils/apiDetailRequestWorkbench'
-import { fromTestValueRequest } from '../../testProject/utils/requestValue'
+import { fromApiRequestValue } from '../../testProject/utils/requestValue'
 
 /** 把 JSON 字符串或对象解析成对象；失败返回 fallback */
 export function parsePersistJsonColumn(raw, fallback = {}) {
@@ -32,9 +32,9 @@ function cloneJson(value) {
  */
 function overlayPrefabForEdit(api) {
   const requestConfig = cloneJson(api.requestConfig) || {}
-  const responseConfig = cloneJson(api.responseConfig) || { configVersion: 1, responses: [] }
-  applyRequestValueToStructure(requestConfig, fromTestValueRequest(api.testValueConfig, requestConfig))
-  const examples = parseFlexibleJson(api.testValueConfig)?.response?.examplesById
+  const responseConfig = cloneJson(api.responseConfig) || { responses: [] }
+  applyRequestValueToStructure(requestConfig, fromApiRequestValue(api.requestValue, requestConfig))
+  const examples = parseFlexibleJson(api.responseValue)?.examples
   const list = Array.isArray(responseConfig.responses) ? responseConfig.responses : []
   if (examples && typeof examples === 'object') {
     for (const entry of list) {
@@ -73,15 +73,15 @@ export function prefabToWorkbenchDetail(api) {
     preRequestScript: api.preRequestScript ?? '',
     postRequestScript: api.postRequestScript ?? '',
     authConfig: api.authConfig ?? { mode: 'inherit' },
-    designHints: api.designHints ?? { hints: [] },
-    testValueConfig: api.testValueConfig ?? {},
+    requestValue: api.requestValue ?? {},
+    responseValue: api.responseValue ?? {},
   }
 }
 
 /**
  * 把工作台保存结果写回预制接口对象。
- * 参数行上的值和示例留在定义里，testValueConfig 置空，避免下次打开时用旧试填值再填一遍。
- * 模板真正落库时，服务端再把这些值拆进 testValueConfig。
+ * 参数行上的值和示例留在定义里，requestValue 置空，避免下次打开时用旧试填值再填一遍。
+ * 模板真正落库时，服务端再把这些值拆进 requestValue。
  * @returns {{ ok: true, api: object } | { ok: false, error: string }}
  */
 export function applyWorkbenchPersistToPrefab(api, persistPart) {
@@ -107,7 +107,8 @@ export function applyWorkbenchPersistToPrefab(api, persistPart) {
       responseConfig: persistPart.responseConfig != null
         ? parsePersistJsonColumn(persistPart.responseConfig, {})
         : (api.responseConfig ?? {}),
-      testValueConfig: null,
+      requestValue: null,
+      responseValue: null,
       headers: parsePersistJsonColumn(persistPart.headers, {}),
       cookies: parsePersistJsonColumn(persistPart.cookies, {}),
       preRequestScript: persistPart.preRequestScript ?? api.preRequestScript ?? null,
@@ -120,7 +121,7 @@ export function applyWorkbenchPersistToPrefab(api, persistPart) {
 export function responseConfigToEditorText(responseConfig) {
   const obj = parseFlexibleJson(responseConfig)
   if (!obj || typeof obj !== 'object') {
-    return JSON.stringify({ configVersion: 1, responses: [] }, null, 2)
+    return JSON.stringify({ responses: [] }, null, 2)
   }
   return JSON.stringify(obj, null, 2)
 }
@@ -132,7 +133,7 @@ export function responseConfigToEditorText(responseConfig) {
 export function parseResponseConfigEditorText(text) {
   const trimmed = String(text || '').trim()
   if (!trimmed) {
-    return { ok: true, value: { configVersion: 1, responses: [] } }
+    return { ok: true, value: { responses: [] } }
   }
   try {
     const parsed = JSON.parse(trimmed)
@@ -143,21 +144,6 @@ export function parseResponseConfigEditorText(text) {
   } catch (e) {
     return { ok: false, error: String(e?.message || '响应配置 JSON 无效') }
   }
-}
-
-/** designHints.hints 数组 ↔ 换行文本 */
-export function designHintsToText(designHints) {
-  const obj = parseFlexibleJson(designHints)
-  const hints = Array.isArray(obj?.hints) ? obj.hints : Array.isArray(obj) ? obj : []
-  return hints.map((h) => String(h ?? '').trim()).filter(Boolean).join('\n')
-}
-
-export function designHintsFromText(text) {
-  const hints = String(text ?? '')
-    .split(/\r?\n/)
-    .map((l) => l.trim())
-    .filter(Boolean)
-  return { hints }
 }
 
 /** 读写鉴权 mode=override 时的自定义头（name / valueTemplate）。 */

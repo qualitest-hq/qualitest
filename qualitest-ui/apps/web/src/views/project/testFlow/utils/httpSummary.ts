@@ -1,9 +1,9 @@
 /**
  * HTTP 外联摘要格式化，与后端 FlowHttpRequestBuilder.formatExternalSummary 对齐。
  */
-export function formatExternalSummary(method: string, externalUrl: string): string {
+export function formatExternalSummary(method: string, url: string): string {
   const m = (method || 'GET').toUpperCase();
-  const raw = (externalUrl || '').trim();
+  const raw = (url || '').trim();
   if (!raw) return `${m} ↗ —`;
   try {
     if (raw.includes('{{')) {
@@ -23,10 +23,7 @@ export function formatExternalSummary(method: string, externalUrl: string): stri
   }
 }
 
-export function isExternalCallMode(callMode: unknown): boolean {
-  return String(callMode || '').trim() === 'external';
-}
-
-export function isProjectCallMode(callMode: unknown): boolean {
-  return String(callMode || '').trim() === 'project';
+/** 是否为外联 HTTP 节点 type */
+export function isHttpExternalNodeType(nodeType: string | undefined | null): boolean {
+  return String(nodeType || '').trim() === 'http-external';
 }

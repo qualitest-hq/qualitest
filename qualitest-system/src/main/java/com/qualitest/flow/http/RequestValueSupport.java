@@ -17,14 +17,18 @@ import java.util.Set;
  * HTTP 请求测值的读写与合并工具。
  * <p>
  * 测值按四个部位存放：请求头 {@code headers}、查询 {@code query}、路径 {@code path}、正文 {@code body}。
- * 接口资产写在 {@code testValueConfig.request}；流程图 HTTP 节点写在 {@code data.requestValue}。
- * 调试台使用接口测值；跑流读取节点测值（节点未写时回落接口测值）。
+ * 接口资产写在 {@code request_value} 列；流程图 HTTP 节点写在 {@code data.requestValue}。
+ * 调试台使用接口测值；跑流只读节点测值。
  * {@code body.mode} 决定是否发出正文；叠测值时不修改 mode。
  */
 public final class RequestValueSupport {
 
     /** 请求头测值桶：header 名 → 值 */
     public static final String KEY_HEADERS = "headers";
+    /** Cookie 测值桶 */
+    public static final String KEY_COOKIES = "cookies";
+    /** 鉴权测值桶（运行时读取后续批次） */
+    public static final String KEY_AUTH = "auth";
     /** Query 测值桶：参数名 → 值 */
     public static final String KEY_QUERY = "query";
     /** Path 测值桶：路径变量名 → 值 */
@@ -34,7 +38,8 @@ public final class RequestValueSupport {
     /** 节点 data 上存放整份测值的字段名 */
     public static final String NODE_KEY = "requestValue";
 
-    private static final Set<String> BUCKET_KEYS = Set.of(KEY_HEADERS, KEY_QUERY, KEY_PATH, KEY_BODY);
+    private static final Set<String> BUCKET_KEYS = Set.of(
+            KEY_HEADERS, KEY_COOKIES, KEY_AUTH, KEY_QUERY, KEY_PATH, KEY_BODY);
 
     private RequestValueSupport() {
     }
@@ -67,17 +72,17 @@ public final class RequestValueSupport {
         return out;
     }
 
-    /** 从接口资产的 testValueConfig.request 解析四桶；解析失败返回空对象。 */
-    public static JSONObject fromTestValueConfig(TestProjectApi api) {
-        if (api == null || api.getTestValueConfig() == null || api.getTestValueConfig().isBlank()) {
+    /** 从接口资产 request_value 列解析测值桶；解析失败返回空对象。 */
+    public static JSONObject fromApiRequestValue(TestProjectApi api) {
+        if (api == null || api.getRequestValue() == null || api.getRequestValue().isBlank()) {
             return new JSONObject();
         }
         try {
-            JSONObject root = JSON.parseObject(api.getTestValueConfig());
+            JSONObject root = JSON.parseObject(api.getRequestValue());
             if (root == null) {
                 return new JSONObject();
             }
-            return fromRequestObject(root.getJSONObject("request"));
+            return fromRequestObject(root, api.getRequestConfig());
         } catch (Exception e) {
             return new JSONObject();
         }
@@ -103,6 +108,7 @@ public final class RequestValueSupport {
         // 根上杂项：按结构参数名抬进对应桶
         ParamNameIndex idx = indexParamNames(requestConfigJson);
         JSONObject headers = ensureMap(out, KEY_HEADERS);
+        JSONObject cookies = ensureMap(out, KEY_COOKIES);
         JSONObject query = ensureMap(out, KEY_QUERY);
         JSONObject path = ensureMap(out, KEY_PATH);
         JSONObject bodyFields = new JSONObject();
@@ -110,12 +116,17 @@ public final class RequestValueSupport {
             if (BUCKET_KEYS.contains(key)) {
                 continue;
             }
-            placeByName(key, requestObj.get(key), idx, headers, query, path, bodyFields);
+            placeByName(key, requestObj.get(key), idx, headers, cookies, query, path, bodyFields);
         }
         if (!headers.isEmpty()) {
             out.put(KEY_HEADERS, headers);
         } else {
             out.remove(KEY_HEADERS);
+        }
+        if (!cookies.isEmpty()) {
+            out.put(KEY_COOKIES, cookies);
+        } else {
+            out.remove(KEY_COOKIES);
         }
         if (!query.isEmpty()) {
             out.put(KEY_QUERY, query);
@@ -167,6 +178,8 @@ public final class RequestValueSupport {
             return out;
         }
         mergeMapBucket(out, KEY_HEADERS, overlay.getJSONObject(KEY_HEADERS));
+        mergeMapBucket(out, KEY_COOKIES, overlay.getJSONObject(KEY_COOKIES));
+        mergeMapBucket(out, KEY_AUTH, overlay.getJSONObject(KEY_AUTH));
         mergeMapBucket(out, KEY_QUERY, overlay.getJSONObject(KEY_QUERY));
         mergeMapBucket(out, KEY_PATH, overlay.getJSONObject(KEY_PATH));
         if (overlay.containsKey(KEY_BODY) && overlay.get(KEY_BODY) != null) {
@@ -206,7 +219,8 @@ public final class RequestValueSupport {
             if (root == null) {
                 return idx;
             }
-            collectNames(root.getJSONArray("declaredHeaders"), idx.headers);
+            collectNames(root.getJSONArray("headerParams"), idx.headers);
+            collectNames(root.getJSONArray("cookieParams"), idx.cookies);
             collectNames(root.getJSONArray("queryParams"), idx.query);
             collectNames(root.getJSONArray("pathParams"), idx.path);
             JSONObject body = root.getJSONObject("body");
@@ -226,6 +240,7 @@ public final class RequestValueSupport {
             Object val,
             ParamNameIndex idx,
             JSONObject headers,
+            JSONObject cookies,
             JSONObject query,
             JSONObject path,
             JSONObject bodyFields) {
@@ -235,6 +250,8 @@ public final class RequestValueSupport {
         String n = name.trim();
         if (idx.headers.contains(n)) {
             headers.put(n, val);
+        } else if (idx.cookies.contains(n)) {
+            cookies.put(n, val);
         } else if (idx.query.contains(n)) {
             query.put(n, val);
         } else if (idx.path.contains(n)) {
@@ -358,6 +375,8 @@ public final class RequestValueSupport {
     public static final class ParamNameIndex {
         /** 声明头名 */
         final Set<String> headers = new LinkedHashSet<>();
+        /** cookie 名 */
+        final Set<String> cookies = new LinkedHashSet<>();
         /** query 参数名 */
         final Set<String> query = new LinkedHashSet<>();
         /** path 变量名 */
@@ -369,6 +388,7 @@ public final class RequestValueSupport {
         public Set<String> all() {
             Set<String> all = new LinkedHashSet<>();
             all.addAll(headers);
+            all.addAll(cookies);
             all.addAll(query);
             all.addAll(path);
             all.addAll(bodyFields);

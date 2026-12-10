@@ -352,7 +352,7 @@ const syncTimeLabel = computed(() => {
 })
 
 const declaredHeaderRows = computed(() =>
-    mapKvRowsForTable(workbench.value.draftRequestConfig.declaredHeaders)
+    mapKvRowsForTable(workbench.value.draftRequestConfig.headerParams)
 )
 const headersRows = computed(() => mapKvRowsForTable(workbench.value.draftHeaderRows))
 const cookiesRows = computed(() => mapKvRowsForTable(workbench.value.draftCookieRows))

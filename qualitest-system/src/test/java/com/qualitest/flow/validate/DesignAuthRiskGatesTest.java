@@ -47,7 +47,6 @@ class DesignAuthRiskGatesTest {
 
     private static GraphNode httpNode(String id, long apiId) {
         Map<String, Object> data = new HashMap<>();
-        data.put("callMode", "project");
         data.put("testProjectApiId", String.valueOf(apiId));
         data.put("httpMethod", "GET");
         return GraphNode.builder().id(id).type("http").data(data).build();

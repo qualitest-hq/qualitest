@@ -24,29 +24,27 @@
       },
       {
         "id": "1001",
-        "type": "http",
+        "type": "http-external",
         "position": {
           "x": 40,
           "y": 80
         },
         "data": {
-          "callMode": "external",
-          "externalUrl": "https://example.com/start",
-          "httpMethod": "GET"
+          "url": "https://example.com/start",
+          "method": "GET"
         },
         "name": "开始"
       },
       {
         "id": "1002",
-        "type": "http",
+        "type": "http-external",
         "position": {
           "x": 420,
           "y": 80
         },
         "data": {
-          "callMode": "external",
-          "externalUrl": "https://example.com/remove",
-          "httpMethod": "GET"
+          "url": "https://example.com/remove",
+          "method": "GET"
         },
         "name": "待删"
       }

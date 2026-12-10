@@ -121,17 +121,17 @@ public class ProjectAuthConfig implements Serializable {
         /** 响应配置。 */
         private Object responseConfig;
 
-        /** 测试值层。 */
-        private Object testValueConfig;
+        /** 请求测值。 */
+        private Object requestValue;
+
+        /** 响应测值。 */
+        private Object responseValue;
 
         /** 业务 code 白名单。 */
         private Object bizCodeConfig;
 
         /** 鉴权标签，预制口一般只写 mode（none / inherit）。 */
         private ApiAuthConfig authConfig;
-
-        /** 造流提示，如 {hints:[...]}。 */
-        private Object designHints;
 
         /**
          * 可选上传保护：1=种子到项目后导入跳过；0/缺省=不保护。

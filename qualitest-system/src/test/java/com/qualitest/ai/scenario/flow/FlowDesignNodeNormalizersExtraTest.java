@@ -17,7 +17,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * 测 Assign / Delay / Condition / Subflow / HTTP callMode 规范化。
+ * 测 Assign / Delay / Condition / Subflow / HTTP 规范化。
  * 单跑：mvn test -DskipTests=false -pl qualitest-system -am -Dtest=FlowDesignNodeNormalizersExtraTest
  */
 @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
@@ -85,10 +85,13 @@ class FlowDesignNodeNormalizersExtraTest {
 
     @Test
     @Order(4)
-    @DisplayName("http 缺 callMode 默认 project")
-    void httpCallModeDefault() {
+    @DisplayName("http-external 默认 successCheck 为 off")
+    void httpExternalSuccessCheckDefault() {
         Map<String, Object> data = new HashMap<>();
-        FlowDesignHttpNodeNormalizer.normalizeWithoutApi(data);
-        assertEquals("project", data.get("callMode"));
+        FlowDesignHttpNodeNormalizer.normalizeWithoutApi("http-external", data);
+        @SuppressWarnings("unchecked")
+        Map<String, Object> successCheck = (Map<String, Object>) data.get("successCheck");
+        Map<String, Object> bizCode = (Map<String, Object>) successCheck.get("bizCode");
+        assertEquals("off", bizCode.get("mode"));
     }
 }

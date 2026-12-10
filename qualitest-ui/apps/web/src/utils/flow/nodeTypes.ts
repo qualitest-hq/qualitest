@@ -6,6 +6,7 @@
 /** 画布固定节点 type：执行类、入口类、返回类、插件动作 */
 export const KNOWN_NODE_TYPES = [
   'http',
+  'http-external',
   'assert',
   'delay',
   'condition',
@@ -26,6 +27,7 @@ export type KnownNodeType = (typeof KNOWN_NODE_TYPES)[number];
 /** 各 type 的画布展示标签（中文；节点库 NODE_TYPES.label 从此表引用，勿双处手写） */
 export const NODE_TYPE_LABELS: Record<KnownNodeType, string> = {
   http: 'HTTP 请求',
+  'http-external': '外联 HTTP',
   assert: '断言',
   delay: '延时',
   condition: '分支',

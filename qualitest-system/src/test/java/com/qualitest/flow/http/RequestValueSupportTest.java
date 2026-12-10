@@ -29,7 +29,7 @@ class RequestValueSupportTest {
     void normalizeSplitsStrayByLocation() {
         // 前提：四桶外把 page、Authorization 写在根上；结构声明了对应部位
         String rc = """
-                {"queryParams":[{"name":"page"}],"declaredHeaders":[{"name":"Authorization"}],"pathParams":[]}
+                {"queryParams":[{"name":"page"}],"headerParams":[{"name":"Authorization"}],"pathParams":[]}
                 """;
         JSONObject raw = new JSONObject();
         raw.put("page", "1");

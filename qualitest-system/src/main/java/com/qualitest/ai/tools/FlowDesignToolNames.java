@@ -18,7 +18,7 @@ public enum FlowDesignToolNames {
 
     /** 按关键词搜索当前项目下的接口，返回 id、method、path、名称与鉴权摘要 */
     SEARCH_APIS("search_apis", true, true),
-    /** 批量拉取接口造流摘要（参数、schema、designHints、建议 extracts 等） */
+    /** 批量拉取接口造流摘要（参数、schema、响应约定、鉴权提示等） */
     GET_API_DETAILS("get_api_details", true, true),
     /** 获取当前画布节点与边摘要，含开始节点数与异常拓扑提示 */
     GET_GRAPH_SUMMARY("get_graph_summary", true, true),
@@ -47,8 +47,6 @@ public enum FlowDesignToolNames {
      * 全自动：工具内直接写库（提案容器可为空）。
      */
     UPSERT_AUTH_PROFILE("upsert_auth_profile", true, false),
-    /** 向接口 design_hints 追加短提示并直接落库 */
-    APPEND_API_DESIGN_HINTS("append_api_design_hints", true, false),
     /**
      * MCP 专用：按结构化 items 导入或更新项目接口库（方法+path 幂等写入）。
      * 不进入 Web 造流助手列表；默认也不在 MCP 只读白名单。
@@ -86,8 +84,10 @@ public enum FlowDesignToolNames {
     /** 浅合并更新测试流名称/说明并立即写库（Web + MCP；经 MCP 调用须 mcp:flow:write） */
     UPDATE_FLOW_META("update_flow_meta", true, false),
 
-    /** 新增或修改单个 HTTP 节点（每次调用一个 Staging 单元） */
+    /** 新增或修改单个项目 HTTP 节点（每次调用一个 Staging 单元） */
     SUBMIT_HTTP_NODE("submit_http_node", true, false),
+    /** 新增或修改单个外联 HTTP 节点（type=http-external） */
+    SUBMIT_HTTP_EXTERNAL_NODE("submit_http_external_node", true, false),
     /** 新增或修改单个断言节点 */
     SUBMIT_ASSERT_NODE("submit_assert_node", true, false),
     /** 新增或修改单个条件分支节点 */
@@ -192,8 +192,7 @@ public enum FlowDesignToolNames {
     /**
      * 是否为 MCP 自动写流类工具。
      * 需成员权限 mcp:flow:write 后，才可列入 tools/list 并接受 tools/call。
-     * 包括：全部 submit_*、create_flow、update_flow_meta、素材/鉴权/环境写入、
-     * 追加接口设计提示、release_flow_lock。
+     * 包括：全部 submit_*、create_flow、update_flow_meta、素材/鉴权/环境写入、release_flow_lock。
      * 不包括 import_apis、run_test_flow、插件贡献工具。
      */
     public static boolean isMcpAutoWriteTool(String name) {
@@ -208,7 +207,6 @@ public enum FlowDesignToolNames {
                 || UPSERT_ASSET_VARIABLES.id.equals(name)
                 || UPSERT_AUTH_PROFILE.id.equals(name)
                 || UPSERT_PROJECT_ENV.id.equals(name)
-                || APPEND_API_DESIGN_HINTS.id.equals(name)
                 || RELEASE_FLOW_LOCK.id.equals(name);
     }
 

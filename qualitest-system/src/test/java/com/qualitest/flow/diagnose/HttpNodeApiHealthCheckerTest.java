@@ -74,7 +74,7 @@ class HttpNodeApiHealthCheckerTest {
         String graph = """
                 {"nodes":[{"id":"n1","type":"http","data":{
                   "name":"列表",
-                  "callMode":"project",
+                  
                   "testProjectApiId":"1",
                   "requestValue":{"query":{"pageNum":"2","gone":"x"}}
                 }}]}
@@ -101,7 +101,7 @@ class HttpNodeApiHealthCheckerTest {
 
         String graph = """
                 {"nodes":[{"id":"n1","type":"http","data":{
-                  "callMode":"project",
+                  
                   "testProjectApiId":"1",
                   "requestValue":{"query":{"PageNum":"2"}}
                 }}]}
@@ -133,7 +133,7 @@ class HttpNodeApiHealthCheckerTest {
         String graph = """
                 {"nodes":[{"id":"n1","type":"http","data":{
                   "name":"登录",
-                  "callMode":"project",
+                  
                   "testProjectApiId":"1",
                   "extracts":[
                     {"name":"flow.token","expr":"$.data.token","from":"body"},
@@ -171,7 +171,7 @@ class HttpNodeApiHealthCheckerTest {
 
         String graph = """
                 {"nodes":[{"id":"n1","type":"http","data":{
-                  "callMode":"project",
+                  
                   "testProjectApiId":"1",
                   "extracts":[{"name":"flow.token","expr":"$.data.token","from":"body"}]
                 }}]}
@@ -192,7 +192,7 @@ class HttpNodeApiHealthCheckerTest {
         String graph = """
                 {"nodes":[{"id":"n1","type":"http","data":{
                   "name":"断链",
-                  "callMode":"project",
+                  
                   "testProjectApiId":"999"
                 }}]}
                 """;
@@ -234,9 +234,7 @@ class HttpNodeApiHealthCheckerTest {
                         }}}]}
                         """)
                 .build();
-        JSONObject data = new JSONObject();
-        data.put("callMode", "project");
-        data.put("testProjectApiId", "2");
+        JSONObject data = new JSONObject();        data.put("testProjectApiId", "2");
         data.put("requestValue", JSONObject.parseObject("{\"query\":{\"keep\":\"1\",\"old\":\"2\"}}"));
         data.put("extracts", JSON.parseArray("[{\"name\":\"x\",\"expr\":\"$.data.missing\",\"from\":\"body\"}]"));
 

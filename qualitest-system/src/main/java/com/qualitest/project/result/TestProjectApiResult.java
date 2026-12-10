@@ -104,10 +104,14 @@ public class TestProjectApiResult implements Serializable {
     private String responseConfig;
 
     /**
-     * 测试值层 JSON（参数默认值、body/响应示例等），详情接口按库中原值返回。
-     * 同记录的 requestConfig、responseConfig 在详情读路径会叠加上本列内容后再返回前端。
+     * 请求测值 JSON；详情读路径 requestConfig 会叠加上本列后再返回前端。
      */
-    private String testValueConfig;
+    private String requestValue;
+
+    /**
+     * 响应测值 JSON；详情读路径 responseConfig 会叠加上本列后再返回前端。
+     */
+    private String responseValue;
 
     /**
      * 业务响应码白名单 JSON。
@@ -115,13 +119,6 @@ public class TestProjectApiResult implements Serializable {
      * HTTP 执行时若 successValues 非空，优先于项目响应约定中的成功值。
      */
     private String bizCodeConfig;
-
-    /**
-     * 造流设计提示 JSON。
-     * 典型字段：hints（短文本列表）、source、updatedAt。
-     * 人机可维护；接口导入不覆盖。详情接口按库中原值返回。
-     */
-    private String designHints;
 
     /**
      * 接口鉴权标签 JSON。

@@ -19,6 +19,8 @@ import DefaultPropertySection from '../panels/property/DefaultPropertySection.vu
 import DelayPropertySection from '../panels/property/DelayPropertySection.vue';
 import HttpEntryPropertySection from '../panels/property/HttpEntryPropertySection.vue';
 import HttpPropertySection from '../panels/property/HttpPropertySection.vue';
+import ExternalHttpPropertySection from '../panels/property/ExternalHttpPropertySection.vue';
+import ExternalHttpNode from '../nodes/ExternalHttpNode.vue';
 import HttpReturnPropertySection from '../panels/property/HttpReturnPropertySection.vue';
 import SubflowReturnPropertySection from '../panels/property/SubflowReturnPropertySection.vue';
 import ScenarioEntryPropertySection from '../panels/property/ScenarioEntryPropertySection.vue';
@@ -66,6 +68,10 @@ export const NODE_REGISTRY: Record<FlowNodeTypeKey, NodeRegistryEntry> = {
   http: {
     canvas: HttpNode,
     property: HttpPropertySection,
+  },
+  'http-external': {
+    canvas: ExternalHttpNode,
+    property: ExternalHttpPropertySection,
   },
   assert: {
     canvas: AssertNode,

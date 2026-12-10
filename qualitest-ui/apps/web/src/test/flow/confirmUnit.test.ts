@@ -32,13 +32,12 @@ describe('requestConfirmFlowDesignUnit', () => {
       addNodes: [
         {
           id: '9001',
-          type: 'http',
+          type: 'http-external',
           position: { x: 40, y: 80 },
           data: {
             name: '下一步',
-            callMode: 'external',
-            externalUrl: 'https://example.com/next',
-            httpMethod: 'GET',
+            url: 'https://example.com/next',
+            method: 'GET',
           },
         },
       ],
@@ -63,13 +62,12 @@ describe('requestConfirmFlowDesignUnit', () => {
       nodes: [
         {
           id: '9001',
-          type: 'http',
+          type: 'http-external',
           position: { x: 40, y: 80 },
           data: {
             name: '下一步',
-            callMode: 'external',
-            externalUrl: 'https://example.com/next',
-            httpMethod: 'GET',
+            url: 'https://example.com/next',
+            method: 'GET',
           },
         },
       ],
@@ -105,9 +103,8 @@ describe('requestConfirmFlowDesignUnit', () => {
         draftOverride: {
           data: {
             name: '坏节点',
-            callMode: 'external',
-            externalUrl: '',
-            httpMethod: 'GET',
+            url: '',
+            method: 'GET',
           },
         },
       }),
@@ -117,13 +114,12 @@ describe('requestConfirmFlowDesignUnit', () => {
       nodes: [
         {
           id: '9001',
-          type: 'http',
+          type: 'http-external',
           position: { x: 40, y: 80 },
           data: {
             name: '下一步',
-            callMode: 'external',
-            externalUrl: 'https://example.com/next',
-            httpMethod: 'GET',
+            url: 'https://example.com/next',
+            method: 'GET',
           },
         },
       ],
@@ -140,9 +136,8 @@ describe('requestConfirmFlowDesignUnit', () => {
       draftOverride: {
         data: {
           name: '下一步',
-          callMode: 'external',
-          externalUrl: 'https://example.com/next',
-          httpMethod: 'GET',
+          url: 'https://example.com/next',
+          method: 'GET',
         },
       },
     });

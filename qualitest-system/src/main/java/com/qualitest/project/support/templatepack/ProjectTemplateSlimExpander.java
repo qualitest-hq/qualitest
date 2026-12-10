@@ -185,12 +185,10 @@ public class ProjectTemplateSlimExpander {
 
     /**
      * apis[] → 预制接口列表。
-     * 生成 requestConfig / responseConfig / 测值；首个接口可附带鉴权 designHints。
+     * 生成 requestConfig / responseConfig / 测值。
      */
     private List<PrefabricatedApi> expandApis(SlimTemplate slim, List<String> warnings) {
         List<PrefabricatedApi> out = new ArrayList<>();
-        SlimCredential credential = slim.getCredential();
-        String hint = buildCredentialHint(credential);
         int index = 0;
         for (SlimApi api : slim.getApis()) {
             index++;
@@ -210,19 +208,15 @@ public class ProjectTemplateSlimExpander {
 
             Map<String, Object> requestConfig = buildRequestConfig(api, method);
             Map<String, Object> headers = api.getHeaders() == null ? Map.of() : new LinkedHashMap<>(api.getHeaders());
-            Map<String, Object> testValue = new LinkedHashMap<>();
+            Map<String, Object> requestValue = new LinkedHashMap<>();
             if (api.getBody() != null && !api.getBody().isEmpty() && !"none".equalsIgnoreCase(api.getBodyMode())) {
-                testValue.put("request", Map.of("body", api.getBody()));
+                requestValue.put("body", api.getBody());
             }
+            Map<String, Object> responseValue = new LinkedHashMap<>();
             Object responseConfig = null;
             if (api.getResponse() != null && !api.getResponse().isEmpty()) {
                 responseConfig = buildResponseConfig(api.getResponse());
-                peelResponseExample(responseConfig, testValue);
-            }
-
-            List<String> hints = new ArrayList<>();
-            if (index == 1 && StrUtil.isNotBlank(hint)) {
-                hints.add(hint);
+                peelResponseExample(responseConfig, responseValue);
             }
 
             int syncProtected = resolveSyncProtected(api.getSyncProtected());
@@ -236,11 +230,11 @@ public class ProjectTemplateSlimExpander {
                     .requestConfig(requestConfig)
                     .headers(headers)
                     .cookies(Map.of())
-                    .responseConfig(responseConfig == null ? Map.of("configVersion", 1, "responses", List.of()) : responseConfig)
-                    .testValueConfig(testValue.isEmpty() ? Map.of() : testValue)
+                    .responseConfig(responseConfig == null ? Map.of("responses", List.of()) : responseConfig)
+                    .requestValue(requestValue.isEmpty() ? Map.of() : requestValue)
+                    .responseValue(responseValue.isEmpty() ? Map.of() : responseValue)
                     .bizCodeConfig(Map.of())
                     .authConfig(ApiAuthConfig.builder().mode(authMode).build())
-                    .designHints(Map.of("hints", hints))
                     .syncProtected(syncProtected)
                     .build());
         }
@@ -264,34 +258,6 @@ public class ProjectTemplateSlimExpander {
         return 1;
     }
 
-    /** 根据 credential 生成给人看的鉴权提示短句。 */
-    private static String buildCredentialHint(SlimCredential credential) {
-        if (credential == null) {
-            return null;
-        }
-        String asset = StrUtil.blankToDefault(credential.getAsset(), "adminAuth").trim();
-        String extractExpr = extractExpr(credential.getExtract());
-        String tokenField = StrUtil.trimToNull(credential.getTokenField());
-        if (tokenField == null && extractExpr != null) {
-            tokenField = lastPathSegment(extractExpr);
-        }
-        if (tokenField == null) {
-            tokenField = "token";
-        }
-        StringBuilder sb = new StringBuilder("鉴权提示: ");
-        if (extractExpr != null) {
-            sb.append("extract=").append(extractExpr);
-        }
-        sb.append(" → asset.").append(asset).append('.').append(tokenField);
-        if (StrUtil.isNotBlank(credential.getCookieName())) {
-            sb.append("; cookieName=").append(credential.getCookieName().trim());
-        }
-        if (StrUtil.isNotBlank(credential.getHeaderName())) {
-            sb.append("; header=").append(credential.getHeaderName().trim());
-        }
-        return sb.toString();
-    }
-
     /**
      * 从 extract（字符串或带 expr 的对象）取出 JsonPath 表达式文本。
      */
@@ -310,11 +276,11 @@ public class ProjectTemplateSlimExpander {
     /** 由 method / query / headers / body 组装 requestConfig。 */
     private Map<String, Object> buildRequestConfig(SlimApi api, String method) {
         Map<String, Object> rc = new LinkedHashMap<>();
-        rc.put("configVersion", 1);
         rc.put("method", method);
         rc.put("queryParams", mapToNameExampleList(api.getQuery()));
         rc.put("pathParams", List.of());
-        rc.put("declaredHeaders", mapToNameExampleList(api.getHeaders()));
+        rc.put("headerParams", mapToNameExampleList(api.getHeaders()));
+        rc.put("cookieParams", List.of());
 
         String bodyMode = StrUtil.blankToDefault(api.getBodyMode(), "json").trim().toLowerCase(Locale.ROOT);
         Map<String, Object> body = new LinkedHashMap<>();
@@ -375,18 +341,17 @@ public class ProjectTemplateSlimExpander {
         resp.put("schema", inferObjectSchema(example));
         resp.put("example", example);
         Map<String, Object> cfg = new LinkedHashMap<>();
-        cfg.put("configVersion", 1);
         cfg.put("expectedResponseKind", "json");
         cfg.put("responses", List.of(resp));
         return cfg;
     }
 
     /**
-     * 把响应 example 挪到 testValueConfig.response，并从 responseConfig 去掉 example，
+     * 把响应 example 挪到 requestValue.response，并从 responseConfig 去掉 example，
      * 避免预制接口配置里重复存一份大样例。
      */
     @SuppressWarnings("unchecked")
-    private static void peelResponseExample(Object responseConfig, Map<String, Object> testValue) {
+    private static void peelResponseExample(Object responseConfig, Map<String, Object> responseValue) {
         if (!(responseConfig instanceof Map<?, ?> cfg)) {
             return;
         }
@@ -399,10 +364,9 @@ public class ProjectTemplateSlimExpander {
             return;
         }
         Object example = resp.get("example");
-        if (example != null) {
-            Map<String, Object> responseTv = new LinkedHashMap<>();
-            responseTv.put("example", example);
-            testValue.put("response", responseTv);
+        Object id = resp.get("id");
+        if (example != null && id != null) {
+            responseValue.put("examples", Map.of(String.valueOf(id), example));
             Map<String, Object> mutable = (Map<String, Object>) first;
             mutable.remove("example");
         }

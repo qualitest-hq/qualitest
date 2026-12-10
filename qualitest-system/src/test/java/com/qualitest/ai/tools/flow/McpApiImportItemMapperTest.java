@@ -27,7 +27,7 @@ class McpApiImportItemMapperTest {
 
     /**
      * 前提：path 无前导 /、带尾 /；含 headerParams 与 authSuggestion。
-     * 期望：path 规范化；requestConfig 含 declaredHeaders；auth.mode=none；sourceSystem=mcp-agent。
+     * 期望：path 规范化；requestConfig 含 headerParams；auth.mode=none；sourceSystem=mcp-agent。
      */
     @Test
     @Order(1)
@@ -61,7 +61,7 @@ class McpApiImportItemMapperTest {
         assertNotNull(api.getAuth());
         assertEquals("none", api.getAuth().getMode());
         assertTrue(api.getRequestConfig().contains("\"method\":\"POST\""));
-        assertTrue(api.getRequestConfig().contains("declaredHeaders"));
+        assertTrue(api.getRequestConfig().contains("headerParams"));
         assertTrue(api.getRequestConfig().contains("X-Request-Id"));
 
         McpApiImportItemMapper.MetaFlags flags = batch.metaFlags().get(0);
@@ -116,8 +116,28 @@ class McpApiImportItemMapperTest {
      * 前提：缺 authSuggestion。
      * 期望：抛 ServiceException。
      */
+    /**
+     * 前提：item 顶层带废弃键 declaredHeaders。
+     * 期望：整批映射前拒收。
+     */
     @Test
     @Order(4)
+    @DisplayName("映射：declaredHeaders 拒收")
+    void toImportParams_legacyDeclaredHeaders_throws() {
+        JSONObject item = new JSONObject();
+        item.put("method", "GET");
+        item.put("path", "/api/ping");
+        item.put("name", "ping");
+        item.put("declaredHeaders", new JSONArray());
+        JSONObject auth = new JSONObject();
+        auth.put("mode", "none");
+        item.put("authSuggestion", auth);
+        assertThrows(com.qualitest.common.exception.ServiceException.class,
+                () -> McpApiImportItemMapper.toImportParams(List.of(item)));
+    }
+
+    @Test
+    @Order(5)
     @DisplayName("映射：缺 authSuggestion 失败")
     void toImportParams_missingAuth_throws() {
         JSONObject item = new JSONObject();

@@ -118,14 +118,6 @@ final class TemplateApiCatalogSupport {
         result.put("path", api.getString("apiPath"));
         result.put("name", api.getString("apiName"));
         result.put("description", api.getString("apiDescription") != null ? api.getString("apiDescription") : "");
-        Object hints = api.get("designHints");
-        if (hints instanceof JSONObject hintsObj && hintsObj.get("hints") instanceof JSONArray) {
-            result.put("designHints", hintsObj.getJSONArray("hints"));
-        } else if (hints instanceof JSONArray) {
-            result.put("designHints", hints);
-        } else {
-            result.put("designHints", new JSONArray());
-        }
         if (api.getString("apiGroup") != null) {
             result.put("apiGroup", api.getString("apiGroup"));
         }

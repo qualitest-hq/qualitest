@@ -24,8 +24,8 @@ public final class FlowGraphSummarySupport {
     /**
      * 将单个画布节点转为摘要对象。
      * <p>
-     * 固定包含 {@code id}、{@code type}、顶壳 {@code name}；HTTP / 子流节点再附加
-     * {@code callMode}、{@code subflowId} 等便于 Agent 识别的字段。
+     * 固定包含 {@code id}、{@code type}、顶壳 {@code name}；HTTP 系与子流节点再附加
+     * testProjectApiId、url/method、{@code subflowId} 等便于 Agent 识别的字段。
      *
      * @param node 画布节点，可为 null（返回空对象）
      * @return 节点摘要 JSON
@@ -45,7 +45,8 @@ public final class FlowGraphSummarySupport {
     /**
      * 按节点类型向摘要对象写入扩展字段。
      * <ul>
-     *   <li>HTTP：{@code callMode}（project / external）</li>
+     *   <li>HTTP：{@code testProjectApiId}</li>
+     *   <li>http-external：{@code url}、{@code method}</li>
      *   <li>子流：{@code subflowId}</li>
      * </ul>
      *
@@ -58,9 +59,19 @@ public final class FlowGraphSummarySupport {
         }
         Map<String, Object> data = node.getData();
         if (FlowNodeType.HTTP.matches(node.getType())) {
-            Object callMode = data.get("callMode");
-            if (callMode != null && !String.valueOf(callMode).isBlank()) {
-                item.put("callMode", String.valueOf(callMode).trim());
+            Object apiId = data.get("testProjectApiId");
+            if (apiId != null && !String.valueOf(apiId).isBlank()) {
+                item.put("testProjectApiId", String.valueOf(apiId).trim());
+            }
+        }
+        if (FlowNodeType.HTTP_EXTERNAL.matches(node.getType())) {
+            Object url = data.get("url");
+            if (url != null && !String.valueOf(url).isBlank()) {
+                item.put("url", String.valueOf(url).trim());
+            }
+            Object method = data.get("method");
+            if (method != null && !String.valueOf(method).isBlank()) {
+                item.put("method", String.valueOf(method).trim());
             }
         }
         if (FlowNodeType.SUBFLOW.matches(node.getType())) {

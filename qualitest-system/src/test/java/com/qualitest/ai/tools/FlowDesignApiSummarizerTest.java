@@ -48,7 +48,7 @@ class FlowDesignApiSummarizerTest {
     @DisplayName("保留类型与约束不含 enum")
     void summarizeRequest_includesTypeAndConstraints() {
         String requestConfig = """
-                {"configVersion":1,"method":"GET","queryParams":[{"name":"mobile","type":"string","required":true,"pattern":"^1\\\\d{10}$","maxLength":11,"value":"{{asset.demo.mobile}}"}],"pathParams":[],"declaredHeaders":[],"body":{"mode":"none","json":{"schema":null,"example":null}}}
+                {"method":"GET","queryParams":[{"name":"mobile","type":"string","required":true,"pattern":"^1\\\\d{10}$","maxLength":11,"value":"{{asset.demo.mobile}}"}],"pathParams":[],"headerParams":[],"body":{"mode":"none","json":{"schema":null,"example":null}}}
                 """;
         var out = FlowDesignApiSummarizer.summarizeRequest(requestConfig, null);
         JSONObject mobile = out.getJSONArray("queryParams").getJSONObject(0);
@@ -68,7 +68,7 @@ class FlowDesignApiSummarizerTest {
     @DisplayName("读出 urlencoded bodyParams")
     void summarizeRequest_readsUrlencodedBodyParams() {
         String requestConfig = """
-                {"configVersion":1,"method":"POST","queryParams":[],"pathParams":[],"declaredHeaders":[],"body":{"mode":"x-www-form-urlencoded","urlencoded":[{"name":"page","required":true}]}}
+                {"method":"POST","queryParams":[],"pathParams":[],"headerParams":[],"body":{"mode":"x-www-form-urlencoded","urlencoded":[{"name":"page","required":true}]}}
                 """;
         var out = FlowDesignApiSummarizer.summarizeRequest(requestConfig, null);
         assertEquals(1, out.getJSONArray("bodyParams").size());
@@ -84,7 +84,7 @@ class FlowDesignApiSummarizerTest {
     @DisplayName("body schema 压成叶子路径")
     void summarizeRequest_bodySchemaLeaves() {
         String requestConfig = """
-                {"configVersion":1,"method":"POST","queryParams":[],"pathParams":[],"declaredHeaders":[],"body":{"mode":"json","json":{"schema":{"type":"object","properties":{"user":{"type":"object","properties":{"mobile":{"type":"string","pattern":"^1"}}}}},"example":null}}}
+                {"method":"POST","queryParams":[],"pathParams":[],"headerParams":[],"body":{"mode":"json","json":{"schema":{"type":"object","properties":{"user":{"type":"object","properties":{"mobile":{"type":"string","pattern":"^1"}}}}},"example":null}}}
                 """;
         var out = FlowDesignApiSummarizer.summarizeRequest(requestConfig, null);
         JSONArray leaves = out.getJSONArray("bodySchemaLeaves");
@@ -126,16 +126,20 @@ class FlowDesignApiSummarizerTest {
     @Test
     @Order(7)
     @DisplayName("测值配置带出默认值与示例")
-    void summarizeTestValueConfig_readsFourBuckets() {
-        String tv = """
-                {"request":{"query":{"mobile":"{{asset.demo.mobile}}"},"body":"{\\"a\\":1}"},"response":{"examplesById":{"resp-1":{"ok":true}}}}
+    void summarizeRequestValue_readsFourBuckets() {
+        String rv = """
+                {"query":{"mobile":"{{asset.demo.mobile}}"},"body":"{\\"a\\":1}"}
                 """;
-        var out = FlowDesignApiSummarizer.summarizeTestValueConfig(tv);
+        String respV = """
+                {"examples":{"resp-1":{"ok":true}}}
+                """;
+        var out = FlowDesignApiSummarizer.summarizeRequestValue(rv);
         assertEquals(1, out.getJSONArray("params").size());
         assertEquals("mobile", out.getJSONArray("params").getJSONObject(0).getString("name"));
         assertEquals("query", out.getJSONArray("params").getJSONObject(0).getString("bucket"));
         assertTrue(out.getString("body").contains("a"));
-        assertEquals("resp-1", out.getJSONArray("responseExampleIds").getString(0));
+        assertEquals("resp-1",
+                FlowDesignApiSummarizer.summarizeResponseExampleIds(respV).getString(0));
     }
 
     /**
@@ -170,7 +174,7 @@ class FlowDesignApiSummarizerTest {
     @DisplayName("对象级 required 数组标到叶子")
     void summarizeRequest_objectRequiredArrayMarksLeaf() {
         String requestConfig = """
-                {"configVersion":1,"method":"POST","queryParams":[],"pathParams":[],"declaredHeaders":[],"body":{"mode":"json","json":{"schema":{"type":"object","required":["name"],"properties":{"name":{"type":"string"},"note":{"type":"string"}}},"example":null}}}
+                {"method":"POST","queryParams":[],"pathParams":[],"headerParams":[],"body":{"mode":"json","json":{"schema":{"type":"object","required":["name"],"properties":{"name":{"type":"string"},"note":{"type":"string"}}},"example":null}}}
                 """;
         var out = FlowDesignApiSummarizer.summarizeRequest(requestConfig, null);
         JSONArray leaves = out.getJSONArray("bodySchemaLeaves");

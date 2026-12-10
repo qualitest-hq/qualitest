@@ -2,10 +2,11 @@
  * 画布 HTTP 节点鉴权短文案计算。
  *
  * 只根据节点上已保存的配置生成标签，不按接口 path 猜测会命中哪套登录：
- * - apiAuthMode=none →「免登」
- * - inherit 且写了 authProfileId →「项目鉴权 · {Profile 显示名}」（按 id 在项目鉴权配置里查名）
- * - inherit 未写 authProfileId →「项目鉴权」（开跑再按项目规则匹配，卡片不宣称具体凭证）
+ * - requestValue.auth.mode=none →「免登」
+ * - inherit 且写了 authProfileId →「项目鉴权 · {Profile 显示名}」
+ * - inherit 未写 authProfileId →「项目鉴权」
  * - override →「接口覆盖」
+ * - 未写 requestValue.auth 时不展示接口默认标签
  * - 无 mode 但有鉴权类画布 error →「鉴权风险」
  *
  * 设计期图上不落托管鉴权头；真正补头发生在开跑。conflict 只统计传入的鉴权类 error 级画布问题。
@@ -95,19 +96,33 @@ export function resolveProfileNameById(
  * 根据节点鉴权配置与画布鉴权问题，算出卡片/面板短文案。
  * conflict 仅统计 error 级、且挂到本节点（或未标节点）的鉴权类 issue。
  */
+/** 从节点 requestValue.auth 读取鉴权桶 */
+export function readRequestValueAuth(data: Record<string, unknown> | null | undefined) {
+  if (!data || typeof data !== 'object') return null
+  const rv = data.requestValue
+  if (!rv || typeof rv !== 'object' || Array.isArray(rv)) return null
+  const auth = (rv as Record<string, unknown>).auth
+  return auth && typeof auth === 'object' && !Array.isArray(auth)
+    ? (auth as Record<string, unknown>)
+    : null
+}
+
 export function resolveNodeAuthScope(input: {
   nodeId?: string
-  /** 绑接口时写入节点的 auth.mode：none / inherit / override */
-  apiAuthMode?: unknown
-  /** 绑接口时写入的显式 Profile id；inherit 时用于展示「项目鉴权 · 名」 */
-  authProfileId?: unknown
+  /** 节点 data.requestValue.auth（none/inherit/override） */
+  requestValueAuth?: Record<string, unknown> | null
   /** 项目鉴权 JSON（含 authProfiles），用于按 id 查 Profile 显示名 */
   projectAuthConfig?: unknown
   /** 当前画布校验问题列表 */
   authIssues?: FlowCanvasValidationIssue[]
 }): NodeAuthScope {
   const nodeId = String(input.nodeId || '').trim()
-  const apiAuthMode = String(input.apiAuthMode || '').trim().toLowerCase()
+  const authBucket = input.requestValueAuth
+  const mode =
+    authBucket && typeof authBucket.mode === 'string'
+      ? String(authBucket.mode).trim().toLowerCase()
+      : ''
+  const authProfileId = authBucket?.authProfileId
   const related = (input.authIssues || []).filter((issue) => {
     if (issue.level !== 'error') return false
     if (!isAuthCanvasIssue(issue)) return false
@@ -118,23 +133,34 @@ export function resolveNodeAuthScope(input: {
   })
   const conflict = related.length > 0
   const conflictReason = conflict ? stripAuthCodePrefix(related[0].message) : ''
-  const profileName = resolveProfileNameById(input.projectAuthConfig, input.authProfileId)
+  if (!authBucket || !mode) {
+    if (conflict) {
+      return buildScope({
+        label: '鉴权风险',
+        conflict: true,
+        conflictReason,
+      })
+    }
+    return emptyNodeAuthScope()
+  }
 
-  if (apiAuthMode === 'none') {
+  const profileName = resolveProfileNameById(input.projectAuthConfig, authProfileId)
+
+  if (mode === 'none') {
     return buildScope({
       label: '免登',
       conflict,
       conflictReason,
     })
   }
-  if (apiAuthMode === 'override') {
+  if (mode === 'override') {
     return buildScope({
       label: '接口覆盖',
       conflict,
       conflictReason,
     })
   }
-  if (apiAuthMode === 'inherit') {
+  if (mode === 'inherit') {
     if (profileName) {
       return buildScope({
         label: `项目鉴权 · ${profileName}`,

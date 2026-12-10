@@ -23,16 +23,51 @@ public class PluginActionArgsSchemaSupport {
     private final PluginConfigSchemaValidator configSchemaValidator;
 
     /**
+     * 节点解析结果：成功带步骤，失败带原因。
+     *
+     * @param pluginId      去空白后的插件 id
+     * @param paletteNodeId 去空白后的调色板步骤 id
+     * @param node          命中的调色板步骤；失败时为 null
+     * @param error         失败原因；成功时为 null
+     */
+    public record Resolved(String pluginId, String paletteNodeId, PluginPaletteNode node, String error) {
+
+        /** 是否解析成功。 */
+        public boolean ok() {
+            return error == null && node != null;
+        }
+    }
+
+    /**
+     * 按已登记说明书解析节点对应的调色板步骤，保存校验与运行执行共用。
+     * 缺 id 时不查说明书。
+     */
+    public Resolved resolve(Map<String, Object> data) {
+        String pluginId = PluginActionDataKeys.str(data, PluginActionDataKeys.PLUGIN_ID);
+        String paletteNodeId = PluginActionDataKeys.str(data, PluginActionDataKeys.PALETTE_NODE_ID);
+        if (pluginId.isEmpty()) {
+            return new Resolved(pluginId, paletteNodeId, null, "缺少 pluginId");
+        }
+        if (paletteNodeId.isEmpty()) {
+            return new Resolved(pluginId, paletteNodeId, null, "缺少 paletteNodeId");
+        }
+        Optional<PluginManifest> manifest = pluginEnableService.findManifest(pluginId);
+        if (manifest.isEmpty()) {
+            return new Resolved(pluginId, paletteNodeId, null, "插件 " + pluginId + " 未登记");
+        }
+        PluginPaletteNode node = PluginPaletteSupport.findByPaletteNodeId(manifest.get(), paletteNodeId);
+        if (node == null) {
+            return new Resolved(pluginId, paletteNodeId, null,
+                    "调色板步骤 " + paletteNodeId + " 在插件 " + pluginId + " 中不存在");
+        }
+        return new Resolved(pluginId, paletteNodeId, node, null);
+    }
+
+    /**
      * 按已登记说明书解析节点对应的调色板步骤；未登记或步骤不存在返回空。
      */
     public Optional<PluginPaletteNode> resolvePaletteNode(Map<String, Object> data) {
-        String pluginId = PluginActionDataKeys.str(data, PluginActionDataKeys.PLUGIN_ID);
-        String paletteNodeId = PluginActionDataKeys.str(data, PluginActionDataKeys.PALETTE_NODE_ID);
-        if (pluginId.isEmpty() || paletteNodeId.isEmpty()) {
-            return Optional.empty();
-        }
-        return pluginEnableService.findManifest(pluginId)
-                .map(m -> PluginPaletteSupport.findByPaletteNodeId(m, paletteNodeId));
+        return Optional.ofNullable(resolve(data).node());
     }
 
     /**
@@ -48,26 +83,17 @@ public class PluginActionArgsSchemaSupport {
         if (data == null || errors == null) {
             return;
         }
-        String pluginId = PluginActionDataKeys.str(data, PluginActionDataKeys.PLUGIN_ID);
-        String paletteNodeId = PluginActionDataKeys.str(data, PluginActionDataKeys.PALETTE_NODE_ID);
         String head = pathPrefix + " 插件步骤「" + displayName + "」";
-        if (pluginId.isEmpty()) {
+        if (PluginActionDataKeys.str(data, PluginActionDataKeys.PLUGIN_ID).isEmpty()) {
             return;
         }
-        if (paletteNodeId.isEmpty()) {
-            errors.add(head + "缺少 paletteNodeId");
+        Resolved resolved = resolve(data);
+        if (!resolved.ok()) {
+            errors.add(head + resolved.error());
             return;
         }
-        Optional<PluginManifest> manifest = pluginEnableService.findManifest(pluginId);
-        if (manifest.isEmpty()) {
-            errors.add(head + "插件 " + pluginId + " 未登记");
-            return;
-        }
-        PluginPaletteNode node = PluginPaletteSupport.findByPaletteNodeId(manifest.get(), paletteNodeId);
-        if (node == null) {
-            errors.add(head + "调色板步骤 " + paletteNodeId + " 在插件 " + pluginId + " 中不存在");
-            return;
-        }
+        PluginPaletteNode node = resolved.node();
+        String paletteNodeId = resolved.paletteNodeId();
         if (!node.hasArgsSchema()) {
             return;
         }

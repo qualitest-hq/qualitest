@@ -18,6 +18,7 @@ import com.qualitest.api.util.ApiConfigJsonSupport;
 import com.qualitest.api.util.ApiImportConfigPipeline;
 import com.qualitest.api.util.ApiImportMatchSupport;
 import com.qualitest.api.util.ApiImportUserConfigSupport;
+import com.qualitest.api.util.ImportLegacyNameGuard;
 import com.qualitest.project.auth.ProjectAuthConfigSupport;
 import com.qualitest.flow.diagnose.ApiFlowHealthPersistService;
 import com.qualitest.flow.diagnose.ApiFlowReferenceScanService;
@@ -52,7 +53,7 @@ import java.util.stream.Collectors;
  * <p>
  * 新增：上传包规范化并补 example 后全量写入。<br>
  * 更新：request/response 做结构合并；headers、cookies、前后置脚本本地非空则保留；
- * biz_code_config、design_hints、test_value_config 不由上传包整段替换（test_value_config 由合并服务按字段更新）；
+ * biz_code_config、request_value 不由上传包整段替换（request_value 由合并服务按字段更新）；
  * sync_protected=1 时整条跳过（不改任何字段）；
  * 上传包须带 auth.mode，按上传值写入接口鉴权，不会因预制列表改成 none；
  * inherit 且未指定 authProfileId 时按项目 pathPrefix 回填 Profile id。
@@ -92,12 +93,11 @@ public class ApiImportServiceImpl implements IApiImportService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public ApiImportResult importApis(Long projectId, Long userId, ApiImportParams params) {
+        ImportLegacyNameGuard.assertNoLegacyApiImport(params);
 
         ApiImportResult result = ApiImportResult.builder().build();
         int requestSize = params.getApiList() != null ? params.getApiList().size() : 0;
         logImportBatchStats(projectId, params);
-
-        validateImportEnvelope(params);
 
         // 项目级上传且鉴权配置为空时，写入 RuoYi Bearer 三口，再给本批接口回填 authProfileId
         ProjectAuthConfig projectAuth = resolveProjectAuthForImport(projectId, params);
@@ -373,7 +373,7 @@ public class ApiImportServiceImpl implements IApiImportService {
     /**
      * 将单条上传项写入实体（仍在内存，尚未落库）。
      *
-     * @param isUpdate true=已有接口：合并 request/response 与 test_value_config，覆盖层本地优先；
+     * @param isUpdate true=已有接口：合并 request/response 与 request_value，覆盖层本地优先；
      *                 false=新接口：规范化后全量写入，含 headers/cookies/脚本；
      *                 无论新增或更新，上传包若带 auth 都会写入鉴权标签
      */
@@ -397,7 +397,8 @@ public class ApiImportServiceImpl implements IApiImportService {
                     api, item.getRequestConfig(), item.getResponseConfig());
             api.setRequestConfig(merged.getRequestConfig());
             api.setResponseConfig(merged.getResponseConfig());
-            api.setTestValueConfig(merged.getTestValueConfig());
+            api.setRequestValue(merged.getRequestValue());
+            api.setResponseValue(merged.getResponseValue());
             applyUserLayerFieldsOnUpdate(api, item);
             if (StrUtil.isNotBlank(previousStatus)) {
                 api.setApiStatus(previousStatus);
@@ -469,7 +470,7 @@ public class ApiImportServiceImpl implements IApiImportService {
 
     /**
      * 更新导入时处理覆盖层：headers、cookies、前后置脚本本地非空则跳过写入。
-     * biz_code_config、design_hints 本方法不读写。
+     * biz_code_config 本方法不读写。
      */
     private void applyUserLayerFieldsOnUpdate(TestProjectApi api, ApiImportParams.ApiImportItem item) {
         ApiImportUserConfigSupport.applyJsonFieldOnUpdate(
@@ -507,16 +508,6 @@ public class ApiImportServiceImpl implements IApiImportService {
         } catch (JsonProcessingException e) {
             log.warn("{} 字段不是有效的 JSON 格式, 使用空对象, error={}", fieldName, e.getMessage());
             return "{}";
-        }
-    }
-
-    /**
-     * 校验导入包 configVersion 必须为 1。
-     */
-    private void validateImportEnvelope(ApiImportParams params) {
-        Integer version = params.getConfigVersion();
-        if (version == null || version != ApiConfigJsonSupport.CONFIG_VERSION) {
-            throw new ServiceException("configVersion 必须为 1");
         }
     }
 

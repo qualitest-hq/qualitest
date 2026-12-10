@@ -22,7 +22,6 @@ import com.qualitest.project.service.ITestFlowRunService;
 import com.qualitest.project.service.ITestFlowRunStepService;
 import com.qualitest.project.service.ITestProjectAssetService;
 import com.qualitest.project.service.ITestProjectEnvService;
-import com.qualitest.project.support.TestProjectApiDesignHintsService;
 import com.qualitest.flow.diagnose.HttpNodeApiHealthChecker;
 import com.qualitest.flow.model.GraphEdge;
 import com.qualitest.flow.model.GraphJson;
@@ -78,7 +77,6 @@ class FlowDesignToolExecutorTest {
         runStepService = mock(ITestFlowRunStepService.class);
         normalizer = mock(FlowDesignPatchNormalizer.class);
         assetService = mock(ITestProjectAssetService.class);
-        TestProjectApiDesignHintsService designHintsService = mock(TestProjectApiDesignHintsService.class);
         executor = new FlowDesignToolExecutor(
                 mapper, projectMapper, envService, flowService, runService, runStepService,
                 mock(com.qualitest.project.service.ITestFlowExecutionService.class),
@@ -86,7 +84,7 @@ class FlowDesignToolExecutorTest {
                 normalizer,
                 new com.qualitest.ai.scenario.flow.FlowDesignPatchMerger(),
                 mock(com.qualitest.flow.validate.GraphJsonValidator.class),
-                new HttpNodeApiHealthChecker(), assetService, designHintsService, null,
+                new HttpNodeApiHealthChecker(), assetService, null,
                 mock(com.qualitest.api.service.IApiImportService.class),
                 new com.qualitest.ai.mcp.McpPromptResourceService(),
                 mock(com.qualitest.ai.mcp.McpProjectGateResolver.class),
@@ -179,7 +177,6 @@ class FlowDesignToolExecutorTest {
         assertNotNull(detail.getJSONObject("responseSchemaSummary"));
         assertNotNull(detail.getJSONObject("responseConvention"));
         assertEquals("code", detail.getJSONObject("responseConvention").getString("codePath"));
-        assertNotNull(detail.getJSONArray("designHints"));
         assertFalse(root.getBooleanValue("truncated"));
         assertEquals("none", detail.getJSONObject("auth").getString("mode"));
         assertNull(detail.get("headerHint"));
@@ -742,7 +739,7 @@ class FlowDesignToolExecutorTest {
         String graphJson = """
                 {
                   "nodes": [
-                    {"id":"h1","type":"http","name":"Token","data":{"callMode":"external","externalUrl":"https://oauth.example.com/token"}},
+                    {"id":"h1","type":"http-external","name":"Token","data":{"url":"https://oauth.example.com/token","method":"GET"}},
                     {"id":"s1","type":"subflow","name":"内层","data":{"subflowId":"4001"}}
                   ],
                   "edges": [{"id":"e1","source":"h1","target":"s1"}],
@@ -770,12 +767,12 @@ class FlowDesignToolExecutorTest {
         assertFalse(root.containsKey("startNodeId"));
         assertEquals(2, root.getIntValue("nodeCount"));
         assertEquals(1, root.getIntValue("edgeCount"));
-        assertEquals(1, root.getJSONObject("nodeTypeCounts").getIntValue("http"));
+        assertEquals(1, root.getJSONObject("nodeTypeCounts").getIntValue("http-external"));
         assertEquals(1, root.getJSONObject("nodeTypeCounts").getIntValue("subflow"));
         assertTrue(root.containsKey("suggestedInputs"));
         assertEquals("h1", root.getJSONArray("nodes").getJSONObject(0).getString("id"));
         assertEquals("Token", root.getJSONArray("nodes").getJSONObject(0).getString("name"));
-        assertEquals("external", root.getJSONArray("nodes").getJSONObject(0).getString("callMode"));
+        assertEquals("https://oauth.example.com/token", root.getJSONArray("nodes").getJSONObject(0).getString("url"));
         assertEquals("s1", root.getJSONArray("nodes").getJSONObject(1).getString("id"));
         assertEquals("subflow", root.getJSONArray("nodes").getJSONObject(1).getString("type"));
         assertEquals("4001", root.getJSONArray("nodes").getJSONObject(1).getString("subflowId"));
@@ -833,7 +830,7 @@ class FlowDesignToolExecutorTest {
 
         String json = executor.executeTool(
                 FlowDesignToolNames.SUBMIT_HTTP_NODE.getId(),
-                "{\"op\":\"add\",\"id\":\"n1\",\"name\":\"登录\",\"summary\":\"登录链路\",\"data\":{\"callMode\":\"project\"}}",
+                "{\"op\":\"add\",\"id\":\"n1\",\"name\":\"登录\",\"summary\":\"登录链路\",\"data\":{}}",
                 submitCtx);
 
         JSONObject root = JSON.parseObject(json);
@@ -907,7 +904,7 @@ class FlowDesignToolExecutorTest {
 
         String json = executor.executeTool(
                 FlowDesignToolNames.SUBMIT_HTTP_NODE.getId(),
-                "{\"op\":\"add\",\"id\":\"n2\",\"name\":\"资料\",\"data\":{\"callMode\":\"project\"}}",
+                "{\"op\":\"add\",\"id\":\"n2\",\"name\":\"资料\",\"data\":{}}",
                 submitCtx);
 
         JSONObject root = JSON.parseObject(json);
@@ -947,7 +944,7 @@ class FlowDesignToolExecutorTest {
 
     /**
      * 前提：节点绑定的 API 已不存在。
-     * 期望：返回 API_MISSING，并带残留 apiName/apiPath/httpMethod 提示。
+     * 期望：返回 API_MISSING，并带节点名与残留 apiPath/httpMethod 提示。
      */
     @Test
     @Order(25)
@@ -956,10 +953,7 @@ class FlowDesignToolExecutorTest {
         Long missingApiId = 9999L;
         when(mapper.selectTestProjectApiById(missingApiId)).thenReturn(null);
 
-        Map<String, Object> data = new java.util.HashMap<>();
-        data.put("callMode", "project");
-        data.put("testProjectApiId", String.valueOf(missingApiId));
-        data.put("apiName", "客户端用户登录");
+        Map<String, Object> data = new java.util.HashMap<>();        data.put("testProjectApiId", String.valueOf(missingApiId));
         data.put("apiPath", "/api/account/auth/login");
         data.put("httpMethod", "POST");
 

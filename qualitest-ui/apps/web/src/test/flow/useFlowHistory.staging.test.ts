@@ -68,7 +68,7 @@ describe('useFlowHistory staging snapshot', () => {
         type: 'http',
         name: '登录',
         position: { x: 0, y: 0 },
-        data: { callMode: 'project' },
+        data: { testProjectApiId: '1' },
       } as never,
     ];
     canvasStore.edges = [];

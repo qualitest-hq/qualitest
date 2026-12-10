@@ -22,7 +22,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * 测 FlowHttpRequestBuilder 薄节点：以 API 有效配置为底叠 requestValue；
- * 无节点测值时发出接口测值；节点 body 整段替换。
+ * 无节点测值时不回落接口测值；节点 body 整段替换。
  * 边界：内存 API/节点；忽略残留厚 requestConfig；无网络。
  * 单跑：mvn test -DskipTests=false -pl qualitest-system -am -Dtest=FlowHttpRequestBuilderThinNodeTest
  */
@@ -43,26 +43,23 @@ class FlowHttpRequestBuilderThinNodeTest {
                 .apiPath("/api/users")
                 .requestConfig("""
                         {
-                          "configVersion":1,
                           "method":"GET",
                           "queryParams":[
                             {"name":"mobile","type":"string","value":""},
                             {"name":"pageNum","type":"string","value":""}
                           ],
                           "pathParams":[],
-                          "declaredHeaders":[],
+                          "headerParams":[],
                           "body":{"mode":"none"}
                         }
                         """)
-                .testValueConfig("""
-                        {"request":{"query":{"mobile":"13900000000","pageNum":"1"}}}
+                .requestValue("""
+                        {"query":{"mobile":"13900000000","pageNum":"1"}}
                         """)
                 .build();
         TestProjectApi effective = TestProjectApiEffectiveConfigResolver.resolve(api).toApiView(api);
 
-        Map<String, Object> nodeData = new HashMap<>();
-        nodeData.put("callMode", "project");
-        nodeData.put("testProjectApiId", "1");
+        Map<String, Object> nodeData = new HashMap<>();        nodeData.put("testProjectApiId", "1");
         nodeData.put("requestValue", Map.of(
                 "query", Map.of("mobile", "{{flow.mobile}}")
         ));
@@ -98,7 +95,7 @@ class FlowHttpRequestBuilderThinNodeTest {
     @DisplayName("overlay 应用参数与 body")
     void overlayRequestValue_appliesParamAndBody() {
         String base = """
-                {"method":"POST","queryParams":[{"name":"q","value":""}],"pathParams":[],"declaredHeaders":[],
+                {"method":"POST","queryParams":[{"name":"q","value":""}],"pathParams":[],"headerParams":[],
                  "body":{"mode":"json","json":{"example":""}}}
                 """;
         JSONObject rv = new JSONObject();
@@ -116,46 +113,38 @@ class FlowHttpRequestBuilderThinNodeTest {
      */
     @Test
     @Order(3)
-    @DisplayName("跑流：节点无 body 时发出接口测值")
-    void build_withoutNodeBody_usesApiBody() {
+    @DisplayName("跑流：节点无 body 时不回落接口测值")
+    void build_withoutNodeBody_doesNotFallbackApiBody() {
         TestProjectApi api = TestProjectApi.builder()
                 .testProjectApiId(10L)
                 .testProjectId(1L)
                 .apiPath("/api/mall/mallOrder/preview")
                 .requestConfig("""
                         {
-                          "configVersion":1,
                           "method":"POST",
                           "queryParams":[],
                           "pathParams":[],
-                          "declaredHeaders":[],
+                          "headerParams":[],
                           "body":{"mode":"json","json":{"example":{}}}
                         }
                         """)
-                .testValueConfig("""
-                        {"request":{"body":{"addressId":4001,"cartIds":[5001]}}}
+                .requestValue("""
+                        {"body":{"addressId":4001,"cartIds":[5001]}}
                         """)
                 .build();
-        TestProjectApi effective = TestProjectApiEffectiveConfigResolver.resolve(api).toApiView(api);
-        assertTrue(effective.getRequestConfig().contains("cartIds"));
-
-        Map<String, Object> nodeData = new HashMap<>();
-        nodeData.put("callMode", "project");
-        nodeData.put("testProjectApiId", "10");
+        Map<String, Object> nodeData = new HashMap<>();        nodeData.put("testProjectApiId", "10");
 
         FlowRunContext ctx = FlowRunContext.builder()
                 .env(Map.of("baseUrl", "http://localhost:8801"))
                 .build();
 
         FlowHttpRequestBuilder.BuiltHttpRequest built =
-                FlowHttpRequestBuilder.buildFromProject(ctx, effective, nodeData);
+                FlowHttpRequestBuilder.buildFromProject(ctx, api, nodeData);
 
         DebugHttpForwardParams.DebugBodySpec body = built.getForwardParams().getBody();
         assertNotNull(body);
         assertEquals("json", body.getKind());
-        assertTrue(body.getRaw().contains("4001"));
-        assertTrue(body.getRaw().contains("5001"));
-        assertTrue(body.getRaw().contains("cartIds"));
+        assertEquals("{}", body.getRaw());
     }
 
     /**
@@ -172,23 +161,20 @@ class FlowHttpRequestBuilderThinNodeTest {
                 .apiPath("/api/mall/mallOrder/preview")
                 .requestConfig("""
                         {
-                          "configVersion":1,
                           "method":"POST",
                           "queryParams":[],
                           "pathParams":[],
-                          "declaredHeaders":[],
+                          "headerParams":[],
                           "body":{"mode":"json","json":{"example":{"items":[{"skuId":0}],"cartIds":[0]}}}
                         }
                         """)
-                .testValueConfig("""
-                        {"request":{"body":{"addressId":1,"cartIds":[0],"items":[{"skuId":0}]}}}
+                .requestValue("""
+                        {"body":{"addressId":1,"cartIds":[0],"items":[{"skuId":0}]}}
                         """)
                 .build();
         TestProjectApi effective = TestProjectApiEffectiveConfigResolver.resolve(api).toApiView(api);
 
-        Map<String, Object> nodeData = new HashMap<>();
-        nodeData.put("callMode", "project");
-        nodeData.put("testProjectApiId", "11");
+        Map<String, Object> nodeData = new HashMap<>();        nodeData.put("testProjectApiId", "11");
         nodeData.put("requestValue", Map.of(
                 "body", Map.of(
                         "addressId", 4001,
@@ -201,7 +187,7 @@ class FlowHttpRequestBuilderThinNodeTest {
                 .build();
 
         FlowHttpRequestBuilder.BuiltHttpRequest built =
-                FlowHttpRequestBuilder.buildFromProject(ctx, effective, nodeData);
+                FlowHttpRequestBuilder.buildFromProject(ctx, api, nodeData);
 
         DebugHttpForwardParams.DebugBodySpec body = built.getForwardParams().getBody();
         assertNotNull(body);
@@ -212,28 +198,26 @@ class FlowHttpRequestBuilderThinNodeTest {
 
     /**
      * 前提：接口 inherit、项目双端配置、节点无 Authorization；asset.clientAuth.token 已写入。
-     * 期望：发送头含 Bearer 解析后的 token；显式非托管头不被刷新覆盖。
+     * 期望：发送头含 Bearer 解析后的 token；requestValue.headers 同名覆盖托管头。
      */
     @Test
     @Order(5)
-    @DisplayName("Run 按项目鉴权补 Authorization 且显式头优先")
-    void build_injectsAuthHeader_andKeepsExplicit() {
+    @DisplayName("Run 按项目鉴权补 Authorization 且节点头优先")
+    void build_injectsAuthHeader_andNodeHeadersWin() {
         TestProjectApi api = TestProjectApi.builder()
                 .testProjectApiId(21L)
                 .testProjectId(1L)
                 .apiPath("/api/account/auth/profile")
                 .authConfig("{\"mode\":\"inherit\"}")
                 .requestConfig("""
-                        {"configVersion":1,"method":"GET","queryParams":[],"pathParams":[],"body":{"mode":"none"}}
+                        {"method":"GET","queryParams":[],"pathParams":[],"body":{"mode":"none"}}
                         """)
                 .build();
         TestProjectApi effective = TestProjectApiEffectiveConfigResolver.resolve(api).toApiView(api);
         String projectAuth = com.qualitest.project.auth.ProjectAuthConfigSupport.toJson(
                 com.qualitest.project.auth.AuthProfileTestFixtures.adminThenClient());
 
-        Map<String, Object> nodeData = new HashMap<>();
-        nodeData.put("callMode", "project");
-        nodeData.put("testProjectApiId", "21");
+        Map<String, Object> nodeData = new HashMap<>();        nodeData.put("testProjectApiId", "21");
 
         FlowRunContext ctx = FlowRunContext.builder()
                 .env(Map.of("baseUrl", "http://localhost:8801"))
@@ -243,22 +227,20 @@ class FlowHttpRequestBuilderThinNodeTest {
                 .build();
 
         FlowHttpRequestBuilder.BuiltHttpRequest built =
-                FlowHttpRequestBuilder.buildFromProject(ctx, effective, nodeData);
+                FlowHttpRequestBuilder.buildFromProject(ctx, api, nodeData);
         assertEquals("Bearer tok-client", built.getForwardParams().getHeaders().stream()
                 .filter(h -> "Authorization".equalsIgnoreCase(h.getName()))
                 .findFirst()
                 .orElseThrow()
                 .getValue());
 
-        Map<String, Object> explicitRow = new HashMap<>();
-        explicitRow.put("_enabled", true);
-        explicitRow.put("name", "Authorization");
-        explicitRow.put("value", "Bearer {{flow.adminToken}}");
-        nodeData.put("headers", List.of(explicitRow));
+        nodeData.put("requestValue", Map.of(
+                "headers", Map.of("Authorization", "Bearer {{flow.adminToken}}")
+        ));
         ctx.getFlow().put("adminToken", "tok-admin");
 
         FlowHttpRequestBuilder.BuiltHttpRequest builtExplicit =
-                FlowHttpRequestBuilder.buildFromProject(ctx, effective, nodeData);
+                FlowHttpRequestBuilder.buildFromProject(ctx, api, nodeData);
         assertEquals("Bearer tok-admin", builtExplicit.getForwardParams().getHeaders().stream()
                 .filter(h -> "Authorization".equalsIgnoreCase(h.getName()))
                 .findFirst()
@@ -267,11 +249,52 @@ class FlowHttpRequestBuilderThinNodeTest {
     }
 
     /**
+     * 前提：节点 requestValue 含 headers 与 cookies。
+     * 期望：头发出且 Cookie 合成单条头。
+     */
+    @Test
+    @Order(6)
+    @DisplayName("requestValue headers/cookies 真实发出")
+    void build_emitsRequestValueHeadersAndCookies() {
+        TestProjectApi api = TestProjectApi.builder()
+                .testProjectApiId(40L)
+                .testProjectId(1L)
+                .apiPath("/api/me")
+                .requestConfig("""
+                        {"method":"GET","queryParams":[],"pathParams":[],"headerParams":[],"body":{"mode":"none"}}
+                        """)
+                .authConfig("{\"mode\":\"none\"}")
+                .build();
+        Map<String, Object> nodeData = new HashMap<>();
+        nodeData.put("testProjectApiId", "40");
+        nodeData.put("requestValue", Map.of(
+                "headers", Map.of("X-Test", "hdr"),
+                "cookies", Map.of("sid", "abc")
+        ));
+        FlowRunContext ctx = FlowRunContext.builder()
+                .env(Map.of("baseUrl", "http://localhost:8801"))
+                .build();
+        FlowHttpRequestBuilder.BuiltHttpRequest built =
+                FlowHttpRequestBuilder.buildFromProject(ctx, api, nodeData);
+        assertEquals("hdr", built.getForwardParams().getHeaders().stream()
+                .filter(h -> "X-Test".equalsIgnoreCase(h.getName()))
+                .findFirst()
+                .orElseThrow()
+                .getValue());
+        String cookie = built.getForwardParams().getHeaders().stream()
+                .filter(h -> "Cookie".equalsIgnoreCase(h.getName()))
+                .findFirst()
+                .orElseThrow()
+                .getValue();
+        assertTrue(cookie.contains("sid=abc"));
+    }
+
+    /**
      * 前提：query 含有值 pageNum 与空值 params（部分框架 BaseEntity 常见）。
      * 期望：URL 仅带 pageNum，不出现 params=（避免被测端 Map 绑定 500）。
      */
     @Test
-    @Order(6)
+    @Order(7)
     @DisplayName("跑流：跳过空值 query（含 params）")
     void build_skipsBlankQueryParams() {
         TestProjectApi api = TestProjectApi.builder()
@@ -280,22 +303,19 @@ class FlowHttpRequestBuilderThinNodeTest {
                 .apiPath("/web/mall/mallOrder/list")
                 .requestConfig("""
                         {
-                          "configVersion":1,
                           "method":"GET",
                           "queryParams":[
                             {"name":"pageNum","type":"string","value":"1","_enabled":true},
                             {"name":"params","type":"string","value":"","_enabled":true}
                           ],
                           "pathParams":[],
-                          "declaredHeaders":[],
+                          "headerParams":[],
                           "body":{"mode":"none"}
                         }
                         """)
                 .build();
 
-        Map<String, Object> nodeData = new HashMap<>();
-        nodeData.put("callMode", "project");
-        nodeData.put("testProjectApiId", "30");
+        Map<String, Object> nodeData = new HashMap<>();        nodeData.put("testProjectApiId", "30");
 
         FlowRunContext ctx = FlowRunContext.builder()
                 .env(Map.of("baseUrl", "http://localhost:8801"))

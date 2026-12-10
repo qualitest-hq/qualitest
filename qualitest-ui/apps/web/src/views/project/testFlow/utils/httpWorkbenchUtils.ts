@@ -4,7 +4,6 @@
  * 保存时试填值整份写入节点 requestValue，节点上不留 requestConfig、apiPath、httpMethod。
  * 方法、路径和参数定义另写回所绑接口，写回前去掉行上的值和 JSON 示例。
  */
-import { REQUEST_CONFIG_VERSION } from '@/views/project/testProject/utils/apiConfigConstants'
 import { cloneRequestConfigForSave } from '@/views/project/testProject/composables/useApiDebugPersist'
 import {
   emptyKVRow,
@@ -16,6 +15,8 @@ import {
 import { HTTP_METHODS } from '@/views/project/testProject/utils/httpMethodMeta'
 import { applyRequestValueToStructure } from '@/views/project/testProject/utils/applyRequestValueToStructure'
 import {
+  copyRequestValue,
+  fromApiRequestValue,
   fromNodeData,
   toPersistRequestValue,
   type RequestValue,
@@ -52,18 +53,12 @@ export interface HttpWorkbenchDraft {
   apiName: string;
   /** 所绑接口 path，只用于写回接口，不写入节点 */
   apiPath: string;
-  /** 接口 auth.mode（none/inherit/override）；保存节点时写入 data.apiAuthMode */
-  apiAuthMode: string;
-  /**
-   * 接口鉴权配置里显式绑定的 Profile id。
-   * 有值则写入节点 data.authProfileId，画布卡片可显示「项目鉴权 · 该 Profile 名」。
-   */
-  authProfileId: string;
   requestConfig: {
-    configVersion: number;
     method: string;
     queryParams: KvRow[];
     pathParams: KvRow[];
+    headerParams?: KvRow[];
+    cookieParams?: KvRow[];
     body: ReturnType<typeof ensureBodyShape>;
   };
   headerRows: KvRow[];
@@ -73,7 +68,6 @@ export interface HttpWorkbenchDraft {
 /**
  * 从接口详情构建编辑草稿。详情里的试填值已经填在参数行上。
  * apiPath 只留在草稿里，保存时写回接口，不写入节点。
- * authConfig.mode 与 authProfileId 保存时写入节点，供画布鉴权标签展示。
  */
 export function buildWorkbenchFromApiDetail(apiDetail: Record<string, unknown> | null): HttpWorkbenchDraft {
   if (!apiDetail) {
@@ -81,13 +75,12 @@ export function buildWorkbenchFromApiDetail(apiDetail: Record<string, unknown> |
       testProjectApiId: '',
       apiName: '',
       apiPath: '',
-      apiAuthMode: '',
-      authProfileId: '',
       requestConfig: {
-        configVersion: REQUEST_CONFIG_VERSION,
         method: 'GET',
         queryParams: [emptyKVRow()],
         pathParams: [emptyKVRow()],
+        headerParams: [],
+        cookieParams: [],
         body: ensureBodyShape(null),
       },
       headerRows: [emptyKVRow()],
@@ -95,24 +88,20 @@ export function buildWorkbenchFromApiDetail(apiDetail: Record<string, unknown> |
     };
   }
   const rc = (parseFlexibleJson(apiDetail.requestConfig) as Record<string, unknown>) || {};
-  // 只读 mode 原文并小写化；非法/缺失保持空串，不默认 inherit
-  const authObj = parseFlexibleJson(apiDetail.authConfig) as Record<string, unknown> | null;
-  const apiAuthMode =
-    authObj && typeof authObj.mode === 'string' ? String(authObj.mode).trim().toLowerCase() : '';
-  // 显式 Profile id，供 inherit 卡片展示名；无则空串
-  const authProfileId =
-    authObj && authObj.authProfileId != null ? String(authObj.authProfileId).trim() : '';
   return {
     testProjectApiId: String(apiDetail.testProjectApiId ?? ''),
     apiName: String(apiDetail.apiName ?? ''),
     apiPath: String(apiDetail.apiPath ?? ''),
-    apiAuthMode,
-    authProfileId,
     requestConfig: {
-      configVersion: REQUEST_CONFIG_VERSION,
       method: String(rc.method || 'GET').toUpperCase(),
       queryParams: normalizeKvRows(rc.queryParams as KvRow[]),
       pathParams: normalizeKvRows(rc.pathParams as KvRow[]),
+      headerParams: Array.isArray(rc.headerParams)
+        ? normalizeKvRows(rc.headerParams as KvRow[])
+        : [],
+      cookieParams: Array.isArray(rc.cookieParams)
+        ? normalizeKvRows(rc.cookieParams as KvRow[])
+        : [],
       body: ensureBodyShape(rc.body as Record<string, unknown> | null | undefined),
     },
     headerRows: headersCookiesToRows(apiDetail.headers as string),
@@ -131,7 +120,7 @@ export function applyRequestValueToWorkbench(
   if (!requestValue || typeof requestValue !== 'object') return;
   collectParamRowPools(draft);
   applyRequestValueToStructure(draft.requestConfig, requestValue);
-  // headers 桶：既写入结构 declaredHeaders，也合并进草稿 headerRows（发出头）
+  // headers 桶：既写入结构 headerParams，也合并进草稿 headerRows（发出头）
   const hdr = (requestValue as RequestValue).headers;
   if (hdr && typeof hdr === 'object') {
     const rows = [...(draft.headerRows || [])];
@@ -147,6 +136,22 @@ export function applyRequestValueToWorkbench(
       }
     }
     draft.headerRows = normalizeKvRows(rows);
+  }
+  const ck = (requestValue as RequestValue).cookies;
+  if (ck && typeof ck === 'object') {
+    const rows = [...(draft.cookieRows || [])];
+    for (const [name, value] of Object.entries(ck)) {
+      const key = String(name || '').trim();
+      if (!key) continue;
+      const existing = rows.find((r) => String(r.name || '').trim() === key);
+      if (existing) {
+        existing.value = value as string;
+        existing._enabled = true;
+      } else {
+        rows.push({ ...emptyKVRow(), name: key, value: value as string, _enabled: true });
+      }
+    }
+    draft.cookieRows = normalizeKvRows(rows);
   }
   for (const rows of collectParamRowPools(draft)) {
     ensureTrailingEmptyRow(rows);
@@ -184,19 +189,43 @@ export function buildWorkbenchFromApiAndNode(
   if (nodeData.testProjectApiId) {
     draft.testProjectApiId = String(nodeData.testProjectApiId);
   }
-  if (nodeData.apiName) draft.apiName = String(nodeData.apiName);
-
   const rc = (parseFlexibleJson(apiDetail?.requestConfig) as Record<string, unknown>) || draft.requestConfig;
-  const rv = fromNodeData(nodeData, apiDetail?.testValueConfig, rc as Record<string, unknown>);
+  const rv = fromNodeData(nodeData, apiDetail?.requestValue, rc as Record<string, unknown>);
   applyRequestValueToWorkbench(draft, rv);
-
-  if (Array.isArray(nodeData.headers) && nodeData.headers.length) {
-    draft.headerRows = normalizeKvRows(nodeData.headers as KvRow[]);
-  }
-  if (Array.isArray(nodeData.cookies) && nodeData.cookies.length) {
-    draft.cookieRows = normalizeKvRows(nodeData.cookies as KvRow[]);
-  }
   return draft;
+}
+
+/**
+ * 换绑接口时一次性把接口测值与脚本写入节点 data（深拷贝）；已绑定后不再自动同步。
+ */
+export function copyApiBindingToNodeData(
+  nodeData: Record<string, unknown>,
+  apiDetail: Record<string, unknown>,
+) {
+  const rc = (parseFlexibleJson(apiDetail.requestConfig) as Record<string, unknown>) || {};
+  const rv = copyRequestValue(fromApiRequestValue(apiDetail.requestValue, rc));
+  const persisted = toPersistRequestValue(rv);
+  if (persisted) {
+    nodeData[NODE_REQUEST_VALUE_KEY] = persisted;
+  } else {
+    delete nodeData[NODE_REQUEST_VALUE_KEY];
+  }
+  const pre = apiDetail.preRequestScript;
+  const post = apiDetail.postRequestScript;
+  if (pre != null && String(pre).trim()) {
+    nodeData.preRequestScript = String(pre);
+  } else {
+    delete nodeData.preRequestScript;
+  }
+  if (post != null && String(post).trim()) {
+    nodeData.postRequestScript = String(post);
+  } else {
+    delete nodeData.postRequestScript;
+  }
+  delete nodeData.headers;
+  delete nodeData.cookies;
+  delete nodeData.apiAuthMode;
+  delete nodeData.authProfileId;
 }
 
 /** 从草稿 KV 行收集已填参数名→值 */
@@ -262,11 +291,14 @@ export function buildRequestValueFromDraft(draft: HttpWorkbenchDraft): RequestVa
   if (Object.keys(path).length) rv.path = path;
 
   const headerFromDeclared = collectFilledParamDefaults(
-    ((draft.requestConfig as Record<string, unknown>).declaredHeaders as KvRow[]) || [],
+    ((draft.requestConfig as Record<string, unknown>).headerParams as KvRow[]) || [],
   );
   const headerFromRows = collectFilledParamDefaults(draft.headerRows);
   const headers = { ...headerFromDeclared, ...headerFromRows };
   if (Object.keys(headers).length) rv.headers = headers;
+
+  const cookies = collectFilledParamDefaults(draft.cookieRows);
+  if (Object.keys(cookies).length) rv.cookies = cookies;
 
   if (mode === 'urlencoded' || mode === 'x-www-form-urlencoded') {
     const fields = collectFilledParamDefaults((body.urlencoded as KvRow[]) || []);
@@ -281,9 +313,45 @@ export function buildRequestValueFromDraft(draft: HttpWorkbenchDraft): RequestVa
   return rv;
 }
 
+/** 把 KV 行里出现的参数名补进声明行（仅补名，不写值）。 */
+function upsertDeclaredParamNames(declared: KvRow[] | undefined, rows: KvRow[]): KvRow[] {
+  const out = normalizeKvRows(declared?.length ? [...declared] : []);
+  const names = new Set(
+    out.map((r) => String(r.name || '').trim()).filter((n) => n.length > 0),
+  );
+  for (const r of rows || []) {
+    if (r._enabled === false) continue;
+    const name = String(r.name || '').trim();
+    if (!name || names.has(name)) continue;
+    names.add(name);
+    const insertAt = Math.max(0, out.length - 1);
+    out.splice(insertAt, 0, { ...emptyKVRow(), name, _enabled: true });
+  }
+  ensureTrailingEmptyRow(out);
+  return out;
+}
+
+/**
+ * 保存前补齐 requestConfig 里的声明参数行：headers/cookies 表上的新参数名写回 headerParams/cookieParams。
+ */
+export function prepareRequestConfigForAssetPersist(draft: HttpWorkbenchDraft) {
+  const rc = {
+    ...draft.requestConfig,
+    headerParams: upsertDeclaredParamNames(
+      (draft.requestConfig as { headerParams?: KvRow[] }).headerParams,
+      draft.headerRows,
+    ),
+    cookieParams: upsertDeclaredParamNames(
+      (draft.requestConfig as { cookieParams?: KvRow[] }).cookieParams,
+      draft.cookieRows,
+    ),
+  };
+  return rc as HttpWorkbenchDraft['requestConfig'];
+}
+
 /**
  * 抽出写回接口的请求定义：去掉参数行 value 和 json.example。
- * 这样服务端拆试填值时不会把节点上的试填值写进接口。接口已有试填值保持不动。
+ * 这样服务端拆试填值时不会把节点上的测填值写进接口。接口已有试填值保持不动。
  */
 export function structureRequestConfigForAsset(requestConfig: HttpWorkbenchDraft['requestConfig']) {
   const stripped = cloneRequestConfigForSave(requestConfig) as Record<string, unknown>;
@@ -295,7 +363,8 @@ export function structureRequestConfigForAsset(requestConfig: HttpWorkbenchDraft
   };
   dropValue(stripped.queryParams);
   dropValue(stripped.pathParams);
-  dropValue(stripped.declaredHeaders);
+  dropValue(stripped.headerParams);
+  dropValue(stripped.cookieParams);
   const body = stripped.body as Record<string, unknown> | undefined;
   if (body) {
     dropValue(body.formData);
@@ -317,22 +386,13 @@ export function applyWorkbenchToNodeData(
   _assetBaseline?: HttpWorkbenchDraft | null,
 ) {
   data.testProjectApiId = draft.testProjectApiId;
-  data.apiName = draft.apiName;
-  data.callMode = 'project';
+  delete data.apiName;
   delete data.apiPath;
   delete data.httpMethod;
-  // 鉴权 mode：有则落盘，无则去掉旧值
-  if (draft.apiAuthMode) {
-    data.apiAuthMode = draft.apiAuthMode;
-  } else {
-    delete data.apiAuthMode;
-  }
-  // 显式 Profile：有则落盘供卡片按 id 取名，无则去掉
-  if (draft.authProfileId) {
-    data.authProfileId = draft.authProfileId;
-  } else {
-    delete data.authProfileId;
-  }
+  delete data.apiAuthMode;
+  delete data.authProfileId;
+  delete data.headers;
+  delete data.cookies;
 
   const rv = toPersistRequestValue(buildRequestValueFromDraft(draft));
   if (rv) {
@@ -342,18 +402,11 @@ export function applyWorkbenchToNodeData(
   }
   delete data.requestConfig;
   delete data.requestBody;
-
-  data.headers = draft.headerRows.filter(
-    (r) => String(r.name || '').trim() || String(r.value || '').trim(),
-  );
-  data.cookies = draft.cookieRows.filter(
-    (r) => String(r.name || '').trim() || String(r.value || '').trim(),
-  );
 }
 
 /**
  * HTTP 配置弹窗保存的统一出口。
- * 克隆节点 data，把工作台草稿写成整份 requestValue，并固定 callMode=project。
+ * 克隆节点 data，把工作台草稿写成整份 requestValue。
  */
 export function commitHttpWorkbenchData(
   nodeData: Record<string, unknown>,
@@ -362,43 +415,6 @@ export function commitHttpWorkbenchData(
 ): Record<string, unknown> {
   const data = { ...nodeData };
   applyWorkbenchToNodeData(data, draft, assetBaseline);
-  data.callMode = 'project';
-  return data;
-}
-
-/**
- * 切换 HTTP 调用模式时生成整份替换用的 data。
- * - external：清空项目接口字段与 requestValue，保留/补齐外联 URL 与请求体
- * - project：清空外联字段与临时 requestConfig，业务码校验默认 inherit
- */
-export function buildHttpCallModeData(
-  nodeData: Record<string, unknown>,
-  mode: 'project' | 'external',
-): Record<string, unknown> {
-  if (mode === 'external') {
-    const data: Record<string, unknown> = {
-      ...nodeData,
-      callMode: 'external',
-      testProjectApiId: '',
-      apiName: '',
-      apiPath: '',
-      httpMethod: nodeData.httpMethod || 'POST',
-      externalUrl: nodeData.externalUrl || '',
-      headers: nodeData.headers || [emptyKVRow()],
-      requestBody: nodeData.requestBody || '',
-      successCheck: { mode: 'off' },
-    };
-    delete data.requestValue;
-    return data;
-  }
-  const data: Record<string, unknown> = {
-    ...nodeData,
-    callMode: 'project',
-    externalUrl: '',
-    requestBody: '',
-    successCheck: { mode: 'inherit' },
-  };
-  delete data.requestConfig;
   return data;
 }
 
@@ -420,8 +436,8 @@ export function countHttpParamStats(data: Record<string, unknown>) {
   return {
     query: queryCount,
     path: pathCount,
-    headers: Math.max(headerBucket, countFilledRows(data.headers as KvRow[])),
-    cookies: countFilledRows(data.cookies as KvRow[]),
+    headers: headerBucket,
+    cookies: Object.keys(rv.cookies || {}).length,
     body: bodyCount,
   };
 }

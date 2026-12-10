@@ -15,6 +15,7 @@ import com.qualitest.api.model.ProjectAuthConfig.ProjectAuthProfile;
 import com.qualitest.project.auth.ApiAuthConfigSupport;
 import com.qualitest.api.util.ApiImportMatchSupport;
 import com.qualitest.project.auth.ProjectAuthConfigSupport;
+import com.qualitest.api.util.ImportLegacyNameGuard;
 import com.qualitest.api.util.RequestConfigImportNormalizer;
 import com.qualitest.common.exception.ServiceException;
 import com.qualitest.common.utils.DateUtils;
@@ -71,7 +72,7 @@ public class ProjectAuthTemplateApplyService {
     private static final Logger log = LoggerFactory.getLogger(ProjectAuthTemplateApplyService.class);
 
     /** 空响应配置，种子接口时写入 response_config。 */
-    private static final String EMPTY_RESPONSE_CONFIG = "{\"configVersion\":1,\"responses\":[]}";
+    private static final String EMPTY_RESPONSE_CONFIG = "{\"responses\":[]}";
 
     private final ITestProjectTemplateService testProjectTemplateService;
     private final TestProjectMapper testProjectMapper;
@@ -147,6 +148,7 @@ public class ProjectAuthTemplateApplyService {
             if (template.getEnableStatus() != null && template.getEnableStatus() == 0) {
                 throw new ServiceException("模板已禁用: " + template.getTemplateName());
             }
+            ImportLegacyNameGuard.assertNoLegacyTemplateEntity(template);
             String name = StrUtil.trimToNull(template.getTemplateName());
             if (name == null) {
                 throw new ServiceException("模板名称不能为空");
@@ -307,10 +309,10 @@ public class ProjectAuthTemplateApplyService {
                     .headers(serializeJsonColumn(prefab.getHeaders(), "{}"))
                     .cookies(serializeJsonColumn(prefab.getCookies(), "{}"))
                     .responseConfig(serializeJsonColumn(prefab.getResponseConfig(), EMPTY_RESPONSE_CONFIG))
-                    .testValueConfig(serializeJsonObject(prefab.getTestValueConfig()))
+                    .requestValue(serializeJsonObject(prefab.getRequestValue()))
+                    .responseValue(serializeJsonObject(prefab.getResponseValue()))
                     .bizCodeConfig(serializeJsonObject(prefab.getBizCodeConfig()))
                     .authConfig(serializeAuthConfig(prefab))
-                    .designHints(serializeJsonObject(prefab.getDesignHints()))
                     .syncProtected(Integer.valueOf(1).equals(prefab.getSyncProtected()) ? 1 : 0)
                     .preRequestScript(StrUtil.trimToNull(prefab.getPreRequestScript()))
                     .postRequestScript(StrUtil.trimToNull(prefab.getPostRequestScript()))

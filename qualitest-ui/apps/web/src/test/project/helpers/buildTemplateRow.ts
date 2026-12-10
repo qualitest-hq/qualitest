@@ -9,7 +9,7 @@ export function buildLoginApi(overrides: Record<string, unknown> = {}) {
     apiName: '登录',
     apiPath: '/login',
     apiGroup: '管理端.系统.登录',
-    requestConfig: { method: 'POST', configVersion: 1 },
+    requestConfig: { method: 'POST' },
     authConfig: { mode: 'none' },
     ...overrides,
   }

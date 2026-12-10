@@ -72,10 +72,10 @@ const rulesModel = computed({
   },
 })
 
-/** 画布上全部 HTTP 节点选项（展示名 + id），用于插入节点响应引用 */
+/** 画布上全部 HTTP 与外联 HTTP 节点选项（展示名 + id），用于插入节点响应引用 */
 const httpNodeOptions = computed(() =>
   (store.nodes || [])
-    .filter((n) => String(n?.type ?? '').trim().toLowerCase() === 'http')
+    .filter((n) => ['http', 'http-external'].includes(String(n?.type ?? '').trim().toLowerCase()))
     .map((n) => ({
       id: n.id,
       label: `${nodeDisplayName(n, n.id)}（${n.id}）`,

@@ -157,9 +157,9 @@ class PrefabricatedTemplateExtrasSupportTest {
         // 前提：节点仅有合成 id，无 path
         String graph = """
                 {"nodes":[{"id":"login_http","type":"http","data":{
-                  "callMode":"project","httpMethod":"POST","testProjectApiId":"tpl_ab_login"
+                  "httpMethod":"POST","testProjectApiId":"tpl_ab_login"
                 }},{"id":"probe_http","type":"http","data":{
-                  "callMode":"project","httpMethod":"GET","testProjectApiId":"tpl_ab_getInfo"
+                  "httpMethod":"GET","testProjectApiId":"tpl_ab_getInfo"
                 }}],"edges":[],"meta":{}}
                 """;
         Map<String, Long> synth = Map.of("tpl_ab_login", 101L, "tpl_ab_getInfo", 102L);
@@ -181,7 +181,7 @@ class PrefabricatedTemplateExtrasSupportTest {
     void bindGraphApis_numericAuthoringIdRemap() {
         String graph = """
                 {"nodes":[{"id":"login_http","type":"http","data":{
-                  "callMode":"project","httpMethod":"POST","testProjectApiId":"2100000000000004101"
+                  "httpMethod":"POST","testProjectApiId":"2100000000000004101"
                 }}],"edges":[],"meta":{}}
                 """;
         Map<String, Long> synth = Map.of("2100000000000004101", 501L);
@@ -200,8 +200,8 @@ class PrefabricatedTemplateExtrasSupportTest {
         // 前提：无合成 id、仅有数字项目主键
         String graph = """
                 {"nodes":[
-                  {"id":"a","type":"http","data":{"callMode":"project","httpMethod":"POST","apiPath":"/login"}},
-                  {"id":"b","type":"http","data":{"callMode":"project","httpMethod":"GET","testProjectApiId":"55"}}
+                  {"id":"a","type":"http","data":{"httpMethod":"POST","apiPath":"/login"}},
+                  {"id":"b","type":"http","data":{"httpMethod":"GET","testProjectApiId":"55"}}
                 ],"edges":[],"meta":{}}
                 """;
 
@@ -224,7 +224,7 @@ class PrefabricatedTemplateExtrasSupportTest {
 
         assertTrue(graph.contains("tpl_ab_login"));
         assertTrue(graph.contains("tpl_ab_getInfo"));
-        assertTrue(graph.contains("获取用户信息"));
+        assertFalse(graph.contains("\"apiName\""));
     }
 
     /** 探活再登录图含 Condition + 探活 whitelist。 */
@@ -350,7 +350,7 @@ class PrefabricatedTemplateExtrasSupportTest {
     void unbindGraphApis_rewritesProjectIds() {
         // 前提：图内 HTTP 绑项目主键 101
         String graph = "{\"nodes\":[{\"id\":\"h1\",\"type\":\"http\",\"data\":{"
-                + "\"callMode\":\"project\",\"testProjectApiId\":\"101\",\"apiPath\":\"/login\"}}],\"edges\":[]}";
+                + "\"testProjectApiId\":\"101\",\"apiPath\":\"/login\"}}],\"edges\":[]}";
 
         String unbound = PrefabricatedTemplateExtrasSupport.unbindGraphApis(
                 graph, Map.of("101", "900001"));

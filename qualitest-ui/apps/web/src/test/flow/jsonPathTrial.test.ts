@@ -108,7 +108,7 @@ describe('jsonPathTrial design gate helpers', () => {
 
   it('findUpstreamProjectHttpNode / resolveTrialApiId 能回溯到上游接口 id', () => {
     const nodes = [
-      { id: 'h1', type: 'http', data: { testProjectApiId: '99', callMode: 'project' } },
+      { id: 'h1', type: 'http', data: { testProjectApiId: '99' } },
       { id: 'a1', type: 'assert', data: { rules: [] } },
     ] as any[];
     const edges = [{ id: 'e1', source: 'h1', target: 'a1' }] as any[];
@@ -122,7 +122,7 @@ describe('jsonPathTrial design gate helpers', () => {
     // 期望：仅 .items 进 errors；缺字段与无 schema 均不进 warnings
     const graph = {
       nodes: [
-        { id: 'h1', type: 'http', data: { testProjectApiId: '99', callMode: 'project' } },
+        { id: 'h1', type: 'http', data: { testProjectApiId: '99' } },
         {
           id: 'a1',
           type: 'assert',

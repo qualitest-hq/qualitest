@@ -219,11 +219,6 @@
                 <span class="prefab-api-panel__text">{{ selectedApi.apiDescription || '—' }}</span>
               </el-form-item>
             </el-col>
-            <el-col :span="24">
-              <el-form-item label="造流提示">
-                <span class="prefab-api-panel__text prefab-api-panel__text--pre">{{ selectedDesignHintsText || '—' }}</span>
-              </el-form-item>
-            </el-col>
           </el-row>
         </el-form>
         <el-form
@@ -317,16 +312,6 @@
                 />
               </el-form-item>
             </el-col>
-            <el-col :span="24">
-              <el-form-item label="造流提示">
-                <el-input
-                  v-model="selectedDesignHintsText"
-                  :rows="2"
-                  placeholder="每行一条；人机可维护"
-                  type="textarea"
-                />
-              </el-form-item>
-            </el-col>
           </el-row>
         </el-form>
 
@@ -393,8 +378,6 @@ import {
 import { formatAuthModeLabel } from '@/views/project/testProject/utils/projectAuthConfig'
 import {
   applyWorkbenchPersistToPrefab,
-  designHintsFromText,
-  designHintsToText,
   patchAuthConfigMode,
   prefabToWorkbenchDetail,
   parseResponseConfigEditorText,
@@ -646,19 +629,6 @@ const selectedAuthValueTemplate = computed({
   },
   set(valueTemplate) {
     patchSelectedAuthOverride({ valueTemplate })
-  },
-})
-
-const selectedDesignHintsText = computed({
-  get() {
-    return designHintsToText(selectedApi.value?.designHints)
-  },
-  set(text) {
-    if (!selectedApi.value || selectedIndex.value < 0 || props.readOnly) return
-    replaceApisAt(selectedIndex.value, {
-      ...selectedApi.value,
-      designHints: designHintsFromText(text),
-    })
   },
 })
 

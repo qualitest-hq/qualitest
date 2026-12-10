@@ -8,14 +8,30 @@
       "queryParams": [],
       "headers": {},
       "cookieRows": [
-        { "name": "sid", "value": "from-asset", "_enabled": true },
-        { "name": "token", "value": "abc", "_enabled": true }
+        {
+          "name": "sid",
+          "value": "from-asset",
+          "_enabled": true
+        },
+        {
+          "name": "token",
+          "value": "abc",
+          "_enabled": true
+        }
       ],
       "expect": {
-        "urlContains": ["/api/me"],
+        "urlContains": [
+          "/api/me"
+        ],
         "urlNotContains": [],
-        "cookieHeaderContains": ["sid=from-asset", "token=abc"],
-        "headerKeysAbsent": ["sid", "token"]
+        "cookieHeaderContains": [
+          "sid=from-asset",
+          "token=abc"
+        ],
+        "headerKeysAbsent": [
+          "sid",
+          "token"
+        ]
       }
     },
     {
@@ -23,14 +39,22 @@
       "baseUrl": "http://localhost:8801",
       "apiPath": "/files/{name}",
       "pathParams": [
-        { "name": "name", "value": "a b", "_enabled": true }
+        {
+          "name": "name",
+          "value": "a b",
+          "_enabled": true
+        }
       ],
       "queryParams": [],
       "headers": {},
       "cookieRows": [],
       "expect": {
-        "urlContains": ["/files/a%20b"],
-        "urlNotContains": ["/files/a+b"]
+        "urlContains": [
+          "/files/a%20b"
+        ],
+        "urlNotContains": [
+          "/files/a+b"
+        ]
       }
     },
     {
@@ -39,14 +63,27 @@
       "apiPath": "/list",
       "pathParams": [],
       "queryParams": [
-        { "name": "q", "value": "hello world", "_enabled": true },
-        { "name": "empty", "value": "", "_enabled": true }
+        {
+          "name": "q",
+          "value": "hello world",
+          "_enabled": true
+        },
+        {
+          "name": "empty",
+          "value": "",
+          "_enabled": true
+        }
       ],
       "headers": {},
       "cookieRows": [],
       "expect": {
-        "urlContains": ["q=hello%20world"],
-        "urlNotContains": ["empty=", "q=hello+world"]
+        "urlContains": [
+          "q=hello%20world"
+        ],
+        "urlNotContains": [
+          "empty=",
+          "q=hello+world"
+        ]
       }
     }
   ]

@@ -50,7 +50,7 @@ function catalogIndex(catalog) {
 }
 
 /**
- * 把模板画布上的 HTTP 节点和预制口目录对齐：按合成 id 补 apiName。
+ * 把模板画布上的 HTTP 节点和预制口目录对齐：按合成 id 对齐绑定，并用目录名补节点顶层 name。
  * 不按方法和路径猜测绑定。节点上的 httpMethod、apiPath 删掉，方法和路径只留在预制口上。
  * @returns 是否有节点被改写
  */
@@ -62,12 +62,12 @@ export function syncTemplateHttpNodesFromCatalog(nodes, catalog) {
   ;(nodes || []).forEach((node) => {
     if (!node || String(node.type || '').toLowerCase() !== 'http') return
     const data = node.data && typeof node.data === 'object' ? node.data : {}
-    if (String(data.callMode || 'project').toLowerCase() !== 'project') return
 
     let nodeChanged = false
-    if (data.httpMethod != null || data.apiPath != null) {
+    if (data.httpMethod != null || data.apiPath != null || data.apiName != null) {
       delete data.httpMethod
       delete data.apiPath
+      delete data.apiName
       nodeChanged = true
     }
     const rawId = String(data.testProjectApiId ?? '').trim()
@@ -85,11 +85,7 @@ export function syncTemplateHttpNodesFromCatalog(nodes, catalog) {
       data.testProjectApiId = syntheticId
       nodeChanged = true
     }
-    const apiName = String(api.apiName || data.apiName || '').trim()
-    if (apiName && data.apiName !== apiName) {
-      data.apiName = apiName
-      nodeChanged = true
-    }
+    const apiName = String(api.apiName || '').trim()
     if (apiName && (!node.name || String(node.name).trim() === '' || node.name === 'HTTP')) {
       node.name = apiName
       nodeChanged = true

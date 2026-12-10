@@ -16,7 +16,7 @@ import { findTemplateApiDetail } from '@/views/project/testProjectTemplate/utils
 import { ASSERT_LEFT_LABELS, NODE_TYPES } from '../constants/nodeTypes';
 import { useFlowCanvasStore } from '../stores/flowCanvasStore';
 import { formatConditionSummary, normalizeConditionBranches } from './conditionUtils';
-import { formatExternalSummary, isExternalCallMode } from './httpSummary';
+import { formatExternalSummary, isHttpExternalNodeType } from './httpSummary';
 import { nextSnowflakeId } from '@/utils/flow/snowflakeId';
 
 /** 实测展示最大长度（超出截断） */
@@ -166,12 +166,18 @@ function boundApiSummary(apiId: unknown) {
   return { httpMethod: row.httpMethod, apiPath: row.apiPath, apiName: row.apiName };
 }
 
-/** HTTP 节点卡片副标题。绑定项目接口时读接口目录里的方法和路径；外联节点读自己的 httpMethod 和 URL。 */
-export function formatHttpRequestLine(data: Record<string, unknown>) {
-  if (isExternalCallMode(data?.callMode)) {
-    const method = String(data.httpMethod || 'GET').toUpperCase();
-    const externalUrl = String(data.externalUrl || '—');
-    let line = formatExternalSummary(method, externalUrl);
+/** HTTP 节点卡片副标题。项目节点读接口目录；http-external 读 url / method。 */
+export function formatHttpRequestLine(
+  data: Record<string, unknown>,
+  nodeType?: string | null,
+) {
+  if (
+    isHttpExternalNodeType(nodeType) ||
+    (nodeType == null && String(data.url ?? '').trim() !== '' && !data.testProjectApiId)
+  ) {
+    const method = String(data.method || 'GET').toUpperCase();
+    const url = String(data.url || '—');
+    let line = formatExternalSummary(method, url);
     const timeoutMs = data.timeoutMs;
     if (timeoutMs != null && timeoutMs !== '') line += ` · ${timeoutMs}ms`;
     return line;
@@ -227,8 +233,9 @@ function formatReturnSummary(type: string, data: Record<string, unknown>): strin
 /** 按节点类型生成卡片副标题（只读，不落盘） */
 export function formatNodeSummary(type: string, data: Record<string, unknown>): string {
   switch (type) {
-    case 'http': {
-      let line = formatHttpRequestLine(data);
+    case 'http':
+    case 'http-external': {
+      let line = formatHttpRequestLine(data, type);
       const extractCount = filterFilledExtracts((data.extracts as never[]) || []).length;
       if (extractCount) line += ` · 提取 ${extractCount} 项`;
       return line;

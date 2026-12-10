@@ -557,7 +557,7 @@ public final class PrefabricatedTemplateExtrasSupport {
     }
 
     /**
-     * 给画布里 callMode=project 的 HTTP 节点写入/重写 testProjectApiId。
+     * 给画布里 type=http 的节点写入/重写 testProjectApiId。
      * 模板作者期 id 经 synthToProjectId remap；已是数字且不在 map → 视为项目主键跳过。
      *
      * @param synthToProjectId 模板合成 id → 项目接口主键；可空
@@ -575,7 +575,7 @@ public final class PrefabricatedTemplateExtrasSupport {
 
     /**
      * 将画布 HTTP 节点上的项目接口主键改回模板合成 id（与 bindGraphApis 方向相反）。
-     * 仅处理 callMode=project 且 testProjectApiId 落在 projectIdToSynthId 中的节点。
+     * 仅处理 type=http 且 testProjectApiId 落在 projectIdToSynthId 中的节点。
      *
      * @param projectIdToSynthId 项目接口主键字符串 → 模板合成 id 字符串
      */
@@ -598,7 +598,7 @@ public final class PrefabricatedTemplateExtrasSupport {
     }
 
     /**
-     * 收集画布中 callMode=project 的 HTTP 节点所绑定的项目接口 id（去重、保序）。
+     * 收集画布中 type=http 节点所绑定的项目接口 id（去重、保序）。
      */
     public static List<String> collectGraphHttpApiIds(String graphJson) {
         List<String> out = new ArrayList<>();
@@ -691,7 +691,7 @@ public final class PrefabricatedTemplateExtrasSupport {
     }
 
     /**
-     * 遍历画布中 type=http 且 callMode=project（缺省 project）的节点 data。
+     * 遍历画布中 type=http 的节点 data。
      */
     private static void forEachProjectHttpData(String graphJson, java.util.function.Consumer<JSONObject> consumer) {
         if (StrUtil.isBlank(graphJson) || consumer == null) {
@@ -712,9 +712,6 @@ public final class PrefabricatedTemplateExtrasSupport {
             }
             JSONObject data = node.getJSONObject("data");
             if (data == null) {
-                continue;
-            }
-            if (!"project".equalsIgnoreCase(StrUtil.blankToDefault(data.getString("callMode"), "project"))) {
                 continue;
             }
             consumer.accept(data);
@@ -746,9 +743,6 @@ public final class PrefabricatedTemplateExtrasSupport {
             }
             JSONObject data = node.getJSONObject("data");
             if (data == null) {
-                continue;
-            }
-            if (!"project".equalsIgnoreCase(StrUtil.blankToDefault(data.getString("callMode"), "project"))) {
                 continue;
             }
             Boolean mutated = visitor.apply(data);
@@ -872,14 +866,9 @@ public final class PrefabricatedTemplateExtrasSupport {
             String probeApiName) {
         // 登录 HTTP 节点 extract 的完整写入路径
         String assetPath = "asset." + entryKey + "." + fieldPath;
-        String safeProbeMethod = StrUtil.blankToDefault(probeMethod, "GET").trim().toUpperCase(Locale.ROOT);
         String safeProbePath = ProjectAuthConfigSupport.normalizeApiPath(
                 StrUtil.blankToDefault(probePath, "/getInfo"));
-        String safeLoginMethod = StrUtil.blankToDefault(method, "POST").trim().toUpperCase(Locale.ROOT);
         String safeLoginPath = ProjectAuthConfigSupport.normalizeApiPath(apiPath);
-        String probeName = StrUtil.blankToDefault(probeApiName, "探活");
-        String loginName = StrUtil.blankToDefault(loginApiName, "登录");
-
         JSONObject extract = new JSONObject();
         extract.put("from", from);
         extract.put("expr", expr);
@@ -905,22 +894,19 @@ public final class PrefabricatedTemplateExtrasSupport {
         probeHttp.put("name", "探活");
         probeHttp.put("position", pos(480, 60));
         JSONObject probeData = new JSONObject();
-        probeData.put("callMode", "project");
-        probeData.put("httpMethod", safeProbeMethod);
         probeData.put("apiPath", safeProbePath);
         if (StrUtil.isNotBlank(probeApiId)) {
             probeData.put("testProjectApiId", probeApiId.trim());
-            probeData.put("apiName", probeName);
         }
         probeData.put("timeoutMs", 30000);
-        JSONObject statusCheck = new JSONObject();
-        statusCheck.put("mode", "whitelist");
-        // 探活：200 视为活着，401/403 视为去登录（步骤仍 passed）；其它状态码步骤失败
-        statusCheck.put("values", List.of(200, 401, 403));
-        probeData.put("statusCheck", statusCheck);
         JSONObject probeSuccess = new JSONObject();
-        // 探活关闭业务码校验，避免 401 体或非 JSON 触发业务失败
-        probeSuccess.put("mode", "off");
+        JSONObject probeStatus = new JSONObject();
+        probeStatus.put("mode", "whitelist");
+        probeStatus.put("successValues", List.of(200, 401, 403));
+        probeSuccess.put("status", probeStatus);
+        JSONObject probeBiz = new JSONObject();
+        probeBiz.put("mode", "off");
+        probeSuccess.put("bizCode", probeBiz);
         probeData.put("successCheck", probeSuccess);
         probeData.put("extracts", List.of());
         probeHttp.put("data", probeData);
@@ -947,16 +933,15 @@ public final class PrefabricatedTemplateExtrasSupport {
         loginHttp.put("name", "登录");
         loginHttp.put("position", pos(680, 440));
         JSONObject loginData = new JSONObject();
-        loginData.put("callMode", "project");
-        loginData.put("httpMethod", safeLoginMethod);
         loginData.put("apiPath", safeLoginPath);
         if (StrUtil.isNotBlank(loginApiId)) {
             loginData.put("testProjectApiId", loginApiId.trim());
-            loginData.put("apiName", loginName);
         }
         loginData.put("timeoutMs", 30000);
         JSONObject loginSuccess = new JSONObject();
-        loginSuccess.put("mode", "inherit");
+        JSONObject loginBiz = new JSONObject();
+        loginBiz.put("mode", "inherit");
+        loginSuccess.put("bizCode", loginBiz);
         loginData.put("successCheck", loginSuccess);
         loginData.put("extracts", List.of(extract));
         loginData.put("requestValue", loginBodyOverrides(entryKey));

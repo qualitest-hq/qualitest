@@ -13,7 +13,6 @@
         </div>
         <div class="debug-kv-cell debug-kv-cell--name">
           <input v-model="row.name" :placeholder="labels.namePh" class="debug-kv-field-input" type="text" />
-          <span v-if="isProfileManagedRow(row)" class="debug-kv-managed" title="项目鉴权托管头，Run 时随配置刷新">托管</span>
         </div>
         <div class="debug-kv-cell">
           <input
@@ -44,7 +43,6 @@
 /** HTTP 配置弹窗内的键值表（Headers / Query / Path 等） */
 import { computed } from 'vue'
 
-import { isProfileManagedRow } from '../utils/authHeaderRow'
 import { emptyKVRow, ensureTrailingEmptyRow, KV_SHEET_LABELS } from '../utils/httpWorkbenchUtils'
 
 const props = defineProps({

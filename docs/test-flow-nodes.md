@@ -30,7 +30,8 @@
 | `scenario-entry` | 场景入口 | 人跑/套件入口；可选 `inSeedKeys` + 场景子集 `inSeed` |
 | `http-entry` | HTTP 入口 | 开放入站；`inputShape` 三节 + 完整 `fallbackOut` |
 | `subflow-entry` | 子流入口 | 被父流调用；`inputDecl` + 业务对象 `fallbackOut` |
-| `http` | HTTP 请求 | 调用项目接口或外联 URL |
+| `http` | HTTP 请求 | 调用项目已登记接口 |
+| `http-external` | 外联 HTTP | 调用任意 URL（不绑项目接口） |
 | `assert` | 断言 | 对上下文做比较断言（多条 AND） |
 | `condition` | 分支 | IF / ELIF / ELSE 分支 |
 | `assign` | 赋值 | 写 `flow` 或 `out`；可打包 `flow.out` |
@@ -161,9 +162,9 @@
 
 ---
 
-## HTTP（`http`）
+## HTTP 项目接口（`http`）
 
-按 `data.callMode` 分两条链路，共用转发与 `extracts`。
+绑定项目接口资产；展示名写在节点顶层 `name`，**data 仅存** `testProjectApiId`（不在节点冗余 `apiName`，名称从项目接口目录读）。**不再使用** `callMode`（图上若仍带 `callMode` 会校验报错）。
 
 ```jsonc
 {
@@ -172,23 +173,25 @@
   "name": "调用登录",
   "position": { "x": 240, "y": 0 },
   "data": {
-    "callMode": "project",           // project | external
-    "testProjectApiId": "<apiId>",   // project：绑定接口资产
-    // external 时改用：
-    // "externalUrl": "https://…",
-    // "httpMethod": "POST",
-    // "headers": [{ "key": "Authorization", "value": "Bearer …" }],
-    // "requestBody": { "kind": "json", "raw": "{…}" },
-    // "preScript": "", "postScript": "",   // 仅 external 执行节点脚本
-    "timeoutMs": 30000,
-    "statusCheck": {                 // HTTP 状态层；默认 mode=2xx
-      "mode": "2xx"                  // 2xx | whitelist | off
-      // "values": [200, 401, 403]   // whitelist 时
+    "testProjectApiId": "<apiId>",
+    "requestValue": {                  // 跑流唯一测值来源（headers/cookies/auth/query/path/body）
+      "headers": { "X-Trace": "1" },
+      "auth": { "mode": "inherit" }      // 非空时覆盖接口 authConfig；mode=none 表示本跳免登
     },
-    "successCheck": {                // 业务码层；仅 2xx 后可选
-      "mode": "off",                 // off | whitelist
-      "codePath": "$.code",
-      "values": ["0"]
+    "preRequestScript": "",            // 跑流只读节点脚本，不回落接口库
+    "postRequestScript": "",
+    "timeoutMs": 30000,
+    "successCheck": {
+      "status": {                    // HTTP 状态层；缺省 mode=2xx
+        "mode": "2xx"                // 2xx | whitelist | off
+        // "successValues": [200, 401, 403]  // whitelist 时必填非空
+      },
+      "bizCode": {                   // 业务码层；仅 2xx 通过后可选
+        "mode": "inherit",           // inherit | off；http 缺省 inherit
+        // "successValues": [0, "SUCCESS"],
+        // "codePath": "$.code",
+        // "messagePath": "$.msg"
+      }
     },
     "extracts": [
       {
@@ -201,7 +204,7 @@
     // "extractsOnFailure": "write", // 失败也写入内存；默认仅最终通过后提取
     "snapshotBefore": false,         // 须 JSON 布尔；打档失败看环境插件 onSnapshotFailure
     "alwaysRun": false,              // 须 JSON 布尔；失败后继续阶段仍执行
-    "retryUntil": {                  // 可选；仅 http
+    "retryUntil": {                  // 可选；http / http-external
       "maxAttempts": 1,              // 默认 1；上限 60
       "intervalMs": 1000,            // 上限 60000
       "until": [                     // 可选；全满足才算最终通过
@@ -212,27 +215,46 @@
 }
 ```
 
-| callMode | 说明 |
-|----------|------|
-| `project` | 绑定 `testProjectApiId`，合并接口资产；pre/post 脚本来自**接口定义**（节点 `preScript` **不执行**） |
-| `external` | 用节点 URL / method / headers / body；校验外联权限；步骤报告脱敏 |
+常用能力摘要（`http` / `http-external` 共用转发、`extracts`、`retryUntil`）：
 
-常用能力摘要：
-
-- **两层成功判定不合并**：状态码 `statusCheck` → 可选业务码 `successCheck`
+- **两层成功判定不合并**：`successCheck.status` → 可选 `successCheck.bizCode`（顶层 `statusCheck` 已废弃）
 - **XML 自动解析**：合适 Content-Type / 正文特征时 body 转对象；原文在 `http.bodyText`
 - **extracts**：不定路径命中恰好 1 个时解包为标量；0 个为 `[]`，多个保留数组
-- 占位符解析请求；项目鉴权补头（Profile 托管头带 `profileManaged`）
+- 占位符解析请求；鉴权头由 `requestValue.auth`（优先）或接口 `authConfig` 决定；显式 `requestValue.headers` 同名覆盖托管头
+- 勿再写 `data.headers` / `data.cookies` / `apiAuthMode` / `authProfileId`（迁入 `requestValue`）
 - `retryUntil`：整节点时间线仍占 1 步；硬错误不重试
 
-### HTTP 脚本（preScript / postScript）
+## 外联 HTTP（`http-external`）
+
+独立节点类型；`url`、`method` 必填；测值在 `requestValue`（`headers` / `cookies` / `query` / `body` 字符串或对象）；脚本字段为 `preRequestScript` / `postRequestScript`。不可填 `testProjectApiId`。校验外联权限；报告脱敏。
+
+```jsonc
+{
+  "id": "n-ext",
+  "type": "http-external",
+  "name": "OAuth",
+  "data": {
+    "url": "https://oauth.example.com/token",
+    "method": "POST",
+    "requestValue": {
+      "headers": { "Content-Type": "application/x-www-form-urlencoded" },
+      "body": "grant_type=client_credentials"
+    },
+    "successCheck": { "mode": "off" }
+  }
+}
+```
+
+旧图 `type=http` + `callMode=external` 及 `externalUrl` / `httpMethod` 等字段须迁移为本节形态。
+
+### HTTP 脚本
 
 宿主对象名为 **`api`**（GraalVM JS；无 DOM、无 `btoa`/`atob`、无 Postman `pm`）。
 
-| 挂载位置 | 何时执行 |
-|----------|----------|
-| `callMode=project` | 接口库 `preRequestScript` / `postRequestScript` |
-| `callMode=external` | 节点 `data.preScript` / `data.postScript` |
+| 节点 | 何时执行 |
+|------|----------|
+| `http`（项目接口） | 节点 `preRequestScript` / `postRequestScript`（换绑接口时会从接口库**一次性复制**，之后各自维护；存量仅靠接口脚本的节点改版后不再执行，需重选接口或手工补） |
+| `http-external` | 节点 `preRequestScript` / `postRequestScript` |
 
 #### 变量
 

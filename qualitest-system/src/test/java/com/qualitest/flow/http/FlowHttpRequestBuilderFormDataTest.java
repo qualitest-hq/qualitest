@@ -56,11 +56,10 @@ class FlowHttpRequestBuilderFormDataTest {
                 .apiPath("/api/file/upload")
                 .requestConfig("""
                         {
-                          "configVersion":1,
                           "method":"POST",
                           "queryParams":[],
                           "pathParams":[],
-                          "declaredHeaders":[],
+                          "headerParams":[],
                           "body":{
                             "mode":"form-data",
                             "formData":[
@@ -73,9 +72,7 @@ class FlowHttpRequestBuilderFormDataTest {
                 .build();
         TestProjectApi effective = TestProjectApiEffectiveConfigResolver.resolve(api).toApiView(api);
 
-        Map<String, Object> nodeData = new HashMap<>();
-        nodeData.put("callMode", "project");
-        nodeData.put("testProjectApiId", "2");
+        Map<String, Object> nodeData = new HashMap<>();        nodeData.put("testProjectApiId", "2");
 
         FlowRunContext ctx = FlowRunContext.builder()
                 .env(Map.of("baseUrl", "http://localhost:8801"))
@@ -122,11 +119,10 @@ class FlowHttpRequestBuilderFormDataTest {
                 .apiPath("/api/file/upload")
                 .requestConfig("""
                         {
-                          "configVersion":1,
                           "method":"POST",
                           "queryParams":[],
                           "pathParams":[],
-                          "declaredHeaders":[],
+                          "headerParams":[],
                           "body":{
                             "mode":"form-data",
                             "formData":[
@@ -138,9 +134,7 @@ class FlowHttpRequestBuilderFormDataTest {
                 .build();
         TestProjectApi effective = TestProjectApiEffectiveConfigResolver.resolve(api).toApiView(api);
 
-        Map<String, Object> nodeData = new HashMap<>();
-        nodeData.put("callMode", "project");
-        nodeData.put("testProjectApiId", "4");
+        Map<String, Object> nodeData = new HashMap<>();        nodeData.put("testProjectApiId", "4");
 
         FlowRunContext ctx = FlowRunContext.builder()
                 .env(Map.of("baseUrl", "http://localhost:8801"))
@@ -184,11 +178,10 @@ class FlowHttpRequestBuilderFormDataTest {
                 .apiPath("/api/file/upload")
                 .requestConfig("""
                         {
-                          "configVersion":1,
                           "method":"POST",
                           "queryParams":[],
                           "pathParams":[],
-                          "declaredHeaders":[],
+                          "headerParams":[],
                           "body":{
                             "mode":"form-data",
                             "formData":[
@@ -200,9 +193,7 @@ class FlowHttpRequestBuilderFormDataTest {
                 .build();
         TestProjectApi effective = TestProjectApiEffectiveConfigResolver.resolve(api).toApiView(api);
 
-        Map<String, Object> nodeData = new HashMap<>();
-        nodeData.put("callMode", "project");
-        nodeData.put("testProjectApiId", "5");
+        Map<String, Object> nodeData = new HashMap<>();        nodeData.put("testProjectApiId", "5");
 
         Map<String, Object> cover = new HashMap<>();
         cover.put("type", "file");
@@ -242,11 +233,10 @@ class FlowHttpRequestBuilderFormDataTest {
                 .apiPath("/api/raw")
                 .requestConfig("""
                         {
-                          "configVersion":1,
                           "method":"POST",
                           "queryParams":[],
                           "pathParams":[],
-                          "declaredHeaders":[],
+                          "headerParams":[],
                           "body":{
                             "mode":"binary",
                             "binary":{"type":"file","value":"%s"}
@@ -256,9 +246,7 @@ class FlowHttpRequestBuilderFormDataTest {
                 .build();
         TestProjectApi effective = TestProjectApiEffectiveConfigResolver.resolve(api).toApiView(api);
 
-        Map<String, Object> nodeData = new HashMap<>();
-        nodeData.put("callMode", "project");
-        nodeData.put("testProjectApiId", "3");
+        Map<String, Object> nodeData = new HashMap<>();        nodeData.put("testProjectApiId", "3");
 
         FlowRunContext ctx = FlowRunContext.builder()
                 .env(Map.of("baseUrl", "http://localhost:8801"))
@@ -292,11 +280,10 @@ class FlowHttpRequestBuilderFormDataTest {
                 .apiPath("/api/login/login")
                 .requestConfig("""
                         {
-                          "configVersion":1,
                           "method":"POST",
                           "queryParams":[],
                           "pathParams":[],
-                          "declaredHeaders":[],
+                          "headerParams":[],
                           "body":{
                             "mode":"form",
                             "form":{"schema":{"type":"object"}}
@@ -306,9 +293,7 @@ class FlowHttpRequestBuilderFormDataTest {
                 .build();
         TestProjectApi effective = TestProjectApiEffectiveConfigResolver.resolve(api).toApiView(api);
 
-        Map<String, Object> nodeData = new HashMap<>();
-        nodeData.put("callMode", "project");
-        nodeData.put("testProjectApiId", "6");
+        Map<String, Object> nodeData = new HashMap<>();        nodeData.put("testProjectApiId", "6");
 
         FlowRunContext ctx = FlowRunContext.builder()
                 .env(Map.of("baseUrl", "http://localhost:8801"))
@@ -334,11 +319,10 @@ class FlowHttpRequestBuilderFormDataTest {
                 .apiPath("/api/login/login")
                 .requestConfig("""
                         {
-                          "configVersion":1,
                           "method":"POST",
                           "queryParams":[],
                           "pathParams":[],
-                          "declaredHeaders":[],
+                          "headerParams":[],
                           "body":{
                             "mode":"x-www-form-urlencoded",
                             "urlencoded":[
@@ -348,15 +332,13 @@ class FlowHttpRequestBuilderFormDataTest {
                           }
                         }
                         """)
-                .testValueConfig("""
-                        {"request":{"body":{"phone":"{{asset.clientAuth.phone}}","code":"{{asset.clientAuth.code}}"}}}
+                .requestValue("""
+                        {"body":{"phone":"{{asset.clientAuth.phone}}","code":"{{asset.clientAuth.code}}"}}
                         """)
                 .build();
         TestProjectApi effective = TestProjectApiEffectiveConfigResolver.resolve(api).toApiView(api);
 
-        Map<String, Object> nodeData = new HashMap<>();
-        nodeData.put("callMode", "project");
-        nodeData.put("testProjectApiId", "7");
+        Map<String, Object> nodeData = new HashMap<>();        nodeData.put("testProjectApiId", "7");
 
         FlowRunContext ctx = FlowRunContext.builder()
                 .env(Map.of("baseUrl", "http://localhost:8801"))

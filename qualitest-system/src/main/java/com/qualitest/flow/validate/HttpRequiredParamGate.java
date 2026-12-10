@@ -22,8 +22,8 @@ import java.util.function.Function;
  * 检查成功路径上的项目 HTTP 节点是否缺少必填测值。
  * <p>
  * query / path / 表单看 issued 叠层后的行 value；JSON body 直读四桶 body。
- * 节点未写测值时回落接口 test_value_config 四桶；结构层 json.example 不计入已填。
- * successCheck.mode=off 时不检查（故意缺字段的失败场景）。
+ * 只读节点 requestValue 四桶；结构层 json.example 不计入已填。
+ * successCheck.bizCode.mode=off 时不检查（故意缺字段的失败场景）。
  */
 public final class HttpRequiredParamGate {
 

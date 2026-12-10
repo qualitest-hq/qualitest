@@ -13,6 +13,7 @@ import com.qualitest.flow.context.EnvExtractPersistService;
 import com.qualitest.flow.context.FlowRunContext;
 import com.qualitest.flow.exception.FlowErrorCode;
 import com.qualitest.flow.model.GraphNode;
+import com.qualitest.flow.node.impl.ExternalHttpNodeHandler;
 import com.qualitest.flow.node.impl.HttpNodeHandler;
 import com.qualitest.flow.script.ScriptRuntime;
 import com.qualitest.project.domain.TestProjectApi;
@@ -25,6 +26,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestMethodOrder;
 
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -45,7 +47,19 @@ class HttpNodeHandlerTest {
     private ITestProjectApiService apiService;
     private IDebugHttpForwardService forwardService;
     private HttpNodeHandler handler;
+    private ExternalHttpNodeHandler externalHandler;
     private FlowRunContext ctx;
+
+    private static void putBizOff(Map<String, Object> data) {
+        data.put("successCheck", Map.of("bizCode", Map.of("mode", "off")));
+    }
+
+    private static void putProbeSuccessCheck(Map<String, Object> data, List<Integer> statusWhitelist) {
+        Map<String, Object> sc = new LinkedHashMap<>();
+        sc.put("status", Map.of("mode", "whitelist", "successValues", statusWhitelist));
+        sc.put("bizCode", Map.of("mode", "off"));
+        data.put("successCheck", sc);
+    }
 
     @BeforeEach
     void setUp() {
@@ -55,6 +69,7 @@ class HttpNodeHandlerTest {
         AssetExtractPersistService assetPersist = mock(AssetExtractPersistService.class);
         EnvExtractPersistService envPersist = mock(EnvExtractPersistService.class);
         handler = new HttpNodeHandler(apiService, forwardService, scriptService, assetPersist, envPersist);
+        externalHandler = new ExternalHttpNodeHandler(forwardService, scriptService, assetPersist, envPersist);
 
         Map<String, Object> env = new HashMap<>();
         env.put("baseUrl", "http://localhost:8800");
@@ -87,7 +102,6 @@ class HttpNodeHandlerTest {
         );
 
         Map<String, Object> data = new HashMap<>();
-        data.put("callMode", "project");
         data.put("testProjectApiId", "1001");
         data.put("extracts", List.of(
                 Map.of("from", "body", "expr", "$.data.token", "name", "flow.token"),
@@ -123,7 +137,7 @@ class HttpNodeHandlerTest {
         GraphNode node = GraphNode.builder()
                 .id("n1")
                 .type("http")
-                .data(Map.of("callMode", "project", "testProjectApiId", "1001"))
+                .data(Map.of("testProjectApiId", "1001"))
                 .build();
 
         StepResult result = handler.execute(ctx, node, null);
@@ -140,24 +154,22 @@ class HttpNodeHandlerTest {
     @DisplayName("项目 API：未绑定 apiId 返回 TF_HTTP_UNBOUND")
     void execute_unboundApiId_fails() {
         Map<String, Object> data = new HashMap<>();
-        data.put("callMode", "project");
         GraphNode node = GraphNode.builder().id("n1").type("http").data(data).build();
         StepResult result = handler.execute(ctx, node, null);
         assertEquals(FlowErrorCode.TF_HTTP_UNBOUND.getCode(), result.getError().getCode());
     }
 
     /**
-     * 前提：API preRequestScript 调用 headers.add 写入 X-Flow。
+     * 前提：节点 data.preRequestScript 调用 headers.add 写入 X-Flow（脚本归节点，不读接口库）。
      * 期望：转发参数含该头；passed；result.http.preScript 非空。
      */
     @Test
     @Order(4)
-    @DisplayName("项目 API：前置脚本可添加请求头")
+    @DisplayName("项目 API：节点前置脚本可添加请求头")
     void execute_preScriptAddsHeader() {
         TestProjectApi api = TestProjectApi.builder()
                 .testProjectApiId(1001L)
                 .apiPath("/api/login")
-                .preRequestScript("api.request.headers.add({key:'X-Flow', value:'yes'});")
                 .requestConfig(ApiConfigTestFixtures.REQUEST_NONE_BODY)
                 .build();
         when(apiService.selectTestProjectApiById(1001L)).thenReturn(api);
@@ -172,7 +184,8 @@ class HttpNodeHandlerTest {
         GraphNode node = GraphNode.builder()
                 .id("n1")
                 .type("http")
-                .data(Map.of("callMode", "project", "testProjectApiId", "1001"))
+                .data(Map.of("testProjectApiId", "1001",
+                        "preRequestScript", "api.request.headers.add({key:'X-Flow', value:'yes'});"))
                 .build();
 
         StepResult result = handler.execute(ctx, node, null);
@@ -182,7 +195,7 @@ class HttpNodeHandlerTest {
 
     /**
      * 前提：外联节点配 externalUrl，上下文已授权外联。
-     * 期望：passed；extracts 写入 flow；callMode=external。
+     * 期望：passed；extracts 写入 flow；nodeType=http-external。
      */
     @Test
     @Order(5)
@@ -194,22 +207,21 @@ class HttpNodeHandlerTest {
         );
 
         Map<String, Object> data = new HashMap<>();
-        data.put("callMode", "external");
-        data.put("externalUrl", "https://oauth.example.com/token");
-        data.put("httpMethod", "POST");
-        data.put("headers", List.of(
-                Map.of("name", "Content-Type", "value", "application/x-www-form-urlencoded", "enabled", true)
+        data.put("url", "https://oauth.example.com/token");
+        data.put("method", "POST");
+        data.put("requestValue", Map.of(
+                "headers", Map.of("Content-Type", "application/x-www-form-urlencoded"),
+                "body", "grant_type=client_credentials"
         ));
-        data.put("requestBody", "grant_type=client_credentials");
         data.put("extracts", List.of(
                 Map.of("from", "body", "expr", "$.access_token", "name", "flow.token")
         ));
-        GraphNode node = GraphNode.builder().id("n-ext").type("http").data(data).build();
+        GraphNode node = GraphNode.builder().id("n-ext").type("http-external").data(data).build();
 
-        StepResult result = handler.execute(ctx, node, null);
+        StepResult result = externalHandler.execute(ctx, node, null);
         assertEquals(RunStatus.PASSED.getCode(), result.getStatus());
         assertEquals("tok-ext", ctx.getFlow().get("token"));
-        assertEquals("external", result.getHttp().get("callMode"));
+        assertEquals("http-external", result.getHttp().get("nodeType"));
     }
 
     /**
@@ -223,18 +235,17 @@ class HttpNodeHandlerTest {
         ctx.setExternalHttpPermitted(false);
 
         Map<String, Object> data = new HashMap<>();
-        data.put("callMode", "external");
-        data.put("externalUrl", "https://oauth.example.com/token");
-        data.put("httpMethod", "POST");
-        GraphNode node = GraphNode.builder().id("n-denied").type("http").data(data).build();
+        data.put("url", "https://oauth.example.com/token");
+        data.put("method", "POST");
+        GraphNode node = GraphNode.builder().id("n-denied").type("http-external").data(data).build();
 
-        StepResult result = handler.execute(ctx, node, null);
+        StepResult result = externalHandler.execute(ctx, node, null);
         assertEquals(RunStatus.FAILED.getCode(), result.getStatus());
         assertEquals(FlowErrorCode.TF_HTTP_EXTERNAL_DENIED.getCode(), result.getError().getCode());
     }
 
     /**
-     * 前提：外联节点带 preScript 添加 X-Ext。
+     * 前提：外联节点带 preRequestScript 添加 X-Ext。
      * 期望：passed；转发参数含 X-Ext；preScript 摘要非空。
      */
     @Test
@@ -250,13 +261,12 @@ class HttpNodeHandlerTest {
         });
 
         Map<String, Object> data = new HashMap<>();
-        data.put("callMode", "external");
-        data.put("externalUrl", "https://oauth.example.com/token");
-        data.put("httpMethod", "POST");
-        data.put("preScript", "api.request.headers.add({key:'X-Ext', value:'1'});");
-        GraphNode node = GraphNode.builder().id("n-pre").type("http").data(data).build();
+        data.put("url", "https://oauth.example.com/token");
+        data.put("method", "POST");
+        data.put("preRequestScript", "api.request.headers.add({key:'X-Ext', value:'1'});");
+        GraphNode node = GraphNode.builder().id("n-pre").type("http-external").data(data).build();
 
-        StepResult result = handler.execute(ctx, node, null);
+        StepResult result = externalHandler.execute(ctx, node, null);
         assertEquals(RunStatus.PASSED.getCode(), result.getStatus());
         assertNotNull(result.getHttp().get("preScript"));
     }
@@ -281,7 +291,6 @@ class HttpNodeHandlerTest {
         );
 
         Map<String, Object> data = new HashMap<>();
-        data.put("callMode", "project");
         data.put("testProjectApiId", "1001");
         data.put("extracts", List.of(Map.of(
                 "from", "setCookie",
@@ -321,7 +330,7 @@ class HttpNodeHandlerTest {
         GraphNode node = GraphNode.builder()
                 .id("n-biz")
                 .type("http")
-                .data(Map.of("callMode", "project", "testProjectApiId", "1001"))
+                .data(Map.of("testProjectApiId", "1001"))
                 .build();
 
         StepResult result = handler.execute(ctx, node, null);
@@ -355,9 +364,8 @@ class HttpNodeHandlerTest {
         );
 
         Map<String, Object> data = new HashMap<>();
-        data.put("callMode", "project");
         data.put("testProjectApiId", "1001");
-        data.put("successCheck", Map.of("mode", "off"));
+        putBizOff(data);
         GraphNode node = GraphNode.builder().id("n-off").type("http").data(data).build();
 
         StepResult result = handler.execute(ctx, node, null);
@@ -379,12 +387,11 @@ class HttpNodeHandlerTest {
         );
 
         Map<String, Object> data = new HashMap<>();
-        data.put("callMode", "external");
-        data.put("externalUrl", "https://oauth.example.com/token");
-        data.put("httpMethod", "POST");
-        GraphNode node = GraphNode.builder().id("n-ext-biz").type("http").data(data).build();
+        data.put("url", "https://oauth.example.com/token");
+        data.put("method", "POST");
+        GraphNode node = GraphNode.builder().id("n-ext-biz").type("http-external").data(data).build();
 
-        StepResult result = handler.execute(ctx, node, null);
+        StepResult result = externalHandler.execute(ctx, node, null);
         assertEquals(RunStatus.PASSED.getCode(), result.getStatus());
         assertNull(result.getHttp().get("bizCheck"));
     }
@@ -411,7 +418,7 @@ class HttpNodeHandlerTest {
         GraphNode nodeOk = GraphNode.builder()
                 .id("n-api-ok")
                 .type("http")
-                .data(Map.of("callMode", "project", "testProjectApiId", "1001"))
+                .data(Map.of("testProjectApiId", "1001"))
                 .build();
         StepResult ok = handler.execute(ctx, nodeOk, null);
         assertEquals(RunStatus.PASSED.getCode(), ok.getStatus());
@@ -425,7 +432,7 @@ class HttpNodeHandlerTest {
         GraphNode nodeFail = GraphNode.builder()
                 .id("n-api-fail")
                 .type("http")
-                .data(Map.of("callMode", "project", "testProjectApiId", "1001"))
+                .data(Map.of("testProjectApiId", "1001"))
                 .build();
         StepResult fail = handler.execute(ctx, nodeFail, null);
         assertEquals(RunStatus.FAILED.getCode(), fail.getStatus());
@@ -451,10 +458,8 @@ class HttpNodeHandlerTest {
         );
 
         Map<String, Object> data = new HashMap<>();
-        data.put("callMode", "project");
         data.put("testProjectApiId", "1001");
-        data.put("statusCheck", Map.of("mode", "whitelist", "values", List.of(200, 401)));
-        data.put("successCheck", Map.of("mode", "off"));
+        putProbeSuccessCheck(data, List.of(200, 401));
         GraphNode node = GraphNode.builder().id("n-probe").type("http").data(data).build();
 
         StepResult result = handler.execute(ctx, node, null);
@@ -486,9 +491,8 @@ class HttpNodeHandlerTest {
         );
 
         Map<String, Object> data = new HashMap<>();
-        data.put("callMode", "project");
         data.put("testProjectApiId", "1001");
-        data.put("statusCheck", Map.of("mode", "whitelist", "values", List.of(200, 401)));
+        putProbeSuccessCheck(data, List.of(200, 401));
         GraphNode node = GraphNode.builder().id("n-probe").type("http").data(data).build();
 
         StepResult result = handler.execute(ctx, node, null);
@@ -515,10 +519,10 @@ class HttpNodeHandlerTest {
         );
 
         Map<String, Object> data = new HashMap<>();
-        data.put("callMode", "project");
         data.put("testProjectApiId", "1001");
-        data.put("statusCheck", Map.of("mode", "off"));
-        data.put("successCheck", Map.of("mode", "off"));
+        data.put("successCheck", Map.of(
+                "status", Map.of("mode", "off"),
+                "bizCode", Map.of("mode", "off")));
         GraphNode node = GraphNode.builder().id("n-off").type("http").data(data).build();
 
         StepResult result = handler.execute(ctx, node, null);
@@ -550,9 +554,8 @@ class HttpNodeHandlerTest {
         );
 
         Map<String, Object> data = new HashMap<>();
-        data.put("callMode", "project");
         data.put("testProjectApiId", "1001");
-        data.put("successCheck", Map.of("mode", "off"));
+        putBizOff(data);
         GraphNode node = GraphNode.builder().id("n-img").type("http").data(data).build();
 
         StepResult result = handler.execute(ctx, node, null);
@@ -590,7 +593,6 @@ class HttpNodeHandlerTest {
         );
 
         Map<String, Object> data = new HashMap<>();
-        data.put("callMode", "project");
         data.put("testProjectApiId", "1001");
         data.put("extracts", List.of(Map.of(
                 "from", "setCookie",
@@ -635,7 +637,7 @@ class HttpNodeHandlerTest {
         GraphNode node = GraphNode.builder()
                 .id("n-dollar")
                 .type("http")
-                .data(Map.of("callMode", "project", "testProjectApiId", "1001"))
+                .data(Map.of("testProjectApiId", "1001"))
                 .build();
 
         StepResult result = handler.execute(ctx, node, null);
@@ -663,7 +665,7 @@ class HttpNodeHandlerTest {
                 .testProjectApiId(1001L)
                 .apiPath("/system/main/toDoList")
                 .requestConfig(ApiConfigTestFixtures.REQUEST_NONE_BODY)
-                .responseConfig("{\"configVersion\":1,\"expectedResponseKind\":\"json\",\"responses\":[]}")
+                .responseConfig("{\"expectedResponseKind\":\"json\",\"responses\":[]}")
                 .build();
         when(apiService.selectTestProjectApiById(1001L)).thenReturn(api);
         when(forwardService.forward(any())).thenReturn(
@@ -672,10 +674,8 @@ class HttpNodeHandlerTest {
         );
 
         Map<String, Object> data = new HashMap<>();
-        data.put("callMode", "project");
         data.put("testProjectApiId", "1001");
-        data.put("statusCheck", Map.of("mode", "whitelist", "values", List.of(200, 401, 403)));
-        data.put("successCheck", Map.of("mode", "off"));
+        putProbeSuccessCheck(data, List.of(200, 401, 403));
         GraphNode node = GraphNode.builder().id("n-probe-html").type("http").data(data).build();
 
         StepResult result = handler.execute(ctx, node, null);
@@ -702,15 +702,14 @@ class HttpNodeHandlerTest {
         );
 
         Map<String, Object> data = new HashMap<>();
-        data.put("callMode", "external");
-        data.put("externalUrl", "https://api.mch.example.com/pay/unifiedorder");
-        data.put("httpMethod", "POST");
+        data.put("url", "https://api.mch.example.com/pay/unifiedorder");
+        data.put("method", "POST");
         data.put("extracts", List.of(
                 Map.of("from", "body", "expr", "$.prepay_id", "name", "flow.prepayId")
         ));
-        GraphNode node = GraphNode.builder().id("n-xml").type("http").data(data).build();
+        GraphNode node = GraphNode.builder().id("n-xml").type("http-external").data(data).build();
 
-        StepResult result = handler.execute(ctx, node, null);
+        StepResult result = externalHandler.execute(ctx, node, null);
         assertEquals(RunStatus.PASSED.getCode(), result.getStatus());
         assertEquals("wx201410272009395522657a690389285100", ctx.getFlow().get("prepayId"));
         assertEquals("SUCCESS", ((Map<?, ?>) ctx.getLastResponse().getBody()).get("return_code"));
@@ -735,9 +734,8 @@ class HttpNodeHandlerTest {
                         "<?xml version=\"1.0\"?><result><code>0</code></result>")
         );
         Map<String, Object> data = new HashMap<>();
-        data.put("callMode", "project");
         data.put("testProjectApiId", "1001");
-        data.put("successCheck", Map.of("mode", "off"));
+        putBizOff(data);
         GraphNode node = GraphNode.builder().id("n-xml-kind").type("http").data(data).build();
 
         when(apiService.selectTestProjectApiById(1001L)).thenReturn(xmlApi("json"));
@@ -770,18 +768,18 @@ class HttpNodeHandlerTest {
                 """);
 
         Map<String, Object> data = new HashMap<>();
-        data.put("callMode", "external");
-        data.put("externalUrl", "https://api.mch.example.com/pay/orderquery");
-        data.put("httpMethod", "POST");
-        data.put("successCheck", Map.of("mode", "inherit", "successValues", List.of("SUCCESS")));
-        GraphNode node = GraphNode.builder().id("n-wx-biz").type("http").data(data).build();
+        data.put("url", "https://api.mch.example.com/pay/orderquery");
+        data.put("method", "POST");
+        data.put("successCheck", Map.of(
+                "bizCode", Map.of("mode", "inherit", "successValues", List.of("SUCCESS"))));
+        GraphNode node = GraphNode.builder().id("n-wx-biz").type("http-external").data(data).build();
 
         when(forwardService.forward(any())).thenReturn(
                 DebugHttpForwardResult.success(200, "OK", Map.of("Content-Type", "text/plain"),
                         "<xml><return_code><![CDATA[SUCCESS]]></return_code>"
                                 + "<return_msg><![CDATA[OK]]></return_msg></xml>")
         );
-        StepResult ok = handler.execute(ctx, node, null);
+        StepResult ok = externalHandler.execute(ctx, node, null);
         assertEquals(RunStatus.PASSED.getCode(), ok.getStatus());
         @SuppressWarnings("unchecked")
         Map<String, Object> okBiz = (Map<String, Object>) ok.getHttp().get("bizCheck");
@@ -794,7 +792,7 @@ class HttpNodeHandlerTest {
                         "<xml><return_code><![CDATA[FAIL]]></return_code>"
                                 + "<return_msg><![CDATA[签名错误]]></return_msg></xml>")
         );
-        StepResult fail = handler.execute(ctx, node, null);
+        StepResult fail = externalHandler.execute(ctx, node, null);
         assertEquals(RunStatus.FAILED.getCode(), fail.getStatus());
         assertEquals(FlowErrorCode.TF_BIZ_CODE.getCode(), fail.getError().getCode());
         assertTrue(fail.getError().getMessage().contains("FAIL"));
@@ -824,9 +822,8 @@ class HttpNodeHandlerTest {
                         "{\"code\":200,\"data\":{\"status\":\"PAID\"}}"));
 
         Map<String, Object> data = new HashMap<>();
-        data.put("callMode", "project");
         data.put("testProjectApiId", "1001");
-        data.put("successCheck", Map.of("mode", "off"));
+        putBizOff(data);
         data.put("retryUntil", Map.of(
                 "maxAttempts", 3,
                 "intervalMs", 0,
@@ -868,9 +865,8 @@ class HttpNodeHandlerTest {
                 "{\"code\":200,\"data\":{\"status\":\"PENDING\"}}"));
 
         Map<String, Object> data = new HashMap<>();
-        data.put("callMode", "project");
         data.put("testProjectApiId", "1001");
-        data.put("successCheck", Map.of("mode", "off"));
+        putBizOff(data);
         data.put("retryUntil", Map.of(
                 "maxAttempts", 1,
                 "intervalMs", 0,
@@ -904,7 +900,6 @@ class HttpNodeHandlerTest {
                 DebugHttpForwardResult.success(500, "ERR", Map.of(), "{\"error\":true}"));
 
         Map<String, Object> data = new HashMap<>();
-        data.put("callMode", "project");
         data.put("testProjectApiId", "1001");
         data.put("retryUntil", Map.of("maxAttempts", 2, "intervalMs", 0));
         GraphNode node = GraphNode.builder().id("n-5xx").type("http").data(data).build();
@@ -928,7 +923,6 @@ class HttpNodeHandlerTest {
     void execute_retryUntil_hardError_noRetry() {
         when(apiService.selectTestProjectApiById(9999L)).thenReturn(null);
         Map<String, Object> data = new HashMap<>();
-        data.put("callMode", "project");
         data.put("testProjectApiId", "9999");
         data.put("retryUntil", Map.of("maxAttempts", 3, "intervalMs", 0));
         GraphNode node = GraphNode.builder().id("n-hard").type("http").data(data).build();
@@ -945,7 +939,7 @@ class HttpNodeHandlerTest {
                 .testProjectApiId(1001L)
                 .apiPath("/api/order/query")
                 .requestConfig(ApiConfigTestFixtures.REQUEST_NONE_BODY)
-                .responseConfig("{\"configVersion\":1,\"expectedResponseKind\":\"" + expectedKind + "\",\"responses\":[]}")
+                .responseConfig("{\"expectedResponseKind\":\"" + expectedKind + "\",\"responses\":[]}")
                 .build();
     }
 }

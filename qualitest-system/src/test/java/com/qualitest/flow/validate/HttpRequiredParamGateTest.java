@@ -14,6 +14,7 @@ import java.util.List;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -25,22 +26,22 @@ class HttpRequiredParamGateTest {
 
     /** JSON body，schema 要求 name 必填；资产 example 里 name 是空串。 */
     private static final String JSON_NAME_REQUIRED = """
-            {"configVersion":1,"method":"POST","queryParams":[],"pathParams":[],"declaredHeaders":[],
+            {"method":"POST","queryParams":[],"pathParams":[],"headerParams":[],
              "body":{"mode":"json","json":{"schema":{"type":"object","required":["name"],
              "properties":{"name":{"type":"string"},"count":{"type":"integer"}}},"example":{"name":"","count":0}}}}
             """;
 
     /** JSON body，schema 要求 items 数组必填。 */
     private static final String JSON_ITEMS_REQUIRED = """
-            {"configVersion":1,"method":"POST","queryParams":[],"pathParams":[],"declaredHeaders":[],
+            {"method":"POST","queryParams":[],"pathParams":[],"headerParams":[],
              "body":{"mode":"json","json":{"schema":{"type":"object","required":["items"],
              "properties":{"items":{"type":"array","items":{"type":"object"}}}},"example":null}}}
             """;
 
     /** GET 查询参数 page 标了 required。 */
     private static final String QUERY_PAGE_REQUIRED = """
-            {"configVersion":1,"method":"GET","queryParams":[{"name":"page","required":true,"type":"integer"}],
-             "pathParams":[],"declaredHeaders":[],"body":{"mode":"none"}}
+            {"method":"GET","queryParams":[{"name":"page","required":true,"type":"integer"}],
+             "pathParams":[],"headerParams":[],"body":{"mode":"none"}}
             """;
 
     /**
@@ -99,7 +100,7 @@ class HttpRequiredParamGateTest {
     @DisplayName("失败路径 mode=off 不拦")
     void successCheckOff_skips() {
         GraphNode node = httpNode("n", 1L, null);
-        node.getData().put("successCheck", Map.of("mode", "off"));
+        node.getData().put("successCheck", Map.of("bizCode", Map.of("mode", "off")));
         GraphJson graph = GraphJson.builder().nodes(List.of(node)).build();
 
         assertTrue(HttpRequiredParamGate.validate(graph, id -> api(id, JSON_NAME_REQUIRED)).isEmpty());
@@ -150,22 +151,22 @@ class HttpRequiredParamGateTest {
     }
 
     /**
-     * 前提：接口 TV body 含 name=alice，节点无 requestValue。
-     * 期望：通过（issued 叠接口测值）。
+     * 前提：接口 request_value 含 name=alice，节点无 requestValue。
+     * 期望：不通过（跑流不回落接口测值，必填项仍缺）。
      */
     @Test
     @Order(8)
-    @DisplayName("接口测值补上 body 时通过")
-    void apiTestValueBody_ok() {
+    @DisplayName("接口测值不回落：节点无 body 仍报缺")
+    void apiTestValueBody_notFallback() {
         GraphJson graph = GraphJson.builder().nodes(List.of(httpNode("n", 1L, null))).build();
         TestProjectApi withTv = TestProjectApi.builder()
                 .testProjectApiId(1L)
                 .apiPath("/demo")
                 .requestConfig(JSON_NAME_REQUIRED)
-                .testValueConfig("{\"request\":{\"body\":{\"name\":\"alice\"}}}")
+                .requestValue("{\"body\":{\"name\":\"alice\"}}")
                 .build();
 
-        assertTrue(HttpRequiredParamGate.validate(graph, id -> withTv).isEmpty());
+        assertFalse(HttpRequiredParamGate.validate(graph, id -> withTv).isEmpty());
     }
 
     /**
@@ -177,7 +178,7 @@ class HttpRequiredParamGateTest {
     @DisplayName("布尔 false 算已填")
     void booleanFalse_countsAsFilled() {
         String schema = """
-                {"configVersion":1,"method":"POST","queryParams":[],"pathParams":[],"declaredHeaders":[],
+                {"method":"POST","queryParams":[],"pathParams":[],"headerParams":[],
                  "body":{"mode":"json","json":{"schema":{"type":"object","required":["enabled"],
                  "properties":{"enabled":{"type":"boolean"}}}}}}
                 """;
@@ -196,9 +197,9 @@ class HttpRequiredParamGateTest {
     @DisplayName("query 覆盖与 {{flow.*}} 通过")
     void queryOverride_withFlowRef_ok() {
         String schema = """
-                {"configVersion":1,"method":"GET",
+                {"method":"GET",
                  "queryParams":[{"name":"classroomId","required":true,"type":"string"}],
-                 "pathParams":[],"declaredHeaders":[],"body":{"mode":"none"}}
+                 "pathParams":[],"headerParams":[],"body":{"mode":"none"}}
                 """;
         GraphNode node = httpNode("detail", 1L, Map.of("query", Map.of("classroomId", "{{flow.classroomId}}")));
         GraphJson graph = GraphJson.builder().nodes(List.of(node)).build();
@@ -208,9 +209,7 @@ class HttpRequiredParamGateTest {
 
     /** 组装一个绑定项目接口的 HTTP 节点；测值写入 requestValue。 */
     private static GraphNode httpNode(String id, Long apiId, Map<String, Object> requestValue) {
-        Map<String, Object> data = new HashMap<>();
-        data.put("callMode", "project");
-        data.put("testProjectApiId", String.valueOf(apiId));
+        Map<String, Object> data = new HashMap<>();        data.put("testProjectApiId", String.valueOf(apiId));
         if (requestValue != null) {
             data.put("requestValue", new HashMap<>(requestValue));
         }

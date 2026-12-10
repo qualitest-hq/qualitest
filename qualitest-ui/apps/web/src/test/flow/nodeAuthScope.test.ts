@@ -2,12 +2,11 @@
  * 测画布 HTTP 节点鉴权短文案。
  * 覆盖：免登、项目鉴权、显式 Profile 名、接口覆盖、鉴权 conflict 过滤、空作用域；
  * 不按 path 猜测凭证。
- * 单跑：pnpm test nodeAuthScope
+ * 单跑：pnpm test nodeAuthScope --run
  */
 import { describe, expect, it } from 'vitest'
 
 import {
-  isProfileManagedRow,
   parseCredentialDisplayPath,
   parsePrimaryCredentialPlaceholder,
 } from '@/views/project/testFlow/utils/authHeaderRow'
@@ -41,7 +40,7 @@ describe('resolveNodeAuthScope', () => {
   it('inherit 未绑 Profile 只显示项目鉴权，不猜 path', () => {
     const scope = resolveNodeAuthScope({
       nodeId: 'n1',
-      apiAuthMode: 'inherit',
+      requestValueAuth: { mode: 'inherit' },
       projectAuthConfig: PROJECT_AUTH,
     })
     expect(scope.label).toBe('项目鉴权')
@@ -51,18 +50,17 @@ describe('resolveNodeAuthScope', () => {
   it('inherit + 显式 authProfileId 显示项目鉴权 · 名', () => {
     const scope = resolveNodeAuthScope({
       nodeId: 'n1',
-      apiAuthMode: 'inherit',
-      authProfileId: 'adminBearer',
+      requestValueAuth: { mode: 'inherit', authProfileId: 'adminBearer' },
       projectAuthConfig: PROJECT_AUTH,
     })
     expect(scope.label).toBe('项目鉴权 · 管理端 Bearer')
     expect(scope.profileName).toBe('管理端 Bearer')
   })
 
-  it('apiAuthMode=none 时为免登', () => {
+  it('requestValue.auth.mode=none 时为免登', () => {
     const scope = resolveNodeAuthScope({
       nodeId: 'n1',
-      apiAuthMode: 'none',
+      requestValueAuth: { mode: 'none' },
       projectAuthConfig: PROJECT_AUTH,
     })
     expect(scope.label).toBe('免登')
@@ -71,7 +69,7 @@ describe('resolveNodeAuthScope', () => {
   it('override 显示接口覆盖', () => {
     const scope = resolveNodeAuthScope({
       nodeId: 'n1',
-      apiAuthMode: 'override',
+      requestValueAuth: { mode: 'override' },
       projectAuthConfig: PROJECT_AUTH,
     })
     expect(scope.label).toBe('接口覆盖')
@@ -80,7 +78,7 @@ describe('resolveNodeAuthScope', () => {
   it('本节点 AUTH issue 时 conflict', () => {
     const scope = resolveNodeAuthScope({
       nodeId: 'n1',
-      apiAuthMode: 'inherit',
+      requestValueAuth: { mode: 'inherit' },
       projectAuthConfig: PROJECT_AUTH,
       authIssues: [{
         level: 'error',
@@ -98,7 +96,7 @@ describe('resolveNodeAuthScope', () => {
   it('本节点 AUTH WARNING 不标 conflict', () => {
     const scope = resolveNodeAuthScope({
       nodeId: 'n1',
-      apiAuthMode: 'inherit',
+      requestValueAuth: { mode: 'inherit' },
       projectAuthConfig: PROJECT_AUTH,
       authIssues: [{
         level: 'warning',
@@ -113,7 +111,7 @@ describe('resolveNodeAuthScope', () => {
   it('其它节点的 AUTH issue 不标本节点 conflict', () => {
     const scope = resolveNodeAuthScope({
       nodeId: 'n1',
-      apiAuthMode: 'inherit',
+      requestValueAuth: { mode: 'inherit' },
       projectAuthConfig: PROJECT_AUTH,
       authIssues: [{
         level: 'error',
@@ -128,7 +126,7 @@ describe('resolveNodeAuthScope', () => {
   it('HTTP 必填码不标鉴权 conflict', () => {
     const scope = resolveNodeAuthScope({
       nodeId: 'n1',
-      apiAuthMode: 'inherit',
+      requestValueAuth: { mode: 'inherit' },
       projectAuthConfig: PROJECT_AUTH,
       authIssues: [{
         level: 'error',
@@ -140,7 +138,7 @@ describe('resolveNodeAuthScope', () => {
     expect(scope.conflict).toBe(false)
   })
 
-  it('无 mode 时为空作用域', () => {
+  it('无 requestValue.auth 时为空作用域', () => {
     const scope = resolveNodeAuthScope({ nodeId: 'n1' })
     expect(scope.label).toBe('')
   })
@@ -155,10 +153,7 @@ describe('resolveProfileNameById', () => {
 })
 
 describe('authHeaderRow', () => {
-  it('识别托管标记与 {{asset.*}} / {{flow.*}} 占位', () => {
-    expect(isProfileManagedRow({ profileManaged: true })).toBe(true)
-    expect(isProfileManagedRow({ profileManaged: 'true' })).toBe(true)
-    expect(isProfileManagedRow({ name: 'Authorization' })).toBe(false)
+  it('解析 {{asset.*}} / {{flow.*}} 占位', () => {
     expect(parseCredentialDisplayPath('Bearer {{asset.adminAuth.token}}')).toBe('asset.adminAuth.token')
     expect(parsePrimaryCredentialPlaceholder('Bearer {{flow.adminToken}}')?.flowKey).toBe('adminToken')
     expect(parsePrimaryCredentialPlaceholder('Bearer {{asset.adminAuth.token}}')?.scope).toBe('asset')

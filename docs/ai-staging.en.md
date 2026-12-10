@@ -31,8 +31,6 @@ Prompt → tools → multiple submit_* (1 unit each) → Staging → ✓ → Sav
 | Save | May persist with design-time errors (only unparseable JSON hard-blocks). Staging should be empty. Banner “nodes empty” = empty graph in DB — **not** a pass |
 | Run | Structure + assert-path + AUTH / required readiness hard-block |
 | Save confirmed only | Leftover units vanish → half graph. Confirm first or ✕ all and recreate |
-| Clear managed headers | Strips design-time stray managed headers; still goes through Staging; applied again at Run from project config |
-
 If the canvas is covered: close sidebars, pan / minimap / fit, then ✓. Do not `force`-click off-screen controls.
 
 ---
@@ -52,7 +50,6 @@ Bubble with **no Staging change summary** (`explainOnly`) means the model never 
 | `submit_*` writers | **Yes** | No |
 | `upsert_asset_variables` | **Yes** (semi-auto: confirm; full-auto: in-tool) | No |
 | `upsert_auth_profile` | **Yes** (semi-auto: confirm → `auth_config`; full-auto: in-tool) | No |
-| `append_api_design_hints` | Yes | No |
 | `run_test_flow` | **Yes** (Full-auto only; blocked if pending asset/auth proposals) | **No** |
 
 Edit the canvas on Web only. Use MCP to inspect `testFlowId` and failure context.
@@ -72,7 +69,7 @@ Missing credential writers no longer emit `AUTH_TOKEN_MISSING`; real Runs fail o
 
 **Save** only hard-blocks unparseable JSON. **Run** readiness = structure + assert-path + AUTH / login extract / HTTP required (`validate?stage=run`).
 
-Managed headers apply at Run only; design-time normalize / “Clear managed headers” strip only. No soft tip codes.
+Managed headers apply at Run only; they are never persisted on nodes at design time. No soft tip codes.
 
 AUTH / login extract / HTTP-required join **canvas graph errors** (`validate?stage=canvas`; do not block ✓ / Save). The next design request may filter those codes into `runRiskWarnings` in the user context. Unit `submit_*`: **floor only** (missing id / unknown refs) rejects; structure / AUTH / assert do not block accept—fix via canvas and Run.
 

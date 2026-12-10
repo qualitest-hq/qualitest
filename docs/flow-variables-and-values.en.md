@@ -54,7 +54,7 @@ HTTP **extracts**, **Assign**, child-graph extracts (shared `asset`), scenario *
 
 **Structure** lives only on the API: method, apiPath, parameter name/type/required, `body.mode`, and schema. Bound nodes run and reopen from that structure. Editing those fields in the node dialog writes them back to the bound API, so every flow that references the API sees the change. External HTTP (no `testProjectApiId`) keeps URL, method, and body on the node.
 
-**Sample values stay in two places.** The API stores them in `testValueConfig`. The node stores them in `data.requestValue`. Each copy is split by where the value goes: headers, query, path, and body (field names `headers` / `query` / `path` / `body`). They do not overwrite each other. Dragging a node may copy the API samples onto the node once. Later edits stay on the side you edited. Account and environment changes use `{{asset.*}}` / `{{env.*}}`.
+**Sample values stay in two places.** The API stores them in `requestValue`. The node stores them in `data.requestValue`. Each copy is split by where the value goes: headers, query, path, and body (field names `headers` / `query` / `path` / `body`). They do not overwrite each other. Dragging a node may copy the API samples onto the node once. Later edits stay on the side you edited. Account and environment changes use `{{asset.*}}` / `{{env.*}}`.
 
 On save, the server lifts row values and the JSON example off the definition and stores them as sample values. The definition keeps the parameter name, type, required flag, and schema. A blank cell does not delete a sample already stored. The node dialog strips row values and `json.example` before writing the definition back, so node samples are not copied onto the API.
 

@@ -8,8 +8,6 @@ import { describe, expect, it } from 'vitest'
 import { buildLoginApi } from '@/test/project/helpers/buildTemplateRow'
 import {
   applyWorkbenchPersistToPrefab,
-  designHintsFromText,
-  designHintsToText,
   parsePersistJsonColumn,
   parseResponseConfigEditorText,
   patchAuthConfigMode,
@@ -48,10 +46,9 @@ describe('applyWorkbenchPersistToPrefab', () => {
       apiPath: '/api/login',
       requestConfig: JSON.stringify({
         method: 'PUT',
-        configVersion: 1,
         body: { mode: 'json', json: { schema: { type: 'object' }, example: { a: 1 } } },
       }),
-      responseConfig: JSON.stringify({ configVersion: 1, responses: [] }),
+      responseConfig: JSON.stringify({  responses: [] }),
       headers: JSON.stringify({ Authorization: 'Bearer x' }),
       cookies: JSON.stringify({}),
       preRequestScript: '',
@@ -66,7 +63,7 @@ describe('applyWorkbenchPersistToPrefab', () => {
       expect(result.api.apiPath).toBe('/api/login')
       expect(result.api.requestConfig.method).toBe('PUT')
       expect(result.api.requestConfig.body?.json?.example).toEqual({ a: 1 })
-      expect(result.api.testValueConfig).toBeNull()
+      expect(result.api.requestValue).toBeNull()
       expect(result.api.headers).toEqual({ Authorization: 'Bearer x' })
       expect(result.api.cookies).toEqual({})
       expect(result.api.postRequestScript).toBe('return true')
@@ -141,14 +138,7 @@ describe('responseConfig 文本互转', () => {
   })
 })
 
-describe('designHints / auth override', () => {
-  it('hints 换行互转', () => {
-    // 前提：两行提示
-    const text = designHintsToText({ hints: ['a', 'b'] })
-    expect(text).toBe('a\nb')
-    expect(designHintsFromText('a\n\nb')).toEqual({ hints: ['a', 'b'] })
-  })
-
+describe('auth override', () => {
   it('override 写入 header 且去掉 authProfileId', () => {
     // 前提：切到自定义鉴权
     const next = patchAuthConfigMode(

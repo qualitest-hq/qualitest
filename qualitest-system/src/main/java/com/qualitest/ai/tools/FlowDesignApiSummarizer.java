@@ -60,7 +60,7 @@ public final class FlowDesignApiSummarizer {
     /**
      * 摘要请求结构侧：query/path/声明头/body 参数（含 type/约束）、
      * 结构里 json.example 的正文预览（字段名 bodyExample）、body schema 叶节点。
-     * 接口测值四桶请用 {@link #summarizeTestValueConfig}。
+     * 接口测值请用 {@link #summarizeRequestValue}。
      */
     public static JSONObject summarizeRequest(String requestConfig, String headersJson) {
         JSONObject out = new JSONObject();
@@ -68,7 +68,7 @@ public final class FlowDesignApiSummarizer {
         out.put("pathParams", new JSONArray());
         out.put("headerParams", new JSONArray());
         out.put("bodyParams", new JSONArray());
-        // 结构层 body.json.example 的截断预览（非 testValueConfig 四桶）
+        // 结构层 body.json.example 的截断预览（非 request_value 测值）
         out.put("bodyExample", "");
         out.put("bodySchemaLeaves", new JSONArray());
         if (requestConfig == null || requestConfig.isBlank()) {
@@ -79,7 +79,7 @@ public final class FlowDesignApiSummarizer {
             JSONObject rc = JSON.parseObject(requestConfig);
             out.put("queryParams", paramSummaries(rc.getJSONArray("queryParams"), true));
             out.put("pathParams", paramSummaries(rc.getJSONArray("pathParams"), true));
-            JSONArray headerParams = paramSummaries(rc.getJSONArray("declaredHeaders"), true);
+            JSONArray headerParams = paramSummaries(rc.getJSONArray("headerParams"), true);
             if (!headerParams.isEmpty()) {
                 out.put("headerParams", headerParams);
             } else {
@@ -219,23 +219,20 @@ public final class FlowDesignApiSummarizer {
     }
 
     /**
-     * 接口测值摘要：headers/query/path 展成 params 行（含 bucket 与值预览），
-     * body 截断为字符串；response.examplesById 的 id 列表写入 responseExampleIds。
+     * 接口请求测值摘要：headers/query/path 展成 params 行，body 截断为字符串。
      */
-    public static JSONObject summarizeTestValueConfig(String testValueConfig) {
+    public static JSONObject summarizeRequestValue(String requestValue) {
         JSONObject out = new JSONObject();
         out.put("params", new JSONArray());
         out.put("body", "");
-        out.put("responseExampleIds", new JSONArray());
-        if (testValueConfig == null || testValueConfig.isBlank()) {
+        if (requestValue == null || requestValue.isBlank()) {
             return out;
         }
         try {
-            JSONObject root = JSON.parseObject(testValueConfig);
-            JSONObject request = root.getJSONObject("request");
+            JSONObject request = JSON.parseObject(requestValue);
             if (request != null) {
                 JSONArray rows = new JSONArray();
-                for (String bucket : List.of("headers", "query", "path")) {
+                for (String bucket : List.of("headers", "cookies", "query", "path")) {
                     JSONObject map = request.getJSONObject(bucket);
                     if (map == null) {
                         continue;
@@ -257,23 +254,32 @@ public final class FlowDesignApiSummarizer {
                     out.put("body", truncateSemantic(exampleToPreview(body), BODY_EXAMPLE_MAX));
                 }
             }
-            JSONObject response = root.getJSONObject("response");
-            if (response != null) {
-                JSONObject byId = response.getJSONObject("examplesById");
-                if (byId != null) {
-                    JSONArray ids = new JSONArray();
-                    for (String id : byId.keySet()) {
-                        if (id != null && !id.isBlank()) {
-                            ids.add(id.trim());
-                        }
+        } catch (Exception ignored) {
+            // ignore
+        }
+        return out;
+    }
+
+    /** 响应测值 examples 的 id 列表。 */
+    public static JSONArray summarizeResponseExampleIds(String responseValue) {
+        JSONArray ids = new JSONArray();
+        if (responseValue == null || responseValue.isBlank()) {
+            return ids;
+        }
+        try {
+            JSONObject root = JSON.parseObject(responseValue);
+            JSONObject examples = root.getJSONObject("examples");
+            if (examples != null) {
+                for (String id : examples.keySet()) {
+                    if (id != null && !id.isBlank()) {
+                        ids.add(id.trim());
                     }
-                    out.put("responseExampleIds", ids);
                 }
             }
         } catch (Exception ignored) {
             // ignore
         }
-        return out;
+        return ids;
     }
 
     /**

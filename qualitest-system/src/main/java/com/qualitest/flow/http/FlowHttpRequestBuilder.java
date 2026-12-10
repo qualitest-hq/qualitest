@@ -16,7 +16,6 @@ import com.qualitest.project.domain.TestProjectApi;
 import com.qualitest.project.support.TestProjectApiEffectiveConfigResolver;
 import lombok.Getter;
 
-import java.net.URI;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -26,17 +25,14 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * HTTP 节点请求组装：解析占位符后产出 {@link com.qualitest.api.params.DebugHttpForwardParams}。
+ * 项目 HTTP 节点（type=http）请求组装：解析占位符后产出 {@link com.qualitest.api.params.DebugHttpForwardParams}。
  * <p>
- * <b>project 模式</b>（{@link FlowHttpCallMode#PROJECT}）：
  * URL = env.baseUrl + 所绑 API 的 apiPath；
- * 方法只读接口 request_config.method，空则 GET。路径只读接口 apiPath。不读节点上的 httpMethod、apiPath。
- * 请求头、query、path、正文来自节点 data.requestValue（节点没写时回落接口试填值）。
+ * 方法只读接口 request_config.method，空则 GET。路径只读接口 apiPath。
+ * 请求头、query、path、正文来自节点 data.requestValue（未写则为空，不回落接口试填）。
  * 定义上的 body.json.example 不作为发出正文；JSON 正文读节点试填值里的 body。
  * <p>
- * <b>external 模式</b>（{@link FlowHttpCallMode#EXTERNAL}）：
- * URL = 节点 externalUrl；method / headers / body 在节点 data 上配置。
- * <p>
+ * 外联 HTTP 见 {@link ExternalHttpRequestBuilder}。
  * 正式跑流：{{…}} 未定义则失败。先替换各字段，再交给 {@link HttpWirePacker} 拼 URL 和请求头。
  */
 public final class FlowHttpRequestBuilder {
@@ -48,21 +44,7 @@ public final class FlowHttpRequestBuilder {
     }
 
     /**
-     * 按 callMode 分支组装 HTTP 请求。
-     */
-    public static BuiltHttpRequest build(FlowRunContext ctx, Map<String, Object> nodeData) {
-        if (nodeData == null) {
-            nodeData = Map.of();
-        }
-        String callMode = resolveCallMode(nodeData);
-        if (FlowHttpCallMode.isExternal(callMode)) {
-            return buildFromExternal(ctx, nodeData);
-        }
-        return buildFromProject(ctx, nodeData);
-    }
-
-    /**
-     * project 模式：绑定 testProjectApiId，合并 API 资产定义。
+     * 绑定 testProjectApiId，合并 API 资产定义。
      */
     public static BuiltHttpRequest buildFromProject(FlowRunContext ctx, TestProjectApi api, Map<String, Object> nodeData) {
         if (nodeData == null) {
@@ -73,10 +55,10 @@ public final class FlowHttpRequestBuilder {
             throw new FlowExecutionException(FlowErrorCode.TF_HTTP_UNBOUND, "未绑定 testProjectApiId");
         }
 
-        // 用接口定义叠上节点试填值。JSON 正文读试填值里的 body，不读定义上的示例。
         TestProjectApiEffectiveConfigResolver.IssuedHttpOverlay issued =
                 TestProjectApiEffectiveConfigResolver.issueForRun(api, nodeData);
         JSONObject requestConfig = issued.requestConfig();
+        JSONObject nodeRequestValue = issued.requestValue();
         String method = resolveMethod(requestConfig);
         String apiPath = resolveApiPath(api);
 
@@ -93,43 +75,14 @@ public final class FlowHttpRequestBuilder {
                 apiPath,
                 resolveRows(requestConfig.getJSONArray("pathParams"), ctx),
                 resolveRows(requestConfig.getJSONArray("queryParams"), ctx),
-                mergeHeaders(api, nodeData, ctx),
+                mergeHeaders(api, nodeRequestValue, ctx),
                 List.of());
         String fullUrl = packed.fullUrl();
         Map<String, String> headers = packed.headers();
         DebugHttpForwardParams.DebugBodySpec bodySpec =
                 buildBody(requestConfig, method, ctx, headers, issued.bodyBucket());
 
-        return assembleBuiltRequest(method, fullUrl, headers, bodySpec, nodeData, FlowHttpCallMode.PROJECT);
-    }
-
-    private static BuiltHttpRequest buildFromProject(FlowRunContext ctx, Map<String, Object> nodeData) {
-        Object apiIdObj = nodeData.get("testProjectApiId");
-        if (apiIdObj == null || String.valueOf(apiIdObj).isBlank()) {
-            throw new FlowExecutionException(FlowErrorCode.TF_HTTP_UNBOUND, "未绑定 testProjectApiId");
-        }
-        return buildFromProject(ctx, null, nodeData);
-    }
-
-    /**
-     * external 模式：使用节点配置的完整 URL，不加载 API 资产。
-     */
-    public static BuiltHttpRequest buildFromExternal(FlowRunContext ctx, Map<String, Object> nodeData) {
-        if (nodeData == null) {
-            nodeData = Map.of();
-        }
-        Object urlObj = nodeData.get("externalUrl");
-        if (urlObj == null || String.valueOf(urlObj).isBlank()) {
-            throw new FlowExecutionException(FlowErrorCode.TF_HTTP_EXTERNAL_DENIED, "外联 URL 未配置");
-        }
-        String resolvedUrl = STRICT.resolve(String.valueOf(urlObj), ctx).trim();
-        ExternalUrlValidator.validate(resolvedUrl);
-
-        String method = resolveExternalMethod(nodeData);
-        Map<String, String> headers = mergeExternalHeaders(nodeData, ctx);
-        DebugHttpForwardParams.DebugBodySpec bodySpec = buildExternalBody(nodeData, method, ctx, headers);
-
-        return assembleBuiltRequest(method, resolvedUrl, headers, bodySpec, nodeData, FlowHttpCallMode.EXTERNAL);
+        return assembleBuiltRequest(method, fullUrl, headers, bodySpec, nodeData);
     }
 
     private static BuiltHttpRequest assembleBuiltRequest(
@@ -137,8 +90,7 @@ public final class FlowHttpRequestBuilder {
             String fullUrl,
             Map<String, String> headers,
             DebugHttpForwardParams.DebugBodySpec bodySpec,
-            Map<String, Object> nodeData,
-            String callMode) {
+            Map<String, Object> nodeData) {
         Integer timeoutMs = resolveTimeout(nodeData);
 
         DebugHttpForwardParams params = DebugHttpForwardParams.builder()
@@ -159,97 +111,7 @@ public final class FlowHttpRequestBuilder {
             requestSnapshot.put("body", bodySpec);
         }
 
-        return new BuiltHttpRequest(params, method, fullUrl, requestSnapshot, callMode);
-    }
-
-    private static String resolveCallMode(Map<String, Object> nodeData) {
-        Object raw = nodeData.get("callMode");
-        if (raw == null || String.valueOf(raw).isBlank()) {
-            throw new FlowExecutionException(FlowErrorCode.TF_HTTP_CALLMODE, "HTTP 节点缺少 callMode");
-        }
-        String callMode = String.valueOf(raw).trim();
-        if (!FlowHttpCallMode.isKnown(callMode)) {
-            throw new FlowExecutionException(FlowErrorCode.TF_HTTP_CALLMODE, "HTTP 节点 callMode 无效：" + callMode);
-        }
-        return callMode;
-    }
-
-    private static String resolveExternalMethod(Map<String, Object> nodeData) {
-        Object hm = nodeData.get("httpMethod");
-        if (hm == null || String.valueOf(hm).isBlank()) {
-            throw new FlowExecutionException(FlowErrorCode.TF_STEP_ERROR, "外联 HTTP 缺少 httpMethod");
-        }
-        return String.valueOf(hm).trim().toUpperCase();
-    }
-
-    private static Map<String, String> mergeExternalHeaders(Map<String, Object> nodeData, FlowRunContext ctx) {
-        Map<String, String> headers = new LinkedHashMap<>();
-        appendHeaderRows(headers, parseHeaderRows(nodeData.get("headers")), ctx);
-        return headers;
-    }
-
-    private static DebugHttpForwardParams.DebugBodySpec buildExternalBody(
-            Map<String, Object> nodeData, String method, FlowRunContext ctx, Map<String, String> headers) {
-        if ("GET".equals(method) || "HEAD".equals(method)) {
-            return null;
-        }
-        Object bodyObj = nodeData.get("requestBody");
-        if (bodyObj == null || String.valueOf(bodyObj).isBlank()) {
-            return null;
-        }
-        String resolved = STRICT.resolve(String.valueOf(bodyObj), ctx);
-        if (!hasHeader(headers, "Content-Type")) {
-            throw new FlowExecutionException(FlowErrorCode.TF_STEP_ERROR,
-                    "外联 HTTP 有请求体但缺少 Content-Type，请在节点 headers 中显式配置");
-        }
-        DebugHttpForwardParams.DebugBodySpec spec = new DebugHttpForwardParams.DebugBodySpec();
-        String trimmed = resolved.trim();
-        if (trimmed.startsWith("{") || trimmed.startsWith("[")) {
-            spec.setKind("json");
-            spec.setRaw(resolved);
-            try {
-                if (trimmed.startsWith("{")) {
-                    spec.setJson(JSON.parseObject(trimmed));
-                }
-            } catch (Exception e) {
-                spec.setKind("raw");
-                spec.setContentType(headers.get("Content-Type"));
-            }
-        } else if (resolved.contains("=") && !resolved.contains("{")) {
-            spec.setKind("urlencoded");
-            List<List<String>> fields = new ArrayList<>();
-            for (String pair : resolved.split("&")) {
-                int eq = pair.indexOf('=');
-                if (eq > 0) {
-                    fields.add(List.of(pair.substring(0, eq), pair.substring(eq + 1)));
-                }
-            }
-            spec.setFields(fields);
-        } else {
-            spec.setKind("raw");
-            spec.setRaw(resolved);
-            spec.setContentType(headers.get("Content-Type"));
-        }
-        return spec;
-    }
-
-    /** 从 externalUrl 提取 host/path 用于摘要展示 */
-    public static String formatExternalSummary(String method, String externalUrl) {
-        try {
-            String resolved = externalUrl != null ? externalUrl.trim() : "";
-            if (resolved.contains("{{")) {
-                int slash = resolved.indexOf('/', resolved.indexOf("}}") + 2);
-                String hostPart = slash > 0 ? resolved.substring(0, slash) : resolved;
-                String pathPart = slash > 0 ? resolved.substring(slash) : "";
-                return method + " ↗ " + hostPart + pathPart;
-            }
-            URI uri = new URI(resolved.startsWith("http") ? resolved : "https://" + resolved);
-            String host = uri.getHost() != null ? uri.getHost() : resolved;
-            String path = uri.getRawPath() != null && !uri.getRawPath().isBlank() ? uri.getRawPath() : "/";
-            return method + " ↗ " + host + path;
-        } catch (Exception e) {
-            return method + " ↗ " + (externalUrl != null ? externalUrl : "—");
-        }
+        return new BuiltHttpRequest(params, method, fullUrl, requestSnapshot);
     }
 
     /** 方法只读接口 request_config.method。空则 GET。 */
@@ -290,27 +152,70 @@ public final class FlowHttpRequestBuilder {
         return resolved;
     }
 
-    private static Map<String, String> mergeHeaders(TestProjectApi api, Map<String, Object> nodeData, FlowRunContext ctx) {
+    private static Map<String, String> mergeHeaders(TestProjectApi api, JSONObject nodeRequestValue, FlowRunContext ctx) {
         Map<String, String> headers = new LinkedHashMap<>();
-        appendHeaderRows(headers, parseHeaderRows(api != null ? api.getHeaders() : null), ctx);
-
-        Object rawNodeHeaders = nodeData != null ? nodeData.get("headers") : null;
-        List<Map<String, Object>> nodeHeaderRows = parseHeaderRows(rawNodeHeaders);
-        // 有 authConfig 时按 mode 合并托管头；空白则跳过（不中断组包）
-        if (api != null && ctx != null
-                && api.getAuthConfig() != null && !api.getAuthConfig().isBlank()) {
+        String authJson = resolveRunAuthConfigJson(api, nodeRequestValue);
+        if (api != null && ctx != null && authJson != null && !authJson.isBlank()) {
             AuthHeaderResolver.ResolvedAuthHeader resolved = AuthHeaderResolver.resolve(
-                    api.getAuthConfig(),
+                    authJson,
                     ctx.getProjectAuthConfig(),
                     resolveApiPath(api));
-            nodeHeaderRows = AuthHeaderResolver.applyToHeaderRows(nodeHeaderRows, resolved).headers();
+            AuthHeaderResolver.putResolvedHeader(headers, resolved, template ->
+                    STRICT.resolve(template == null ? "" : template, ctx));
         }
-        appendHeaderRows(headers, nodeHeaderRows, ctx);
-        List<Map<String, Object>> cookieRows = new ArrayList<>();
-        cookieRows.addAll(parseHeaderRows(api != null ? api.getCookies() : null));
-        cookieRows.addAll(parseHeaderRows(nodeData != null ? nodeData.get("cookies") : null));
-        HttpWirePacker.appendCookieRows(headers, resolveHeaderRows(cookieRows, ctx));
+        if (nodeRequestValue != null) {
+            appendBucketAsHeaders(headers, nodeRequestValue.getJSONObject(RequestValueSupport.KEY_HEADERS), ctx);
+            appendBucketAsCookieHeader(headers, nodeRequestValue.getJSONObject(RequestValueSupport.KEY_COOKIES), ctx);
+        }
         return headers;
+    }
+
+    /** 跑流鉴权：节点 requestValue.auth 非空优先，否则接口 authConfig。 */
+    private static String resolveRunAuthConfigJson(TestProjectApi api, JSONObject nodeRequestValue) {
+        if (nodeRequestValue != null) {
+            Object authBucket = nodeRequestValue.get(RequestValueSupport.KEY_AUTH);
+            if (authBucket instanceof JSONObject jo && !jo.isEmpty()) {
+                return jo.toJSONString();
+            }
+            if (authBucket instanceof Map<?, ?> map && !map.isEmpty()) {
+                return JSON.toJSONString(map);
+            }
+        }
+        return api != null ? api.getAuthConfig() : null;
+    }
+
+    private static void appendBucketAsHeaders(
+            Map<String, String> headers, JSONObject bucket, FlowRunContext ctx) {
+        if (bucket == null || bucket.isEmpty()) {
+            return;
+        }
+        for (String key : bucket.keySet()) {
+            if (key == null || key.isBlank()) {
+                continue;
+            }
+            Object raw = bucket.get(key);
+            String val = STRICT.resolve(raw == null ? "" : String.valueOf(raw), ctx);
+            headers.put(key.trim(), val);
+        }
+    }
+
+    private static void appendBucketAsCookieHeader(
+            Map<String, String> headers, JSONObject bucket, FlowRunContext ctx) {
+        if (bucket == null || bucket.isEmpty()) {
+            return;
+        }
+        List<Map<String, Object>> rows = new ArrayList<>();
+        for (String key : bucket.keySet()) {
+            if (key == null || key.isBlank()) {
+                continue;
+            }
+            Map<String, Object> row = new LinkedHashMap<>();
+            row.put("_enabled", true);
+            row.put("name", key.trim());
+            row.put("value", bucket.get(key));
+            rows.add(row);
+        }
+        HttpWirePacker.appendCookieRows(headers, resolveHeaderRows(rows, ctx));
     }
 
     @SuppressWarnings("unchecked")
@@ -349,13 +254,9 @@ public final class FlowHttpRequestBuilder {
         return resolved;
     }
 
-    /** 从 KV 行取头名：优先 name，其次 key */
+    /** 从 KV 行取头名（字段 name）。 */
     private static String headerRowName(Map<String, Object> row) {
-        String name = row.get("name") != null ? String.valueOf(row.get("name")).trim() : "";
-        if (name.isEmpty() && row.get("key") != null) {
-            name = String.valueOf(row.get("key")).trim();
-        }
-        return name;
+        return row.get("name") != null ? String.valueOf(row.get("name")).trim() : "";
     }
 
     @SuppressWarnings("unchecked")
@@ -750,15 +651,13 @@ public final class FlowHttpRequestBuilder {
         private final String method;
         private final String url;
         private final Map<String, Object> requestSnapshot;
-        private final String callMode;
 
         public BuiltHttpRequest(DebugHttpForwardParams forwardParams, String method, String url,
-                                Map<String, Object> requestSnapshot, String callMode) {
+                                Map<String, Object> requestSnapshot) {
             this.forwardParams = forwardParams;
             this.method = method;
             this.url = url;
             this.requestSnapshot = requestSnapshot;
-            this.callMode = callMode != null ? callMode : FlowHttpCallMode.PROJECT;
         }
     }
 }

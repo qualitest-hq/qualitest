@@ -128,7 +128,7 @@ MCP 侧默认 **18** 个只读工具（相对 Web AI 面板：多 `list_flows` /
 
 ### 3.3 MCP 自动写工具（须成员权限 `mcp:flow:write`）
 
-有写流权限时 `tools/list` 追加：`create_flow`、`update_flow_meta`、全部 `submit_*`、`upsert_asset_variables`、`upsert_auth_profile`、`upsert_project_env`、`append_api_design_hints`（**不含** `run_test_flow`）。
+有写流权限时 `tools/list` 追加：`create_flow`、`update_flow_meta`、全部 `submit_*`、`upsert_asset_variables`、`upsert_auth_profile`、`upsert_project_env`（**不含** `run_test_flow`）。
 
 - **每次成功 `submit_*` 立即写库**（跳过 Web Staging）；同流已在 Web 打开时画布自动同步。
 - 改名称/说明/分组用 `update_flow_meta`（成功即落库；不改节点/边/场景）。禁止用 `create_flow` 新建冒充改名。
@@ -145,7 +145,7 @@ MCP 侧默认 **18** 个只读工具（相对 Web AI 面板：多 `list_flows` /
 
 ### 3.5 MCP 导入接口（须成员权限 `mcp:api:import`）
 
-有导接口权限时追加 `import_apis`：将结构化 `items[]`（method、path、name、**`authSuggestion.mode` 必填**（`none`/`inherit`/`override`）、参数摘要等）按 HTTP 方法 + 规范化 path 写入本项目接口库（已存在则更新，不存在则新增），成功即落库；缺 mode 拒收。回执含 created/updated/skipped/conflicts 与 `testProjectApiId`。不会改写接口上的设计提示。**任意语言栈**均可：由 AI 从业务仓（Controller / router / OpenAPI 注释等）抽取后调用即可，不依赖 IDEA / Java。本权限不影响写流；IDEA 插件按免登注解自判并上传 mode，同样缺 mode 拒收。
+有导接口权限时追加 `import_apis`：将结构化 `items[]`（method、path、name、**`authSuggestion.mode` 必填**（`none`/`inherit`/`override`）、参数摘要等）按 HTTP 方法 + 规范化 path 写入本项目接口库（已存在则更新，不存在则新增），成功即落库；缺 mode 拒收。包内若带 `declaredHeaders`、`testValueConfig` 等已废弃字段名则整批拒收，须升级 IDEA 插件或改按新契约重导。回执含 created/updated/skipped/conflicts 与 `testProjectApiId`。**任意语言栈**均可：由 AI 从业务仓（Controller / router / OpenAPI 注释等）抽取后调用即可，不依赖 IDEA / Java。本权限不影响写流；IDEA 插件按免登注解自判并上传 mode，同样缺 mode 拒收。
 
 ---
 
@@ -179,7 +179,7 @@ testFlowId 用 <上一步拿到的 id>。
 ```text
 用 qualitest MCP 按当前项目多端 Profile，各造一条「探活再登录」登录子流（如管理端 + 客户端）：
 1. list_project_auth_profiles、list_asset_variables、search_apis（各端登录口与探活口）。缺素材键时 upsert_asset_variables（管理端 adminAuth：username/password；客户端 clientAuth：mobile/password）。无 Profile 时先说明须在项目设置从模板添加，或 upsert_auth_profile。
-2. 每端 create_flow 一条（名称带端别，如「管理端登录」「客户端登录」）。图：Condition(凭证 exists)→探活 HTTP（statusCheck: {mode:whitelist, values:[200,401,403]} + successCheck.mode=off）→Condition(http.status=200 且 http.expectedMatch=true)；探活成功 IF 无出边，ELSE 连登录；登录 extracts 写入该端 headerValueTemplate 引用的 asset.*（两端禁止同一凭证键）。接口 expectedResponseKind（默认 json）挂在 responseConfig；跑流对照实际 body。可先 list_subflow_templates；有合适平台/项目模板则按其骨架造或挂子流。
+2. 每端 create_flow 一条（名称带端别，如「管理端登录」「客户端登录」）。图：Condition(凭证 exists)→探活 HTTP（successCheck.status: {mode:whitelist, successValues:[200,401,403]} + successCheck.bizCode.mode=off）→Condition(http.status=200 且 http.expectedMatch=true)；探活成功 IF 无出边，ELSE 连登录；登录 extracts 写入该端 headerValueTemplate 引用的 asset.*（两端禁止同一凭证键）。接口 expectedResponseKind（默认 json）挂在 responseConfig；跑流对照实际 body。可先 list_subflow_templates；有合适平台/项目模板则按其骨架造或挂子流。
 3. 有跑流权限则对各流 run_test_flow 验证；回报各流 testFlowId 与端别。
 ```
 

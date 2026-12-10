@@ -27,12 +27,12 @@ public class ApiDesignPatchChange {
      * 变更落点类别：
      * <ul>
      *   <li>script — 前置/后置脚本</li>
-     *   <li>request.queryParams / pathParams / declaredHeaders /
+     *   <li>request.queryParams / pathParams / headerParams /
      *       body.formData / body.urlencoded — 扁平参数约束</li>
      *   <li>request.body.schema / response.schema — JSON Schema 叶节点约束</li>
-     *   <li>testValue.request.headers / query / path — 参数测值（path 为参数名）</li>
-     *   <li>testValue.request.body — 正文测值</li>
-     *   <li>testValue.response.examplesById — 响应示例测值</li>
+     *   <li>requestValue.headers / query / path — 参数测值（path 为参数名）</li>
+     *   <li>requestValue.body — 正文测值</li>
+     *   <li>responseValue.examples — 响应示例测值</li>
      *   <li>meta — 接口名称或说明</li>
      * </ul>
      */
@@ -52,7 +52,7 @@ public class ApiDesignPatchChange {
 
     /**
      * 字段定位：参数名、schema 点分路径（如 user.mobile）、
-     * 或测值里 examplesById 的响应条目 id。
+     * 或测值里 examples 的响应条目 id。
      */
     private String path;
 

@@ -188,16 +188,6 @@
           跳过失败继续
         </button>
         <FlowCanvasHelpPopover v-model:open="helpOpen" />
-        <button
-            v-if="!isTemplateCanvas"
-            :disabled="store.loading || !canEditFlow || refreshAuthLoading"
-            :title="canEditFlow ? '清除节点上误落的设计期托管头；开跑时按项目配置自动带（进 Staging 确认）' : (editDeniedReason || '当前无法编辑')"
-            class="btn btn--ghost"
-            type="button"
-            @click="handleRefreshAuthHeaders"
-        >
-          {{ refreshAuthLoading ? '处理中…' : '清除托管头' }}
-        </button>
         <!-- dirty 时文案改为「保存更改」，并加橙色强调样式；pending 时角标提示 -->
         <button
             :disabled="store.loading || !canEditFlow"
@@ -362,7 +352,6 @@ import {
   flowDesignPatchHasChanges,
   hydratePatchToStaging,
 } from './utils/hydratePatchToStaging'
-import { refreshAuthHeaders } from '@/api/project/testFlow'
 import { createClientMessageId } from '@/utils/ai/aiChatSession'
 
 import FlowCanvasHelpPopover from './components/FlowCanvasHelpPopover.vue'
@@ -696,39 +685,6 @@ function handleSave() {
   if (store.loading) return
   if (!guardEdit('保存')) return
   emit('save')
-}
-
-const refreshAuthLoading = ref(false)
-
-async function handleRefreshAuthHeaders() {
-  if (!guardEdit('清除托管头')) return
-  if (!store.testProjectId) {
-    ElMessage.warning('缺少项目 id')
-    return
-  }
-  refreshAuthLoading.value = true
-  try {
-    // 刷新鉴权头：按将落盘预览图（默认 Staging persist 过滤）请求服务端回填
-    const graph = buildCanvasPersistGraph()
-    const result = await refreshAuthHeaders({
-      testProjectId: store.testProjectId,
-      graphJson: graph,
-    })
-    const changed = Number(result.changedCount ?? 0)
-    if (changed <= 0 || !flowDesignPatchHasChanges(result.patch)) {
-      ElMessage.info(result.message || '当前托管鉴权头已与项目配置一致')
-      return
-    }
-    const pending = await hydratePatchToStaging(result.patch, {
-      messageId: createClientMessageId(),
-      openAiPanel: true,
-    })
-    ElMessage.success(result.message || `已生成 ${pending} 项托管头刷新提案`)
-  } catch (e) {
-    ElMessage.error(e instanceof Error ? e.message : '清除托管头失败')
-  } finally {
-    refreshAuthLoading.value = false
-  }
 }
 
 const {

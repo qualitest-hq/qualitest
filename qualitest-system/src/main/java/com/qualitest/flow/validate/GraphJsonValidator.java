@@ -12,8 +12,8 @@ import com.qualitest.flow.context.PlaceholderResolver;
 import com.qualitest.project.support.EnvVariableKeys;
 import com.qualitest.flow.delivery.EntryKind;
 import com.qualitest.flow.delivery.HttpStatusCodes;
-import com.qualitest.flow.http.FlowHttpCallMode;
 import com.qualitest.flow.http.HttpRetryUntilSupport;
+import com.qualitest.flow.http.SuccessCheckResolver;
 import com.qualitest.flow.input.InputFieldTypes;
 import com.qualitest.flow.model.GraphEdge;
 import com.qualitest.flow.model.GraphJson;
@@ -114,7 +114,7 @@ public class GraphJsonValidator {
 
     /**
      * 落库地板校验：节点须有非空且不重复的 id；边须有 source/target。
-     * 不检查 callMode、开始节点、断言规则等字段级内容。
+     * 不检查 HTTP 字段细节、开始节点、断言规则等字段级内容。
      */
     private void validatePersistMinimal(GraphJson graph, List<String> errors) {
         List<GraphNode> nodes = graph.getNodes() != null ? graph.getNodes() : List.of();
@@ -424,10 +424,16 @@ public class GraphJsonValidator {
 
         String displayName = nodeDisplayName(nodeName, id);
 
+        if (data != null) {
+            appendDeprecatedCallModeError(p, displayName, data, errors);
+        }
         if (FlowNodeType.HTTP.matches(type)) {
+            appendHttpProjectLegacyExternalKeyErrors(p, displayName, data, errors);
             validateHttpNodeFields(p, displayName, data, nodeTypesById, errors);
+        } else if (FlowNodeType.HTTP_EXTERNAL.matches(type)) {
+            validateHttpExternalNodeFields(p, displayName, data, nodeTypesById, errors);
         } else if (data != null && data.containsKey(HttpRetryUntilSupport.DATA_KEY)) {
-            errors.add(p + " 节点「" + displayName + "」retryUntil 仅允许挂在 HTTP 节点");
+            errors.add(p + " 节点「" + displayName + "」retryUntil 仅允许挂在 HTTP 或 http-external 节点");
         }
         if (FlowNodeType.ASSERT.matches(type)) {
             validateAssertNodeFields(p, displayName, data, nodeTypesById, errors);
@@ -806,8 +812,8 @@ public class GraphJsonValidator {
             errors.add(prefix + " left 引用的节点不存在：" + nodesRef.nodeId() + "（" + left + "）");
             return;
         }
-        if (!FlowNodeType.HTTP.matches(targetType)) {
-            errors.add(prefix + " left 只能引用 HTTP 节点，节点「" + nodesRef.nodeId()
+        if (!FlowNodeType.HTTP.matches(targetType) && !FlowNodeType.HTTP_EXTERNAL.matches(targetType)) {
+            errors.add(prefix + " left 只能引用 HTTP 或外联 HTTP 节点，节点「" + nodesRef.nodeId()
                     + "」类型为 " + targetType + "（" + left + "）");
         }
     }
@@ -990,10 +996,91 @@ public class GraphJsonValidator {
         }
     }
 
+    private static final String SUCCESS_CHECK_LEGACY_HINT =
+            "请改为 successCheck.status / successCheck.bizCode";
+
     /**
-     * 校验 HTTP 节点：callMode、外联必填、extracts 的 JsonPath、
-     * 以及可选的 retryUntil（次数、间隔、通过条件规则）。
-     * project 模式未绑定接口不在此告警。
+     * 校验 successCheck 嵌套形态；拒绝顶层 statusCheck 与扇平 successCheck。
+     */
+    private static void validateHttpSuccessCheck(
+            String p, String displayName, Map<String, Object> data, List<String> errors) {
+        if (data == null) {
+            return;
+        }
+        String prefix = p + " HTTP 节点「" + displayName + "」";
+        if (data.containsKey("statusCheck")) {
+            errors.add(prefix + " 含已废弃 statusCheck，" + SUCCESS_CHECK_LEGACY_HINT);
+        }
+        Object raw = data.get("successCheck");
+        if (raw == null) {
+            return;
+        }
+        if (!(raw instanceof Map<?, ?> map)) {
+            errors.add(prefix + " successCheck 须为对象");
+            return;
+        }
+        if (map.containsKey("mode") || map.containsKey("successValues") || map.containsKey("codePath")
+                || map.containsKey("messagePath") || map.containsKey("values")) {
+            errors.add(prefix + " successCheck 扇平字段已废弃，" + SUCCESS_CHECK_LEGACY_HINT);
+        }
+        Object statusRaw = map.get("status");
+        if (statusRaw != null) {
+            if (!(statusRaw instanceof Map<?, ?> statusMap)) {
+                errors.add(prefix + " successCheck.status 须为对象");
+            } else {
+                validateHttpSuccessCheckStatus(prefix, statusMap, errors);
+            }
+        }
+        Object bizRaw = map.get("bizCode");
+        if (bizRaw != null) {
+            if (!(bizRaw instanceof Map<?, ?> bizMap)) {
+                errors.add(prefix + " successCheck.bizCode 须为对象");
+            } else {
+                validateHttpSuccessCheckBizCode(prefix, bizMap, errors);
+            }
+        }
+    }
+
+    private static void validateHttpSuccessCheckStatus(
+            String prefix, Map<?, ?> statusMap, List<String> errors) {
+        Object modeObj = statusMap.get("mode");
+        String mode = modeObj != null ? String.valueOf(modeObj).trim().toLowerCase() : "";
+        if (!mode.isEmpty()
+                && !SuccessCheckResolver.STATUS_MODE_2XX.equals(mode)
+                && !SuccessCheckResolver.STATUS_MODE_WHITELIST.equals(mode)
+                && !SuccessCheckResolver.STATUS_MODE_OFF.equals(mode)) {
+            errors.add(prefix + " successCheck.status.mode 非法（须为 2xx / whitelist / off）");
+            return;
+        }
+        if (!SuccessCheckResolver.STATUS_MODE_WHITELIST.equals(mode)) {
+            return;
+        }
+        Object values = statusMap.get("successValues");
+        if (!(values instanceof List<?> list) || list.isEmpty()) {
+            errors.add(prefix + " successCheck.status.mode=whitelist 时 successValues 必填且非空");
+            return;
+        }
+        for (Object item : list) {
+            if (HttpStatusCodes.coerce(item) == null) {
+                errors.add(prefix + " successCheck.status.successValues 须为 100–599 的 HTTP 状态码");
+                return;
+            }
+        }
+    }
+
+    private static void validateHttpSuccessCheckBizCode(String prefix, Map<?, ?> bizMap, List<String> errors) {
+        Object modeObj = bizMap.get("mode");
+        if (modeObj != null && !String.valueOf(modeObj).isBlank()) {
+            String mode = String.valueOf(modeObj).trim().toLowerCase();
+            if (!SuccessCheckResolver.BIZ_MODE_INHERIT.equals(mode)
+                    && !SuccessCheckResolver.BIZ_MODE_OFF.equals(mode)) {
+                errors.add(prefix + " successCheck.bizCode.mode 非法（须为 inherit / off）");
+            }
+        }
+    }
+
+    /**
+     * 校验项目 HTTP 节点：extracts、retryUntil；未绑定接口不在此告警。
      */
     private void validateHttpNodeFields(
             String p,
@@ -1002,35 +1089,102 @@ public class GraphJsonValidator {
             Map<String, String> nodeTypesById,
             List<String> errors) {
         String name = displayName;
-        Object callModeObj = data != null ? data.get("callMode") : null;
-        if (callModeObj == null || String.valueOf(callModeObj).isBlank()) {
-            errors.add(p + " HTTP 节点「" + name + "」缺少 callMode");
-            return;
-        }
-        String callMode = String.valueOf(callModeObj).trim();
-        if (!FlowHttpCallMode.isKnown(callMode)) {
-            errors.add(p + " HTTP 节点「" + name + "」callMode 无效：" + callMode);
-            return;
-        }
-        if (FlowHttpCallMode.isProject(callMode)) {
-            // project 模式未绑接口不在此告警（由 API 语义健康检查另行提示）
-            validateHttpExtracts(p, name, data, errors);
-            validateHttpRetryUntil(p, name, data, nodeTypesById, errors);
-            return;
-        }
-        Object externalUrl = data.get("externalUrl");
-        if (externalUrl == null || String.valueOf(externalUrl).isBlank()) {
-            errors.add(p + " HTTP 节点「" + name + "」外联模式缺少 externalUrl");
-        }
-        Object httpMethod = data.get("httpMethod");
-        if (httpMethod == null || String.valueOf(httpMethod).isBlank()) {
-            errors.add(p + " HTTP 节点「" + name + "」外联模式缺少 httpMethod");
-        }
-        if (hasTestProjectApiId(data)) {
-            errors.add(p + " HTTP 节点「" + name + "」外联模式不可填写 testProjectApiId");
-        }
+        appendHttpProjectLegacyHeaderCookieErrors(p, name, data, errors);
+        validateHttpSuccessCheck(p, name, data, errors);
         validateHttpExtracts(p, name, data, errors);
         validateHttpRetryUntil(p, name, data, nodeTypesById, errors);
+    }
+
+    /** 项目 HTTP 节点不得再使用顶层 headers/cookies 行，测值应写在 requestValue。 */
+    private static void appendHttpProjectLegacyHeaderCookieErrors(
+            String p, String displayName, Map<String, Object> data, List<String> errors) {
+        if (data == null || data.isEmpty()) {
+            return;
+        }
+        if (hasNonEmptyListField(data, "headers") || hasNonEmptyListField(data, "cookies")) {
+            errors.add(p + " HTTP 节点「" + displayName
+                    + "」含 data.headers 或 data.cookies，请改用 requestValue.headers / requestValue.cookies");
+        }
+        for (String legacy : List.of("apiAuthMode", "authProfileId")) {
+            Object val = data.get(legacy);
+            if (val == null) {
+                continue;
+            }
+            if (val instanceof String s && s.isBlank()) {
+                continue;
+            }
+            errors.add(p + " HTTP 节点「" + displayName + "」含已废弃字段「" + legacy
+                    + "」，请改用 requestValue.auth");
+        }
+    }
+
+    private static boolean hasNonEmptyListField(Map<String, Object> data, String key) {
+        Object raw = data.get(key);
+        if (!(raw instanceof List<?> list)) {
+            return false;
+        }
+        return !list.isEmpty();
+    }
+
+    /**
+     * 校验外联 HTTP（http-external）节点：url、method、extracts、retryUntil。
+     */
+    private void validateHttpExternalNodeFields(
+            String p,
+            String displayName,
+            Map<String, Object> data,
+            Map<String, String> nodeTypesById,
+            List<String> errors) {
+        String name = displayName;
+        Object url = data != null ? data.get("url") : null;
+        if (url == null || String.valueOf(url).isBlank()) {
+            errors.add(p + " 外联 HTTP 节点「" + name + "」缺少 url");
+        }
+        Object method = data != null ? data.get("method") : null;
+        if (method == null || String.valueOf(method).isBlank()) {
+            errors.add(p + " 外联 HTTP 节点「" + name + "」缺少 method");
+        }
+        if (hasTestProjectApiId(data)) {
+            errors.add(p + " 外联 HTTP 节点「" + name + "」不可填写 testProjectApiId");
+        }
+        validateHttpSuccessCheck(p, name, data, errors);
+        validateHttpExtracts(p, name, data, errors);
+        validateHttpRetryUntil(p, name, data, nodeTypesById, errors);
+    }
+
+    /** 任意节点 data 上的 callMode 已废弃。 */
+    private static void appendDeprecatedCallModeError(
+            String p, String displayName, Map<String, Object> data, List<String> errors) {
+        Object callModeObj = data.get("callMode");
+        if (callModeObj == null || String.valueOf(callModeObj).isBlank()) {
+            return;
+        }
+        errors.add(p + " 节点「" + displayName + "」已废弃 callMode，外联请使用 type=http-external 节点");
+    }
+
+    /**
+     * type=http 上仅属于旧外联形态的字段须迁到 http-external。
+     * 不含 requestBody：该键已废弃，AI 须写 requestValue.body。
+     */
+    private static void appendHttpProjectLegacyExternalKeyErrors(
+            String p, String displayName, Map<String, Object> data, List<String> errors) {
+        if (data == null || data.isEmpty()) {
+            return;
+        }
+        for (String key : List.of("externalUrl", "preScript", "postScript")) {
+            if (!data.containsKey(key)) {
+                continue;
+            }
+            Object val = data.get(key);
+            if (val == null) {
+                continue;
+            }
+            if (val instanceof String s && s.isBlank()) {
+                continue;
+            }
+            errors.add(p + " HTTP 节点「" + displayName + "」含已废弃外联字段「" + key
+                    + "」，请使用 http-external 节点");
+        }
     }
 
     /**

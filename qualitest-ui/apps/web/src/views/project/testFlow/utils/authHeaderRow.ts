@@ -14,13 +14,6 @@ export interface CredentialPlaceholder {
   fieldPath?: string
 }
 
-/** 是否为项目鉴权自动写入的托管头行 */
-export function isProfileManagedRow(row: Record<string, unknown> | null | undefined): boolean {
-  if (!row || typeof row !== 'object') return false
-  const managed = row.profileManaged
-  return managed === true || managed === 'true'
-}
-
 /**
  * 按 scope 与点号后路径组装凭证占位。
  * flow：取第一段为变量名；asset：第一段为入口名，其余为字段路径。

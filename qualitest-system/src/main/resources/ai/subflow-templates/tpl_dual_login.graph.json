@@ -47,7 +47,6 @@
         "y": 0
       },
       "data": {
-        "callMode": "project",
         "testProjectApiId": "",
         "httpMethod": "POST",
         "apiPath": "/api/login",
@@ -78,7 +77,6 @@
         "y": 0
       },
       "data": {
-        "callMode": "project",
         "testProjectApiId": "",
         "httpMethod": "POST",
         "apiPath": "/api/login",

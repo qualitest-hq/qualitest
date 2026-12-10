@@ -40,7 +40,7 @@ export interface RunStepDetail {
     method?: string;
     url?: string;
     status?: number;
-    callMode?: string;
+    nodeType?: string;
     request?: Record<string, unknown>;
     response?: Record<string, unknown>;
     /** 业务码校验结果（HTTP 2xx 之后写入） */

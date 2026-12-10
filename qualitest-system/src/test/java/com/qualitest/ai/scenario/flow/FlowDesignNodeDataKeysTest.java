@@ -23,19 +23,19 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class FlowDesignNodeDataKeysTest {
 
     /**
-     * 前提：http data 含 callMode 与 requestConfig。
-     * 期望：剔除 requestConfig，保留 callMode。
+     * 前提：http data 含 testProjectApiId 与 requestConfig。
+     * 期望：剔除 requestConfig，保留 testProjectApiId。
      */
     @Test
     @Order(1)
     @DisplayName("http 剔除未知键 requestConfig")
     void stripUnknown_http_removesRequestConfig() {
         Map<String, Object> data = new HashMap<>();
-        data.put("callMode", "project");
+        data.put("testProjectApiId", "1");
         data.put("requestConfig", Map.of("method", "POST"));
         List<String> removed = FlowDesignNodeDataKeys.stripUnknown("http", data);
         assertEquals(List.of("requestConfig"), removed);
-        assertTrue(data.containsKey("callMode"));
+        assertTrue(data.containsKey("testProjectApiId"));
         assertFalse(data.containsKey("requestConfig"));
     }
 
@@ -56,22 +56,24 @@ class FlowDesignNodeDataKeysTest {
     }
 
     /**
-     * 前提：http data 含 statusCheck（探活白名单）与无关 requestConfig。
-     * 期望：保留 statusCheck，剔除 requestConfig。
+     * 前提：http data 含嵌套 successCheck 与顶层废弃 statusCheck、无关 requestConfig。
+     * 期望：保留 successCheck，剔除 statusCheck 与 requestConfig。
      */
     @Test
     @Order(3)
-    @DisplayName("http 保留 statusCheck、剔除未知键")
-    void stripUnknown_http_keepsStatusCheck() {
+    @DisplayName("http 剔除顶层 statusCheck 与未知键")
+    void stripUnknown_http_dropsLegacyStatusCheck() {
         Map<String, Object> data = new HashMap<>();
-        data.put("callMode", "project");
+        data.put("testProjectApiId", "1");
         data.put("statusCheck", Map.of("mode", "whitelist", "values", List.of(200, 401)));
-        data.put("successCheck", Map.of("mode", "off"));
+        data.put("successCheck", Map.of(
+                "status", Map.of("mode", "whitelist", "successValues", List.of(200, 401)),
+                "bizCode", Map.of("mode", "off")));
         data.put("requestConfig", Map.of("method", "GET"));
         List<String> removed = FlowDesignNodeDataKeys.stripUnknown("http", data);
-        assertEquals(List.of("requestConfig"), removed);
-        assertTrue(data.containsKey("statusCheck"));
+        assertEquals(List.of("requestConfig", "statusCheck"), removed);
         assertTrue(data.containsKey("successCheck"));
+        assertFalse(data.containsKey("statusCheck"));
         assertFalse(data.containsKey("requestConfig"));
     }
 
@@ -111,11 +113,43 @@ class FlowDesignNodeDataKeysTest {
     @DisplayName("http 保留 alwaysRun")
     void stripUnknown_http_keepsAlwaysRun() {
         Map<String, Object> data = new HashMap<>();
-        data.put("callMode", "external");
+        data.put("url", "https://example.com");
         data.put("alwaysRun", true);
-        List<String> removed = FlowDesignNodeDataKeys.stripUnknown("http", data);
+        List<String> removed = FlowDesignNodeDataKeys.stripUnknown("http-external", data);
         assertTrue(removed.isEmpty());
         assertTrue(data.containsKey("alwaysRun"));
+    }
+
+    /**
+     * 前提：http data 含历史 apiName。
+     * 期望：apiName 不在白名单，被剔除。
+     */
+    @Test
+    @Order(6)
+    @DisplayName("http 剔除废弃 requestBody")
+    void stripUnknown_http_stripsRequestBody() {
+        Map<String, Object> data = new HashMap<>();
+        data.put("testProjectApiId", "1");
+        data.put("requestBody", "{\"a\":1}");
+        List<String> removed = FlowDesignNodeDataKeys.stripUnknown("http", data);
+        assertEquals(List.of("requestBody"), removed);
+        assertFalse(data.containsKey("requestBody"));
+    }
+
+    /**
+     * 前提：http data 含 apiName。
+     * 期望：apiName 不在白名单，被剔除。
+     */
+    @Test
+    @Order(7)
+    @DisplayName("http 剔除历史 apiName")
+    void stripUnknown_http_stripsApiName() {
+        Map<String, Object> data = new HashMap<>();
+        data.put("testProjectApiId", "1");
+        data.put("apiName", "登录");
+        List<String> removed = FlowDesignNodeDataKeys.stripUnknown("http", data);
+        assertEquals(List.of("apiName"), removed);
+        assertFalse(data.containsKey("apiName"));
     }
 
     /**
@@ -123,16 +157,16 @@ class FlowDesignNodeDataKeysTest {
      * 期望：白名单保留，不被 strip。
      */
     @Test
-    @Order(6)
-    @DisplayName("http 保留 cookies 与 snapshotBefore")
-    void stripUnknown_http_keepsCookiesAndSnapshotBefore() {
+    @Order(7)
+    @DisplayName("http 剔除 cookies 并保留 snapshotBefore")
+    void stripUnknown_http_stripsCookiesKeepsSnapshotBefore() {
         Map<String, Object> data = new HashMap<>();
-        data.put("callMode", "project");
+        data.put("testProjectApiId", "1");
         data.put("cookies", List.of(Map.of("name", "sid", "value", "1")));
         data.put("snapshotBefore", true);
         List<String> removed = FlowDesignNodeDataKeys.stripUnknown("http", data);
-        assertTrue(removed.isEmpty());
-        assertTrue(data.containsKey("cookies"));
+        assertEquals(List.of("cookies"), removed);
+        assertFalse(data.containsKey("cookies"));
         assertTrue(data.containsKey("snapshotBefore"));
     }
 
@@ -141,7 +175,7 @@ class FlowDesignNodeDataKeysTest {
      * 期望：与 BooleanFieldRules 对齐，保留 alwaysRun。
      */
     @Test
-    @Order(7)
+    @Order(8)
     @DisplayName("assert/delay 保留 alwaysRun")
     void stripUnknown_assertAndDelay_keepAlwaysRun() {
         Map<String, Object> assertData = new HashMap<>();
@@ -162,7 +196,7 @@ class FlowDesignNodeDataKeysTest {
      * 期望：白名单保留 hintText；prompt 不在白名单被剔除。
      */
     @Test
-    @Order(8)
+    @Order(9)
     @DisplayName("input 保留 hintText、剔除旧 prompt")
     void stripUnknown_input_keepsHintText_stripsPrompt() {
         Map<String, Object> data = new HashMap<>();
@@ -180,7 +214,7 @@ class FlowDesignNodeDataKeysTest {
      * 期望：AI 白名单不含 timeoutMs，该键被剔除（AI 提交路径不收脚本超时字段）。
      */
     @Test
-    @Order(9)
+    @Order(10)
     @DisplayName("script.timeoutMs 不在白名单被剔除")
     void stripUnknown_script_stripsTimeoutMs_intentional() {
         Map<String, Object> data = new HashMap<>();

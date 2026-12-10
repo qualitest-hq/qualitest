@@ -34,25 +34,6 @@
                   />
                 </el-form-item>
               </el-col>
-              <el-col :span="24">
-                <el-form-item>
-                  <template #label>
-                    <span>造流设计提示</span>
-                    <el-tooltip content="用于造流 AI 读取业务约定；随本页「保存」一并写入（导入不会覆盖）" placement="top">
-                      <el-icon class="design-field-help">
-                        <QuestionFilled/>
-                      </el-icon>
-                    </el-tooltip>
-                  </template>
-                  <el-input
-                      v-model="designHintsText"
-                      :rows="3"
-                      maxlength="2000"
-                      placeholder="每行一条"
-                      type="textarea"
-                  />
-                </el-form-item>
-              </el-col>
               <el-col :md="12" :span="24">
                 <el-form-item label="状态">
                   <el-radio-group v-model="meta.apiStatus">
@@ -209,9 +190,6 @@ const meta = reactive({
   syncProtected: false
 })
 
-/** 造流设计提示：编辑区为换行分隔文本，保存时拆成 hints 数组 */
-const designHintsText = ref('')
-
 /** 接口薄鉴权标签（落库 auth_config） */
 const auth = reactive({
   mode: 'inherit',
@@ -329,33 +307,6 @@ function normalizeResponseConfigForSave(text) {
   }
 }
 
-function parseDesignHintsFromDetail(d) {
-  const raw = d?.designHints
-  if (raw == null || raw === '') return ''
-  try {
-    const obj = typeof raw === 'string' ? JSON.parse(raw) : raw
-    const hints = Array.isArray(obj?.hints) ? obj.hints : Array.isArray(obj) ? obj : []
-    return hints.map((h) => String(h ?? '').trim()).filter(Boolean).join('\n')
-  } catch {
-    return typeof raw === 'string' ? raw : ''
-  }
-}
-
-function designHintsListFromText(text) {
-  return String(text ?? '')
-      .split(/\r?\n/)
-      .map((l) => l.trim())
-      .filter(Boolean)
-}
-
-/** 随主表单 PUT 落库的 design_hints JSON（空列表可清空） */
-function buildDesignHintsJson(text) {
-  return JSON.stringify({
-    hints: designHintsListFromText(text),
-    source: 'manual'
-  })
-}
-
 function syncMetaFromDetail(d) {
   meta.apiName = d.apiName ?? ''
   meta.apiDescription = d.apiDescription ?? ''
@@ -363,7 +314,6 @@ function syncMetaFromDetail(d) {
   const s = d.apiStatus
   meta.apiStatus = s === '0' || s === 0 || s === false ? '0' : '1'
   meta.syncProtected = d.syncProtected === 1 || d.syncProtected === true || d.syncProtected === '1'
-  designHintsText.value = parseDesignHintsFromDetail(d)
   responseConfigText.value = formatJsonForEdit(d.responseConfig)
   const parsedAuth = parseAuthConfig(d.authConfig)
   auth.mode = parsedAuth.mode
@@ -410,8 +360,7 @@ function handleSaveDesign() {
   }
 
   saving.value = true
-  const designHintsJson = buildDesignHintsJson(designHintsText.value)
-  // 不传 testValueConfig。定义上仍带着试填值，服务端拆进 test_value_config，并用库里已有试填值做合并底稿。
+  // 不传 requestValue。定义上仍带着试填值，服务端拆进 request_value，并用库里已有试填值做合并底稿。
   const payload = {
     testProjectApiId: props.apiDetail.testProjectApiId,
     testProjectId: props.apiDetail.testProjectId,
@@ -429,7 +378,6 @@ function handleSaveDesign() {
     preRequestScript: part.preRequestScript ?? '',
     postRequestScript: part.postRequestScript ?? '',
     authConfig: authConfigStr,
-    designHints: designHintsJson,
     syncProtected: meta.syncProtected ? 1 : 0
   }
 

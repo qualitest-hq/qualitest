@@ -26,7 +26,7 @@ export type SummarizeStepInput = {
     method?: string | null;
     url?: string | null;
     status?: number | string | null;
-    callMode?: string | null;
+    nodeType?: string | null;
     bizCheck?: {
       passed?: boolean | null;
       actualCode?: unknown;
@@ -311,8 +311,9 @@ export function summarizeStep(step: SummarizeStepInput | null | undefined): stri
     if (failed) return `子流内失败: ${failed.nodeName || failed.nodeType}`;
     return `子流 ${childSteps.length} 步`;
   }
-  if (step.nodeType === 'http' && step.http) {
-    const prefix = step.http.callMode === 'external' ? '↗ ' : '';
+  if ((step.nodeType === 'http' || step.nodeType === 'http-external') && step.http) {
+    const prefix =
+      step.nodeType === 'http-external' || step.http.nodeType === 'http-external' ? '↗ ' : '';
     const bizOk = step.http.bizCheck?.passed === true ? ' · 业务码通过' : '';
     const retryPart = formatRetryAttemptSuffix(
       step.http.retry?.attempts,

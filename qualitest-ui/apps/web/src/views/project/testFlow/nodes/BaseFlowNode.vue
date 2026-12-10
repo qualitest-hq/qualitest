@@ -117,7 +117,7 @@ const nodeClasses = computed(() => ({
 }))
 
 function onDblClick() {
-  if (props.type === 'http' && props.data?.callMode !== 'external' && openHttpConfig) {
+  if (props.type === 'http' && openHttpConfig) {
     openHttpConfig(props.id)
   }
 }

@@ -24,11 +24,11 @@ describe('期望响应形态 xml', () => {
     // 前提：responseConfig 无 expectedResponseKind，条目 contentType 全 xml / xml+json 混合
     // 期望：分别推断为 xml 与 any
     const allXml = parseResponseConfigInput(
-      JSON.stringify({ configVersion: 1, responses: [{ contentType: 'xml' }, { contentType: 'xml' }] }),
+      JSON.stringify({  responses: [{ contentType: 'xml' }, { contentType: 'xml' }] }),
     )
     expect(allXml.bundle.expectedResponseKind).toBe('xml')
     const mixed = parseResponseConfigInput(
-      JSON.stringify({ configVersion: 1, responses: [{ contentType: 'xml' }, { contentType: 'json' }] }),
+      JSON.stringify({  responses: [{ contentType: 'xml' }, { contentType: 'json' }] }),
     )
     expect(mixed.bundle.expectedResponseKind).toBe('any')
   })

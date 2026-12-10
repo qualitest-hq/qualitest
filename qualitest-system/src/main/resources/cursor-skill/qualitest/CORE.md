@@ -29,8 +29,8 @@
 - 写流会按会话持有端锁（空闲约 60 秒自动过期；该流上的读/写工具调用都会续期）。**改图完成、或跑流通过后不再继续改时，调用 `release_flow_lock`** 立刻交还锁。
 - 若工具报写锁被占用（lockHeldBy）：另一端（Web 未保存草稿、其它 MCP 会话等）正持锁；请等待对方释放或锁过期后再试，或换一流。同流勿并行多次 `submit_*`；连线用一次 `submit_edges`。
 - 若报「节点/边已不存在」：可能被其他端删改；请重新勘察当前画布后再 submit_*。
-- HTTP 节点优先 `callMode=project` + `testProjectApiId`；测值从业务仓或素材键读取，读不到标不确定。
-- 外联 `preScript`/`postScript`：宿主 `api`（服务端 GraalJS）。常用：`environment.get`、`request.headers.add`、`request.body = {kind,raw}`（须整对象重赋，嵌套改字段不回写）、`base64Encode`/`base64Decode`、`response.json()`、`log`、`test`/`expect`。编码与加密工具（与 Script 节点 `ctx` 同名）：`urlEncode`、`xmlParse`/`xmlStringify`、`signContent`、`md5`/`sha256`/`sm3`、`hmacSha256`/`hmacSha512`、`rsaSign`/`rsaVerify`、`aesGcmEncrypt`、`aesEncrypt`、`sm2Sign`、`sm4Encrypt` 等，入参出参均为字符串。无浏览器 `btoa`/`atob`、无 `pm`。`project` 模式用接口库脚本，节点 `data.preScript` 不生效。HTTP 失败默认不写 `extracts`（`extractsOnFailure=write` 除外）。Script 节点日志用 `ctx.log`，HTTP 脚本用 `api.log`。
+- 项目 HTTP（type=http）须 `testProjectApiId`；外联用 type=http-external + `url`/`method`。测值从业务仓或素材键读取，读不到标不确定。
+- HTTP 节点脚本 `preRequestScript`/`postRequestScript`（type=http 与 http-external 均写在节点 data 上，不读接口库脚本）：宿主 `api`（服务端 GraalJS）。常用：`environment.get`、`request.headers.add`、`request.body = {kind,raw}`（须整对象重赋，嵌套改字段不回写）、`base64Encode`/`base64Decode`、`response.json()`、`log`、`test`/`expect`。编码与加密工具（与 Script 节点 `ctx` 同名）：`urlEncode`、`xmlParse`/`xmlStringify`、`signContent`、`md5`/`sha256`/`sm3`、`hmacSha256`/`hmacSha512`、`rsaSign`/`rsaVerify`、`aesGcmEncrypt`、`aesEncrypt`、`sm2Sign`、`sm4Encrypt` 等，入参出参均为字符串。无浏览器 `btoa`/`atob`、无 `pm`。HTTP 失败默认不写 `extracts`（`extractsOnFailure=write` 除外）。Script 节点日志用 `ctx.log`，HTTP 脚本用 `api.log`。
 - Script 节点 `source`：宿主 `ctx`（`getFlow`/`setFlow`/`getEnv`/`getAsset`/`setAsset`/`http`/`log`；ID 原语 `uuid`/`snowflake`/`randomHex(n)`/`randomAlnum(n)`），编码与加密工具同上条。需要签名、加密或编码报文时（如登录密码加密、接口签名、XML / 表单报文、仿第三方回调），用脚本生成结果写入 flow，再由 HTTP 节点引用发送；私钥、密钥放素材或环境，勿写死在脚本里。
 - 跑流须显式 `testProjectEnvId` 或场景已绑环境；不会自动选「默认环境」。缺环境时错误会列出可选 `envId=…（名称）` 便于复制。
 - 多端鉴权按最长 `pathPrefix` 选 Profile；多端都未命中不加托管头（仅一套 Profile 时未命中仍用该套）。告警文案带 `profileId` / `pathPrefix`。
@@ -48,7 +48,7 @@
 - 用户要看图时：把 `get_graph_summary` 返回的 `mermaid` 原样放进 ` ```mermaid ` 代码块。
 - 接口与测值：先 `search_apis` → `get_api_details`。
 <!-- mcp:import -->
-- 库无目标接口时：从业务仓抽取后 `import_apis`，再 `get_api_details`；造流时 HTTP 用 `callMode=project`，优先项目内绑定而非 external+绝对 URL。
+- 库无目标接口时：从业务仓抽取后 `import_apis`，再 `get_api_details`；造流时优先 type=http 绑定项目接口，第三方 URL 用 type=http-external 外联节点。
 <!-- /mcp:import -->
 - 库无目标接口且当前 `tools/list` 无导入类工具时：请用户在 Web / IDEA 插件入库，或给角色勾选 `mcp:api:import` 并重连后再 sync Skill。
 
@@ -83,7 +83,7 @@
 
 1. 确认 `testFlowId`；没有合适流时先 `create_flow`，再读相关接口（接口库缺目标时按上文「缺接口」路径处理）。
 2. 缺素材 / 多端配置（鉴权头或响应约定）时先 `upsert_asset_variables` / `upsert_auth_profile`（调用即写库；改约定用 `patch.responseConvention`）。
-3. 每次只调 **一个** `submit_*` 调用（节点/场景/删除仍为 1 单元；连线用 `submit_edges` 可一次多条）；HTTP 优先 `callMode=project` + `testProjectApiId`。禁止为加速并行多次写工具。
+3. 每次只调 **一个** `submit_*` 调用（节点/场景/删除仍为 1 单元；连线用 `submit_edges` 可一次多条）；项目 HTTP 用 `submit_http_node` + `testProjectApiId`。禁止为加速并行多次写工具。
 4. 空画布：先连续 `submit_*_node`（`op=add`），再 `submit_edges`（`edges` 或 `chainNodeIds` 串链）。
 <!-- mcp:autorun -->
 5. 至少成功一次改图后 → `run_test_flow`。
@@ -99,7 +99,6 @@
 | `submit_edges` | 一次一条或多条边（`edges` / `chainNodeIds`）；整批校验通过后落盘 |
 | `upsert_asset_variables` / `upsert_auth_profile` | 工具内直写库；不要求 `testFlowId`；约定改 `patch.responseConvention` |
 | `upsert_project_env` | 新增/改项目环境实体并写库；不要求 `testFlowId`；绑场景仍用 `submit_scenario` |
-| `append_api_design_hints` | 追加接口短提示并落库 |
 
 <!-- mcp:import -->
 另有 `import_apis`：结构化 items 幂等 upsert（每条须含 `authSuggestion.mode`）；成功即落库；返回 created/updated/skipped/conflicts 与 testProjectApiId。

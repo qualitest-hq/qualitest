@@ -7,6 +7,7 @@ import com.alibaba.fastjson2.JSONObject;
 import com.qualitest.api.model.ApiAuthConfig;
 import com.qualitest.api.model.ProjectAuthConfig;
 import com.qualitest.api.util.ApiTestValuePeelSupport;
+import com.qualitest.api.util.ImportLegacyNameGuard;
 import com.qualitest.api.model.ProjectAuthConfig.Match;
 import com.qualitest.api.model.ProjectAuthConfig.PrefabricatedApi;
 import com.qualitest.api.model.ProjectAuthConfig.ProjectAuthProfile;
@@ -135,12 +136,12 @@ public final class ProjectAuthConfigSupport {
             putIfNotNull(row, "headers", api.getHeaders());
             putIfNotNull(row, "cookies", api.getCookies());
             putIfNotNull(row, "responseConfig", api.getResponseConfig());
-            putIfNotNull(row, "testValueConfig", api.getTestValueConfig());
+            putIfNotNull(row, "requestValue", api.getRequestValue());
+            putIfNotNull(row, "responseValue", api.getResponseValue());
             putIfNotNull(row, "bizCodeConfig", api.getBizCodeConfig());
             if (api.getAuthConfig() != null) {
                 row.put("authConfig", writeAuthConfig(api.getAuthConfig()));
             }
-            putIfNotNull(row, "designHints", api.getDesignHints());
             if (Integer.valueOf(1).equals(api.getSyncProtected())) {
                 row.put("syncProtected", 1);
             }
@@ -188,6 +189,7 @@ public final class ProjectAuthConfigSupport {
         if (StrUtil.isBlank(raw)) {
             return EMPTY_JSON;
         }
+        ImportLegacyNameGuard.assertNoLegacyAuthConfigJson(raw);
         ProjectAuthConfig parsed;
         try {
             parsed = JSONUtil.toBean(raw.trim(), ProjectAuthConfig.class);
@@ -315,10 +317,10 @@ public final class ProjectAuthConfigSupport {
                     .headers(api.getHeaders())
                     .cookies(api.getCookies())
                     .responseConfig(api.getResponseConfig())
-                    .testValueConfig(api.getTestValueConfig())
+                    .requestValue(api.getRequestValue())
+                    .responseValue(api.getResponseValue())
                     .bizCodeConfig(api.getBizCodeConfig())
                     .authConfig(auth)
-                    .designHints(api.getDesignHints())
                     .syncProtected(normalizeSyncProtected(api.getSyncProtected()))
                     .preRequestScript(StrUtil.trimToNull(api.getPreRequestScript()))
                     .postRequestScript(StrUtil.trimToNull(api.getPostRequestScript()))
@@ -412,7 +414,7 @@ public final class ProjectAuthConfigSupport {
                         "username", "{{asset.adminAuth.username}}",
                         "password", "{{asset.adminAuth.password}}")),
                 loginResponseConfig(Map.of("code", 200, "msg", "操作成功", "token", "...")),
-                "token 在 $.token，不要写成 $.data.token"));
+                null));
         apis.add(prefabricated(
                 "注册", "/register", "管理端.系统.登录", "POST", ApiAuthConfig.MODE_NONE,
                 Map.of("username", "", "password", ""),
@@ -437,7 +439,7 @@ public final class ProjectAuthConfigSupport {
                         "password", "{{asset.clientAuth.password}}")),
                 loginResponseConfig(Map.of("code", 200, "msg", "操作成功",
                         "data", Map.of("token", "..."))),
-                "客户端 token 在 $.data.token，不要写成 $.token"));
+                null));
         apis.add(prefabricated(
                 "注册", "/api/account/auth/register", "客户端.账号", "POST", ApiAuthConfig.MODE_NONE,
                 Map.of("mobile", "", "password", ""),
@@ -458,20 +460,17 @@ public final class ProjectAuthConfigSupport {
             String method,
             String authMode,
             Map<String, Object> bodySkeleton,
-            Object testValueConfig,
+            Object requestValue,
             Object responseConfig,
-            String designHint) {
-        Object designHints = null;
-        if (StrUtil.isNotBlank(designHint)) {
-            designHints = Map.of("hints", List.of(designHint));
-        }
-        Map<String, Object> tv = new LinkedHashMap<>();
-        if (testValueConfig instanceof Map<?, ?> existingTv) {
+            String apiDescription) {
+        Map<String, Object> rv = new LinkedHashMap<>();
+        if (requestValue instanceof Map<?, ?> existingRv) {
             @SuppressWarnings("unchecked")
-            Map<String, Object> cast = (Map<String, Object>) existingTv;
-            tv.putAll(cast);
+            Map<String, Object> cast = (Map<String, Object>) existingRv;
+            rv.putAll(cast);
         }
-        Object responseOut = peelPrefabResponseIntoTestValue(responseConfig, tv);
+        Map<String, Object> respV = new LinkedHashMap<>();
+        Object responseOut = peelPrefabResponseIntoTestValue(responseConfig, rv, respV);
         return PrefabricatedApi.builder()
                 .apiName(apiName)
                 .apiPath(apiPath)
@@ -479,22 +478,22 @@ public final class ProjectAuthConfigSupport {
                 .protocolType("http")
                 .apiStatus("normal")
                 .requestConfig(minimalRequestConfigStructure(method, bodySkeleton))
-                .testValueConfig(tv.isEmpty() ? null : tv)
+                .requestValue(rv.isEmpty() ? null : rv)
+                .responseValue(respV.isEmpty() ? null : respV)
                 .responseConfig(responseOut)
                 .authConfig(ApiAuthConfig.builder().mode(authMode).build())
-                .designHints(designHints)
+                .apiDescription(StrUtil.trimToNull(apiDescription))
                 .build();
     }
 
-    /** 测值：登录 body 引用预制素材口令，形状为 request.body。 */
+    /** 测值：登录 body 引用预制素材口令。 */
     private static Map<String, Object> requestBodyTestValue(Map<String, Object> body) {
-        return Map.of("request", Map.of("body", body));
+        return Map.of("body", body);
     }
 
     /** 登录响应草稿：期望形态 json，带 schema 与 example；组装时会把 example 拆进测值。 */
     private static Map<String, Object> loginResponseConfig(Map<String, Object> example) {
         return Map.of(
-                "configVersion", 1,
                 "expectedResponseKind", "json",
                 "responses", List.of(Map.of(
                         "id", "resp-login",
@@ -509,18 +508,27 @@ public final class ProjectAuthConfigSupport {
      * 把响应里的 example 拆进测值 Map，返回去掉 example 后的响应对象。
      */
     @SuppressWarnings("unchecked")
-    private static Object peelPrefabResponseIntoTestValue(Object responseConfig, Map<String, Object> tv) {
+    private static Object peelPrefabResponseIntoTestValue(
+            Object responseConfig, Map<String, Object> requestValue, Map<String, Object> responseValue) {
         if (responseConfig == null) {
             return null;
         }
-        String tvJson = (tv == null || tv.isEmpty()) ? null : JSONUtil.toJsonStr(tv);
+        String rvJson = (requestValue == null || requestValue.isEmpty()) ? null : JSONUtil.toJsonStr(requestValue);
+        String respJson = (responseValue == null || responseValue.isEmpty()) ? null : JSONUtil.toJsonStr(responseValue);
         ApiTestValuePeelSupport.PeelResult peeled = ApiTestValuePeelSupport.peel(
-                "{}", JSONUtil.toJsonStr(responseConfig), tvJson);
-        if (tv != null) {
-            tv.clear();
-            Map<String, Object> nextTv = JSONUtil.toBean(peeled.getTestValueConfig(), Map.class);
-            if (nextTv != null && !nextTv.isEmpty()) {
-                tv.putAll(nextTv);
+                "{}", JSONUtil.toJsonStr(responseConfig), rvJson, respJson);
+        if (requestValue != null) {
+            requestValue.clear();
+            Map<String, Object> nextRv = JSONUtil.toBean(peeled.getRequestValue(), Map.class);
+            if (nextRv != null && !nextRv.isEmpty()) {
+                requestValue.putAll(nextRv);
+            }
+        }
+        if (responseValue != null) {
+            responseValue.clear();
+            Map<String, Object> nextRespV = JSONUtil.toBean(peeled.getResponseValue(), Map.class);
+            if (nextRespV != null && !nextRespV.isEmpty()) {
+                responseValue.putAll(nextRespV);
             }
         }
         return JSONUtil.toBean(peeled.getResponseConfig(), Map.class);
@@ -535,13 +543,22 @@ public final class ProjectAuthConfigSupport {
             body = Map.of("mode", "json", "json", Map.of("schema", inferObjectSchema(bodySkeleton)));
         }
         Map<String, Object> rc = new LinkedHashMap<>();
-        rc.put("configVersion", 1);
         rc.put("method", method != null ? method.toUpperCase(Locale.ROOT) : "GET");
         rc.put("queryParams", List.of());
         rc.put("pathParams", List.of());
-        rc.put("declaredHeaders", List.of());
+        rc.put("headerParams", List.of());
+        rc.put("cookieParams", List.of());
         rc.put("body", body);
         return rc;
+    }
+
+    /** 判断是否已是 requestConfig 形状（与纯 example 字段 map 区分）。 */
+    private static boolean isRequestConfigShape(Map<?, ?> m) {
+        return m.containsKey("method")
+                || m.containsKey("queryParams")
+                || m.containsKey("pathParams")
+                || m.containsKey("headerParams")
+                || m.containsKey("body");
     }
 
     private static Map<String, Object> inferObjectSchema(Map<String, Object> example) {
@@ -577,12 +594,12 @@ public final class ProjectAuthConfigSupport {
     }
 
     /**
-     * 最小 requestConfig：补齐 version、method、空参数数组和 body。
+     * 最小 requestConfig：补齐 method、空参数数组和 body。
      * 已有完整配置则只改 method；传入 example Map 则写成 json body。
      */
     public static Object minimalRequestConfig(String method, Object existingOrExample) {
         Map<String, Object> body;
-        if (existingOrExample instanceof Map<?, ?> existing && existing.containsKey("configVersion")) {
+        if (existingOrExample instanceof Map<?, ?> existing && isRequestConfigShape(existing)) {
             @SuppressWarnings("unchecked")
             Map<String, Object> copied = new LinkedHashMap<>((Map<String, Object>) existing);
             if (StrUtil.isNotBlank(method)) {
@@ -590,7 +607,7 @@ public final class ProjectAuthConfigSupport {
             }
             return copied;
         }
-        if (existingOrExample instanceof Map<?, ?> example && !example.containsKey("configVersion")) {
+        if (existingOrExample instanceof Map<?, ?> example && !isRequestConfigShape(example)) {
             body = Map.of("mode", "json", "json", Map.of("example", example));
         } else if ("GET".equalsIgnoreCase(method) || existingOrExample == null) {
             body = Map.of("mode", "none");
@@ -598,11 +615,11 @@ public final class ProjectAuthConfigSupport {
             body = Map.of("mode", "json", "json", Map.of("example", existingOrExample));
         }
         Map<String, Object> rc = new LinkedHashMap<>();
-        rc.put("configVersion", 1);
         rc.put("method", method != null ? method.toUpperCase(Locale.ROOT) : "GET");
         rc.put("queryParams", List.of());
         rc.put("pathParams", List.of());
-        rc.put("declaredHeaders", List.of());
+        rc.put("headerParams", List.of());
+        rc.put("cookieParams", List.of());
         rc.put("body", body);
         return rc;
     }

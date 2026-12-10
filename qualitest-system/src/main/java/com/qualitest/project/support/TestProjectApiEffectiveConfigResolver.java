@@ -8,6 +8,7 @@ import com.fasterxml.jackson.databind.node.JsonNodeFactory;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.qualitest.api.util.ApiConfigBodyModes;
 import com.qualitest.api.util.ApiConfigJsonSupport;
+import com.qualitest.api.util.ApiTestValuePeelSupport;
 import com.qualitest.flow.http.RequestValueSupport;
 import com.qualitest.project.domain.TestProjectApi;
 import com.qualitest.project.result.TestProjectApiResult;
@@ -21,10 +22,9 @@ import java.util.Map;
  * 把接口结构配置与测值合成为运行时可发出的请求/响应配置。
  * <p>
  * 库中 request_config / response_config 只存结构定义；
- * test_value_config.request 存接口测值四桶（headers/query/path/body），
- * test_value_config.response.examplesById 存响应示例。
+ * request_value 存接口测值；response_value.examples 存响应示例。
  * {@link #resolve} 叠接口测值到结构行与 {@code body.json.example}，供调试台编辑；
- * {@link #issueForRun} 一次给出叠层 requestConfig + 四桶测值供跑流组包/门禁；
+ * {@link #issueForRun} 一次给出叠层 requestConfig + 节点测值供跑流组包/门禁（不回落接口试填）；
  * JSON 正文不写回结构，组包直读四桶 {@code body}。
  * 叠正文测值时不修改 body.mode：mode=none 时不发正文。
  */
@@ -35,7 +35,7 @@ public final class TestProjectApiEffectiveConfigResolver {
 
     /**
      * 由库中 API 实体合成运行时有效配置。
-     * headers、cookies、前后置脚本、biz_code_config、test_value_config 原样带出。
+     * headers、cookies、前后置脚本、biz_code_config、request_value 原样带出。
      * api 为 null 时返回空 JSON 占位，避免空指针。
      */
     public static EffectiveApiConfig resolve(TestProjectApi api) {
@@ -47,14 +47,13 @@ public final class TestProjectApiEffectiveConfigResolver {
                     .cookies("{}")
                     .build();
         }
-        ObjectNode testValue = ApiConfigJsonSupport.parseObjectOrEmpty(api.getTestValueConfig());
-        ObjectNode testResponse = ApiConfigJsonSupport.objectOrEmpty(testValue.get("response"));
-        JSONObject requestValue = RequestValueSupport.fromTestValueConfig(api);
+        ObjectNode responseValue = ApiConfigJsonSupport.parseObjectOrEmpty(api.getResponseValue());
+        JSONObject requestValue = RequestValueSupport.fromApiRequestValue(api);
 
         String requestConfig = overlayRequestValue(api.getRequestConfig(), requestValue);
         String responseConfig = overlayResponse(
                 api.getResponseConfig(),
-                ApiConfigJsonSupport.objectOrEmpty(testResponse.get("examplesById")));
+                ApiConfigJsonSupport.objectOrEmpty(responseValue.get(ApiTestValuePeelSupport.KEY_EXAMPLES)));
 
         return EffectiveApiConfig.builder()
                 .requestConfig(requestConfig)
@@ -64,13 +63,14 @@ public final class TestProjectApiEffectiveConfigResolver {
                 .preRequestScript(api.getPreRequestScript())
                 .postRequestScript(api.getPostRequestScript())
                 .bizCodeConfig(api.getBizCodeConfig())
-                .testValueConfig(api.getTestValueConfig())
+                .requestValue(api.getRequestValue())
+                .responseValue(api.getResponseValue())
                 .build();
     }
 
     /**
      * Web 详情读路径：就地替换 Result 的 requestConfig、responseConfig 为叠加后的有效 JSON。
-     * testValueConfig、bizCodeConfig 等其它列保持库中原值。
+     * requestValue、bizCodeConfig 等其它列保持库中原值。
      */
     public static void overlayResultConfigs(TestProjectApiResult result) {
         if (result == null) {
@@ -79,7 +79,8 @@ public final class TestProjectApiEffectiveConfigResolver {
         EffectiveApiConfig effective = resolve(TestProjectApi.builder()
                 .requestConfig(result.getRequestConfig())
                 .responseConfig(result.getResponseConfig())
-                .testValueConfig(result.getTestValueConfig())
+                .requestValue(result.getRequestValue())
+                .responseValue(result.getResponseValue())
                 .headers(result.getHeaders())
                 .cookies(result.getCookies())
                 .preRequestScript(result.getPreRequestScript())
@@ -110,8 +111,10 @@ public final class TestProjectApiEffectiveConfigResolver {
             return rawRequestConfig != null ? rawRequestConfig : "{}";
         }
         ObjectNode root = ApiConfigJsonSupport.parseObjectOrEmpty(rawRequestConfig);
-        applyMapToParamArray(ensureArrayField(root, "declaredHeaders"),
+        applyMapToParamArray(ensureArrayField(root, "headerParams"),
                 requestValue.getJSONObject(RequestValueSupport.KEY_HEADERS));
+        applyMapToParamArray(ensureArrayField(root, "cookieParams"),
+                requestValue.getJSONObject(RequestValueSupport.KEY_COOKIES));
         applyMapToParamArray(ensureArrayField(root, "queryParams"),
                 requestValue.getJSONObject(RequestValueSupport.KEY_QUERY));
         applyMapToParamArray(ensureArrayField(root, "pathParams"),
@@ -182,20 +185,6 @@ public final class TestProjectApiEffectiveConfigResolver {
         } catch (Exception e) {
             return null;
         }
-    }
-
-    /**
-     * 节点 data 是否显式带有 requestValue 字段（含空对象）。
-     * 显式空对象表示本跳故意不测值，不再回落接口测值。
-     */
-    private static boolean nodeHasExplicitRequestValue(Object nodeData) {
-        if (nodeData instanceof JSONObject obj) {
-            return obj.containsKey(RequestValueSupport.NODE_KEY);
-        }
-        if (nodeData instanceof Map<?, ?> map) {
-            return map.containsKey(RequestValueSupport.NODE_KEY);
-        }
-        return false;
     }
 
     /**
@@ -308,22 +297,14 @@ public final class TestProjectApiEffectiveConfigResolver {
     }
 
     /**
-     * 解析跑流用的四桶测值：节点 requestValue；未写且非显式空对象时回落接口测值。
-     */
-    public static JSONObject resolveIssuedRequestValue(TestProjectApi api, Object nodeData) {
-        JSONObject nodeRv = RequestValueSupport.fromNodeData(nodeData, api);
-        if (RequestValueSupport.isEmpty(nodeRv) && !nodeHasExplicitRequestValue(nodeData)) {
-            return RequestValueSupport.fromTestValueConfig(api);
-        }
-        return nodeRv != null ? nodeRv : new JSONObject();
-    }
-
-    /**
-     * 一次算出跑流所需：叠层后的 requestConfig + 四桶测值（避免组包/门禁各解析一遍）。
+     * 一次算出跑流所需：叠层后的 requestConfig + 节点测值（避免组包/门禁各解析一遍）。
      * 调试台应走 {@link #resolve}，不要用本方法。
      */
     public static IssuedHttpOverlay issueForRun(TestProjectApi api, Object nodeData) {
-        JSONObject requestValue = resolveIssuedRequestValue(api, nodeData);
+        JSONObject requestValue = RequestValueSupport.fromNodeData(nodeData, api);
+        if (requestValue == null) {
+            requestValue = new JSONObject();
+        }
         String base = "{}";
         if (api != null && api.getRequestConfig() != null && !api.getRequestConfig().isBlank()) {
             base = api.getRequestConfig();
@@ -408,9 +389,9 @@ public final class TestProjectApiEffectiveConfigResolver {
     }
 
     /**
-     * 把 examplesById 里各响应 id 对应的 example 写回 responses[].example 后序列化。
+     * 把 examples 里各响应 id 对应的 example 写回 responses[].example 后序列化。
      */
-    private static String overlayResponse(String raw, ObjectNode examplesById) {
+    private static String overlayResponse(String raw, ObjectNode examples) {
         ObjectNode root = ApiConfigJsonSupport.parseObjectOrEmpty(raw);
         JsonNode responsesNode = root.get("responses");
         if (responsesNode == null || !responsesNode.isArray()) {
@@ -423,8 +404,8 @@ public final class TestProjectApiEffectiveConfigResolver {
             }
             ObjectNode entry = (ObjectNode) item;
             String id = ApiConfigJsonSupport.textField(entry, "id");
-            if (id != null && examplesById.has(id)) {
-                entry.set("example", examplesById.get(id).deepCopy());
+            if (id != null && examples.has(id)) {
+                entry.set("example", examples.get(id).deepCopy());
             }
         }
         return ApiConfigJsonSupport.writeCompact(root);
@@ -439,7 +420,7 @@ public final class TestProjectApiEffectiveConfigResolver {
     public static class EffectiveApiConfig {
         /** 叠入接口测值四桶后的 request_config */
         private final String requestConfig;
-        /** 叠入 examplesById 后的 response_config */
+        /** 叠入 response_value.examples 后的 response_config */
         private final String responseConfig;
         /** 请求头 JSON，原样传递 */
         private final String headers;
@@ -451,8 +432,10 @@ public final class TestProjectApiEffectiveConfigResolver {
         private final String postRequestScript;
         /** 业务 code 白名单 JSON，原样传递 */
         private final String bizCodeConfig;
-        /** 接口测值原始 JSON（四桶 + 响应示例），原样传递 */
-        private final String testValueConfig;
+        /** 请求测值原始 JSON */
+        private final String requestValue;
+        /** 响应测值原始 JSON */
+        private final String responseValue;
 
         /**
          * 复制源 API 的 id、项目 id、路径与鉴权标签，其余请求/响应/覆盖层字段使用本快照中的有效值。
@@ -471,7 +454,8 @@ public final class TestProjectApiEffectiveConfigResolver {
             view.setPreRequestScript(preRequestScript);
             view.setPostRequestScript(postRequestScript);
             view.setBizCodeConfig(bizCodeConfig);
-            view.setTestValueConfig(testValueConfig);
+            view.setRequestValue(requestValue);
+            view.setResponseValue(responseValue);
             return view;
         }
     }

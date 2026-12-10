@@ -24,15 +24,14 @@
       },
       {
         "id": "1001",
-        "type": "http",
+        "type": "http-external",
         "position": {
           "x": 40,
           "y": 80
         },
         "data": {
-          "callMode": "external",
-          "externalUrl": "https://example.com/login",
-          "httpMethod": "POST"
+          "url": "https://example.com/login",
+          "method": "POST"
         },
         "name": "登录"
       }
@@ -58,11 +57,10 @@
     "addNodes": [
       {
         "id": "9001",
-        "type": "http",
+        "type": "http-external",
         "data": {
-          "callMode": "external",
-          "externalUrl": "https://example.com/next",
-          "httpMethod": "GET"
+          "url": "https://example.com/next",
+          "method": "GET"
         },
         "name": "下一步"
       }

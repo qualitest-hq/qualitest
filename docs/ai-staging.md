@@ -37,8 +37,6 @@ AI **默认不直接写库**。Web 助手按单元调用 `submit_*`（如 `submi
 | 保存 | 可带设计期问题落盘（仅拦 `GRAPH_JSON_INVALID`）；Staging 应清零；顶栏「nodes 为空」= 库里仍是空图，**不算造流成功** |
 | 运行 | 生效 `severity=ERROR` 硬拦；`WARNING` 只提示（目录内码可由「流检查」改级；解析地板除外） |
 | 仅保存已确认 | 未确认项会丢，易得半截图；应先去确认或全部 ✕ 后新建流 |
-| 清除托管头 | 剥掉节点上误落的设计期托管头，**仍进 Staging**，不是静默写库；开跑时按项目配置再补 |
-
 画布被侧栏挡住时：关侧栏 → 拖拽 / 小地图 / 适应视图，再点 ✓。禁止 `force` 点视口外控件冒充确认。
 
 ---
@@ -64,7 +62,6 @@ AI **默认不直接写库**。Web 助手按单元调用 `submit_*`（如 `submi
 | `submit_*` 单元写工具 | **有** | 无 | **有**（每次成功即落盘） |
 | `upsert_asset_variables` | **有**（半自动：提案；全自动：直写） | 无 | **有**（直写） |
 | `upsert_auth_profile` | **有**（半自动确认 / 全自动直写） | 无 | **有**（直写） |
-| `append_api_design_hints` | 有 | 无 | **有** |
 | `import_apis` | 无 | 无 | 无（须另有 `mcp:api:import`） |
 | `run_test_flow` | **有**（须选「全自动」） | **无** | **有**（须另有 `mcp:run`） |
 
@@ -98,7 +95,7 @@ issue.code 统一为 `RUN_READINESS_AUTH`；下表前缀仅出现在 **message**
 | update 空数组误清空（`rules` / `extracts` / `assignments`） | 是 | **submit 地板** | baseline 同字段非空时优先拒收 |
 | condition `branches[].target` | — | normalize **直接剔除** | 出口只认边，AI 预写 target 丢弃 |
 
-缺凭证写出路径**不再**产出 `AUTH_TOKEN_MISSING` 硬拦；真跑时占位符未定义才失败。托管头仅运行期按项目配置补；设计期 normalize /「清除托管头」只剥不写。无独立 soft 提示码。免登只认接口 `auth.mode=none`。
+缺凭证写出路径**不再**产出 `AUTH_TOKEN_MISSING` 硬拦；真跑时占位符未定义才失败。托管头仅运行期按项目配置补；设计期不落节点。无独立 soft 提示码。免登只认接口 `auth.mode=none`。
 
 下一轮 AI 设计请求会从校验条按码过滤出 `runRiskWarnings` 注入 user 上下文。开跑失败再 toast。项目「流检查」可把目录内业务码改为 WARNING/OFF。
 

@@ -63,7 +63,7 @@ export const SCRIPT_API_MIGRATION_NOTES = [
   '运行时：服务端 GraalVM JS，无 DOM、无 btoa/atob、无 Postman pm.* / Apifox pm',
   'Postman：pm.environment.get → api.environment.get；pm.request → api.request',
   'Apipost：apt.setRequestHeader(k,v) → api.request.headers.add({ key:k, value:v })',
-  'project 绑定节点：用接口库 preRequestScript/postRequestScript；节点 data.preScript 不执行',
-  'external 节点：用 data.preScript / data.postScript',
+  'project HTTP（type=http）：用接口库 preRequestScript/postRequestScript',
+  '外联 HTTP（type=http-external）：用节点 data.preRequestScript / data.postRequestScript',
   '改 body 须 api.request.body = 新对象；对 api.request.body.xxx = 的嵌套赋值不会回写到真实请求',
 ]

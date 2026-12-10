@@ -180,7 +180,8 @@ public final class ToolResultByteFit {
         Object dataObj = result.get("data");
         if (dataObj instanceof Map<?, ?> map && over(result, maxBytes)) {
             JSONObject data = new JSONObject(map);
-            for (String k : List.of("source", "preScript", "postScript", "requestBody", "requestConfig", "responseConfig")) {
+            for (String k : List.of("source", "preScript", "postScript", "preRequestScript", "postRequestScript",
+                    "requestBody", "requestConfig", "responseConfig")) {
                 if (data.containsKey(k)) {
                     data.remove(k);
                     markTruncated(result, "已压缩 data." + k);
@@ -470,19 +471,12 @@ public final class ToolResultByteFit {
     }
 
     /**
-     * 适配小回执：裁剪 designHints 数组，去掉 remark，尽量保留 ok 与业务 id。
+     * 适配小回执：去掉 remark，尽量保留 ok 与业务 id。
      */
     public static String fitAck(JSONObject result, int maxBytes) {
         maxBytes = effectiveMax(maxBytes);
         if (!over(result, maxBytes)) {
             return result.toJSONString();
-        }
-        if (result.containsKey("designHints")) {
-            JSONArray hints = result.getJSONArray("designHints");
-            while (hints != null && over(result, maxBytes) && hints.size() > 0) {
-                hints.remove(hints.size() - 1);
-                markTruncated(result, "已裁剪 designHints");
-            }
         }
         result.remove("remark");
         return shrinkStringsInPlace(result, maxBytes);

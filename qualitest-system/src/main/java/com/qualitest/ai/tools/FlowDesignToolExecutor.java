@@ -6,7 +6,6 @@ import com.qualitest.ai.service.AiChatConversationService;
 import com.qualitest.ai.scenario.flow.FlowDesignPatchMerger;
 import com.qualitest.ai.scenario.flow.FlowDesignPatchNormalizer;
 import com.qualitest.ai.scenario.flow.model.FlowDesignPatch;
-import com.qualitest.ai.tools.flow.AppendApiDesignHintsTool;
 import com.qualitest.ai.tools.flow.CreateFlowTool;
 import com.qualitest.ai.tools.flow.UpdateFlowMetaTool;
 import com.qualitest.ai.tools.flow.FlowDesignUnitSubmitSupport;
@@ -55,7 +54,6 @@ import com.qualitest.project.service.ITestFlowRunStepService;
 import com.qualitest.project.service.ITestFlowService;
 import com.qualitest.project.service.ITestProjectAssetService;
 import com.qualitest.project.service.ITestProjectEnvService;
-import com.qualitest.project.support.TestProjectApiDesignHintsService;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 
@@ -88,7 +86,6 @@ public class FlowDesignToolExecutor {
     public static final String LIST_PROJECT_AUTH_PROFILES = FlowDesignToolNames.LIST_PROJECT_AUTH_PROFILES.getId();
     /** 浅合并更新或新建项目鉴权 Profile */
     public static final String UPSERT_AUTH_PROFILE = FlowDesignToolNames.UPSERT_AUTH_PROFILE.getId();
-    public static final String APPEND_API_DESIGN_HINTS = FlowDesignToolNames.APPEND_API_DESIGN_HINTS.getId();
     /** MCP：结构化导入/更新项目接口库 */
     public static final String IMPORT_APIS = FlowDesignToolNames.IMPORT_APIS.getId();
     public static final String GET_NODE_DETAIL = FlowDesignToolNames.GET_NODE_DETAIL.getId();
@@ -133,7 +130,6 @@ public class FlowDesignToolExecutor {
      * @param graphJsonValidator           画布 JSON 校验
      * @param httpNodeApiHealthChecker     HTTP 节点 API 健康检查
      * @param testProjectAssetService      项目素材服务
-     * @param designHintsService           接口设计提示服务
      * @param aiChatConversationService    AI 会话服务
      * @param apiImportService             接口导入服务
      * @param mcpPromptResourceService     造流规程加载与合成版本计算
@@ -154,7 +150,6 @@ public class FlowDesignToolExecutor {
                                   GraphJsonValidator graphJsonValidator,
                                   HttpNodeApiHealthChecker httpNodeApiHealthChecker,
                                   ITestProjectAssetService testProjectAssetService,
-                                  TestProjectApiDesignHintsService designHintsService,
                                   AiChatConversationService aiChatConversationService,
                                   IApiImportService apiImportService,
                                   McpPromptResourceService mcpPromptResourceService,
@@ -184,7 +179,6 @@ public class FlowDesignToolExecutor {
         map.put(UPSERT_ASSET_VARIABLES, new UpsertAssetVariablesTool(testProjectAssetService));
         map.put(LIST_PROJECT_AUTH_PROFILES, new ListProjectAuthProfilesTool(testProjectMapper));
         map.put(UPSERT_AUTH_PROFILE, new UpsertAuthProfileTool(testProjectMapper));
-        map.put(APPEND_API_DESIGN_HINTS, new AppendApiDesignHintsTool(testProjectApiMapper, designHintsService));
         // MCP：结构化导入/更新项目接口库（须角色具备 mcp:api:import，由入口门控）
         map.put(IMPORT_APIS, new ImportApisTool(apiImportService, testProjectApiMapper));
         map.put(GET_NODE_DETAIL, new GetNodeDetailTool(graphResolver));
@@ -229,6 +223,7 @@ public class FlowDesignToolExecutor {
         record NodeTool(FlowDesignToolNames name, String type) {}
         NodeTool[] nodeTools = {
                 new NodeTool(FlowDesignToolNames.SUBMIT_HTTP_NODE, "http"),
+                new NodeTool(FlowDesignToolNames.SUBMIT_HTTP_EXTERNAL_NODE, "http-external"),
                 new NodeTool(FlowDesignToolNames.SUBMIT_ASSERT_NODE, "assert"),
                 new NodeTool(FlowDesignToolNames.SUBMIT_CONDITION_NODE, "condition"),
                 new NodeTool(FlowDesignToolNames.SUBMIT_ASSIGN_NODE, "assign"),

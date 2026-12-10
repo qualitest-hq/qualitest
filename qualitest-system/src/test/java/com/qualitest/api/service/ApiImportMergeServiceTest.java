@@ -33,45 +33,41 @@ class ApiImportMergeServiceTest {
         TestProjectApi existing = TestProjectApi.builder()
                 .requestConfig("""
                         {
-                          "configVersion": 1,
                           "method": "GET",
                           "queryParams": [
                             {"name": "mobile", "type": "string"}
                           ],
                           "pathParams": [],
-                          "declaredHeaders": [],
+                          "headerParams": [],
                           "body": {"mode": "none"}
                         }
                         """)
                 .responseConfig("""
                         {
-                          "configVersion": 1,
                           "responses": [
                             {"id": "resp-old", "name": "成功", "httpStatus": 200, "contentType": "json", "schema": null}
                           ]
                         }
                         """)
-                .testValueConfig("""
-                        {"request":{"query":{"mobile":"13800000001"}}}
+                .requestValue("""
+                        {"query":{"mobile":"13800000001"}}
                         """)
                 .build();
 
         String incomingRequest = """
                 {
-                  "configVersion": 1,
                   "method": "GET",
                   "queryParams": [
                     {"name": "mobile", "type": "string", "required": false, "description": "手机号"},
                     {"name": "pageNum", "type": "integer", "required": false}
                   ],
                   "pathParams": [],
-                  "declaredHeaders": [],
+                  "headerParams": [],
                   "body": {"mode": "none", "json": {"schema": null, "example": null}}
                 }
                 """;
         String incomingResponse = """
                 {
-                  "configVersion": 1,
                   "responses": [
                     {"id": "resp-new", "name": "成功", "httpStatus": 200, "contentType": "json",
                      "schema": {"type": "object", "properties": {"code": {"type": "integer"}}}}
@@ -82,7 +78,7 @@ class ApiImportMergeServiceTest {
         var result = service.merge(existing, incomingRequest, incomingResponse);
 
         assertTrue(result.getRequestConfig().contains("\"pageNum\""));
-        assertTrue(result.getTestValueConfig().contains("13800000001"));
+        assertTrue(result.getRequestValue().contains("13800000001"));
         assertFalse(result.getRequestConfig().contains("13800000001"));
         assertTrue(result.getMergeSummary().getQueryParamsAdded().contains("pageNum"));
         assertTrue(result.getMergeSummary().isSchemaUpdated());
@@ -99,26 +95,24 @@ class ApiImportMergeServiceTest {
         String responseId = "resp-abc123";
         TestProjectApi existing = TestProjectApi.builder()
                 .requestConfig("""
-                        {"configVersion":1,"method":"GET","queryParams":[],"pathParams":[],
-                         "declaredHeaders":[],"body":{"mode":"none"}}
+                        {"method":"GET","queryParams":[],"pathParams":[],
+                         "headerParams":[],"body":{"mode":"none"}}
                         """)
                 .responseConfig(String.format("""
                         {
-                          "configVersion": 1,
                           "responses": [
                             {"id": "%s", "name": "成功", "httpStatus": 200, "contentType": "json",
                              "schema": {"type":"object"}}
                           ]
                         }
                         """, responseId))
-                .testValueConfig(String.format("""
-                        {"response":{"examplesById":{"%s":{"code":14,"msg":"custom"}}}}
+                .responseValue(String.format("""
+                        {"examples":{"%s":{"code":14,"msg":"custom"}}}
                         """, responseId))
                 .build();
 
         String incomingResponse = String.format("""
                 {
-                  "configVersion": 1,
                   "responses": [
                     {"id": "%s", "name": "成功", "httpStatus": 200, "contentType": "json",
                      "schema": {"type": "object", "properties": {"code": {"type": "integer"}}}}
@@ -128,7 +122,7 @@ class ApiImportMergeServiceTest {
 
         var result = service.merge(existing, existing.getRequestConfig(), incomingResponse);
 
-        assertTrue(result.getTestValueConfig().contains("\"code\":14"));
+        assertTrue(result.getResponseValue().contains("\"code\":14"));
         assertFalse(result.getResponseConfig().contains("\"example\""));
         assertTrue(result.getMergeSummary().getUserPreserved().stream()
                 .anyMatch(s -> s.startsWith("responseExample")));
@@ -145,38 +139,36 @@ class ApiImportMergeServiceTest {
         TestProjectApi existing = TestProjectApi.builder()
                 .requestConfig("""
                         {
-                          "configVersion": 1,
                           "method": "GET",
                           "queryParams": [
                             {"name": "legacyKey", "type": "string"}
                           ],
                           "pathParams": [],
-                          "declaredHeaders": [],
+                          "headerParams": [],
                           "body": {"mode": "none"}
                         }
                         """)
                 .responseConfig("""
-                        {"configVersion":1,"responses":[
+                        {"responses":[
                           {"id":"r1","name":"成功","httpStatus":200,"contentType":"json","schema":null}
                         ]}
                         """)
-                .testValueConfig("""
-                        {"request":{"query":{"legacyKey":"old-val"}}}
+                .requestValue("""
+                        {"query":{"legacyKey":"old-val"}}
                         """)
                 .build();
 
         String incomingRequest = """
                 {
-                  "configVersion": 1,
                   "method": "GET",
                   "queryParams": [],
                   "pathParams": [],
-                  "declaredHeaders": [],
+                  "headerParams": [],
                   "body": {"mode": "none", "json": {"schema": null, "example": null}}
                 }
                 """;
         String incomingResponse = """
-                {"configVersion":1,"responses":[
+                {"responses":[
                   {"id":"r1","name":"成功","httpStatus":200,"contentType":"json","schema":null}
                 ]}
                 """;
@@ -184,7 +176,7 @@ class ApiImportMergeServiceTest {
         var result = service.merge(existing, incomingRequest, incomingResponse);
 
         assertTrue(result.getMergeSummary().getQueryParamsRemoved().contains("legacyKey"));
-        assertTrue(result.getTestValueConfig().contains("legacyKey"));
+        assertTrue(result.getRequestValue().contains("legacyKey"));
         assertFalse(result.getRequestConfig().contains("legacyKey"));
     }
 
@@ -199,18 +191,17 @@ class ApiImportMergeServiceTest {
         TestProjectApi existing = TestProjectApi.builder()
                 .requestConfig("""
                         {
-                          "configVersion": 1,
                           "method": "GET",
                           "queryParams": [
                             {"name": "mobile", "type": "string", "pattern": "^1\\\\d{10}$", "maxLength": 11}
                           ],
                           "pathParams": [],
-                          "declaredHeaders": [],
+                          "headerParams": [],
                           "body": {"mode": "none"}
                         }
                         """)
                 .responseConfig("""
-                        {"configVersion":1,"responses":[
+                        {"responses":[
                           {"id":"r1","name":"成功","httpStatus":200,"contentType":"json","schema":null}
                         ]}
                         """)
@@ -218,13 +209,12 @@ class ApiImportMergeServiceTest {
 
         String incomingRequest = """
                 {
-                  "configVersion": 1,
                   "method": "GET",
                   "queryParams": [
                     {"name": "mobile", "type": "string", "required": false, "description": "手机号"}
                   ],
                   "pathParams": [],
-                  "declaredHeaders": [],
+                  "headerParams": [],
                   "body": {"mode": "none", "json": {"schema": null, "example": null}}
                 }
                 """;
@@ -248,18 +238,17 @@ class ApiImportMergeServiceTest {
         TestProjectApi existing = TestProjectApi.builder()
                 .requestConfig("""
                         {
-                          "configVersion": 1,
                           "method": "GET",
                           "queryParams": [
                             {"name": "age", "type": "string", "pattern": "^\\\\d+$", "minLength": 1}
                           ],
                           "pathParams": [],
-                          "declaredHeaders": [],
+                          "headerParams": [],
                           "body": {"mode": "none"}
                         }
                         """)
                 .responseConfig("""
-                        {"configVersion":1,"responses":[
+                        {"responses":[
                           {"id":"r1","name":"成功","httpStatus":200,"contentType":"json","schema":null}
                         ]}
                         """)
@@ -267,13 +256,12 @@ class ApiImportMergeServiceTest {
 
         String incomingRequest = """
                 {
-                  "configVersion": 1,
                   "method": "GET",
                   "queryParams": [
                     {"name": "age", "type": "integer", "required": false, "description": "年龄"}
                   ],
                   "pathParams": [],
-                  "declaredHeaders": [],
+                  "headerParams": [],
                   "body": {"mode": "none", "json": {"schema": null, "example": null}}
                 }
                 """;
@@ -298,11 +286,10 @@ class ApiImportMergeServiceTest {
         TestProjectApi existing = TestProjectApi.builder()
                 .requestConfig("""
                         {
-                          "configVersion": 1,
                           "method": "POST",
                           "queryParams": [],
                           "pathParams": [],
-                          "declaredHeaders": [],
+                          "headerParams": [],
                           "body": {
                             "mode": "json",
                             "json": {
@@ -318,7 +305,7 @@ class ApiImportMergeServiceTest {
                         }
                         """)
                 .responseConfig("""
-                        {"configVersion":1,"responses":[
+                        {"responses":[
                           {"id":"r1","name":"成功","httpStatus":200,"contentType":"json","schema":null}
                         ]}
                         """)
@@ -326,11 +313,10 @@ class ApiImportMergeServiceTest {
 
         String incomingRequest = """
                 {
-                  "configVersion": 1,
                   "method": "POST",
                   "queryParams": [],
                   "pathParams": [],
-                  "declaredHeaders": [],
+                  "headerParams": [],
                   "body": {
                     "mode": "json",
                     "json": {
@@ -369,12 +355,11 @@ class ApiImportMergeServiceTest {
         String responseId = "resp-soft";
         TestProjectApi existing = TestProjectApi.builder()
                 .requestConfig("""
-                        {"configVersion":1,"method":"GET","queryParams":[],"pathParams":[],
-                         "declaredHeaders":[],"body":{"mode":"none"}}
+                        {"method":"GET","queryParams":[],"pathParams":[],
+                         "headerParams":[],"body":{"mode":"none"}}
                         """)
                 .responseConfig(String.format("""
                         {
-                          "configVersion": 1,
                           "responses": [
                             {
                               "id": "%s",
@@ -396,7 +381,6 @@ class ApiImportMergeServiceTest {
 
         String incomingResponse = String.format("""
                 {
-                  "configVersion": 1,
                   "responses": [
                     {
                       "id": "%s",

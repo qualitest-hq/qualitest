@@ -1,6 +1,6 @@
 # Test-flow nodes
 
-The canvas supports exactly **eight** node types (`FlowNodeType`). Custom `type` values are rejected. Persisted codes are lowercase; UI labels are English.
+Canvas node types are defined by `FlowNodeType` (plus protocol `{name}-entry`). Custom unknown `type` values are rejected. Persisted codes are lowercase; UI labels are English.
 
 Chinese: [test-flow-nodes.md](./test-flow-nodes.md)  
 Product concepts / project auth: [project-summary.en.md](./project-summary.en.md)
@@ -11,7 +11,8 @@ Product concepts / project auth: [project-summary.en.md](./project-summary.en.md
 
 | type | Label | Role |
 |------|-------|------|
-| `http` | HTTP | Call a project API or external URL |
+| `http` | HTTP | Call a project-registered API |
+| `http-external` | HTTP External | Call an arbitrary URL (not bound to a project API) |
 | `assert` | Assert | Compare rules against context (AND) |
 | `condition` | Condition | IF / ELIF / ELSE branches |
 | `assign` | Assign | Write `flow` variables |
@@ -24,19 +25,18 @@ Runs may also record audit steps (not drag-and-drop nodes): `run_config`, `snaps
 
 ---
 
-## HTTP (`http`)
+## HTTP project API (`http`)
 
-Two paths via `data.callMode`, sharing forward + `extracts`:
+Bind `testProjectApiId`; display name lives on the node shell `name` (do not persist `data.apiName`). Run uses **`data.requestValue` only** (headers / cookies / auth / query / path / body) — no fallback to the API trial column. Pre/post scripts run from **node** `preRequestScript` / `postRequestScript` (one-time copy when rebinding an API; legacy flows that relied only on API scripts need re-bind or manual copy). **`callMode` is removed** — any `data.callMode` on save/validate errors. Do not persist `data.headers` / `data.cookies` / `apiAuthMode` / `authProfileId`.
 
-| callMode | Behavior |
-|----------|----------|
-| `project` | Bind `testProjectApiId`; merge project API assets; pre/post scripts from the API definition |
-| `external` | Use `externalUrl` / `httpMethod` / `headers` / `requestBody`; external-URL permission checks; sensitive fields redacted in step reports |
+## External HTTP (`http-external`)
 
-Common features:
+Separate node type: required `url` + `method`; trial values in `requestValue` (`headers` / `cookies` / `query` / `body`); scripts `preRequestScript` / `postRequestScript`. No `testProjectApiId`. External-URL permission checks; sensitive fields redacted in reports. Legacy `http` + `callMode=external` / `externalUrl` must migrate here.
+
+Common features (`http` + `http-external`, forward + `extracts`):
 
 - Success checks (two layers, not merged):
-  - **HTTP status** `statusCheck`: default `mode=2xx` (non-2xx fails); `whitelist` + `values` allows listed statuses (probe often `[200,401,403]`); `off` passes any status. Response is written to `lastResponse` so Condition can read `http.status`, `http.expectedMatch` (vs API `expectedResponseKind`: `json` / `xml` / `html` / `any`), `http.responseKind` (`json` / `xml` / `nonJson`)
+  - **HTTP status** `successCheck.status`: default `mode=2xx` (non-2xx fails); `whitelist` + `successValues` allows listed statuses (probe often `[200,401,403]`); `off` passes any status. Response is written to `lastResponse` so Condition can read `http.status`, `http.expectedMatch` (vs API `expectedResponseKind`: `json` / `xml` / `html` / `any`), `http.responseKind` (`json` / `xml` / `nonJson`)
   - **XML auto-parse**: when Content-Type is `text/xml`, `application/xml` or `*+xml`, or is missing / `text/plain` and the body starts with `<?xml` or `<xml>`, the body becomes an object (root element dropped; repeated elements become arrays; leaves take text incl. CDATA; attributes ignored; DOCTYPE rejected). `http.body.return_code`, asserts, conditions and extracts (`$.return_code`) then read fields directly; the raw text stays in `http.bodyText` and in the step report `response.bodyText`. On parse failure the raw string is kept and the step result is unaffected
   - **Business code** `successCheck`: optional body-code allowlist after **2xx** only; `mode=off` disables
 - Placeholder resolution on params / body (`flow` / `env` / `asset`, …)
@@ -45,7 +45,7 @@ Common features:
 - Optional **snapshot before** (`snapshotBefore`, JSON boolean only; `http` / `script` / `assign`) for mutating calls (see concept map §4)
 - Optional **always run** (`alwaysRun`, JSON boolean only; `http` / `script` / `assign` / `subflow`): still executes in the post-failure continue phase
 
-Managed auth is applied at Run from project config (not persisted on the node); design-time may strip stray `profileManaged` rows. Unmarked headers are never silently changed. The canvas may show which credential path a node will use or produce.
+Managed auth at Run: `requestValue.auth` overrides API `authConfig` when non-empty; `requestValue.headers` wins on same header name. Canvas auth chips read **`requestValue.auth` only** (no default from API when unset).
 
 ---
 

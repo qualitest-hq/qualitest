@@ -10,6 +10,7 @@ import com.qualitest.flow.node.impl.AssignNodeHandler;
 import com.qualitest.flow.node.impl.ConditionNodeHandler;
 import com.qualitest.flow.node.impl.DelayNodeHandler;
 import com.qualitest.flow.node.impl.EntryNodeHandler;
+import com.qualitest.flow.node.impl.ExternalHttpNodeHandler;
 import com.qualitest.flow.node.impl.HttpNodeHandler;
 import com.qualitest.flow.node.impl.InputNodeHandler;
 import com.qualitest.flow.node.impl.PluginActionNodeHandler;
@@ -37,6 +38,7 @@ public class NodeHandlerRegistry {
      */
     @Autowired
     public NodeHandlerRegistry(HttpNodeHandler httpNodeHandler,
+                               ExternalHttpNodeHandler externalHttpNodeHandler,
                                AssertNodeHandler assertNodeHandler,
                                DelayNodeHandler delayNodeHandler,
                                ConditionNodeHandler conditionNodeHandler,
@@ -49,6 +51,7 @@ public class NodeHandlerRegistry {
                                PluginActionNodeHandler pluginActionNodeHandler) {
         this.handlers = List.of(
                 httpNodeHandler,
+                externalHttpNodeHandler,
                 assertNodeHandler,
                 delayNodeHandler,
                 conditionNodeHandler,

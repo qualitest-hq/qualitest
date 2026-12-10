@@ -65,7 +65,7 @@ UI 按行选类型（与调试台 KV 表同类）：
 
 ## 4. 和接口默认测值、节点覆盖
 
-- 接口资产 `testValueConfig.request`（请求头、query、path、正文）可以写 `{{asset.*}}`，全项目接口共用主测号。
+- 接口资产 `requestValue.request`（请求头、query、path、正文）可以写 `{{asset.*}}`，全项目接口共用主测号。
 - 某条流要换测值：改节点 `requestValue`，或换素材/环境；不要改素材污染其它流。
 - 失败用例（停用号等）：优先节点字面量，不要把「坏账号」做成默认 `clientAuth`。
 

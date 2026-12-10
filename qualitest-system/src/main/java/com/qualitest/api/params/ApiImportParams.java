@@ -2,7 +2,6 @@ package com.qualitest.api.params;
 
 import com.qualitest.api.model.ApiAuthConfig;
 import com.qualitest.api.model.ApiImportUploadType;
-import com.qualitest.api.util.ApiConfigJsonSupport;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -20,8 +19,7 @@ import java.util.List;
 /**
  * API 批量导入请求参数。
  * <p>
- * 由 IDEA 插件或其他工具上传；{@code configVersion} 固定为 1，
- * {@code apiList} 中每项携带 requestConfig、responseConfig 等 JSON 字符串字段。
+ * 由 IDEA 插件或其他工具上传；{@code apiList} 中每项携带 requestConfig、responseConfig 等 JSON 字符串字段。
  *
  * @author qualitest
  */
@@ -31,17 +29,8 @@ import java.util.List;
 @AllArgsConstructor
 public class ApiImportParams implements Serializable {
 
-    public static final int CONFIG_VERSION = ApiConfigJsonSupport.CONFIG_VERSION;
-
     @Serial
     private static final long serialVersionUID = 1L;
-
-    /**
-     * 上传包协议版本，必须为 1。
-     */
-    @NotNull(message = "configVersion 不能为空")
-    @Builder.Default
-    private Integer configVersion = CONFIG_VERSION;
 
     /**
      * 测试项目ID（从Token验证中获取，此处可选用于二次校验）
@@ -53,6 +42,11 @@ public class ApiImportParams implements Serializable {
      * 决定是否种子项目鉴权等按入口区分的策略；缺省视为未声明（不种子）。
      */
     private ApiImportUploadType uploadType;
+
+    /**
+     * 废弃字段，仅用于导入拒收检测。
+     */
+    private Object configVersion;
 
     /**
      * 接口信息列表（支持批量导入）
@@ -103,12 +97,12 @@ public class ApiImportParams implements Serializable {
         private String protocolType;
 
         /**
-         * 请求配置 JSON（configVersion=1，含 queryParams、declaredHeaders、body 等）。
+         * 请求配置 JSON（含 queryParams、headerParams、body 等）。
          */
         private String requestConfig;
 
         /**
-         * 响应配置 JSON（configVersion=1，含 responses 数组）。
+         * 响应配置 JSON（含 responses 数组）。
          */
         private String responseConfig;
 
@@ -152,5 +146,15 @@ public class ApiImportParams implements Serializable {
          * 上传包未带本字段时，不覆盖库中已有值。
          */
         private ApiAuthConfig auth;
+
+        /**
+         * 废弃字段，仅用于导入拒收检测。
+         */
+        private Object testValueConfig;
+
+        /**
+         * 废弃字段，仅用于导入拒收检测。
+         */
+        private Object designHints;
     }
 }

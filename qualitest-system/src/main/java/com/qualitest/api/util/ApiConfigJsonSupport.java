@@ -6,18 +6,13 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.JsonNodeFactory;
 import com.fasterxml.jackson.databind.node.ObjectNode;
-import com.qualitest.common.exception.ServiceException;
-
 /**
  * API 配置 JSON 的公共读写与校验工具。
  * <p>
- * 统一 ObjectMapper、configVersion 约定，以及解析失败时返回空对象/空数组的安全方法，
+ * 统一 ObjectMapper，以及解析失败时返回空对象/空数组的安全方法，
  * 供导入规范化、结构合并、有效配置合成等使用。
  */
 public final class ApiConfigJsonSupport {
-
-    /** 请求/响应配置及导入包的协议版本号，当前固定为 1 */
-    public static final int CONFIG_VERSION = 1;
 
     private static final ObjectMapper MAPPER = new ObjectMapper();
 
@@ -43,19 +38,6 @@ public final class ApiConfigJsonSupport {
             return MAPPER.writeValueAsString(node);
         } catch (JsonProcessingException e) {
             throw new IllegalStateException("serialize API config JSON", e);
-        }
-    }
-
-    /**
-     * 校验根对象上的 configVersion 必须等于当前协议版本（1）。
-     *
-     * @param obj   配置根对象
-     * @param label 字段路径前缀，用于错误信息（如 requestConfig）
-     */
-    public static void requireConfigVersion(ObjectNode obj, String label) {
-        JsonNode version = obj.get("configVersion");
-        if (version == null || !version.isNumber() || version.asInt() != CONFIG_VERSION) {
-            throw new ServiceException(label + ".configVersion 必须为 1");
         }
     }
 
@@ -104,7 +86,7 @@ public final class ApiConfigJsonSupport {
 
     /**
      * 读取 parent 下名为 field 的子对象；不存在或类型不对时在 parent 上创建空对象并返回。
-     * 用于惰性初始化 test_value_config 下的 request、response 等嵌套节。
+     * 用于惰性初始化 request_value 下的 request、response 等嵌套节。
      */
     public static ObjectNode ensureObject(ObjectNode parent, String field) {
         JsonNode node = parent.get(field);

@@ -55,7 +55,7 @@ class ProjectAuthConfigSupportTest {
         assertNotNull(captcha);
         assertEquals("none", captcha.getAuthConfig().getMode());
         assertNull(ProjectAuthConfigSupport.findPrefabricatedApi(cfg, "POST", "/api/account/auth/login"));
-        assertTrue(String.valueOf(login.getTestValueConfig()).contains("{{asset.adminAuth.username}}"));
+        assertTrue(String.valueOf(login.getRequestValue()).contains("{{asset.adminAuth.username}}"));
         assertTrue(String.valueOf(login.getResponseConfig()).contains("token"));
         String roundtripJson = ProjectAuthConfigSupport.toJson(cfg);
         ProjectAuthConfig roundtrip = ProjectAuthConfigSupport.parse(roundtripJson);
@@ -154,11 +154,11 @@ class ProjectAuthConfigSupportTest {
                    "match":{"pathPrefix":["/system/","/monitor/","/tool/","/web/"]},
                    "headerName":"Authorization","headerValueTemplate":"Bearer {{asset.adminAuth.token}}",
                    "apis":[{"apiPath":"/login","authConfig":{"mode":"none"},
-                     "requestConfig":{"configVersion":1,"method":"POST"}}]},
+                     "requestConfig":{"method":"POST"}}]},
                   {"id":"clientBearer","name":"客户端 Bearer","match":{"pathPrefix":["/api/"]},
                    "headerName":"Authorization","headerValueTemplate":"Bearer {{asset.clientAuth.token}}",
                    "apis":[{"apiPath":"/api/account/auth/login","authConfig":{"mode":"none"},
-                     "requestConfig":{"configVersion":1,"method":"POST"}}]}
+                     "requestConfig":{"method":"POST"}}]}
                 ]}
                 """;
         ProjectAuthConfig cfg = ProjectAuthConfigSupport.parse(raw);
@@ -194,7 +194,7 @@ class ProjectAuthConfigSupportTest {
                   {"id":"p1","name":"x",
                    "headerName":"Authorization","headerValueTemplate":"Bearer {{asset.adminAuth.token}}",
                    "apis":[{"apiPath":"/login","authConfig":{"mode":"none"},
-                     "requestConfig":{"configVersion":1,"method":"POST"}}]}
+                     "requestConfig":{"method":"POST"}}]}
                 ]}
                 """;
         String stored = ProjectAuthConfigSupport.normalizeToJson(raw);
@@ -305,7 +305,7 @@ class ProjectAuthConfigSupportTest {
                 {"authProfiles":[{
                   "id":"p1","name":"x",
                   "headerName":"Authorization","headerValueTemplate":"Bearer {{asset.adminAuth.token}}",
-                  "apis":[{"apiPath":"/login","requestConfig":{"configVersion":1,"method":"POST"}}]
+                  "apis":[{"apiPath":"/login","requestConfig":{"method":"POST"}}]
                 }]}
                 """;
         assertThrows(ServiceException.class, () -> ProjectAuthConfigSupport.normalizeToJson(raw));
@@ -327,14 +327,13 @@ class ProjectAuthConfigSupportTest {
                     "apiName":"登录","apiPath":"/login","apiGroup":"管理端.系统.登录",
                     "protocolType":"http","apiStatus":"normal",
                     "apiDescription":"管理端登录",
-                    "requestConfig":{"configVersion":1,"method":"POST"},
+                    "requestConfig":{"method":"POST"},
                     "headers":{"X-Client":"qualitest"},
                     "cookies":{"sid":"1"},
-                    "responseConfig":{"configVersion":1,"responses":[{"id":"ok"}]},
-                    "testValueConfig":{"body":{"username":"admin"}},
+                    "responseConfig":{"responses":[{"id":"ok"}]},
+                    "requestValue":{"body":{"username":"admin"}},
                     "bizCodeConfig":{"successValues":[200]},
                     "authConfig":{"mode":"none"},
-                    "designHints":{"hints":["token 在 $.token"]},
                     "preRequestScript":"pre()",
                     "postRequestScript":"post()"
                   }]
@@ -351,9 +350,8 @@ class ProjectAuthConfigSupportTest {
         assertTrue(String.valueOf(api.getHeaders()).contains("X-Client"));
         assertTrue(String.valueOf(api.getCookies()).contains("sid"));
         assertTrue(String.valueOf(api.getResponseConfig()).contains("ok"));
-        assertTrue(String.valueOf(api.getTestValueConfig()).contains("admin"));
+        assertTrue(String.valueOf(api.getRequestValue()).contains("admin"));
         assertTrue(String.valueOf(api.getBizCodeConfig()).contains("200"));
-        assertTrue(String.valueOf(api.getDesignHints()).contains("$.token"));
         assertEquals("Bearer {{asset.adminAuth.token}}",
                 cfg.getAuthProfiles().get(0).getHeaderValueTemplate());
     }
@@ -449,6 +447,27 @@ class ProjectAuthConfigSupportTest {
         assertTrue(clientJson.contains("\"successValues\":[0]"));
         assertTrue(clientJson.contains("\"codePath\":\"errno\""));
         assertEquals(com.qualitest.project.support.ResponseConventionSupport.DEFAULT_JSON, bareJson);
+    }
+
+    /**
+     * 前提：预制口带旧字段 testValueConfig。
+     * 期望：normalizeToJson 抛业务异常，提示升级插件或按新契约重导。
+     */
+    @Test
+    @Order(19)
+    @DisplayName("预制口含旧字段拒收")
+    void normalizeToJson_rejectsLegacyPrefabField() {
+        String raw = """
+                {"authProfiles":[{
+                  "id":"p1","name":"x",
+                  "headerName":"Authorization","headerValueTemplate":"Bearer {{asset.adminAuth.token}}",
+                  "apis":[{"apiPath":"/login","authConfig":{"mode":"none"},
+                    "requestConfig":{"method":"POST"},"testValueConfig":{"body":{"a":1}}}]
+                }]}
+                """;
+        ServiceException ex = assertThrows(ServiceException.class,
+                () -> ProjectAuthConfigSupport.normalizeToJson(raw));
+        assertTrue(ex.getMessage().contains("testValueConfig"));
     }
 
 }

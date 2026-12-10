@@ -61,7 +61,7 @@ class SubflowTemplateCatalogTest {
     void loadGraphJson_oauthTemplate() {
         String graph = SubflowTemplateCatalog.loadGraphJson(OAUTH_TEMPLATE_ID);
         assertNotNull(graph);
-        assertTrue(graph.contains("\"type\": \"http\""));
+        assertTrue(graph.contains("\"type\": \"http-external\""));
         assertNull(SubflowTemplateCatalog.loadGraphJson("tpl_missing"));
     }
 

@@ -3,7 +3,7 @@ package com.qualitest.api.util;
 /**
  * 上传包 requestConfig / responseConfig 落库前的预处理入口。
  * <p>
- * 先规范化字段结构（补齐缺省键、校验 configVersion），再按 schema 补全缺失的 example。
+ * 先规范化字段结构（补齐缺省键），再按 schema 补全缺失的 example。
  * 新增全量写入与更新合并前都会走这里，保证入库 JSON 形态统一。
  */
 public final class ApiImportConfigPipeline {

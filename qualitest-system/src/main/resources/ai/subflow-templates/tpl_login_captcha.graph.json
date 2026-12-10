@@ -37,7 +37,6 @@
         "y": 0
       },
       "data": {
-        "callMode": "project",
         "testProjectApiId": "",
         "httpMethod": "GET",
         "apiPath": "/api/captchaImage",
@@ -57,24 +56,22 @@
     },
     {
       "id": "captcha_solve",
-      "type": "http",
+      "type": "http-external",
       "name": "外联打码",
       "position": {
         "x": 400,
         "y": 0
       },
       "data": {
-        "callMode": "external",
-        "httpMethod": "POST",
-        "externalUrl": "{{env.captchaApiUrl}}",
-        "requestConfig": {
-          "method": "POST",
-          "body": {
-            "mode": "json",
-            "json": {
-              "example": "{\"image\":\"{{flow.captchaImageBase64}}\"}"
-            }
-          }
+        "url": "{{env.captchaApiUrl}}",
+        "method": "POST",
+        "requestValue": {
+          "headers": {
+            "Content-Type": "application/json"
+          },
+          "cookies": {},
+          "query": {},
+          "body": "{\"image\":\"{{flow.captchaImageBase64}}\"}"
         },
         "extracts": [
           {
@@ -94,7 +91,6 @@
         "y": 0
       },
       "data": {
-        "callMode": "project",
         "testProjectApiId": "",
         "httpMethod": "POST",
         "apiPath": "/api/login",

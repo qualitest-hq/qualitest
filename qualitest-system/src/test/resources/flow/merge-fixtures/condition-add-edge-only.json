@@ -53,15 +53,14 @@
       },
       {
         "id": "1002",
-        "type": "http",
+        "type": "http-external",
         "position": {
           "x": 420,
           "y": 80
         },
         "data": {
-          "callMode": "external",
-          "externalUrl": "https://example.com/next",
-          "httpMethod": "GET"
+          "url": "https://example.com/next",
+          "method": "GET"
         },
         "name": "下一步"
       }

@@ -75,7 +75,6 @@ class FlowDesignToolsDefinitionServiceTest {
         assertTrue(names.contains(FlowDesignToolNames.GET_EDGE_DETAIL.getId()));
         assertTrue(names.contains(FlowDesignToolNames.GET_SCENARIO_DETAIL.getId()));
         assertTrue(names.contains(FlowDesignToolNames.UPSERT_ASSET_VARIABLES.getId()));
-        assertTrue(names.contains(FlowDesignToolNames.APPEND_API_DESIGN_HINTS.getId()));
         assertTrue(names.contains(FlowDesignToolNames.UPDATE_FLOW_META.getId()));
         assertTrue(names.contains(FlowDesignToolNames.GET_FLOW_API_HEALTH.getId()));
         assertTrue(names.contains(FlowDesignToolNames.LIST_ASSET_VARIABLES.getId()));
@@ -145,7 +144,6 @@ class FlowDesignToolsDefinitionServiceTest {
         assertEquals(FlowDesignToolNames.mcpAllowedToolIds().size(), names.size());
         assertFalse(names.stream().anyMatch(FlowDesignToolNames::isSubmitUnitTool));
         assertFalse(names.contains(FlowDesignToolNames.UPSERT_ASSET_VARIABLES.getId()));
-        assertFalse(names.contains(FlowDesignToolNames.APPEND_API_DESIGN_HINTS.getId()));
         assertFalse(names.contains(FlowDesignToolNames.RUN_TEST_FLOW.getId()));
         assertFalse(names.contains("commit_design_patch"));
         assertTrue(names.contains(FlowDesignToolNames.LIST_FLOWS.getId()));
@@ -355,7 +353,8 @@ class FlowDesignToolsDefinitionServiceTest {
         assertFalse(httpData.containsKey("name"));
         assertFalse(httpData.containsKey("summary"));
         assertTrue(httpData.containsKey("alwaysRun"));
-        assertTrue(httpData.containsKey("authProfileId"));
+        assertFalse(httpData.containsKey("authProfileId"));
+        assertTrue(httpData.getJSONObject("requestValue").getJSONObject("properties").containsKey("auth"));
         assertEquals(
                 Set.of("from", "expr", "name", "persist"),
                 httpData.getJSONObject("extracts")
@@ -376,6 +375,7 @@ class FlowDesignToolsDefinitionServiceTest {
         Map<String, JSONObject> web = loadToolParameters(FlowDesignPromptResources.TOOLS_DEFINITION);
         Map<String, String> toolToType = Map.ofEntries(
                 Map.entry("submit_http_node", "http"),
+                Map.entry("submit_http_external_node", "http-external"),
                 Map.entry("submit_assert_node", "assert"),
                 Map.entry("submit_condition_node", "condition"),
                 Map.entry("submit_assign_node", "assign"),

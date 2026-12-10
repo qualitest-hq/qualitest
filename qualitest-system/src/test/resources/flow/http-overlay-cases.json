@@ -3,15 +3,18 @@
     {
       "id": "mode-none-keeps-none",
       "requestConfig": {
-        "configVersion": 1,
         "method": "POST",
         "queryParams": [],
         "pathParams": [],
-        "declaredHeaders": [],
-        "body": { "mode": "none" }
+        "headerParams": [],
+        "body": {
+          "mode": "none"
+        }
       },
       "requestValue": {
-        "body": { "username": "admin" }
+        "body": {
+          "username": "admin"
+        }
       },
       "expect": {
         "bodyMode": "none",
@@ -21,16 +24,17 @@
     {
       "id": "mode-json-overlays-example",
       "requestConfig": {
-        "configVersion": 1,
         "method": "POST",
         "queryParams": [],
         "pathParams": [],
-        "declaredHeaders": [],
+        "headerParams": [],
         "body": {
           "mode": "json",
           "json": {
             "schema": null,
-            "example": { "a": 1 }
+            "example": {
+              "a": 1
+            }
           }
         }
       },
@@ -51,11 +55,10 @@
     {
       "id": "mode-urlencoded-writes-rows",
       "requestConfig": {
-        "configVersion": 1,
         "method": "POST",
         "queryParams": [],
         "pathParams": [],
-        "declaredHeaders": [],
+        "headerParams": [],
         "body": {
           "mode": "x-www-form-urlencoded",
           "urlencoded": [

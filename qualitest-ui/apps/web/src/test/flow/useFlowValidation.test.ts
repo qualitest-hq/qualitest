@@ -31,7 +31,7 @@ describe('useFlowValidation', () => {
     canvas.runConfig = runConfig;
     canvas.nodes = [
       { id: 'login', type: 'subflow', position: { x: 0, y: 0 }, data: { name: '客户端登录', subflowId: '1' } },
-      { id: 'cart', type: 'http', position: { x: 300, y: 0 }, data: { name: '查询我的购物车', callMode: 'project' } },
+      { id: 'cart', type: 'http', position: { x: 300, y: 0 }, data: { name: '查询我的购物车' } },
       {
         id: 'check',
         type: 'assert',

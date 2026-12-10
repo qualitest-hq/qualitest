@@ -2,13 +2,9 @@
  * API 详情页请求工作台工具。
  * <p>
  * 负责从 TestProjectApi 详情解析/组装调试与文档共用的草稿状态：
- * requestConfig（configVersion=1、queryParams、pathParams、declaredHeaders、body）、
+ * requestConfig（queryParams、pathParams、headerParams、body）、
  * 调试 headers/cookies（object 键值转 KV 行）、参数行规范化与 body 结构补齐。
  */
-
-import { REQUEST_CONFIG_VERSION } from './apiConfigConstants'
-
-export { REQUEST_CONFIG_VERSION } from './apiConfigConstants'
 
 const DISALLOWED_URLENC_TYPES = ['file', 'object', 'array', 'any', 'null']
 
@@ -192,14 +188,13 @@ export function headersCookiesToRows(raw) {
   }))
 }
 
-/** 空 requestConfig 草稿：GET、空参数行、declaredHeaders=[]、body.mode=none */
+/** 空 requestConfig 草稿：GET、空参数行、headerParams=[]、body.mode=none */
 export function defaultDraftRequestConfig() {
   return {
-    configVersion: REQUEST_CONFIG_VERSION,
     method: 'GET',
     queryParams: [emptyKVRow()],
     pathParams: [emptyKVRow()],
-    declaredHeaders: [],
+    headerParams: [],
     body: ensureBodyShape(null)
   }
 }
@@ -254,11 +249,10 @@ export function buildRequestWorkbenchStateFromDetail(detail) {
   const rc = parseFlexibleJson(detail.requestConfig)
   const methodRaw = rc?.method ?? extractHttpMethod(detail.requestConfig) ?? 'GET'
   const draftRequestConfig = {
-    configVersion: REQUEST_CONFIG_VERSION,
     method: String(methodRaw).toUpperCase().trim() || 'GET',
     queryParams: Array.isArray(rc?.queryParams) ? rc.queryParams.map(normalizeParamRow) : [],
     pathParams: Array.isArray(rc?.pathParams) ? rc.pathParams.map(normalizeParamRow) : [],
-    declaredHeaders: Array.isArray(rc?.declaredHeaders) ? rc.declaredHeaders.map(normalizeParamRow) : [],
+    headerParams: Array.isArray(rc?.headerParams) ? rc.headerParams.map(normalizeParamRow) : [],
     body: ensureBodyShape(rc?.body)
   }
   if (!draftRequestConfig.queryParams.length) draftRequestConfig.queryParams = [emptyKVRow()]

@@ -95,10 +95,14 @@ public class TestProjectApi extends BaseEntity {
     private String responseConfig;
 
     /**
-     * 测值配置 JSON：调试默认参数、请求体示例、按响应 id 存的示例等。
-     * 与 request_config / response_config 分列；保存时从结构里拆出测值写入本列，读详情再叠回去展示。
+     * 请求测值 JSON（headers/cookies/auth/query/path/body），与 request_config 分列。
      */
-    private String testValueConfig;
+    private String requestValue;
+
+    /**
+     * 响应测值 JSON（examples 按响应条目 id 映射），与 response_config 分列。
+     */
+    private String responseValue;
 
     /**
      * 业务响应码白名单 JSON。
@@ -106,13 +110,6 @@ public class TestProjectApi extends BaseEntity {
      * 由 Run 暂停确认或设置页维护；插件/API 批量导入不读写本列。
      */
     private String bizCodeConfig;
-
-    /**
-     * 造流设计提示 JSON。
-     * 典型字段：hints（短文本列表）、source、updatedAt。
-     * 人机均可维护；插件/API 批量导入不读写本列。
-     */
-    private String designHints;
 
     /**
      * 接口鉴权标签 JSON。

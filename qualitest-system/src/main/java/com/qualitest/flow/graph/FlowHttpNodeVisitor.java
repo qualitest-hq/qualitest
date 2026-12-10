@@ -3,7 +3,6 @@ package com.qualitest.flow.graph;
 import com.alibaba.fastjson2.JSON;
 import com.alibaba.fastjson2.JSONArray;
 import com.alibaba.fastjson2.JSONObject;
-import com.qualitest.flow.http.FlowHttpCallMode;
 import com.qualitest.flow.model.GraphJson;
 import com.qualitest.flow.model.GraphNode;
 import com.qualitest.flow.model.GraphNodeShellSupport;
@@ -130,26 +129,14 @@ public final class FlowHttpNodeVisitor {
     }
 
     /**
-     * 是否按「项目接口」处理该 HTTP 节点。
-     * <ul>
-     *   <li>callMode = external → 否</li>
-     *   <li>callMode = project → 是</li>
-     *   <li>未写 callMode，但带了 testProjectApiId → 是</li>
-     *   <li>其余 → 否</li>
-     * </ul>
+     * 是否按「项目接口」处理该 HTTP 节点（仅在 type=http 上下文调用）。
+     * 有 testProjectApiId 即视为项目绑定；http-external 节点不在此判定范围内。
      */
     public static boolean isProjectBoundHttp(JSONObject data) {
         if (data == null) {
             return false;
         }
-        String callMode = data.getString("callMode");
-        if (callMode == null || callMode.isBlank()) {
-            return data.get("testProjectApiId") != null;
-        }
-        if (FlowHttpCallMode.isExternal(callMode)) {
-            return false;
-        }
-        return FlowHttpCallMode.isProject(callMode) || data.get("testProjectApiId") != null;
+        return data.get("testProjectApiId") != null;
     }
 
     /**

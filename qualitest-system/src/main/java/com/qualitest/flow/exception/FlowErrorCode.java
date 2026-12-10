@@ -7,7 +7,6 @@ public enum FlowErrorCode {
 
     TF_PLACEHOLDER_UNDEFINED("TF_PLACEHOLDER_UNDEFINED", "占位符无法解析"),
     TF_HTTP_UNBOUND("TF_HTTP_UNBOUND", "未绑定 testProjectApiId"),
-    TF_HTTP_CALLMODE("TF_HTTP_CALLMODE", "HTTP 节点 callMode 无效或缺失"),
     TF_HTTP_EXTERNAL_DENIED("TF_HTTP_EXTERNAL_DENIED", "外联 URL 被拒绝"),
     /** subflowId 无效、引用非子流定义、跨项目引用等 */
     TF_SUBFLOW_INVALID("TF_SUBFLOW_INVALID", "子流引用无效"),

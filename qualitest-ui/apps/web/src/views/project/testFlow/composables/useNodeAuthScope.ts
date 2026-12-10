@@ -1,13 +1,13 @@
 /**
  * HTTP 节点鉴权展示。
- * 展示只跟 store.projectAuthConfig + 节点 apiAuthMode/authProfileId + 画布校验 issues；
+ * 展示只跟 store.projectAuthConfig + 节点 requestValue.auth + 画布校验 issues；
  * 不按 apiPath 猜登录。
  */
 import { computed, type MaybeRefOrGetter, toValue } from 'vue'
 
 import { useFlowCanvasStore } from '../stores/flowCanvasStore'
 import { useFlowValidation } from './useFlowValidation'
-import { resolveNodeAuthScope } from '../utils/nodeAuthScope'
+import { readRequestValueAuth, resolveNodeAuthScope } from '../utils/nodeAuthScope'
 
 /**
  * @param getNode 当前 HTTP 节点（需 id 与 data）
@@ -24,8 +24,7 @@ export function useNodeAuthScope(
     const data = (node.data || {}) as Record<string, unknown>
     return resolveNodeAuthScope({
       nodeId: node.id != null ? String(node.id) : undefined,
-      apiAuthMode: data.apiAuthMode,
-      authProfileId: data.authProfileId,
+      requestValueAuth: readRequestValueAuth(data),
       projectAuthConfig: store.projectAuthConfig,
       authIssues: issues.value,
     })

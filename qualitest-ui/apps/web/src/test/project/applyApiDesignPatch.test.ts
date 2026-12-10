@@ -9,15 +9,14 @@ import { applyApiDesignChangesToDetail } from '@/views/project/testProject/utils
 
 describe('applyApiDesignChangesToDetail', () => {
   it('写入 query 约束与测试值', () => {
-    // 前提：changes 含 query 约束与 testValue.request.query
+    // 前提：changes 含 query 约束与 requestValue.query
     // 期望：queryParams 写入 pattern/maxLength/value
     const detail = {
       requestConfig: JSON.stringify({
-        configVersion: 1,
         method: 'GET',
         queryParams: [{ name: 'mobile', type: 'string', value: '' }],
         pathParams: [],
-        declaredHeaders: [],
+        headerParams: [],
         body: { mode: 'none', json: { schema: null, example: null }, formData: [], urlencoded: [] },
       }),
       preRequestScript: '',
@@ -32,7 +31,7 @@ describe('applyApiDesignChangesToDetail', () => {
         constraints: { pattern: '^1\\d{10}$', maxLength: 11 },
       },
       {
-        target: 'testValue.request.query',
+        target: 'requestValue.query',
         path: 'mobile',
         action: 'set',
         value: '{{asset.demo.mobile}}',

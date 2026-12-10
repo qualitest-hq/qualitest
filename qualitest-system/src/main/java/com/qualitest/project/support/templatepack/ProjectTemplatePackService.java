@@ -3,6 +3,7 @@ package com.qualitest.project.support.templatepack;
 import cn.hutool.core.util.StrUtil;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.qualitest.api.util.ImportLegacyNameGuard;
 import com.qualitest.common.exception.ServiceException;
 import com.qualitest.common.utils.ClasspathMarkdownSupport;
 import com.qualitest.project.domain.TestProjectTemplate;
@@ -127,6 +128,7 @@ public class ProjectTemplatePackService {
         if (template == null || template.isNull()) {
             throw new ServiceException("template 不能为空");
         }
+        ImportLegacyNameGuard.assertNoLegacyTemplatePack(template);
         PackKind kind = fullPackCodec.detectKind(template);
         if (kind == PackKind.FULL) {
             TestProjectTemplate entity = fullPackCodec.fromPack(template);

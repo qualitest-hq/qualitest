@@ -1,7 +1,7 @@
 /**
  * 把一份试填值填进请求定义，供编辑草稿显示。
  * 试填值按位置分四块：headers、query、path、body。
- * headers 填进 declaredHeaders，query、path 填进对应参数行。
+ * headers 填进 headerParams，query、path 填进对应参数行。
  * body 按当前 body.mode 填进行或 json.example。不改 mode。mode 为 none 时不写正文。
  * 只用于打开编辑，不参与写回接口。
  */
@@ -13,7 +13,7 @@ export function applyRequestValueToStructure(requestConfig, requestValue) {
 
   const headers = asObject(requestValue.headers)
   if (headers && Object.keys(headers).length) {
-    applyParamDefaultsToArray(ensureParamArray(request, 'declaredHeaders'), headers)
+    applyParamDefaultsToArray(ensureParamArray(request, 'headerParams'), headers)
   }
   const query = asObject(requestValue.query)
   if (query && Object.keys(query).length) {

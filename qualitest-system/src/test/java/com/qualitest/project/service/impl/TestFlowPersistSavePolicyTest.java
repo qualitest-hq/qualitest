@@ -44,8 +44,8 @@ class TestFlowPersistSavePolicyTest {
                {"id":"e2","type":"http-entry","name":"入口二","position":{"x":100,"y":0},
                 "data":{"method":"POST","path":"/dup","envId":"1",
                         "fallbackOut":{"status":500,"headers":{},"body":{}}}},
-               {"id":"h1","type":"http","name":"孤立HTTP","position":{"x":200,"y":0},
-                "data":{"callMode":"external","externalUrl":"https://example.com","httpMethod":"GET"}}
+               {"id":"h1","type":"http-external","name":"孤立HTTP","position":{"x":200,"y":0},
+                "data":{"url":"https://example.com","method":"GET"}}
              ],
              "edges":[]}
             """;

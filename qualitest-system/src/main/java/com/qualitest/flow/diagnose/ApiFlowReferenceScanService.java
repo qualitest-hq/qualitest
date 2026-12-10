@@ -232,7 +232,7 @@ public class ApiFlowReferenceScanService {
                     item.flowName = flow.getFlowName();
                     item.nodeId = nodeId;
                     item.nodeName = nodeName;
-                    item.callMode = data.getString("callMode");
+                    item.nodeType = "http";
                     item.testProjectApiId = testProjectApiId;
                     result.references.add(item);
 

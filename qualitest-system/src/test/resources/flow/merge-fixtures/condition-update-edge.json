@@ -54,29 +54,27 @@
       },
       {
         "id": "1002",
-        "type": "http",
+        "type": "http-external",
         "position": {
           "x": 420,
           "y": 40
         },
         "data": {
-          "callMode": "external",
-          "externalUrl": "https://example.com/old",
-          "httpMethod": "GET"
+          "url": "https://example.com/old",
+          "method": "GET"
         },
         "name": "旧目标"
       },
       {
         "id": "1003",
-        "type": "http",
+        "type": "http-external",
         "position": {
           "x": 420,
           "y": 160
         },
         "data": {
-          "callMode": "external",
-          "externalUrl": "https://example.com/new",
-          "httpMethod": "GET"
+          "url": "https://example.com/new",
+          "method": "GET"
         },
         "name": "新目标"
       }

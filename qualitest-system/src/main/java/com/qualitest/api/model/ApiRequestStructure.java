@@ -11,16 +11,17 @@ import java.util.Map;
  */
 @Data
 public class ApiRequestStructure {
-    /** 配置版本号 */
-    private Integer configVersion;
     /** HTTP 方法，如 GET / POST */
     private String method;
     /** Query 参数定义列表 */
     private List<Map<String, Object>> queryParams;
     /** Path 参数定义列表 */
     private List<Map<String, Object>> pathParams;
-    /** 声明式请求头参数定义（契约，不是实际发出的 KV） */
-    private List<Map<String, Object>> declaredHeaders;
+    /** 请求头参数定义（契约，不是实际发出的 KV） */
+    private List<Map<String, Object>> headerParams;
+
+    /** Cookie 参数定义 */
+    private List<Map<String, Object>> cookieParams;
     /** 请求体：mode、json.schema、formData / urlencoded 等 */
     private Map<String, Object> body;
 }

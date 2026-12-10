@@ -1,7 +1,6 @@
 import {updateTestProjectApi} from '@/api/project/testProjectApi'
 import {sanitizeBodyJsonSchemaForPersist} from '@/views/project/testProject/utils/jsonSchemaTree'
 import {sanitizeParamRowForPersist} from '@/views/project/testProject/utils/fieldTypeConstraints'
-import {REQUEST_CONFIG_VERSION} from '@/views/project/testProject/utils/apiConfigConstants'
 /** 保存前剥离 KV 行上的 UI 专用字段（_enabled、exampleValue 等），不入库 */
 export function stripRowsInternal(rows) {
   if (!Array.isArray(rows)) return rows
@@ -20,13 +19,12 @@ export function sanitizeParamRowsForSave(rows) {
   })
 }
 
-/** 深拷贝 requestConfig 并写入 configVersion=1，规范化各参数数组与 json schema */
+/** 深拷贝 requestConfig 并规范化各参数数组与 json schema */
 export function cloneRequestConfigForSave(rc) {
   const o = JSON.parse(JSON.stringify(rc))
-  o.configVersion = REQUEST_CONFIG_VERSION
   o.queryParams = sanitizeParamRowsForSave(stripRowsInternal(o.queryParams))
   o.pathParams = sanitizeParamRowsForSave(stripRowsInternal(o.pathParams))
-  o.declaredHeaders = sanitizeParamRowsForSave(stripRowsInternal(o.declaredHeaders || []))
+  o.headerParams = sanitizeParamRowsForSave(stripRowsInternal(o.headerParams || []))
   if (o.body) {
     o.body.formData = sanitizeParamRowsForSave(stripRowsInternal(o.body.formData))
     o.body.urlencoded = sanitizeParamRowsForSave(stripRowsInternal(o.body.urlencoded))
@@ -97,9 +95,9 @@ export function useApiDebugPersist(props, emit, draft, proxy) {
   }
 
   /**
-   * 收集当前调试草稿。参数行上的值和 JSON 示例原样提交，不在浏览器里拆成 testValueConfig。
-   * 服务端保存时再拆：定义只留参数名、类型、是否必填和 schema，试填值进 test_value_config。
-   * 不传 testValueConfig，服务端用库里已有试填值做合并底稿，空白格子不会删掉旧值。
+   * 收集当前调试草稿。参数行上的值和 JSON 示例原样提交，不在浏览器里拆成 requestValue。
+   * 服务端保存时再拆：定义只留参数名、类型、是否必填和 schema，试填值进 request_value。
+   * 不传 requestValue，服务端用库里已有试填值做合并底稿，空白格子不会删掉旧值。
    * @param responseConfigOverride 可选；设计页或预制口传入当前响应稿，否则用详情里的 responseConfig
    */
   function buildPersistPayload(responseConfigOverride) {
@@ -136,7 +134,7 @@ export function useApiDebugPersist(props, emit, draft, proxy) {
       return
     }
     apiDebugSaving.value = true
-    // 不传 testValueConfig。试填值留在 requestConfig、responseConfig 上，由服务端拆出。
+    // 不传 requestValue。试填值留在 requestConfig、responseConfig 上，由服务端拆出。
     const payload = {
       testProjectApiId: props.apiDetail.testProjectApiId,
       testProjectId: props.apiDetail.testProjectId,

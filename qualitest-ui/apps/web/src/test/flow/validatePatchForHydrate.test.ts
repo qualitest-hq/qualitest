@@ -32,7 +32,7 @@ describe('validatePatchForHydrate', () => {
     // 前提：addNode 有 id 与合法 type
     // 期望：保留且无 warning
     const patch: FlowDesignPatch = {
-      addNodes: [{ id: '9001', type: 'http', data: { name: '登录', callMode: 'project' } }],
+      addNodes: [{ id: '9001', type: 'http', data: { name: '登录' } }],
     };
     const result = validatePatchForHydrate(patch);
     expect(result.patch.addNodes).toHaveLength(1);

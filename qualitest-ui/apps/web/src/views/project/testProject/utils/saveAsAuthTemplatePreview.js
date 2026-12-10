@@ -16,7 +16,7 @@ export function collectAssetKeysFromText(text, into = new Set()) {
   return into
 }
 
-/** 收集 callMode=project 的 HTTP 节点 testProjectApiId（去重保序） */
+/** 收集项目 HTTP 节点 testProjectApiId（去重保序；不含 http-external） */
 export function collectGraphHttpApiIds(graphJson) {
   const ids = []
   if (!graphJson) return ids
@@ -25,8 +25,6 @@ export function collectGraphHttpApiIds(graphJson) {
     for (const node of graph?.nodes || []) {
       if (String(node?.type || '').toLowerCase() !== 'http') continue
       const data = node.data || {}
-      const mode = String(data.callMode || 'project').toLowerCase()
-      if (mode !== 'project') continue
       const id = data.testProjectApiId != null ? String(data.testProjectApiId).trim() : ''
       if (id && !ids.includes(id)) ids.push(id)
     }

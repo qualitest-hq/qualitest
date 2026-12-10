@@ -1,7 +1,7 @@
 /**
  * 测 HTTP 节点鉴权标签 composable（读节点配置 + 项目鉴权 + 画布 issues）。
  * 覆盖：项目鉴权、显式 Profile 名、免登、本节点鉴权 error 标 conflict；不按 path 猜登录。
- * 单跑：pnpm test useNodeAuthScope
+ * 单跑：pnpm test useNodeAuthScope --run
  */
 import { computed, ref } from 'vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -47,7 +47,7 @@ describe('useNodeAuthScope', () => {
     const node = ref({
       id: 'n1',
       data: {
-        apiAuthMode: 'inherit',
+        requestValue: { auth: { mode: 'inherit' } },
       },
     })
 
@@ -61,8 +61,7 @@ describe('useNodeAuthScope', () => {
     const node = ref({
       id: 'n1',
       data: {
-        apiAuthMode: 'inherit',
-        authProfileId: 'clientBearer',
+        requestValue: { auth: { mode: 'inherit', authProfileId: 'clientBearer' } },
       },
     })
     const { authLabel } = useNodeAuthScope(node)
@@ -79,7 +78,7 @@ describe('useNodeAuthScope', () => {
     const node = ref({
       id: 'n1',
       data: {
-        apiAuthMode: 'inherit',
+        requestValue: { auth: { mode: 'inherit' } },
       },
     })
 
@@ -90,12 +89,18 @@ describe('useNodeAuthScope', () => {
     expect(authLabel.value).toBe('项目鉴权')
   })
 
-  it('apiAuthMode=none 显示免登', () => {
+  it('requestValue.auth.mode=none 显示免登', () => {
     const node = ref({
       id: 'n1',
-      data: { apiAuthMode: 'none' },
+      data: { requestValue: { auth: { mode: 'none' } } },
     })
     const { authLabel } = useNodeAuthScope(node)
     expect(authLabel.value).toBe('免登')
+  })
+
+  it('无 requestValue.auth 不显示默认鉴权标签', () => {
+    const node = ref({ id: 'n1', data: {} })
+    const { authLabel } = useNodeAuthScope(node)
+    expect(authLabel.value).toBe('')
   })
 })

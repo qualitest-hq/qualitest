@@ -10,7 +10,9 @@
       "id": "multi-start",
       "fixture": "invalid-multi-start.json",
       "expectErrors": 1,
-      "expectIssueCodes": ["GRAPH_STRUCTURE"]
+      "expectIssueCodes": [
+        "GRAPH_STRUCTURE"
+      ]
     },
     {
       "id": "http-unbound",
@@ -22,37 +24,49 @@
       "id": "duplicate-node-id",
       "fixture": "invalid-duplicate-node-id.json",
       "expectErrors": 1,
-      "expectIssueCodes": ["GRAPH_STRUCTURE"]
+      "expectIssueCodes": [
+        "GRAPH_STRUCTURE"
+      ]
     },
     {
       "id": "invalid-node-type",
       "fixture": "invalid-node-type.json",
       "expectErrors": 1,
-      "expectIssueCodes": ["GRAPH_STRUCTURE"]
+      "expectIssueCodes": [
+        "GRAPH_STRUCTURE"
+      ]
     },
     {
       "id": "edge-extra-field",
       "fixture": "invalid-edge-extra-field.json",
       "expectErrors": 1,
-      "expectIssueCodes": ["GRAPH_STRUCTURE"]
+      "expectIssueCodes": [
+        "GRAPH_STRUCTURE"
+      ]
     },
     {
       "id": "missing-meta-run",
       "fixture": "invalid-missing-meta-run.json",
       "expectErrors": 1,
-      "expectIssueCodes": ["GRAPH_STRUCTURE"]
+      "expectIssueCodes": [
+        "GRAPH_STRUCTURE"
+      ]
     },
     {
       "id": "script-invalid-language",
       "fixture": "invalid-script-language.json",
       "expectErrors": 1,
-      "expectIssueCodes": ["GRAPH_STRUCTURE"]
+      "expectIssueCodes": [
+        "GRAPH_STRUCTURE"
+      ]
     },
     {
-      "id": "http-missing-callmode",
+      "id": "http-deprecated-callmode",
       "fixture": "invalid-http-missing-callmode.json",
       "expectErrors": 1,
-      "expectIssueCodes": ["GRAPH_STRUCTURE"]
+      "expectIssueCodes": [
+        "GRAPH_STRUCTURE"
+      ]
     },
     {
       "id": "script-empty-source",
@@ -64,13 +78,17 @@
       "id": "subflow-missing-id",
       "fixture": "invalid-subflow-missing-id.json",
       "expectErrors": 1,
-      "expectIssueCodes": ["GRAPH_STRUCTURE"]
+      "expectIssueCodes": [
+        "GRAPH_STRUCTURE"
+      ]
     },
     {
       "id": "data-ui-state",
       "fixture": "invalid-data-ui-state.json",
       "expectErrors": 1,
-      "expectIssueCodes": ["GRAPH_STRUCTURE"]
+      "expectIssueCodes": [
+        "GRAPH_STRUCTURE"
+      ]
     }
   ]
 }

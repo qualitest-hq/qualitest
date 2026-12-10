@@ -12,9 +12,9 @@ import { buildStagingUnits } from '@/views/project/testFlow/utils/buildStagingUn
 function node(id: string, name: string): Node {
   return {
     id,
-    type: 'http',
+    type: 'http-external',
     position: { x: 40, y: 80 },
-    data: { name, callMode: 'external', externalUrl: 'https://example.com', httpMethod: 'GET' },
+    data: { name, url: 'https://example.com', method: 'GET' },
   };
 }
 

@@ -1,13 +1,12 @@
 /**
- * 覆盖 HTTP 节点写路径：
- * commitHttpWorkbenchData 写入 requestValue 并清 requestConfig；
- * buildHttpCallModeData 切外联时清 requestValue，切回项目接口时清临时 requestConfig。
+ * 覆盖 HTTP 节点写路径：commitHttpWorkbenchData 写入 requestValue 并清 requestConfig。
+ * 单跑：pnpm test httpNodeCommit --run
  */
 import { describe, expect, it } from 'vitest'
 
 import {
-  buildHttpCallModeData,
   commitHttpWorkbenchData,
+  prepareRequestConfigForAssetPersist,
   structureRequestConfigForAsset,
   type HttpWorkbenchDraft,
 } from '@/views/project/testFlow/utils/httpWorkbenchUtils'
@@ -17,10 +16,7 @@ function sampleDraft(partial: Partial<HttpWorkbenchDraft> = {}): HttpWorkbenchDr
     testProjectApiId: 'api-1',
     apiName: '下单',
     apiPath: '/order',
-    apiAuthMode: 'inherit',
-    authProfileId: '',
     requestConfig: {
-      configVersion: 1,
       method: 'POST',
       queryParams: [],
       pathParams: [],
@@ -35,11 +31,10 @@ function sampleDraft(partial: Partial<HttpWorkbenchDraft> = {}): HttpWorkbenchDr
 describe('httpNodeCommit', () => {
   it('commitHttpWorkbenchData 写入测值并去掉 requestConfig', () => {
     const data = commitHttpWorkbenchData(
-      { callMode: 'project', requestConfig: { leftover: true }, requestBody: 'x' },
+      { requestConfig: { leftover: true }, requestBody: 'x' },
       sampleDraft({
         headerRows: [{ name: 'X-Trace', value: '1', _enabled: true }],
         requestConfig: {
-          configVersion: 1,
           method: 'POST',
           queryParams: [{ name: 'q', value: '1', _enabled: true }],
           pathParams: [],
@@ -47,36 +42,21 @@ describe('httpNodeCommit', () => {
         },
       }),
     )
-    expect(data.callMode).toBe('project')
     expect(data.testProjectApiId).toBe('api-1')
+    expect(data.apiName).toBeUndefined()
     expect(data.httpMethod).toBeUndefined()
     expect(data.apiPath).toBeUndefined()
     expect(data.requestConfig).toBeUndefined()
     expect(data.requestBody).toBeUndefined()
     expect(data.requestValue).toBeTruthy()
-  })
-
-  it('buildHttpCallModeData external 清掉项目绑定与 requestValue', () => {
-    const data = buildHttpCallModeData(
-      {
-        callMode: 'project',
-        testProjectApiId: 'api-1',
-        requestValue: { body: 1 },
-        httpMethod: 'GET',
-      },
-      'external',
-    )
-    expect(data.callMode).toBe('external')
-    expect(data.testProjectApiId).toBe('')
-    expect(data.requestValue).toBeUndefined()
-    expect(data.httpMethod).toBe('GET')
+    expect(data.headers).toBeUndefined()
+    expect(data.cookies).toBeUndefined()
+    expect(data.apiAuthMode).toBeUndefined()
   })
 
   it('写回接口的结构去掉测值，节点测值仍在 requestValue', () => {
-    // 前提：草稿里既有新 query 名，也有节点测值
     const draft = sampleDraft({
       requestConfig: {
-        configVersion: 1,
         method: 'POST',
         queryParams: [{ name: 'q', value: 'node-only', type: 'string', _enabled: true }],
         pathParams: [],
@@ -84,13 +64,30 @@ describe('httpNodeCommit', () => {
       },
     })
     const structure = structureRequestConfigForAsset(draft.requestConfig)
-    const node = commitHttpWorkbenchData({ callMode: 'project' }, draft)
+    const node = commitHttpWorkbenchData({}, draft)
 
-    // 期望：结构有参数名、没有 value/example；节点只留 requestValue
     expect(structure.queryParams[0].name).toBe('q')
     expect(structure.queryParams[0].value).toBeUndefined()
     expect(structure.body.json.example).toBeUndefined()
     expect(node.requestValue.query.q).toBe('node-only')
     expect(node.requestValue.body).toEqual({ a: 1 })
+    expect(node.requestValue).not.toHaveProperty('preRequestScript')
+    expect(node.preRequestScript).toBeUndefined()
+  })
+
+  it('写回结构负载不含 requestValue，且新头名进入 headerParams', () => {
+    const draft = sampleDraft({
+      headerRows: [{ name: 'X-New', value: 'v', _enabled: true }],
+      requestConfig: {
+        method: 'GET',
+        queryParams: [],
+        pathParams: [],
+        headerParams: [],
+        body: { mode: 'none' },
+      },
+    })
+    const structure = structureRequestConfigForAsset(prepareRequestConfigForAssetPersist(draft))
+    expect(structure.headerParams?.some((r: { name?: string }) => r.name === 'X-New')).toBe(true)
+    expect(JSON.stringify(structure)).not.toMatch(/requestValue/)
   })
 })

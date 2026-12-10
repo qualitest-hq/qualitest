@@ -45,7 +45,7 @@ describe('flowValidationIssues', () => {
     const issues = issuesFromGraphValidation(
       {
         ok: false,
-        errors: ['nodes[0] HTTP 节点「探活」缺少 callMode'],
+        errors: ['nodes[0] HTTP 节点「探活」未绑定 testProjectApiId'],
       },
       graph,
     )

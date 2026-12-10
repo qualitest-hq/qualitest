@@ -25,18 +25,21 @@ public final class FlowDesignNodeDataKeys {
     /**
      * HTTP 节点 data 允许键。
      * extractsOnFailure：步骤失败时是否仍执行抽取（skip 默认不写，write 失败也写内存）。
-     * statusCheck：按 HTTP 状态码判定成败；successCheck：按业务码判定。
+     * successCheck.status / successCheck.bizCode：HTTP 状态与业务码两层成功判定。
      * alwaysRun：业务失败后继续阶段是否仍执行本节点；snapshotBefore：执行前是否打被测数据快照。
-     * cookies：节点 Cookie KV（Run 合成 Cookie 头）；authProfileId：显式指定鉴权 Profile；
      * retryUntil：重试直到通过。
-     * requestValue：本跳完整测值四桶（headers/query/path/body），跑流只读此字段；
-     * requestBody：设计临时正文，规范化时并入 requestValue.body 后删除。
+     * requestValue：本跳完整测值（headers/cookies/auth/query/path/body），跑流只读此字段。
      */
     private static final Set<String> HTTP = Set.of(
-            "callMode", "testProjectApiId", "externalUrl", "httpMethod",
-            "headers", "cookies", "requestBody", "requestValue", "extracts", "extractsOnFailure",
-            "statusCheck", "successCheck", "timeoutMs", "preScript", "postScript",
-            "apiName", "apiPath", "authProfileId", "alwaysRun", "snapshotBefore", "retryUntil");
+            "testProjectApiId", "requestValue", "extracts", "extractsOnFailure",
+            "successCheck", "timeoutMs", "preRequestScript", "postRequestScript",
+            "apiPath", "alwaysRun", "snapshotBefore", "retryUntil");
+
+    /** 外联 HTTP（http-external）节点 data 允许键。 */
+    private static final Set<String> HTTP_EXTERNAL = Set.of(
+            "url", "method", "requestValue", "extracts", "extractsOnFailure",
+            "successCheck", "timeoutMs", "preRequestScript", "postRequestScript",
+            "alwaysRun", "snapshotBefore", "retryUntil");
 
     /** 断言节点：rules（比较规则）+ alwaysRun（失败后继续阶段是否仍执行） */
     private static final Set<String> ASSERT = Set.of("rules", "alwaysRun");
@@ -117,6 +120,7 @@ public final class FlowDesignNodeDataKeys {
         Set<String> keys = new LinkedHashSet<>(COMMON);
         switch (t) {
             case "http" -> keys.addAll(HTTP);
+            case "http-external" -> keys.addAll(HTTP_EXTERNAL);
             case "assert" -> keys.addAll(ASSERT);
             case "condition" -> keys.addAll(CONDITION);
             case "assign" -> keys.addAll(ASSIGN);

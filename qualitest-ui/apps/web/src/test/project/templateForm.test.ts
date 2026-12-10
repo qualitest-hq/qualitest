@@ -153,14 +153,16 @@ describe('buildLoginGraphJson', () => {
     // 期望：Condition → 探活(whitelist) → Condition → 登录；抽取写 asset.adminAuth.token
     const byId = Object.fromEntries(graph.nodes.map((n) => [n.id, n]))
     expect(byId.cond_token.type).toBe('condition')
-    expect(byId.probe_http.data.statusCheck).toEqual({ mode: 'whitelist', values: [200, 401, 403] })
-    expect(byId.probe_http.data.successCheck).toEqual({ mode: 'off' })
+    expect(byId.probe_http.data.successCheck).toEqual({
+      status: { mode: 'whitelist', successValues: [200, 401, 403] },
+      bizCode: { mode: 'off' },
+    })
     expect(byId.probe_http.data.apiPath).toBeUndefined()
     expect(byId.probe_http.data.httpMethod).toBeUndefined()
     expect(byId.login_http.data.apiPath).toBeUndefined()
     expect(byId.login_http.data.httpMethod).toBeUndefined()
     expect(byId.login_http.data.timeoutMs).toBe(30000)
-    expect(byId.login_http.data.successCheck).toEqual({ mode: 'inherit' })
+    expect(byId.login_http.data.successCheck).toEqual({ bizCode: { mode: 'inherit' } })
     expect(byId.login_http.data.extracts[0]).toEqual({
       from: 'body',
       name: 'asset.adminAuth.token',
@@ -200,7 +202,7 @@ describe('buildLoginGraphJson', () => {
     const byId = Object.fromEntries(graph.nodes.map((n) => [n.id, n]))
     expect(byId.probe_http.data.testProjectApiId).toBe('2100000000000004104')
     expect(byId.login_http.data.testProjectApiId).toBe('2100000000000004101')
-    expect(byId.probe_http.data.apiName).toBe('获取用户信息')
+    expect(byId.probe_http.data.apiName).toBeUndefined()
   })
 
   it('emptyPrefabFlow 按 templateApis 自动绑登录/探活', () => {
@@ -252,13 +254,13 @@ describe('validateTemplateGraphApiBindings', () => {
   it('硬拦未绑定或 catalog 外合成 id', () => {
     const catalog = [{ syntheticId: '2100000000000004101', api: {} }]
     const unbound = {
-      nodes: [{ id: 'n1', type: 'http', data: { callMode: 'project', name: '登录' } }],
+      nodes: [{ id: 'n1', type: 'http', data: { name: '登录' } }],
     }
     const foreign = {
-      nodes: [{ id: 'n1', type: 'http', data: { callMode: 'project', name: '登录', testProjectApiId: '2100000000000004999' } }],
+      nodes: [{ id: 'n1', type: 'http', data: { name: '登录', testProjectApiId: '2100000000000004999' } }],
     }
     const ok = {
-      nodes: [{ id: 'n1', type: 'http', data: { callMode: 'project', name: '登录', testProjectApiId: '2100000000000004101' } }],
+      nodes: [{ id: 'n1', type: 'http', data: { name: '登录', testProjectApiId: '2100000000000004101' } }],
     }
 
     expect(validateTemplateGraphApiBindings(unbound, catalog).ok).toBe(false)

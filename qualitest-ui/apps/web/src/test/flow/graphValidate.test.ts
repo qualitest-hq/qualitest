@@ -55,7 +55,7 @@ describe('validateGraphJson（本地地板）', () => {
     );
   });
 
-  it('业务半成品（缺 callMode / 多开始）地板仍通过', () => {
+  it('业务半成品（未绑定接口 / 多开始）地板仍通过', () => {
     const draft = validateGraphJson(
       {
         nodes: [
@@ -110,7 +110,7 @@ describe('validateStartNodes（文案定位辅助）', () => {
 
   it('无入口时报错', () => {
     const result = validateStartNodes({
-      nodes: [{ id: 'h1', type: 'http', name: 'HTTP', data: { callMode: 'external' } }],
+      nodes: [{ id: 'h1', type: 'http-external', name: '外联', data: { url: 'https://example.com' } }],
       edges: [],
     });
     expect(result.ok).toBe(false);

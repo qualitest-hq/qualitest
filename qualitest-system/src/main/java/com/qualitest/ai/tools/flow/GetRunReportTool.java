@@ -157,7 +157,7 @@ public class GetRunReportTool implements QualitestTool {
         if (details == null) {
             return step.getStatus() != null ? step.getStatus() : "";
         }
-        if ("http".equals(nodeType)) {
+        if ("http".equals(nodeType) || "http-external".equals(nodeType)) {
             return summarizeHttp(details.getJSONObject("http"));
         }
         if ("assert".equals(nodeType)) {

@@ -15,7 +15,7 @@ class ApiConfigExampleEnricherTest {
     @DisplayName("已有 example 不覆盖")
     void enrichRequestKeepsExistingExample() {
         String raw = """
-                {"configVersion":1,"method":"POST","body":{"mode":"json","json":{
+                {"method":"POST","body":{"mode":"json","json":{
                   "schema":{"type":"object","properties":{"a":{"type":"string"}}},
                   "example":{"a":"keep-me"}
                 }}}
@@ -29,7 +29,7 @@ class ApiConfigExampleEnricherTest {
     @DisplayName("缺失 example 时按 schema 生成")
     void enrichRequestFillsMissingExample() {
         String raw = """
-                {"configVersion":1,"method":"POST","body":{"mode":"json","json":{
+                {"method":"POST","body":{"mode":"json","json":{
                   "schema":{"type":"object","properties":{"username":{"type":"string"}}}
                 }}}
                 """;
@@ -42,7 +42,7 @@ class ApiConfigExampleEnricherTest {
     @DisplayName("响应已有 example 不覆盖")
     void enrichResponseKeepsExisting() {
         String raw = """
-                {"configVersion":1,"responses":[{"id":"r1","contentType":"json",
+                {"responses":[{"id":"r1","contentType":"json",
                   "schema":{"type":"object","properties":{"code":{"type":"integer"}}},
                   "example":{"code":42}}]}
                 """;

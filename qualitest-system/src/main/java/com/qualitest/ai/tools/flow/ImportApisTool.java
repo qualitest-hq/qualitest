@@ -121,10 +121,14 @@ public class ImportApisTool implements QualitestTool {
 
         if (!toImport.isEmpty()) {
             ApiImportParams params = ApiImportParams.builder()
-                    .configVersion(mapped.params().getConfigVersion())
                     .apiList(toImport)
                     .build();
-            ApiImportResult result = apiImportService.importApis(projectId, resolveUserId(ctx), params);
+            ApiImportResult result;
+            try {
+                result = apiImportService.importApis(projectId, resolveUserId(ctx), params);
+            } catch (ServiceException e) {
+                return FlowDesignToolSupport.errorJson(e.getMessage());
+            }
             if (result.getDetails() != null) {
                 for (ApiImportResult.ApiImportDetail detail : result.getDetails()) {
                     String method = detail.getMethod();

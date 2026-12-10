@@ -59,11 +59,9 @@
       },
       "data": {
         "testProjectApiId": "",
-        "apiName": "用户登录",
         "apiPath": "/api/auth/login",
         "httpMethod": "POST",
         "requestConfig": {
-          "configVersion": 1,
           "method": "POST",
           "queryParams": [
             {
@@ -81,7 +79,7 @@
               "type": "string"
             }
           ],
-          "declaredHeaders": [],
+          "headerParams": [],
           "body": {
             "mode": "json",
             "json": {
@@ -111,20 +109,6 @@
           }
         },
         "timeoutMs": 30000,
-        "headers": [
-          {
-            "_enabled": true,
-            "name": "Content-Type",
-            "value": "application/json"
-          }
-        ],
-        "cookies": [
-          {
-            "_enabled": true,
-            "name": "",
-            "value": ""
-          }
-        ],
         "extracts": [
           {
             "from": "body",
@@ -141,8 +125,7 @@
             "expr": "X-Trace-Id",
             "name": "asset.defaults.lastTraceId"
           }
-        ],
-        "callMode": "project"
+        ]
       },
       "name": "用户登录"
     },
@@ -186,10 +169,8 @@
       },
       "data": {
         "testProjectApiId": "2020797886924791802",
-        "apiName": "业务接口 A",
         "httpMethod": "GET",
-        "apiPath": "/api/biz/a",
-        "callMode": "project"
+        "apiPath": "/api/biz/a"
       },
       "name": "业务接口 A"
     },
@@ -202,10 +183,8 @@
       },
       "data": {
         "testProjectApiId": "2020797886924791803",
-        "apiName": "业务接口 B",
         "httpMethod": "GET",
-        "apiPath": "/api/biz/b",
-        "callMode": "project"
+        "apiPath": "/api/biz/b"
       },
       "name": "业务接口 B"
     },
@@ -255,7 +234,6 @@
       },
       "data": {
         "testProjectApiId": "2020797886924791804",
-        "apiName": "任务状态",
         "httpMethod": "GET",
         "apiPath": "/api/task/status",
         "extracts": [
@@ -264,8 +242,7 @@
             "expr": "$.data.status",
             "name": "flow.status"
           }
-        ],
-        "callMode": "project"
+        ]
       },
       "name": "查询任务状态"
     },

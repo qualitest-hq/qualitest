@@ -58,23 +58,20 @@ export function emptyPrefabricatedApi() {
     apiStatus: 'normal',
     requestConfig: {
       method: 'POST',
-      configVersion: 1,
       body: { mode: 'json', json: { example: {} } },
       pathParams: [],
       queryParams: [],
-      declaredHeaders: [],
+      headerParams: [],
     },
     headers: {},
     cookies: {},
     responseConfig: {
-      configVersion: 1,
       responses: [],
     },
-    testValueConfig: {},
+    requestValue: {},
     bizCodeConfig: {},
     authConfig: { mode: 'none' },
     syncProtected: 0,
-    designHints: { hints: [] },
     preRequestScript: null,
     postRequestScript: null,
   }
@@ -139,7 +136,7 @@ export function emptyPrefabFlow(templateApis = [], overrides = {}) {
 
 /**
  * 组装「探活再登录」画布 graphJson。
- * Condition(凭证 exists) → 探活(statusCheck 白名单 200/401/403，关业务码) →
+ * Condition(凭证 exists) → 探活(successCheck.status 白名单 200/401/403，bizCode off) →
  * Condition(status=200 且 expectedMatch) 否则登录。
  * 默认 extracts name 为 asset.adminAuth.token（可用参数拼出完整路径）。
  * 探活和登录节点只写 testProjectApiId，不在节点上保存方法和路径。
@@ -228,18 +225,17 @@ export function buildLoginGraphJson({
         name: '探活',
         position: { ...LOGIN_FLOW_NODE_LAYOUT.probe_http },
         data: {
-          callMode: 'project',
           ...(String(probeApiId || '').trim()
             ? {
                 testProjectApiId: String(probeApiId).trim(),
-                apiName: String(probeApiName || '').trim() || '探活',
               }
             : {}),
           timeoutMs: timeout,
           // 探活：200 活着，401/403 去登录；其它码步骤失败
-          statusCheck: { mode: 'whitelist', values: [200, 401, 403] },
-          // 关闭业务码，避免非 JSON / 401 体误失败
-          successCheck: { mode: 'off' },
+          successCheck: {
+            status: { mode: 'whitelist', successValues: [200, 401, 403] },
+            bizCode: { mode: 'off' },
+          },
           extracts: [],
         },
       },
@@ -269,15 +265,15 @@ export function buildLoginGraphJson({
         name: nodeName || '登录',
         position: { ...LOGIN_FLOW_NODE_LAYOUT.login_http },
         data: {
-          callMode: 'project',
           ...(String(loginApiId || '').trim()
             ? {
                 testProjectApiId: String(loginApiId).trim(),
-                apiName: String(loginApiName || '').trim() || nodeName || '登录',
               }
             : {}),
           timeoutMs: timeout,
-          successCheck: { mode: successCheckMode === 'off' ? 'off' : 'inherit' },
+          successCheck: {
+            bizCode: { mode: successCheckMode === 'off' ? 'off' : 'inherit' },
+          },
           extracts: extractList,
           // 登录节点测值：body 桶引用素材账号字段
           requestValue:
@@ -576,7 +572,6 @@ export function validateTemplateGraphApiBindings(graph, catalog) {
   for (const node of nodes) {
     if (!node || String(node.type || '').toLowerCase() !== 'http') continue
     const data = node.data || {}
-    if (String(data.callMode || 'project').toLowerCase() !== 'project') continue
     const id = String(data.testProjectApiId ?? '').trim()
     const label = String(node.name || node.id || 'HTTP').trim()
     if (!id) {

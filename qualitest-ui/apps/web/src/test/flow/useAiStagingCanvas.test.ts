@@ -16,15 +16,15 @@ const patch: FlowDesignPatch = {
   addNodes: [
     {
       id: '9001',
-      type: 'http',
+      type: 'http-external',
       position: { x: 40, y: 80 },
-      data: { name: '登录', callMode: 'external', externalUrl: 'https://example.com/login', httpMethod: 'POST' },
+      data: { name: '登录', url: 'https://example.com/login', method: 'POST' },
     },
     {
       id: '9002',
-      type: 'http',
+      type: 'http-external',
       position: { x: 240, y: 80 },
-      data: { name: '获取用户信息', callMode: 'external', externalUrl: 'https://example.com/profile', httpMethod: 'GET' },
+      data: { name: '获取用户信息', url: 'https://example.com/profile', method: 'GET' },
     },
   ],
   addEdges: [{ id: '8001', source: '9001', target: '9002' }],

@@ -21,8 +21,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class RequestConfigImportNormalizerTest {
 
     /**
-     * 前提：合法 requestConfig JSON（含 configVersion、queryParams）。
-     * 期望：normalize 成功；输出含 configVersion 与 queryParams，无 params 键。
+     * 前提：合法 requestConfig JSON（含 queryParams）。
+     * 期望：normalize 成功；输出含 queryParams，无 params 键。
      */
     @Test
     @Order(1)
@@ -30,16 +30,14 @@ class RequestConfigImportNormalizerTest {
     void normalize_acceptsCurrentShape() throws Exception {
         String raw = """
                 {
-                  "configVersion": 1,
                   "method": "POST",
                   "queryParams": [{"name": "page", "in": "query"}],
                   "pathParams": [],
-                  "declaredHeaders": [],
+                  "headerParams": [],
                   "body": {"mode": "none", "json": {"schema": null, "example": null}}
                 }
                 """;
         String out = RequestConfigImportNormalizer.normalize(raw);
-        assertTrue(out.contains("\"configVersion\":1"));
         assertTrue(out.contains("\"queryParams\""));
         assertTrue(!out.contains("\"params\""));
     }
@@ -53,7 +51,7 @@ class RequestConfigImportNormalizerTest {
     @DisplayName("规范化：拒绝顶层 params 键")
     void normalize_rejectsParamsKey() {
         String raw = """
-                {"configVersion":1,"method":"GET","params":[]}
+                {"method":"GET","params":[]}
                 """;
         ServiceException ex = assertThrows(ServiceException.class,
                 () -> RequestConfigImportNormalizer.normalize(raw));
@@ -61,34 +59,19 @@ class RequestConfigImportNormalizerTest {
     }
 
     /**
-     * 前提：requestConfig 缺少 configVersion。
-     * 期望：抛 ServiceException。
-     */
-    @Test
-    @Order(3)
-    @DisplayName("规范化：缺少 configVersion 时拒绝")
-    void normalize_rejectsMissingConfigVersion() {
-        String raw = """
-                {"method":"GET","queryParams":[]}
-                """;
-        assertThrows(ServiceException.class, () -> RequestConfigImportNormalizer.normalize(raw));
-    }
-
-    /**
      * 前提：formData 含 file、text、TEXT 类型项。
      * 期望：file 保留；text/TEXT 均规范为 string。
      */
     @Test
-    @Order(4)
+    @Order(3)
     @DisplayName("规范化：formData 中 text 变 string，file 保留")
     void normalize_formData_textToString_keepsFile() throws Exception {
         String raw = """
                 {
-                  "configVersion": 1,
                   "method": "POST",
                   "queryParams": [],
                   "pathParams": [],
-                  "declaredHeaders": [],
+                  "headerParams": [],
                   "body": {
                     "mode": "form-data",
                     "formData": [
@@ -111,16 +94,15 @@ class RequestConfigImportNormalizerTest {
      * 期望：normalize 后均改为 string（file 仅允许 formData）。
      */
     @Test
-    @Order(5)
+    @Order(4)
     @DisplayName("规范化：非 formData 的 file 强制改为 string")
     void normalize_fileOutsideFormData_coercesToString() throws Exception {
         String raw = """
                 {
-                  "configVersion": 1,
                   "method": "GET",
                   "queryParams": [{"name": "qFile", "type": "file"}],
                   "pathParams": [{"name": "pFile", "type": "File"}],
-                  "declaredHeaders": [{"name": "X-File", "type": "file"}],
+                  "headerParams": [{"name": "X-File", "type": "file"}],
                   "body": {
                     "mode": "x-www-form-urlencoded",
                     "urlencoded": [{"name": "uFile", "type": "file"}]
@@ -130,7 +112,7 @@ class RequestConfigImportNormalizerTest {
         JsonNode root = ApiConfigJsonSupport.readTree(RequestConfigImportNormalizer.normalize(raw));
         assertEquals("string", root.path("queryParams").get(0).path("type").asText());
         assertEquals("string", root.path("pathParams").get(0).path("type").asText());
-        assertEquals("string", root.path("declaredHeaders").get(0).path("type").asText());
+        assertEquals("string", root.path("headerParams").get(0).path("type").asText());
         assertEquals("string", root.path("body").path("urlencoded").get(0).path("type").asText());
     }
 
@@ -139,16 +121,15 @@ class RequestConfigImportNormalizerTest {
      * 期望：normalize 后 type 变为 string。
      */
     @Test
-    @Order(6)
+    @Order(5)
     @DisplayName("规范化：query 参数 text 变为 string")
     void normalize_queryParam_textToString() throws Exception {
         String raw = """
                 {
-                  "configVersion": 1,
                   "method": "GET",
                   "queryParams": [{"name": "kw", "type": "text"}],
                   "pathParams": [],
-                  "declaredHeaders": [],
+                  "headerParams": [],
                   "body": {"mode": "none"}
                 }
                 """;

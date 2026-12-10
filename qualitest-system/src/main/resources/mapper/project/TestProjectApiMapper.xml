@@ -18,12 +18,10 @@
         <result property="headers" column="headers"/>
         <result property="cookies" column="cookies"/>
         <result property="responseConfig" column="response_config"/>
-        <!-- 测试值层：参数默认值、body/响应示例等 -->
-        <result property="testValueConfig" column="test_value_config"/>
+        <result property="requestValue" column="request_value"/>
+        <result property="responseValue" column="response_value"/>
         <!-- 业务响应码白名单 JSON -->
         <result property="bizCodeConfig" column="biz_code_config"/>
-        <!-- 造流设计提示 JSON：人机可维护，导入不覆盖 -->
-        <result property="designHints" column="design_hints"/>
         <!-- 接口鉴权标签 JSON：是否免登录等 -->
         <result property="authConfig" column="auth_config"/>
         <!-- 上传保护：1=导入跳过 -->
@@ -50,9 +48,9 @@
                headers,
                cookies,
                response_config,
-               test_value_config,
+               request_value,
+               response_value,
                biz_code_config,
-               design_hints,
                auth_config,
                sync_protected,
                pre_request_script,
@@ -78,9 +76,9 @@
                tpa.headers             as headers,
                tpa.cookies             as cookies,
                tpa.response_config     as responseConfig,
-               tpa.test_value_config   as testValueConfig,
+               tpa.request_value       as requestValue,
+               tpa.response_value      as responseValue,
                tpa.biz_code_config     as bizCodeConfig,
-               tpa.design_hints        as designHints,
                tpa.auth_config         as authConfig,
                tpa.sync_protected      as syncProtected,
                tpa.pre_request_script  as preRequestScript,
@@ -136,9 +134,9 @@
         tpa.headers as headers,
         tpa.cookies as cookies,
         tpa.response_config as responseConfig,
-        tpa.test_value_config as testValueConfig,
+        tpa.request_value as requestValue,
+        tpa.response_value as responseValue,
         tpa.biz_code_config as bizCodeConfig,
-        tpa.design_hints as designHints,
         tpa.auth_config as authConfig,
         tpa.pre_request_script as preRequestScript,
         tpa.post_request_script as postRequestScript,
@@ -183,9 +181,9 @@
                tpa.headers             as headers,
                tpa.cookies             as cookies,
                tpa.response_config     as responseConfig,
-               tpa.test_value_config   as testValueConfig,
+               tpa.request_value       as requestValue,
+               tpa.response_value      as responseValue,
                tpa.biz_code_config     as bizCodeConfig,
-               tpa.design_hints        as designHints,
                tpa.auth_config         as authConfig,
                tpa.pre_request_script  as preRequestScript,
                tpa.post_request_script as postRequestScript,
@@ -237,9 +235,9 @@
                tpa.headers,
                tpa.cookies,
                tpa.response_config,
-               tpa.test_value_config,
+               tpa.request_value,
+               tpa.response_value,
                tpa.biz_code_config,
-               tpa.design_hints,
                tpa.auth_config,
                tpa.pre_request_script,
                tpa.post_request_script,
@@ -313,14 +311,14 @@
             <if test="responseConfig != null and responseConfig != ''">
                 response_config,
             </if>
-            <if test="testValueConfig != null and testValueConfig != ''">
-                test_value_config,
+            <if test="requestValue != null and requestValue != ''">
+                request_value,
+            </if>
+            <if test="responseValue != null and responseValue != ''">
+                response_value,
             </if>
             <if test="bizCodeConfig != null and bizCodeConfig != ''">
                 biz_code_config,
-            </if>
-            <if test="designHints != null and designHints != ''">
-                design_hints,
             </if>
             <if test="authConfig != null and authConfig != ''">
                 auth_config,
@@ -387,14 +385,14 @@
             <if test="responseConfig != null and responseConfig != ''">
                 #{responseConfig},
             </if>
-            <if test="testValueConfig != null and testValueConfig != ''">
-                #{testValueConfig},
+            <if test="requestValue != null and requestValue != ''">
+                #{requestValue},
+            </if>
+            <if test="responseValue != null and responseValue != ''">
+                #{responseValue},
             </if>
             <if test="bizCodeConfig != null and bizCodeConfig != ''">
                 #{bizCodeConfig},
-            </if>
-            <if test="designHints != null and designHints != ''">
-                #{designHints},
             </if>
             <if test="authConfig != null and authConfig != ''">
                 #{authConfig},
@@ -439,9 +437,9 @@
             headers,
             cookies,
             response_config,
-            test_value_config,
+            request_value,
+            response_value,
             biz_code_config,
-            design_hints,
             auth_config,
             sync_protected,
             pre_request_script,
@@ -466,9 +464,9 @@
                 #{item.headers},
                 #{item.cookies},
                 #{item.responseConfig},
-                #{item.testValueConfig},
+                #{item.requestValue},
+                #{item.responseValue},
                 #{item.bizCodeConfig},
-                #{item.designHints},
                 #{item.authConfig},
                 #{item.syncProtected},
                 #{item.preRequestScript},
@@ -520,14 +518,14 @@
             <if test="responseConfig != null and responseConfig != ''">
                 response_config = #{responseConfig},
             </if>
-            <if test="testValueConfig != null">
-                test_value_config = #{testValueConfig},
+            <if test="requestValue != null">
+                request_value = #{requestValue},
+            </if>
+            <if test="responseValue != null">
+                response_value = #{responseValue},
             </if>
             <if test="bizCodeConfig != null">
                 biz_code_config = #{bizCodeConfig},
-            </if>
-            <if test="designHints != null">
-                design_hints = #{designHints},
             </if>
             <if test="authConfig != null">
                 auth_config = #{authConfig},

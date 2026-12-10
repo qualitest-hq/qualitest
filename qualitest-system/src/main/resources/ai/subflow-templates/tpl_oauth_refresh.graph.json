@@ -25,50 +25,22 @@
     },
     {
       "id": "oauth_refresh",
-      "type": "http",
+      "type": "http-external",
       "name": "OAuth Refresh Token",
       "position": {
         "x": 200,
         "y": 0
       },
       "data": {
-        "callMode": "external",
-        "httpMethod": "POST",
-        "externalUrl": "{{env.oauthTokenUrl}}",
-        "headers": [
-          {
-            "_enabled": true,
-            "name": "Content-Type",
-            "value": "application/x-www-form-urlencoded"
-          }
-        ],
-        "requestConfig": {
-          "method": "POST",
-          "body": {
-            "mode": "urlencoded",
-            "urlencoded": [
-              {
-                "_enabled": true,
-                "name": "grant_type",
-                "value": "refresh_token"
-              },
-              {
-                "_enabled": true,
-                "name": "refresh_token",
-                "value": "{{in.refreshToken}}"
-              },
-              {
-                "_enabled": true,
-                "name": "client_id",
-                "value": "{{asset.oauth.clientId}}"
-              },
-              {
-                "_enabled": true,
-                "name": "client_secret",
-                "value": "{{asset.oauth.clientSecret}}"
-              }
-            ]
-          }
+        "url": "{{env.oauthTokenUrl}}",
+        "method": "POST",
+        "requestValue": {
+          "headers": {
+            "Content-Type": "application/x-www-form-urlencoded"
+          },
+          "cookies": {},
+          "query": {},
+          "body": "grant_type=refresh_token&refresh_token={{in.refreshToken}}&client_id={{asset.oauth.clientId}}&client_secret={{asset.oauth.clientSecret}}"
         },
         "extracts": [
           {

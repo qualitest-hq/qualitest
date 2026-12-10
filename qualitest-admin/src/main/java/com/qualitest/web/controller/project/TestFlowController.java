@@ -22,12 +22,9 @@ import com.qualitest.common.core.domain.R;
 import com.qualitest.common.enums.BusinessType;
 import com.qualitest.common.utils.SecurityUtils;
 import com.qualitest.project.domain.TestFlow;
-import com.qualitest.ai.scenario.flow.FlowAuthHeaderRefreshService;
-import com.qualitest.ai.scenario.flow.model.RefreshAuthHeadersResult;
 import com.qualitest.project.enums.TestProjectMemberPerm;
 import com.qualitest.project.params.CreateSubflowFromTemplateParams;
 import com.qualitest.project.params.FlowGraphValidateParams;
-import com.qualitest.project.params.RefreshAuthHeadersParams;
 import com.qualitest.project.params.TestFlowApiHealthPreviewParams;
 import com.qualitest.project.params.TestFlowParams;
 import com.qualitest.project.result.TestFlowResult;
@@ -62,8 +59,6 @@ public class TestFlowController extends BaseController {
     private final ApiFlowReferenceScanService apiFlowReferenceScanService;
     /** 保存流或主动刷新时，把语义告警条数写回 test_flow.api_health_* */
     private final ApiFlowHealthPersistService apiFlowHealthPersistService;
-    /** 按项目鉴权刷新本流托管头（只提案，不写库） */
-    private final FlowAuthHeaderRefreshService flowAuthHeaderRefreshService;
     /** 画布写锁：脏稿占用 / 心跳 / 释放 */
     private final FlowEditLeaseService flowEditLeaseService;
 
@@ -190,22 +185,6 @@ public class TestFlowController extends BaseController {
         TestFlow flow = requireAccessibleFlow(testFlowId);
         String graphJson = params != null ? params.getGraphJson() : null;
         return ok(apiFlowReferenceScanService.checkGraphHealth(flow, graphJson));
-    }
-
-    /**
-     * 清除本流 project HTTP 节点上误落的设计期 profileManaged 托管头。
-     * <p>
-     * 托管头仅运行期按项目配置补；本接口只返回剥离用的 updateNodes patch，不写 test_flow。
-     * 需编辑测试流与分组权限。
-     */
-    @PreAuthorize("@ss.hasPermi('project:testProject:edit')")
-    @PostMapping("/refreshAuthHeaders")
-    public R<RefreshAuthHeadersResult> refreshAuthHeaders(@RequestBody RefreshAuthHeadersParams params) {
-        if (params == null || params.getTestProjectId() == null) {
-            throw new ServiceException("testProjectId 不能为空");
-        }
-        testProjectMemberService.requireCapability(params.getTestProjectId(), TestProjectMemberPerm.FLOW_EDIT);
-        return ok(flowAuthHeaderRefreshService.refresh(params.getTestProjectId(), params.getGraphJson()));
     }
 
     /**

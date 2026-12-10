@@ -1,13 +1,10 @@
 /**
  * 接口响应配置读写（存接口表 responseConfig 单一 JSON 字符串）。
- * 结构含 configVersion、expectedResponseKind（期望形态：json / xml / html / any）、responses 条目列表。
+ * 结构含 expectedResponseKind（期望形态：json / xml / html / any）、responses 条目列表。
  * 跑流时用期望形态对照实际响应；调试面板也可据此提示形态不符。
  */
 
-import { RESPONSE_CONFIG_VERSION } from './apiConfigConstants'
 import {sanitizeBodyJsonSchemaForPersist} from '@/views/project/testProject/utils/jsonSchemaTree'
-
-export { RESPONSE_CONFIG_VERSION } from './apiConfigConstants'
 
 /** 生成新建响应条目的 id */
 export function genResponseEntryId() {
@@ -28,10 +25,9 @@ export function createDefaultResponseEntry() {
   }
 }
 
-/** 空响应配置：版本号 + 期望形态 json + 一条默认成功条目 */
+/** 空响应配置：期望形态 json + 一条默认成功条目 */
 export function createEmptyResponseConfig() {
   return {
-    configVersion: RESPONSE_CONFIG_VERSION,
     expectedResponseKind: 'json',
     responses: [createDefaultResponseEntry()]
   }
@@ -94,7 +90,7 @@ function inferExpectedKindFromResponses(list) {
 }
 
 /**
- * 规范整份响应配置：补齐版本、期望形态、responses。
+ * 规范整份响应配置：补齐期望形态、responses。
  * 有 expectedResponseKind 则规范化；否则按条目 contentType 推断。
  */
 function normalizeBundle(o) {
@@ -107,7 +103,6 @@ function normalizeBundle(o) {
       ? normalizeExpectedResponseKind(kindRaw)
       : inferExpectedKindFromResponses(list)
   return {
-    configVersion: RESPONSE_CONFIG_VERSION,
     expectedResponseKind,
     responses: list
   }

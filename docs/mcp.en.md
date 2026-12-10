@@ -123,7 +123,7 @@ Do **not** hide `prompts/list`. If local Skill already has the same `guideVersio
 
 ### Write tools (requires `mcp:flow:write`)
 
-With write permission, `tools/list` also exposes `create_flow`, `update_flow_meta`, all `submit_*`, upserts, and `append_api_design_hints` (**not** `run_test_flow`). Use `create_flow` only to create an empty flow; rename/description/group with `update_flow_meta` (do not create a new flow to fake a rename). Each successful `submit_*` **persists immediately** (skips Web Staging). `submit_subflow_node` accepts `inputs` / `alwaysRun`; child delivery mounts on `nodes.<id>.out`. Graph edits still require `testFlowId`.
+With write permission, `tools/list` also exposes `create_flow`, `update_flow_meta`, all `submit_*`, and upserts (**not** `run_test_flow`). Use `create_flow` only to create an empty flow; rename/description/group with `update_flow_meta` (do not create a new flow to fake a rename). Each successful `submit_*` **persists immediately** (skips Web Staging). `submit_subflow_node` accepts `inputs` / `alwaysRun`; child delivery mounts on `nodes.<id>.out`. Graph edits still require `testFlowId`.
 
 ### Auto-run (requires `mcp:run`)
 
@@ -131,7 +131,7 @@ With run permission, `tools/list` also exposes `run_test_flow`. Missing env is a
 
 ### Import APIs (requires `mcp:api:import`)
 
-Exposes `import_apis`: structured `items[]` upsert by HTTP method + normalized path into the project API library; **`authSuggestion.mode` required** (`none`/`inherit`/`override`); missing mode is rejected. Persists immediately; returns created/updated/skipped/conflicts and `testProjectApiId`. Does not overwrite API design hints. **Any language stack**: have the AI extract from the business repo (controllers / routers / OpenAPI notes, etc.) — no IDEA / Java required. This permission does not control graph edits or runs. IDEA plugin uploads mode from anonymous annotations and is likewise rejected without mode.
+Exposes `import_apis`: structured `items[]` upsert by HTTP method + normalized path into the project API library; **`authSuggestion.mode` required** (`none`/`inherit`/`override`); missing mode is rejected. Legacy field names (`declaredHeaders`, `testValueConfig`, etc.) cause a whole-batch rejection — upgrade the IDEA plugin or re-export with the new contract. Persists immediately; returns created/updated/skipped/conflicts and `testProjectApiId`. **Any language stack**: have the AI extract from the business repo (controllers / routers / OpenAPI notes, etc.) — no IDEA / Java required. This permission does not control graph edits or runs. IDEA plugin uploads mode from anonymous annotations and is likewise rejected without mode.
 
 ---
 
@@ -166,7 +166,7 @@ and suggest what to change on the canvas (advice only).
 ```text
 Via qualitest MCP, for each auth Profile in this project, create a probe-then-login subflow (e.g. admin + client):
 1. list_project_auth_profiles, list_asset_variables, search_apis (login + probe APIs per side). Missing asset keys → upsert_asset_variables (adminAuth: username/password; clientAuth: mobile/password). No Profiles → tell user to Apply a project template or upsert_auth_profile.
-2. create_flow once per side (name includes side, e.g. "admin login" / "client login"). Graph: Condition(credential exists) → probe HTTP (statusCheck: {mode:whitelist, values:[200,401,403]} + successCheck.mode=off) → Condition(http.status=200 AND http.expectedMatch=true); IF on probe success has no outgoing edge, ELSE connects to login; login extracts write the asset.* referenced by that side's headerValueTemplate (never the same credential key on both sides). Interface `expectedResponseKind` (default json) lives on responseConfig; runtime only compares. Optionally list_subflow_templates and follow a platform/project template skeleton.
+2. create_flow once per side (name includes side, e.g. "admin login" / "client login"). Graph: Condition(credential exists) → probe HTTP (successCheck.status: {mode:whitelist, successValues:[200,401,403]} + successCheck.bizCode.mode=off) → Condition(http.status=200 AND http.expectedMatch=true); IF on probe success has no outgoing edge, ELSE connects to login; login extracts write the asset.* referenced by that side's headerValueTemplate (never the same credential key on both sides). Interface `expectedResponseKind` (default json) lives on responseConfig; runtime only compares. Optionally list_subflow_templates and follow a platform/project template skeleton.
 3. If mcp:run is granted, run_test_flow each flow; report testFlowId and side.
 ```
 

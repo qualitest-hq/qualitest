@@ -15,14 +15,12 @@ import java.util.UUID;
 /**
  * 导入时规范化 responseConfig JSON。
  * <p>
- * 产出结构：configVersion=1、expectedResponseKind（json / xml / html / any，缺省 json）、responses 数组
+ * 产出结构：expectedResponseKind（json / xml / html / any，缺省 json）、responses 数组
  *（每项含 id、name、httpStatus、contentType、schema、example）。
  * 未写期望形态时按条目 contentType 推断：全 json → json，全 xml → xml，混合或含 binary → any。
  * 含非法顶层 content、缺 responses 或非法 JSON 时抛错；空白输入生成一条默认成功响应。
  */
 public final class ResponseConfigImportNormalizer {
-
-    public static final int CONFIG_VERSION = ApiConfigJsonSupport.CONFIG_VERSION;
 
     private ResponseConfigImportNormalizer() {
     }
@@ -31,7 +29,7 @@ public final class ResponseConfigImportNormalizer {
      * 规范化响应配置字符串。
      *
      * @param raw 客户端上传的 responseConfig JSON；空白则生成默认 bundle
-     * @return 字段齐全、版本为 1 的紧凑 JSON
+     * @return 字段齐全的紧凑 JSON
      */
     public static String normalize(String raw) {
         if (StrUtil.isBlank(raw)) {
@@ -46,7 +44,6 @@ public final class ResponseConfigImportNormalizer {
             if (obj.has("content")) {
                 throw new ServiceException("responseConfig 不得包含 content 字段，请使用 responses 数组");
             }
-            ApiConfigJsonSupport.requireConfigVersion(obj, "responseConfig");
             JsonNode responses = obj.get("responses");
             if (responses == null || !responses.isArray()) {
                 throw new ServiceException("responseConfig 必须包含 responses 数组");
@@ -61,11 +58,10 @@ public final class ResponseConfigImportNormalizer {
 
     /**
      * 组装规范化后的响应配置对象。
-     * 写入版本号与期望响应形态；responses 为空时补一条默认成功项。
+     * 写入期望响应形态；responses 为空时补一条默认成功项。
      */
     private static ObjectNode normalizeResponsesBundle(ObjectNode root) {
         ObjectNode out = JsonNodeFactory.instance.objectNode();
-        out.put("configVersion", CONFIG_VERSION);
         ExpectedResponseKindSupport.putOnObjectNode(out, resolveExpectedKind(root));
         ArrayNode responses = JsonNodeFactory.instance.arrayNode();
         JsonNode arr = root.get("responses");
@@ -190,7 +186,6 @@ public final class ResponseConfigImportNormalizer {
     /** 空白输入时的默认响应配置：期望 json + 一条 200/json 成功项 */
     private static ObjectNode emptyBundle() {
         ObjectNode root = JsonNodeFactory.instance.objectNode();
-        root.put("configVersion", CONFIG_VERSION);
         ExpectedResponseKindSupport.putOnObjectNode(root, ExpectedResponseKindSupport.KIND_JSON);
         ArrayNode arr = JsonNodeFactory.instance.arrayNode();
         arr.add(defaultResponseEntry());

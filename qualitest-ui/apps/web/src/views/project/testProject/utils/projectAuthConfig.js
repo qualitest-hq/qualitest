@@ -237,7 +237,6 @@ function rowToProfile(p) {
           mode: String(api.authMode || 'inherit').trim() || 'inherit',
         },
         requestConfig: {
-          configVersion: 1,
           method: String(api.method || 'GET').trim().toUpperCase() || 'GET',
         },
       }))

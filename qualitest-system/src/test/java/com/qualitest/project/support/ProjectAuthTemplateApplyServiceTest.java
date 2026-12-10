@@ -208,11 +208,10 @@ class ProjectAuthTemplateApplyServiceTest {
         assertTrue(row.getHeaders().contains("X-Client"));
         assertTrue(row.getCookies().contains("sid"));
         assertTrue(row.getResponseConfig().contains("\"ok\""));
-        assertTrue(row.getTestValueConfig().contains("admin"));
+        assertTrue(row.getRequestValue().contains("admin"));
         assertTrue(row.getBizCodeConfig().contains("200"));
         assertEquals("pre()", row.getPreRequestScript());
         assertEquals("post()", row.getPostRequestScript());
-        assertTrue(row.getDesignHints().contains("$.token"));
         assertTrue(row.getAuthConfig().contains("\"none\""));
     }
 
@@ -239,9 +238,9 @@ class ProjectAuthTemplateApplyServiceTest {
         TestProjectApi row = inserts.getValue().get(0);
         assertEquals("{}", row.getHeaders());
         assertEquals("{}", row.getCookies());
-        assertEquals("{\"configVersion\":1,\"responses\":[]}", row.getResponseConfig());
+        assertEquals("{\"responses\":[]}", row.getResponseConfig());
         assertNull(row.getApiDescription());
-        assertNull(row.getTestValueConfig());
+        assertNull(row.getRequestValue());
         assertNull(row.getBizCodeConfig());
         assertNull(row.getPreRequestScript());
         assertNull(row.getPostRequestScript());
@@ -287,7 +286,7 @@ class ProjectAuthTemplateApplyServiceTest {
         when(testProjectApiService.batchInsertTestProjectApi(any())).thenReturn(1);
         String clientApis = "[{\"apiName\":\"登录\",\"apiPath\":\"/api/login/login\",\"apiGroup\":\"客户端\","
                 + "\"protocolType\":\"http\",\"apiStatus\":\"normal\","
-                + "\"requestConfig\":{\"configVersion\":1,\"method\":\"POST\"},"
+                + "\"requestConfig\":{\"method\":\"POST\"},"
                 + "\"authConfig\":{\"mode\":\"none\"}}]";
         String match = "{\"pathPrefix\":[\"/api/\"],\"credential\":{"
                 + "\"asset\":\"clientAuth\",\"extract\":\"$.data\","
@@ -341,7 +340,7 @@ class ProjectAuthTemplateApplyServiceTest {
         assertTrue(flowCap.getValue().getGraphJson().contains("$.token"));
         assertTrue(flowCap.getValue().getGraphJson().contains("adminAuth"));
         assertTrue(flowCap.getValue().getGraphJson().contains("probe_http")
-                || flowCap.getValue().getGraphJson().contains("statusCheck"));
+                || flowCap.getValue().getGraphJson().contains("successValues"));
     }
 
     /**
@@ -697,28 +696,28 @@ class ProjectAuthTemplateApplyServiceTest {
     private static String slimLoginApis() {
         return "[{\"apiName\":\"登录\",\"apiPath\":\"/login\",\"apiGroup\":\"登录\","
                 + "\"protocolType\":\"http\",\"apiStatus\":\"normal\","
-                + "\"requestConfig\":{\"configVersion\":1,\"method\":\"POST\"},"
+                + "\"requestConfig\":{\"method\":\"POST\"},"
                 + "\"authConfig\":{\"mode\":\"none\"}}]";
     }
 
     private static String loginOnlyApis() {
         return "[{\"apiName\":\"登录\",\"apiPath\":\"/login\",\"apiGroup\":\"登录\","
                 + "\"protocolType\":\"http\",\"apiStatus\":\"normal\","
-                + "\"requestConfig\":{\"configVersion\":1,\"method\":\"POST\"},"
-                + "\"testValueConfig\":{\"request\":{\"body\":{\"username\":\"admin\",\"password\":\"admin123\"}},"
-                + "\"response\":{\"examplesById\":{\"ok\":{\"code\":200,\"token\":\"...\"}}}},"
-                + "\"responseConfig\":{\"configVersion\":1,\"responses\":[{\"id\":\"ok\",\"httpStatus\":200}]},"
+                + "\"requestConfig\":{\"method\":\"POST\"},"
+                + "\"requestValue\":{\"request\":{\"body\":{\"username\":\"admin\",\"password\":\"admin123\"}},"
+                + "\"response\":{\"examples\":{\"ok\":{\"code\":200,\"token\":\"...\"}}}},"
+                + "\"responseConfig\":{\"responses\":[{\"id\":\"ok\",\"httpStatus\":200}]},"
                 + "\"authConfig\":{\"mode\":\"none\"}}]";
     }
 
     private static String loginAndCaptchaApis() {
         return "[{\"apiName\":\"登录\",\"apiPath\":\"/login\",\"apiGroup\":\"登录\","
                 + "\"protocolType\":\"http\",\"apiStatus\":\"normal\","
-                + "\"requestConfig\":{\"configVersion\":1,\"method\":\"POST\"},"
+                + "\"requestConfig\":{\"method\":\"POST\"},"
                 + "\"authConfig\":{\"mode\":\"none\"}},"
                 + "{\"apiName\":\"验证码\",\"apiPath\":\"/captchaImage\",\"apiGroup\":\"登录\","
                 + "\"protocolType\":\"http\",\"apiStatus\":\"normal\","
-                + "\"requestConfig\":{\"configVersion\":1,\"method\":\"GET\"},"
+                + "\"requestConfig\":{\"method\":\"GET\"},"
                 + "\"authConfig\":{\"mode\":\"none\"}}]";
     }
 
@@ -727,14 +726,13 @@ class ProjectAuthTemplateApplyServiceTest {
                 [{"apiName":"登录","apiPath":"/login","apiGroup":"管理端.系统.登录",
                   "protocolType":"http","apiStatus":"normal",
                   "apiDescription":"管理端登录",
-                  "requestConfig":{"configVersion":1,"method":"POST"},
+                  "requestConfig":{"method":"POST"},
                   "headers":{"X-Client":"qualitest"},
                   "cookies":{"sid":"1"},
-                  "responseConfig":{"configVersion":1,"responses":[{"id":"ok"}]},
-                  "testValueConfig":{"body":{"username":"admin"}},
+                  "responseConfig":{"responses":[{"id":"ok"}]},
+                  "requestValue":{"body":{"username":"admin"}},
                   "bizCodeConfig":{"successValues":[200]},
                   "authConfig":{"mode":"none"},
-                  "designHints":{"hints":["token 在 $.token"]},
                   "preRequestScript":"pre()","postRequestScript":"post()"}]
                 """;
     }

@@ -25,7 +25,7 @@
 - unitId 建议：constraint:request.queryParams.mobile
 
 ## 测值（值层）
-- target：testValue.request.headers|query|path（path=参数名）、testValue.request.body、testValue.response.examplesById（path=responseId）
+- target：requestValue.headers|query|path（path=参数名）、requestValue.body、responseValue.examples（path=responseId）
 - action=set，value 优先占位符；**禁止**写死密码/Token
 - 测值 change 只含 value；约束只走 updateConstraints
 

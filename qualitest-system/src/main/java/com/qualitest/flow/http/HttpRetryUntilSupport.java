@@ -25,7 +25,7 @@ import java.util.Set;
  *       不配则本步成败只由 HTTP 状态校验与业务码校验决定</li>
  * </ul>
  * 运行时：状态码失败、业务码失败、通过条件未满足、请求超时时，若仍有剩余次数则间隔后再请求；
- * 未绑定接口、callMode 非法、外联被拒、脚本错误等不重试。
+ * 未绑定接口、外联被拒、脚本错误等不重试。
  */
 public final class HttpRetryUntilSupport {
 

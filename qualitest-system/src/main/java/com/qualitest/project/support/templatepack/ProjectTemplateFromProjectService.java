@@ -400,16 +400,16 @@ public class ProjectTemplateFromProjectService {
         row.put("headers", parseJsonOrRaw(api.getHeaders()));
         row.put("cookies", parseJsonOrRaw(api.getCookies()));
         row.put("responseConfig", parseJsonOrRaw(api.getResponseConfig()));
-        if (StrUtil.isNotBlank(api.getTestValueConfig())) {
-            row.put("testValueConfig", parseJsonOrRaw(api.getTestValueConfig()));
+        if (StrUtil.isNotBlank(api.getRequestValue())) {
+            row.put("requestValue", parseJsonOrRaw(api.getRequestValue()));
+        }
+        if (StrUtil.isNotBlank(api.getResponseValue())) {
+            row.put("responseValue", parseJsonOrRaw(api.getResponseValue()));
         }
         if (StrUtil.isNotBlank(api.getBizCodeConfig())) {
             row.put("bizCodeConfig", parseJsonOrRaw(api.getBizCodeConfig()));
         }
         row.put("authConfig", parseAuthConfigObject(api.getAuthConfig()));
-        if (StrUtil.isNotBlank(api.getDesignHints())) {
-            row.put("designHints", parseJsonOrRaw(api.getDesignHints()));
-        }
         row.put("syncProtected", api.getSyncProtected() != null ? api.getSyncProtected() : 1);
         if (StrUtil.isNotBlank(api.getPreRequestScript())) {
             row.put("preRequestScript", api.getPreRequestScript());
@@ -492,7 +492,8 @@ public class ProjectTemplateFromProjectService {
         }
         PrefabricatedTemplateExtrasSupport.collectAssetKeys(api.getRequestConfig(), keys);
         PrefabricatedTemplateExtrasSupport.collectAssetKeys(api.getHeaders(), keys);
-        PrefabricatedTemplateExtrasSupport.collectAssetKeys(api.getTestValueConfig(), keys);
+        PrefabricatedTemplateExtrasSupport.collectAssetKeys(api.getRequestValue(), keys);
+        PrefabricatedTemplateExtrasSupport.collectAssetKeys(api.getResponseValue(), keys);
         PrefabricatedTemplateExtrasSupport.collectAssetKeys(api.getPreRequestScript(), keys);
         PrefabricatedTemplateExtrasSupport.collectAssetKeys(api.getPostRequestScript(), keys);
     }

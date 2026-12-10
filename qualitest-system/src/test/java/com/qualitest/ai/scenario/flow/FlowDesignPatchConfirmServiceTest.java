@@ -247,7 +247,7 @@ class FlowDesignPatchConfirmServiceTest {
     }
 
     /**
-     * 前提：先用坏 draft（空 externalUrl）确认，再用合法 draft 确认。
+     * 前提：先用坏 draft（空 url）确认，再用合法 draft 确认。
      * 期望：两次均落盘（校验不挡确认）；坏 draft 可有 soft warnings。
      */
     @Test
@@ -259,9 +259,8 @@ class FlowDesignPatchConfirmServiceTest {
         Map<String, Object> badDraft = Map.of(
                 "name", "坏节点",
                 "data", Map.of(
-                        "callMode", "external",
-                        "externalUrl", "",
-                        "httpMethod", "GET"));
+                        "url", "",
+                        "method", "GET"));
 
         FlowDesignPatchConfirmRequest badRequest = FlowMergeFixtureTestSupport.buildConfirmRequest(
                 fixture, "addNode:9001", List.of(), badDraft);
@@ -271,9 +270,8 @@ class FlowDesignPatchConfirmServiceTest {
         Map<String, Object> goodDraft = Map.of(
                 "name", "下一步",
                 "data", Map.of(
-                        "callMode", "external",
-                        "externalUrl", "https://example.com/next",
-                        "httpMethod", "GET"));
+                        "url", "https://example.com/next",
+                        "method", "GET"));
 
         FlowDesignPatchConfirmRequest goodRequest = FlowMergeFixtureTestSupport.buildConfirmRequest(
                 fixture, "addNode:9001", List.of(), goodDraft);
@@ -498,7 +496,6 @@ class FlowDesignPatchConfirmServiceTest {
             String nodeId, String name, List<? extends Map<String, ?>> extracts) {
         FlowDesignPatchConfirmService gated = confirmServiceWithDualBearerAuth();
         Map<String, Object> httpData = new HashMap<>();
-        httpData.put("callMode", "project");
         httpData.put("testProjectApiId", "501");
         if (extracts != null) {
             httpData.put("extracts", extracts);
@@ -604,7 +601,6 @@ class FlowDesignPatchConfirmServiceTest {
 
     private static Map<String, Object> projectHttpData() {
         Map<String, Object> httpData = new HashMap<>();
-        httpData.put("callMode", "project");
         httpData.put("testProjectApiId", "1");
         return httpData;
     }

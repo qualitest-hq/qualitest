@@ -25,8 +25,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class FlowHttpNodeVisitorAndScanLogicTest {
 
     /**
-     * 前提：图含 2 个 http 节点与 1 个 script 节点。
-     * 期望：visit 回调仅对 http 节点计数，共 2 次，无错误。
+     * 前提：图含 1 个 project http 与 1 个 http-external、1 个 script。
+     * 期望：visit 回调仅对 type=http 节点计数，共 1 次。
      */
     @Test
     @Order(1)
@@ -34,40 +34,35 @@ class FlowHttpNodeVisitorAndScanLogicTest {
     void visit_countsHttpNodesOnly() {
         String graph = """
                 {"nodes":[
-                  {"id":"h1","type":"http","data":{"callMode":"project","testProjectApiId":"10","name":"A"}},
+                  {"id":"h1","type":"http","data":{"testProjectApiId":"10","name":"A"}},
                   {"id":"s1","type":"script","data":{"name":"脚本"}},
-                  {"id":"h2","type":"http","data":{"callMode":"external","externalUrl":"https://x"}}
+                  {"id":"h2","type":"http-external","data":{"url":"https://x","method":"GET"}}
                 ]}
                 """;
         AtomicInteger httpCount = new AtomicInteger();
         String err = FlowHttpNodeVisitor.visit(graph, (id, node, data) -> httpCount.incrementAndGet());
         assertNull(err);
-        assertEquals(2, httpCount.get());
+        assertEquals(1, httpCount.get());
     }
 
     /**
-     * 前提：多种 callMode 与 testProjectApiId 组合的节点 data。
-     * 期望：project/绑 id 为 true，external/空 data 为 false。
+     * 前提：多种 testProjectApiId 组合的节点 data。
+     * 期望：有 testProjectApiId 为 true，外联/空 data 为 false。
      */
     @Test
     @Order(2)
     @DisplayName("isProjectBoundHttp 规则判定")
     void isProjectBoundHttp_rules() {
         assertTrue(FlowHttpNodeVisitor.isProjectBoundHttp(
-                com.alibaba.fastjson2.JSONObject.parseObject("{\"callMode\":\"project\",\"testProjectApiId\":\"1\"}")));
-        assertTrue(FlowHttpNodeVisitor.isProjectBoundHttp(
                 com.alibaba.fastjson2.JSONObject.parseObject("{\"testProjectApiId\":\"1\"}")));
         assertFalse(FlowHttpNodeVisitor.isProjectBoundHttp(
-                com.alibaba.fastjson2.JSONObject.parseObject("{\"callMode\":\"external\",\"externalUrl\":\"https://x\"}")));
-        // callMode=project 即使暂未绑 id 也视为 project 节点（结构校验另报 warning）
-        assertTrue(FlowHttpNodeVisitor.isProjectBoundHttp(
-                com.alibaba.fastjson2.JSONObject.parseObject("{\"callMode\":\"project\"}")));
+                com.alibaba.fastjson2.JSONObject.parseObject("{\"url\":\"https://x\",\"method\":\"GET\"}")));
         assertFalse(FlowHttpNodeVisitor.isProjectBoundHttp(
                 com.alibaba.fastjson2.JSONObject.parseObject("{}")));
     }
 
     /**
-     * 前提：图中 project 节点分别绑定 API 100 与 200。
+     * 前提：图中 project 节点分别绑定 API 100 与 200，外加 http-external。
      * 期望：扫描 target=100 时仅命中 n1。
      */
     @Test
@@ -76,9 +71,9 @@ class FlowHttpNodeVisitorAndScanLogicTest {
     void scanLogic_findsMatchingApiId() {
         String graph = """
                 {"nodes":[
-                  {"id":"n1","type":"http","data":{"callMode":"project","testProjectApiId":"100","name":"命中"}},
-                  {"id":"n2","type":"http","data":{"callMode":"project","testProjectApiId":"200","name":"其他"}},
-                  {"id":"n3","type":"http","data":{"callMode":"external","externalUrl":"https://x"}}
+                  {"id":"n1","type":"http","data":{"testProjectApiId":"100","name":"命中"}},
+                  {"id":"n2","type":"http","data":{"testProjectApiId":"200","name":"其他"}},
+                  {"id":"n3","type":"http-external","data":{"url":"https://x","method":"GET"}}
                 ]}
                 """;
         Long target = 100L;
@@ -101,10 +96,8 @@ class FlowHttpNodeVisitorAndScanLogicTest {
      */
     @Test
     @Order(4)
-    @DisplayName("非法 JSON 返回错误")
+    @DisplayName("非法 graph_json 返回错误")
     void visit_invalidJson_returnsError() {
-        String err = FlowHttpNodeVisitor.visit("{not-json", (a, b, c) -> {
-        });
-        assertTrue(err != null && !err.isBlank());
+        assertFalse(FlowHttpNodeVisitor.visit("{not-json", (id, node, data) -> {}).isBlank());
     }
 }

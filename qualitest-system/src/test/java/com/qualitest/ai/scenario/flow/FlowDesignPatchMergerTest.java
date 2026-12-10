@@ -160,29 +160,61 @@ class FlowDesignPatchMergerTest {
     }
 
     /**
-     * 前提：已有节点顶层 name=旧名；update 带顶层 name 与 data.callMode。
-     * 期望：顶层 name=新名，浅合并后写入 callMode。
+     * 前提：已有节点顶层 name=旧名；update 带顶层 name 与 data.url。
+     * 期望：顶层 name=新名，浅合并后写入 url。
      */
     @Test
     @Order(10)
+    @DisplayName("project HTTP update 合并后剔除厚字段")
+    void applyNodeUpdate_stripsProjectHttpThickFields() {
+        Map<String, Object> existingData = new java.util.HashMap<>(Map.of(
+                "testProjectApiId", "2001",
+                "requestValue", Map.of("query", Map.of("q", "1"))));
+        GraphNode existing = GraphNode.builder()
+                .id("1001")
+                .type("http")
+                .data(existingData)
+                .build();
+        Map<String, Object> patchData = new java.util.HashMap<>();
+        patchData.put("requestConfig", Map.of("method", "GET"));
+        patchData.put("requestBody", "{\"a\":1}");
+        patchData.put("requestValue", Map.of("query", Map.of("q", "2")));
+        GraphNode update = GraphNode.builder().id("1001").data(patchData).build();
+
+        FlowDesignPatchMerger.applyNodeUpdate(existing, update);
+
+        Map<String, Object> merged = existing.getData();
+        assertNull(merged.get("requestConfig"));
+        assertNull(merged.get("requestBody"));
+        @SuppressWarnings("unchecked")
+        Map<String, Object> rv = (Map<String, Object>) merged.get("requestValue");
+        assertEquals("2", ((Map<?, ?>) rv.get("query")).get("q"));
+    }
+
+    /**
+     * 前提：已有节点顶层 name=旧名；update 带顶层 name 与 data.url。
+     * 期望：顶层 name=新名，浅合并后写入 url。
+     */
+    @Test
+    @Order(11)
     @DisplayName("applyNodeUpdate 浅合并 data")
     void applyNodeUpdate_mergesData() {
         GraphNode existing = GraphNode.builder()
                 .id("1001")
-                .type("http")
+                .type("http-external")
                 .name("旧名")
                 .data(new java.util.HashMap<>())
                 .build();
         GraphNode update = GraphNode.builder()
                 .id("1001")
                 .name("新名")
-                .data(new java.util.HashMap<>(Map.of("callMode", "external")))
+                .data(new java.util.HashMap<>(Map.of("url", "https://example.com")))
                 .build();
 
         FlowDesignPatchMerger.applyNodeUpdate(existing, update);
 
         assertEquals("新名", existing.getName());
-        assertEquals("external", existing.getData().get("callMode"));
+        assertEquals("https://example.com", existing.getData().get("url"));
     }
 
     /**

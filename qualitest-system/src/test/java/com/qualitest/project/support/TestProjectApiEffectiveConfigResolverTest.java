@@ -29,7 +29,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class TestProjectApiEffectiveConfigResolverTest {
 
     /**
-     * 前提：API 含 query 参数与 body，test_value_config 提供 query/body。
+     * 前提：API 含 query 参数与 body，request_value 提供 query/body。
      * 期望：有效 requestConfig 含覆盖后的 mobile 与 username body。
      */
     @Test
@@ -39,15 +39,14 @@ class TestProjectApiEffectiveConfigResolverTest {
         TestProjectApi api = TestProjectApi.builder()
                 .requestConfig("""
                         {
-                          "configVersion": 1,
                           "method": "POST",
                           "queryParams": [{"name": "mobile", "type": "string"}],
                           "pathParams": [],
-                          "declaredHeaders": [],
+                          "headerParams": [],
                           "body": {"mode": "json", "json": {"schema": null, "example": "{\\"a\\":1}"}}
                         }
                         """)
-                .testValueConfig("""
+                .requestValue("""
                         {
                           "request": {
                             "query": {"mobile": "13900000002"},
@@ -63,7 +62,7 @@ class TestProjectApiEffectiveConfigResolverTest {
     }
 
     /**
-     * 前提：response id 匹配，test_value_config 含 examplesById 示例。
+     * 前提：response id 匹配，request_value 含 examples 示例。
      * 期望：有效 responseConfig 含覆盖后的 code:14 示例内容。
      */
     @Test
@@ -73,23 +72,20 @@ class TestProjectApiEffectiveConfigResolverTest {
         String respId = "resp-001";
         TestProjectApi api = TestProjectApi.builder()
                 .requestConfig("""
-                        {"configVersion":1,"method":"GET","queryParams":[],"pathParams":[],
-                         "declaredHeaders":[],"body":{"mode":"none"}}
+                        {"method":"GET","queryParams":[],"pathParams":[],
+                         "headerParams":[],"body":{"mode":"none"}}
                         """)
                 .responseConfig(String.format("""
                         {
-                          "configVersion": 1,
                           "responses": [
                             {"id": "%s", "name": "成功", "httpStatus": 200, "contentType": "json", "schema": null}
                           ]
                         }
                         """, respId))
-                .testValueConfig(String.format("""
+                .responseValue(String.format("""
                         {
-                          "response": {
-                            "examplesById": {
-                              "%s": {"code": 14, "msg": "ok"}
-                            }
+                          "examples": {
+                            "%s": {"code": 14, "msg": "ok"}
                           }
                         }
                         """, respId))
@@ -113,39 +109,38 @@ class TestProjectApiEffectiveConfigResolverTest {
     }
 
     /**
-     * 前提：Result 含 request/response 与 testValueConfig 默认值。
-     * 期望：overlay 后 request 含默认值，testValueConfig 列保持原值不变。
+     * 前提：Result 含 request/response 与 requestValue 默认值。
+     * 期望：overlay 后 request 含默认值，requestValue 列保持原值不变。
      */
     @Test
     @Order(4)
-    @DisplayName("overlayResult：替换 request/response，保留 testValueConfig")
+    @DisplayName("overlayResult：替换 request/response，保留 requestValue")
     void overlayResultConfigs_replacesRequestAndResponse() {
         TestProjectApiResult result = TestProjectApiResult.builder()
                 .requestConfig("""
                         {
-                          "configVersion": 1,
                           "method": "GET",
                           "queryParams": [{"name": "id", "type": "string"}],
                           "pathParams": [],
-                          "declaredHeaders": [],
+                          "headerParams": [],
                           "body": {"mode": "none"}
                         }
                         """)
                 .responseConfig("""
-                        {"configVersion":1,"responses":[
+                        {"responses":[
                           {"id":"r1","name":"成功","httpStatus":200,"contentType":"json","schema":null}
                         ]}
                         """)
-                .testValueConfig("""
-                        {"request":{"query":{"id":"999"}}}
+                .requestValue("""
+                        {"query":{"id":"999"}}
                         """)
                 .build();
-        String rawTestValue = result.getTestValueConfig();
+        String rawTestValue = result.getRequestValue();
 
         TestProjectApiEffectiveConfigResolver.overlayResultConfigs(result);
 
         assertTrue(result.getRequestConfig().contains("999"));
-        assertEquals(rawTestValue, result.getTestValueConfig());
+        assertEquals(rawTestValue, result.getRequestValue());
     }
 
     /**
@@ -158,11 +153,10 @@ class TestProjectApiEffectiveConfigResolverTest {
     void overlayRequestValue_appliesBodyBucket() {
         String base = """
                 {
-                  "configVersion": 1,
                   "method": "POST",
                   "queryParams": [],
                   "pathParams": [],
-                  "declaredHeaders": [],
+                  "headerParams": [],
                   "body": {"mode": "json", "json": {"example": {"items":[{"skuId":0}],"cartIds":[0]}}}
                 }
                 """;
@@ -189,11 +183,10 @@ class TestProjectApiEffectiveConfigResolverTest {
     void overlayRequestValue_routesQueryParam() {
         String base = """
                 {
-                  "configVersion": 1,
                   "method": "GET",
                   "queryParams": [{"name": "classroomId", "required": true, "type": "string"}],
                   "pathParams": [],
-                  "declaredHeaders": [],
+                  "headerParams": [],
                   "body": {"mode": "none"}
                 }
                 """;
@@ -216,11 +209,10 @@ class TestProjectApiEffectiveConfigResolverTest {
     void stripBodyExample_removesExample_resolveStillOverlaysTvBody() {
         String withExample = """
                 {
-                  "configVersion": 1,
                   "method": "POST",
                   "queryParams": [],
                   "pathParams": [],
-                  "declaredHeaders": [],
+                  "headerParams": [],
                   "body": {"mode": "json", "json": {"example": {"items":[{"skuId":0}],"cartIds":[0]}}}
                 }
                 """;
@@ -232,16 +224,15 @@ class TestProjectApiEffectiveConfigResolverTest {
         TestProjectApi api = TestProjectApi.builder()
                 .requestConfig("""
                         {
-                          "configVersion": 1,
                           "method": "POST",
                           "queryParams": [],
                           "pathParams": [],
-                          "declaredHeaders": [],
+                          "headerParams": [],
                           "body": {"mode": "json", "json": {"schema": null, "example": "{}"}}
                         }
                         """)
-                .testValueConfig("""
-                        {"request":{"body":{"addressId":4001,"cartIds":[5001],"items":[{"skuId":0}]}}}
+                .requestValue("""
+                        {"body":{"addressId":4001,"cartIds":[5001],"items":[{"skuId":0}]}}
                         """)
                 .build();
         var effective = TestProjectApiEffectiveConfigResolver.resolve(api);
@@ -250,7 +241,7 @@ class TestProjectApiEffectiveConfigResolverTest {
     }
 
     /**
-     * 前提：源 API 含身份字段、鉴权标签 none 与 testValueConfig 默认值。
+     * 前提：源 API 含身份字段、鉴权标签 none 与 requestValue 默认值。
      * 期望：toApiView 保留 id/path/headers/authConfig，requestConfig 为有效配置（含 hello）。
      */
     @Test
@@ -264,15 +255,14 @@ class TestProjectApiEffectiveConfigResolverTest {
                 .authConfig("{\"mode\":\"none\"}")
                 .requestConfig("""
                         {
-                          "configVersion": 1,
                           "method": "GET",
                           "queryParams": [{"name": "q", "type": "string"}],
                           "pathParams": [],
-                          "declaredHeaders": [],
+                          "headerParams": [],
                           "body": {"mode": "none"}
                         }
                         """)
-                .testValueConfig("{\"request\":{\"query\":{\"q\":\"hello\"}}}")
+                .requestValue("{\"query\":{\"q\":\"hello\"}}")
                 .headers("{\"H\":\"1\"}")
                 .build();
 
@@ -297,11 +287,10 @@ class TestProjectApiEffectiveConfigResolverTest {
     void overlay_appliesBodyBucketToFormData() {
         String raw = """
                 {
-                  "configVersion": 1,
                   "method": "POST",
                   "queryParams": [],
                   "pathParams": [],
-                  "declaredHeaders": [],
+                  "headerParams": [],
                   "body": {
                     "mode": "form-data",
                     "formData": [
@@ -322,7 +311,7 @@ class TestProjectApiEffectiveConfigResolverTest {
     }
 
     /**
-     * 前提：接口资产 body.example 带默认对象，无 test_value_config，节点没写 requestValue。
+     * 前提：接口资产 body.example 带默认对象，无 request_value，节点没写 requestValue。
      * 期望：issued 结构不带 example；四桶 body 为空。
      */
     @Test
@@ -331,79 +320,70 @@ class TestProjectApiEffectiveConfigResolverTest {
     void issuedRequestConfig_stripsAssetExampleWithoutNodeValue() {
         TestProjectApi api = TestProjectApi.builder()
                 .requestConfig("""
-                        {"configVersion":1,"method":"POST","queryParams":[],"pathParams":[],"declaredHeaders":[],
+                        {"method":"POST","queryParams":[],"pathParams":[],"headerParams":[],
                          "body":{"mode":"json","json":{"example":{"items":[{"skuId":0}]},"schema":{"type":"object"}}}}
                         """)
                 .build();
 
-        var issued = TestProjectApiEffectiveConfigResolver.issuedRequestConfig(api, Map.of());
-        var rv = TestProjectApiEffectiveConfigResolver.resolveIssuedRequestValue(api, Map.of());
+        var issued = TestProjectApiEffectiveConfigResolver.issueForRun(api, Map.of());
 
-        var json = issued.getJSONObject("body").getJSONObject("json");
+        var json = issued.requestConfig().getJSONObject("body").getJSONObject("json");
         assertFalse(json.containsKey("example"));
         assertFalse(json.containsKey("wire"));
-        assertTrue(com.qualitest.flow.http.RequestValueSupport.isEmpty(rv));
+        assertTrue(com.qualitest.flow.http.RequestValueSupport.isEmpty(issued.requestValue()));
     }
 
     /**
-     * 前提：接口 test_value_config 含登录 body，节点没写 requestValue。
+     * 前提：接口 request_value 含登录 body，节点没写 requestValue。
      * 期望：测值只在四桶 body，不写进结构 example/wire。
      */
     @Test
     @Order(10)
-    @DisplayName("issuedRequestConfig：无节点测值时四桶带接口 body")
-    void issuedRequestConfig_withoutNodeValue_usesApiBody() {
+    @DisplayName("issueForRun：无节点测值时不回落接口 body")
+    void issueForRun_withoutNodeValue_doesNotFallbackApiBody() {
         TestProjectApi api = TestProjectApi.builder()
                 .requestConfig("""
-                        {"configVersion":1,"method":"POST","queryParams":[],"pathParams":[],"declaredHeaders":[],
+                        {"method":"POST","queryParams":[],"pathParams":[],"headerParams":[],
                          "body":{"mode":"json","json":{"schema":{"type":"object"}}}}
                         """)
-                .testValueConfig("""
-                        {"request":{"body":{"mobile":"{{asset.clientAuth.mobile}}","password":"{{asset.clientAuth.password}}"}}}
+                .requestValue("""
+                        {"body":{"mobile":"{{asset.clientAuth.mobile}}","password":"{{asset.clientAuth.password}}"}}
                         """)
                 .build();
 
-        var issued = TestProjectApiEffectiveConfigResolver.issuedRequestConfig(api, Map.of());
-        var rv = TestProjectApiEffectiveConfigResolver.resolveIssuedRequestValue(api, Map.of());
+        var issued = TestProjectApiEffectiveConfigResolver.issueForRun(api, Map.of());
 
-        var json = issued.getJSONObject("body").getJSONObject("json");
+        var json = issued.requestConfig().getJSONObject("body").getJSONObject("json");
         assertFalse(json.containsKey("example"));
         assertFalse(json.containsKey("wire"));
-        var body = rv.getJSONObject("body");
-        assertNotNull(body);
-        assertTrue(body.toJSONString().contains("asset.clientAuth.mobile"));
-        assertTrue(body.toJSONString().contains("asset.clientAuth.password"));
+        assertTrue(com.qualitest.flow.http.RequestValueSupport.isEmpty(issued.requestValue()));
     }
 
     /**
-     * 前提：先 resolve 烤进 example，再 issued；节点无 requestValue。
-     * 期望：四桶仍是 TV body，结构不带回 openapi 样例。
+     * 前提：resolve 视图含烤进结构的 example；节点无 requestValue。
+     * 期望：issued 四桶仍为空，结构不带 example。
      */
     @Test
     @Order(11)
-    @DisplayName("issuedRequestConfig：传入 resolve 视图仍取 TV 四桶")
-    void issuedRequestConfig_resolvedView_stillUsesTvBody() {
+    @DisplayName("issueForRun：resolve 视图仍不回落接口测值")
+    void issueForRun_resolvedView_doesNotFallbackTv() {
         TestProjectApi source = TestProjectApi.builder()
                 .requestConfig("""
-                        {"configVersion":1,"method":"POST","queryParams":[],"pathParams":[],"declaredHeaders":[],
+                        {"method":"POST","queryParams":[],"pathParams":[],"headerParams":[],
                          "body":{"mode":"json","json":{"example":{"username":"openapi"},"schema":{"type":"object"}}}}
                         """)
-                .testValueConfig("""
-                        {"request":{"body":{"mobile":"{{asset.clientAuth.mobile}}"}}}
+                .requestValue("""
+                        {"body":{"mobile":"{{asset.clientAuth.mobile}}"}}
                         """)
                 .build();
         TestProjectApi view = TestProjectApiEffectiveConfigResolver.resolve(source).toApiView(source);
 
-        var issued = TestProjectApiEffectiveConfigResolver.issuedRequestConfig(view, Map.of());
-        var rv = TestProjectApiEffectiveConfigResolver.resolveIssuedRequestValue(view, Map.of());
+        var issued = TestProjectApiEffectiveConfigResolver.issueForRun(view, Map.of());
 
-        var json = issued.getJSONObject("body").getJSONObject("json");
+        var json = issued.requestConfig().getJSONObject("body").getJSONObject("json");
         assertFalse(json.containsKey("example"));
         assertFalse(json.containsKey("wire"));
-        var body = rv.getJSONObject("body");
-        assertNotNull(body);
-        assertTrue(body.toJSONString().contains("asset.clientAuth.mobile"));
-        assertFalse(body.toJSONString().contains("openapi"));
+        assertTrue(com.qualitest.flow.http.RequestValueSupport.isEmpty(issued.requestValue()));
     }
 
     /**
@@ -417,11 +397,10 @@ class TestProjectApiEffectiveConfigResolverTest {
         TestProjectApi api = TestProjectApi.builder()
                 .requestConfig("""
                         {
-                          "configVersion": 1,
                           "method": "POST",
                           "queryParams": [],
                           "pathParams": [],
-                          "declaredHeaders": [],
+                          "headerParams": [],
                           "body": {
                             "mode": "x-www-form-urlencoded",
                             "urlencoded": [
@@ -431,15 +410,8 @@ class TestProjectApiEffectiveConfigResolverTest {
                           }
                         }
                         """)
-                .testValueConfig("""
-                        {
-                          "request": {
-                            "body": {
-                              "phone": "{{asset.clientAuth.phone}}",
-                              "code": "{{asset.clientAuth.code}}"
-                            }
-                          }
-                        }
+                .requestValue("""
+                        {"body":{"phone":"{{asset.clientAuth.phone}}","code":"{{asset.clientAuth.code}}"}}
                         """)
                 .build();
 

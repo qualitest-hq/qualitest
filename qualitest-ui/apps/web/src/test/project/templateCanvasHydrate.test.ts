@@ -60,7 +60,6 @@ describe('syncTemplateHttpNodesFromCatalog', () => {
         type: 'http',
         name: '登录',
         data: {
-          callMode: 'project',
           httpMethod: 'POST',
           apiPath: '/login',
         },
@@ -104,7 +103,6 @@ describe('hydrateTemplateFlowsGraphs', () => {
               position: { x: 280, y: 40 },
               data: {
                 name: '探活',
-                callMode: 'project',
                 testProjectApiId: '2100000000000004104',
                 httpMethod: 'GET',
                 apiPath: '/getInfo',
@@ -116,7 +114,6 @@ describe('hydrateTemplateFlowsGraphs', () => {
               position: { x: 520, y: 220 },
               data: {
                 name: '登录',
-                callMode: 'project',
                 testProjectApiId: '2100000000000004101',
                 httpMethod: 'POST',
                 apiPath: '/login',
@@ -156,7 +153,6 @@ describe('hydrateTemplateFlowGraph', () => {
           position: { x: 680, y: 440 },
           data: {
             name: '登录',
-            callMode: 'project',
             httpMethod: 'POST',
             apiPath: '/login',
             apiName: '登录',
@@ -172,5 +168,6 @@ describe('hydrateTemplateFlowGraph', () => {
     expect(graph.nodes[0].data.httpMethod).toBeUndefined()
     expect(graph.nodes[0].data.apiPath).toBeUndefined()
     expect(graph.nodes[0].data.testProjectApiId).toBe('2100000000000004101')
+    expect(graph.nodes[0].data.apiName).toBeUndefined()
   })
 })

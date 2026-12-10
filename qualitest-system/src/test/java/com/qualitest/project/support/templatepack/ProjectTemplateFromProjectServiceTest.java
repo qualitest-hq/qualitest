@@ -284,7 +284,7 @@ class ProjectTemplateFromProjectServiceTest {
     private static TestFlow loginFlow(Long apiId) {
         String graph = """
                 {"nodes":[{"id":"h1","type":"http","data":{
-                  "callMode":"project",
+                  
                   "testProjectApiId":"%d",
                   "httpMethod":"POST",
                   "apiPath":"/login",

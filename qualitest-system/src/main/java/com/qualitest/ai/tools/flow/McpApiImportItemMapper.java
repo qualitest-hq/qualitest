@@ -8,6 +8,7 @@ import com.qualitest.api.params.ApiImportParams;
 import com.qualitest.api.util.ApiConfigJsonSupport;
 import com.qualitest.api.util.ExpectedResponseKindSupport;
 import com.qualitest.project.auth.ProjectAuthConfigSupport;
+import com.qualitest.api.util.ImportLegacyNameGuard;
 import com.qualitest.api.util.RequestConfigImportNormalizer;
 import com.qualitest.common.exception.ServiceException;
 
@@ -20,7 +21,7 @@ import java.util.Map;
  * 把 MCP import_apis 入参里的结构化 items 转成项目接口导入包。
  * <p>
  * path 会做规范化（补前导斜杠、去尾斜杠等）。
- * headerParams 写入请求配置的 declaredHeaders。
+ * headerParams 写入请求配置的 headerParams。
  * sourceSystem 固定为 mcp-agent，标明数据来自 MCP Agent。
  */
 public final class McpApiImportItemMapper {
@@ -79,12 +80,12 @@ public final class McpApiImportItemMapper {
             if (item == null) {
                 throw new ServiceException("items 元素须为对象");
             }
+            ImportLegacyNameGuard.assertNoLegacyMcpRawItem(item);
             MappedItem mapped = mapOne(item);
             apiList.add(mapped.item());
             flags.add(mapped.flags());
         }
         ApiImportParams params = ApiImportParams.builder()
-                .configVersion(ApiConfigJsonSupport.CONFIG_VERSION)
                 .apiList(apiList)
                 .build();
         return new MappedBatch(params, flags);
@@ -148,7 +149,7 @@ public final class McpApiImportItemMapper {
 
     /**
      * 组装请求配置 JSON：方法、路径/查询/头参数、body，再走导入侧规范化。
-     * headerParams 写入 declaredHeaders。
+     * headerParams 写入 headerParams。
      */
     private static String buildRequestConfig(
             String method,
@@ -158,11 +159,10 @@ public final class McpApiImportItemMapper {
             Object bodyParams,
             Object bodyExample) {
         JSONObject rc = new JSONObject();
-        rc.put("configVersion", ApiConfigJsonSupport.CONFIG_VERSION);
         rc.put("method", method);
         rc.put("pathParams", toJsonArray(pathParams));
         rc.put("queryParams", toJsonArray(queryParams));
-        rc.put("declaredHeaders", toJsonArray(headerParams));
+        rc.put("headerParams", toJsonArray(headerParams));
         rc.put("body", buildBody(bodyParams, bodyExample));
         return RequestConfigImportNormalizer.normalize(rc.toJSONString());
     }
@@ -170,7 +170,7 @@ public final class McpApiImportItemMapper {
     /**
      * 组装导入用的 body 结构节点。
      * 入参 bodyExample 是导入侧提供的正文样例，写入 requestConfig.body.json.example；
-     * 入库后 peel 会再拆进 testValueConfig.request.body 四桶。
+     * 入库后 peel 会再拆进 requestValue.request.body 四桶。
      * 无参数且无示例 → mode=none；有参数或示例 → mode=json。
      */
     private static JSONObject buildBody(Object bodyParams, Object bodyExample) {
@@ -223,7 +223,6 @@ public final class McpApiImportItemMapper {
     private static String buildResponseConfig(Object responseSchemaSummary, Object expectedResponseKind) {
         Object schema = coerceJson(responseSchemaSummary);
         JSONObject root = new JSONObject();
-        root.put("configVersion", ApiConfigJsonSupport.CONFIG_VERSION);
         root.put("expectedResponseKind",
                 ExpectedResponseKindSupport.normalize(str(expectedResponseKind)));
         JSONArray responses = new JSONArray();

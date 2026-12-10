@@ -35,11 +35,10 @@
         "apiPath": "/api/login",
         "httpMethod": "POST",
         "requestConfig": {
-          "configVersion": 1,
           "method": "POST",
           "queryParams": [],
           "pathParams": [],
-          "declaredHeaders": [],
+          "headerParams": [],
           "body": {
             "mode": "json",
             "json": {
@@ -58,8 +57,7 @@
             "expr": "$.data.code",
             "name": "flow.code"
           }
-        ],
-        "callMode": "project"
+        ]
       },
       "name": "登录"
     },
@@ -74,14 +72,11 @@
         "testProjectApiId": "1002",
         "apiPath": "/api/biz/a",
         "httpMethod": "GET",
-        "headers": [
-          {
-            "_enabled": true,
-            "name": "Authorization",
-            "value": "Bearer {{flow.token}}"
+        "requestValue": {
+          "headers": {
+            "Authorization": "Bearer {{flow.token}}"
           }
-        ],
-        "callMode": "project"
+        }
       },
       "name": "业务A"
     },
@@ -95,8 +90,7 @@
       "data": {
         "testProjectApiId": "1003",
         "apiPath": "/api/biz/b",
-        "httpMethod": "GET",
-        "callMode": "project"
+        "httpMethod": "GET"
       },
       "name": "业务B"
     },

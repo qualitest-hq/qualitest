@@ -4,7 +4,6 @@ import cn.hutool.core.util.IdUtil;
 import com.qualitest.ai.scenario.flow.model.FlowDesignScenarioPatch;
 import com.qualitest.ai.scenario.flow.model.FlowDesignPatch;
 import com.qualitest.ai.tools.FlowDesignIds;
-import com.qualitest.project.auth.ManagedAuthHeaderApplier;
 import com.qualitest.flow.graph.FlowGraphLayeredLayout;
 import com.qualitest.flow.graph.GraphLookupUtils;
 import com.qualitest.flow.model.GraphEdge;
@@ -12,7 +11,7 @@ import com.qualitest.flow.model.GraphJson;
 import com.qualitest.flow.model.GraphNode;
 import com.qualitest.flow.model.GraphNodeShellSupport;
 import com.qualitest.flow.model.GraphRunScenario;
-import com.qualitest.flow.http.FlowHttpCallMode;
+import com.qualitest.flow.model.FlowNodeType;
 import com.qualitest.flow.http.FlowHttpRequestBuilder;
 import com.qualitest.flow.validate.AssertPathDesignGate;
 import com.qualitest.flow.validate.DesignAuthRiskGates;
@@ -225,7 +224,9 @@ public class FlowDesignPatchNormalizer {
         }
         validateApiBindings(patch, baseGraph, testProjectId, warnings);
         forEachPatchNode(patch, baseGraph, (node, type, warningsBucket) -> {
-            if (type.isEmpty() || "http".equalsIgnoreCase(type)) {
+            if (type.isEmpty()
+                    || FlowNodeType.HTTP.matches(type)
+                    || FlowNodeType.HTTP_EXTERNAL.matches(type)) {
                 return;
             }
             FlowDesignNodeDataNormalizer.normalize(type, node.getData());
@@ -934,7 +935,7 @@ public class FlowDesignPatchNormalizer {
     }
 
     /**
-     * updateNodes 的 patch 通常只含 data 增量；校验 API 绑定前与基准图节点合并 type/callMode 等上下文。
+     * updateNodes 的 patch 通常只含 data 增量；校验 API 绑定前与基准图节点合并 type 等上下文。
      */
     private static GraphNode resolveUpdateNodeForApiValidation(GraphJson baseGraph, GraphNode update) {
         if (update == null || update.getId() == null) {
@@ -975,19 +976,28 @@ public class FlowDesignPatchNormalizer {
         if (updateData.containsKey("testProjectApiId") || effectiveData.containsKey("testProjectApiId")) {
             updateData.put("testProjectApiId", effectiveData.get("testProjectApiId"));
         }
-        if (effectiveData.get("apiName") != null) {
-            updateData.put("apiName", effectiveData.get("apiName"));
-        }
         if (effectiveData.get("apiPath") != null) {
             updateData.put("apiPath", effectiveData.get("apiPath"));
         }
-        if (effectiveData.containsKey("headers")) {
-            updateData.put("headers", effectiveData.get("headers"));
+        // 规范化只作用于「底图 + 增量」合并副本：把派生结果写回增量，否则厚字段会原样落进合并
+        for (String key : List.of("requestValue", "extracts", "retryUntil")) {
+            if (updateData.containsKey(key) && effectiveData.containsKey(key)) {
+                updateData.put(key, effectiveData.get(key));
+            }
+        }
+        if (effectiveData.containsKey("successCheck")) {
+            updateData.put("successCheck", effectiveData.get("successCheck"));
+        }
+        for (String key : List.of("requestBody", "requestConfig", "headers", "cookies",
+                "statusCheck", "apiAuthMode", "authProfileId")) {
+            if (!effectiveData.containsKey(key)) {
+                updateData.remove(key);
+            }
         }
         update.setData(updateData);
     }
 
-    /** 节点 data 含 testProjectApiId 时校验归属；external 模式校验 externalUrl 并跳过 API 绑定 */
+    /** 校验 http / http-external 节点绑定与 data 规范化。 */
     private void validateHttpNodeApiBinding(
             GraphNode node, Long testProjectId, String projectAuthJson, List<String> warnings) {
         if (node == null) {
@@ -997,50 +1007,74 @@ public class FlowDesignPatchNormalizer {
         if (data == null) {
             return;
         }
-        if (node.getType() != null && !node.getType().isBlank() && !"http".equals(node.getType())) {
+        String type = node.getType() != null && !node.getType().isBlank()
+                ? node.getType().trim()
+                : FlowNodeType.HTTP.getCode();
+        String nodeLabel = GraphNodeShellSupport.displayName(node);
+
+        Object callModeObj = data.get("callMode");
+        if (callModeObj != null && !String.valueOf(callModeObj).trim().isBlank()) {
+            warnings.add("节点「" + nodeLabel + "」已废弃 callMode，外联请使用 type=http-external");
+        }
+        if (hasLegacyExternalFields(data)) {
+            warnings.add("节点「" + nodeLabel + "」含已废弃外联字段，请改用 http-external 节点");
+        }
+
+        if (FlowNodeType.HTTP_EXTERNAL.matches(type)) {
+            Object url = data.get("url");
+            if (url == null || String.valueOf(url).isBlank()) {
+                warnings.add("外联 HTTP 节点「" + nodeLabel + "」缺少 url");
+            }
+            if (data.get("testProjectApiId") != null) {
+                data.remove("testProjectApiId");
+                warnings.add("外联 HTTP 节点「" + nodeLabel + "」不可填写 testProjectApiId，已删除");
+            }
+            FlowDesignHttpNodeNormalizer.normalizeHttpExternal(data);
             return;
         }
-        String callMode = data.get("callMode") != null ? String.valueOf(data.get("callMode")).trim() : "";
-        if (FlowHttpCallMode.isExternal(callMode)) {
-            Object externalUrl = data.get("externalUrl");
-            if (externalUrl == null || String.valueOf(externalUrl).isBlank()) {
-                String nodeLabel = GraphNodeShellSupport.displayName(node);
-                warnings.add("HTTP 节点「" + nodeLabel + "」外联模式缺少 externalUrl");
-            }
-            FlowDesignHttpNodeNormalizer.normalize(data, null, projectAuthJson);
+        if (!FlowNodeType.HTTP.matches(type)) {
             return;
         }
 
         TestProjectApi boundApi = null;
-        if (FlowHttpCallMode.isProject(callMode) || data.get("testProjectApiId") != null) {
-            Object rawId = data.get("testProjectApiId");
-            String nodeLabel = GraphNodeShellSupport.displayName(node);
-            if (rawId != null && !String.valueOf(rawId).isBlank()) {
-                Long apiId = FlowDesignIds.parseLong(rawId);
-                if (apiId == null) {
+        Object rawId = data.get("testProjectApiId");
+        if (rawId != null && !String.valueOf(rawId).isBlank()) {
+            Long apiId = FlowDesignIds.parseLong(rawId);
+            if (apiId == null) {
+                data.put("testProjectApiId", null);
+                warnings.add("HTTP 节点「" + nodeLabel + "」testProjectApiId 无效，已置空");
+            } else {
+                TestProjectApi api = testProjectApiMapper != null
+                        ? testProjectApiMapper.selectTestProjectApiById(apiId)
+                        : null;
+                if (api == null || api.getTestProjectId() == null || !api.getTestProjectId().equals(testProjectId)) {
                     data.put("testProjectApiId", null);
-                    warnings.add("HTTP 节点「" + nodeLabel + "」testProjectApiId 无效，已置空");
+                    warnings.add("HTTP 节点「" + nodeLabel + "」API 不属于当前项目，已置空");
                 } else {
-                    TestProjectApi api = testProjectApiMapper != null
-                            ? testProjectApiMapper.selectTestProjectApiById(apiId)
-                            : null;
-                    if (api == null || api.getTestProjectId() == null || !api.getTestProjectId().equals(testProjectId)) {
-                        data.put("testProjectApiId", null);
-                        warnings.add("HTTP 节点「" + nodeLabel + "」API 不属于当前项目，已置空");
-                    } else {
-                        data.put("testProjectApiId", String.valueOf(apiId));
-                        if (data.get("apiName") == null) {
-                            data.put("apiName", api.getApiName());
-                        }
-                        boundApi = api;
-                    }
+                    data.put("testProjectApiId", String.valueOf(apiId));
+                    boundApi = api;
                 }
             }
         }
 
-        // 补 httpMethod；托管头只在运行期补，设计期剥掉误落的 profileManaged 行
-        FlowDesignHttpNodeNormalizer.normalize(data, boundApi, projectAuthJson);
-        ManagedAuthHeaderApplier.stripManagedFromNodeData(data);
+        FlowDesignHttpNodeNormalizer.normalizeHttpProject(data, boundApi);
+    }
+
+    private static boolean hasLegacyExternalFields(Map<String, Object> data) {
+        if (data == null) {
+            return false;
+        }
+        for (String key : List.of("externalUrl", "preScript", "postScript")) {
+            Object val = data.get(key);
+            if (val == null) {
+                continue;
+            }
+            if (val instanceof String s && s.isBlank()) {
+                continue;
+            }
+            return true;
+        }
+        return false;
     }
 
     /**

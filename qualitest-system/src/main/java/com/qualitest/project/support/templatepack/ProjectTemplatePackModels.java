@@ -52,7 +52,7 @@ public final class ProjectTemplatePackModels {
         private JsonNode flows;
     }
 
-    /** 精简包里的凭证提示，写入 matchConfig.credential，并生成首个接口的 designHints。 */
+    /** 精简包里的凭证提示，写入 matchConfig.credential。 */
     @Data
     @JsonIgnoreProperties(ignoreUnknown = true)
     public static class SlimCredential {

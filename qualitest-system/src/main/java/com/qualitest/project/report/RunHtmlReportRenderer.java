@@ -337,7 +337,7 @@ public final class RunHtmlReportRenderer {
             return;
         }
         String type = s.nodeType;
-        if ("http".equals(type)) {
+        if ("http".equals(type) || "http-external".equals(type)) {
             appendHttpDetail(sb, details, "failed".equals(s.status));
             return;
         }
@@ -382,7 +382,7 @@ public final class RunHtmlReportRenderer {
         kvRow(sb, "URL", decodeUrlForDisplay(http.getString("url")));
         Object st = http.get("status");
         kvRow(sb, "HTTP 状态", st != null ? String.valueOf(st) : null);
-        kvRow(sb, "调用模式", http.getString("callMode"));
+        kvRow(sb, "节点类型", formatHttpNodeTypeLabel(http.getString("nodeType")));
         sb.append("</table>\n");
 
         // 多轮请求或配置了通过条件时，步骤详情会带 http.retry
@@ -424,6 +424,13 @@ public final class RunHtmlReportRenderer {
                 }
             }
         }
+    }
+
+    private static String formatHttpNodeTypeLabel(String nodeType) {
+        if (nodeType == null || nodeType.isBlank()) {
+            return "项目接口";
+        }
+        return "http-external".equalsIgnoreCase(nodeType.trim()) ? "外联" : "项目接口";
     }
 
     /** 断言：逐条规则表（通过、左值表达式、运算符、右值、实测） */
@@ -702,7 +709,7 @@ public final class RunHtmlReportRenderer {
         if (details == null) {
             return statusLabel(status);
         }
-        if ("http".equals(nodeType)) {
+        if ("http".equals(nodeType) || "http-external".equals(nodeType)) {
             JSONObject http = details.getJSONObject("http");
             if (http != null) {
                 String method = http.getString("method");
@@ -811,6 +818,7 @@ public final class RunHtmlReportRenderer {
         }
         return switch (nodeType) {
             case "http" -> "HTTP";
+            case "http-external" -> "外联 HTTP";
             case "assert" -> "断言";
             case "condition" -> "分支";
             case "assign" -> "赋值";

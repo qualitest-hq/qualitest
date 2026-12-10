@@ -87,9 +87,7 @@ class AssertPathDesignGateTest {
     @Order(5)
     @DisplayName("condition 节点检查 branches[].conditions 左值")
     void validate_conditionUsesConditionsField() {
-        Map<String, Object> httpData = new HashMap<>();
-        httpData.put("callMode", "project");
-        httpData.put("testProjectApiId", "1");
+        Map<String, Object> httpData = new HashMap<>();        httpData.put("testProjectApiId", "1");
 
         Map<String, Object> branch = new HashMap<>();
         branch.put("id", "if-1");
@@ -122,9 +120,7 @@ class AssertPathDesignGateTest {
     @Order(6)
     @DisplayName("scoped 校验只报指定节点；其它坏断言不影响")
     void validate_scopedOnlyReportsTargetNode() {
-        Map<String, Object> httpData = new HashMap<>();
-        httpData.put("callMode", "project");
-        httpData.put("testProjectApiId", "1");
+        Map<String, Object> httpData = new HashMap<>();        httpData.put("testProjectApiId", "1");
 
         Map<String, Object> badAssert = new HashMap<>();
         badAssert.put("rules", List.of(Map.of(
@@ -219,9 +215,7 @@ class AssertPathDesignGateTest {
 
     private static GraphJson cartFlow(String assertLeft) {
         Map<String, Object> httpData = new HashMap<>();
-        httpData.put("name", "我的购物车");
-        httpData.put("callMode", "project");
-        httpData.put("testProjectApiId", "1");
+        httpData.put("name", "我的购物车");        httpData.put("testProjectApiId", "1");
 
         Map<String, Object> rule = new HashMap<>();
         rule.put("left", assertLeft);

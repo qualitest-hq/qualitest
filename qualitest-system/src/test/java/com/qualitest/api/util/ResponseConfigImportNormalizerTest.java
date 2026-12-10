@@ -20,7 +20,7 @@ class ResponseConfigImportNormalizerTest {
 
     /**
      * 前提：合法 responseConfig 含 responses 数组。
-     * 期望：normalize 成功；输出含 configVersion、responses 与 resp id。
+     * 期望：normalize 成功；输出含 responses 与 resp id。
      */
     @Test
     @Order(1)
@@ -28,7 +28,6 @@ class ResponseConfigImportNormalizerTest {
     void normalize_acceptsResponsesArray() {
         String raw = """
                 {
-                  "configVersion": 1,
                   "responses": [{
                     "id": "resp-abc123",
                     "name": "成功",
@@ -40,7 +39,6 @@ class ResponseConfigImportNormalizerTest {
                 """;
         String out = ResponseConfigImportNormalizer.normalize(raw);
         assertTrue(out.contains("\"expectedResponseKind\":\"json\""));
-        assertTrue(out.contains("\"configVersion\":1"));
         assertTrue(out.contains("\"responses\""));
         assertTrue(out.contains("resp-abc123"));
     }
@@ -55,7 +53,6 @@ class ResponseConfigImportNormalizerTest {
     void normalize_rejectsContentField() {
         String raw = """
                 {
-                  "configVersion": 1,
                   "description": "ok",
                   "content": {"application/json": {"schema": {"type": "object"}}}
                 }
@@ -85,7 +82,7 @@ class ResponseConfigImportNormalizerTest {
     @DisplayName("规范化：缺少 responses 时拒绝")
     void normalize_rejectsMissingResponsesArray() {
         String raw = """
-                {"configVersion": 1}
+                {}
                 """;
         assertThrows(ServiceException.class, () -> ResponseConfigImportNormalizer.normalize(raw));
     }
@@ -99,19 +96,23 @@ class ResponseConfigImportNormalizerTest {
     @DisplayName("规范化：按条目 contentType 推断 xml / any")
     void normalize_infersXmlOrAnyFromContentType() {
         String allXml = """
-                {"configVersion": 1, "responses": [
-                  {"name": "成功", "httpStatus": 200, "contentType": "xml"},
-                  {"name": "失败", "httpStatus": 200, "contentType": "xml"}
-                ]}
+                {
+                  "responses": [
+                    {"name": "成功", "httpStatus": 200, "contentType": "xml"},
+                    {"name": "失败", "httpStatus": 200, "contentType": "xml"}
+                  ]
+                }
                 """;
         assertTrue(ResponseConfigImportNormalizer.normalize(allXml)
                 .contains("\"expectedResponseKind\":\"xml\""));
 
         String mixed = """
-                {"configVersion": 1, "responses": [
-                  {"name": "成功", "httpStatus": 200, "contentType": "xml"},
-                  {"name": "失败", "httpStatus": 400, "contentType": "json"}
-                ]}
+                {
+                  "responses": [
+                    {"name": "成功", "httpStatus": 200, "contentType": "xml"},
+                    {"name": "失败", "httpStatus": 400, "contentType": "json"}
+                  ]
+                }
                 """;
         assertTrue(ResponseConfigImportNormalizer.normalize(mixed)
                 .contains("\"expectedResponseKind\":\"any\""));

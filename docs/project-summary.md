@@ -55,7 +55,7 @@ flowchart TB
 ## 3. 主链路（人可复现）
 
 ```text
-接口入库（IDEA 插件 / MCP import_apis / Web）
+接口入库（IDEA 插件 / MCP import_apis / Web；**旧导入字段整批拒收，须升级插件或按新契约重导**）
   → 调试台单接口验证（选环境）
   → 新建/打开测试流
   → AI 助手自然语言造流或修复
@@ -104,7 +104,7 @@ flowchart TB
 | ----------------- | ----------------------------------------------------------------------------- |
 | 项目 `authProfiles` | 头模板（`headerName` + `headerValueTemplate`）+ 预制 `apis[]`；未命中 `pathPrefix` **不加托管头** |
 | 接口 `auth.mode`    | **必填** `none` / `inherit` / `override`（Web / MCP / IDEA 写入均须带；空配置非法）；`inherit` → 项目 Profile；`none` 不加头；`override` 用本接口头模板。IDEA 按免登注解自判 `none`/`inherit` |
-| 节点 headers        | 托管头**仅运行期**按项目配置补，设计期不落节点；无 `profileManaged` 的显式头永不被静默改掉 |
+| 节点 `requestValue`  | 托管头**仅运行期**按项目配置补，设计期不落节点；`requestValue.headers` 里显式写的头优先，`requestValue.auth` 可覆盖接口鉴权 |
 
 
 **匹配**：接口指定 `authProfileId` 优先；否则最长 `pathPrefix`；无人命中则不加托管头。**禁止** `pathPrefix="/"`。
@@ -120,11 +120,11 @@ flowchart TB
 | 管理端 | `/login`                  | `$.token` → `asset.adminAuth.token`       |
 
 
-- **同端**：开头只登录一次（或挂登录子流），后续靠托管 Bearer 复用 `asset.*`（HTTP 成功后 extract 落盘，跨 Run 可探活）。内置预制登录流为 **探活再登录**：`statusCheck: {mode:whitelist, values:[200,401,403]}` 探活 + Condition(`http.status=200` 且 `http.expectedMatch`)，有效则跳过登录。接口 `responseConfig.expectedResponseKind`（默认 json）为期望形态唯一配置；跑流只对照。
+- **同端**：开头只登录一次（或挂登录子流），后续靠托管 Bearer 复用 `asset.*`（HTTP 成功后 extract 落盘，跨 Run 可探活）。内置预制登录流为 **探活再登录**：`successCheck.status: {mode:whitelist, successValues:[200,401,403]}` 探活 + Condition(`http.status=200` 且 `http.expectedMatch`)，有效则跳过登录。接口 `responseConfig.expectedResponseKind`（默认 json）为期望形态唯一配置；跑流只对照。
 - **双端同图**：两套登录、两套 extracts；**禁止**覆盖同一凭证路径（硬拦 `AUTH_LOGIN_FLOWKEY_COLLISION`）。
 - **缺凭证**：不再产出 `AUTH_TOKEN_MISSING` 硬拦；真跑时 `{{asset.*}}` / `{{flow.*}}` 占位未定义才失败。托管头仅运行期补、设计期不落节点（无 soft 提示码）。Stage × CODE 总表见 [flow-contract-2.0.md §2.2](./flow-contract-2.0.md)。
 - **AI 改 Profile**：`list_project_auth_profiles`（只读）+ `upsert_auth_profile`（半自动确认 / 全自动直写）；下一轮可带 `runRiskWarnings`。细则见 [ai-staging.md](./ai-staging.md) · [faq.md](./faq.md)。
-- 画布顶栏「清除托管头」、HTTP 节点凭证行提示；Run 鉴权失败可用「AI 修复」。
+- HTTP 节点凭证行提示；Run 鉴权失败可用「AI 修复」。
 - 凭证可落在 extract→asset/flow、场景 inSeed、或环境变量等；**口令勿明文塞进图**，可复用账号优先素材库。
 
 验收步骤见手册 **T1.2**（项目模板）、**T1.8**（登录子流）、§F #21/#24。用法（导入导出 / 另存）见 [project-template.md](./project-template.md)。
@@ -145,7 +145,7 @@ HTTP 节点可配 **重试直到通过**（`retryUntil`）：最多请求 N 次�
 
 | 主题      | 口径                                                     |
 | ------- | ------------------------------------------------------ |
-| 提示词三层   | **平台**造流动词 · **项目芯片**可选（鉴权模板 `template_prompts` 默认可为空；**不**内置靶场业务步骤）· **接口** `designHints` 仅短提示；商城业务正文与测值见 demo [ai-test-flow-prompts.md](../../qualitest-demo-mall/docs/ai-test-flow-prompts.md)，勿再写登录句 |
+| 提示词两层   | **平台**造流动词 · **项目芯片**可选（鉴权模板 `template_prompts` 默认可为空；**不**内置靶场业务步骤）；商城业务正文与测值见 demo [ai-test-flow-prompts.md](../../qualitest-demo-mall/docs/ai-test-flow-prompts.md)，勿再写登录句 |
 | 造流      | 提示集 + 真实 apiId；长流**新对话 + 短提示**；本轮无 Staging 摘要 = 未落盘；鉴权可 `list_project_auth_profiles` / `upsert_auth_profile`；请求可带 `runRiskWarnings` |
 | Staging | 全部 ✓ 再保存；删除 ✓ 无二次弹窗；MCP 不能 `submit`；半自动素材/鉴权提案须聊天侧确认 |
 | 失败路径    | 「预期业务拒绝」+ 字面量；成功路径才用 `{{asset.*}}`                     |

@@ -118,10 +118,19 @@ export const useTemplateFlowDraftStore = defineStore('templateFlowDraft', () => 
 
   /**
    * 把预制口的路径和请求定义写回模板草稿。
-   * requestConfig 不含参数值和 JSON 示例，不改该口已有的 testValueConfig。
+   * requestConfig 不含参数值和 JSON 示例，不改该口已有的 requestValue。
    * 找不到草稿或找不到该口时返回 null。
    */
-  function patchTemplateApiStructure(apiId: string, apiPath: string, requestConfig: unknown) {
+  function patchTemplateApiStructure(
+    apiId: string,
+    apiPath: string,
+    requestConfig: unknown,
+    shared?: {
+      responseConfig?: unknown
+      authConfig?: unknown
+      bizCodeConfig?: unknown
+    },
+  ) {
     const current = getDraft()
     if (!current) return null
     let matched = false
@@ -129,7 +138,11 @@ export const useTemplateFlowDraftStore = defineStore('templateFlowDraft', () => 
       const api = raw as Record<string, unknown>
       if (String(api.testProjectApiId ?? '') !== String(apiId)) return raw
       matched = true
-      return { ...api, apiPath, requestConfig }
+      const next: Record<string, unknown> = { ...api, apiPath, requestConfig }
+      if (shared?.responseConfig !== undefined) next.responseConfig = shared.responseConfig
+      if (shared?.authConfig !== undefined) next.authConfig = shared.authConfig
+      if (shared?.bizCodeConfig !== undefined) next.bizCodeConfig = shared.bizCodeConfig
+      return next
     })
     if (!matched) return null
     persist({

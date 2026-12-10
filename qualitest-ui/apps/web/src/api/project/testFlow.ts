@@ -266,33 +266,3 @@ export function previewTestFlowApiHealth(
   });
 }
 
-/** 「按项目鉴权刷新本流托管头」预览结果（不写库） */
-export interface RefreshAuthHeadersResult {
-  patch?: FlowDesignPatch;
-  changedCount?: number;
-  message?: string;
-}
-
-/**
- * 清除本流节点上误落的设计期托管头，返回 Staging 可用的 updateNodes patch。
- * 托管头仅运行期按项目配置补；不写 test_flow；前端确认后再保存。
- */
-export async function refreshAuthHeaders(params: {
-  testProjectId: string | number;
-  graphJson: string | object;
-}): Promise<RefreshAuthHeadersResult> {
-  const graphJson =
-    typeof params.graphJson === 'string'
-      ? params.graphJson
-      : JSON.stringify(params.graphJson ?? {});
-  const res = await request({
-    url: '/project/testFlow/refreshAuthHeaders',
-    method: 'post',
-    data: {
-      testProjectId: params.testProjectId,
-      graphJson,
-    },
-    headers: { repeatSubmit: false },
-  });
-  return (res.data ?? res) as RefreshAuthHeadersResult;
-}

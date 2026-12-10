@@ -1,7 +1,7 @@
 /**
  * 将 AI API 设计 patch 变更合并进 apiDetail 草稿（不落库）。
- * 测值类 target：testValue.request.headers|query|path 写入对应参数行 value；
- * testValue.request.body 写入 body.json.example。保存接口时由服务端把行上的值和示例拆进 testValueConfig。
+ * 测值类 target：requestValue.headers|query|path 写入对应参数行 value；
+ * requestValue.body 写入 body.json.example。保存接口时由服务端把行上的值和示例拆进 requestValue。
  */
 import { pruneConstraintsForType } from './fieldTypeConstraints'
 
@@ -36,11 +36,10 @@ function ensureRequestConfig(detail) {
   let rc = parseJsonMaybe(detail.requestConfig)
   if (!rc || typeof rc !== 'object') {
     rc = {
-      configVersion: 1,
       method: 'GET',
       queryParams: [],
       pathParams: [],
-      declaredHeaders: [],
+      headerParams: [],
       body: { mode: 'none', json: { schema: null, example: null }, formData: [], urlencoded: [] },
     }
   }
@@ -52,7 +51,7 @@ function ensureRequestConfig(detail) {
   }
   if (!Array.isArray(rc.queryParams)) rc.queryParams = []
   if (!Array.isArray(rc.pathParams)) rc.pathParams = []
-  if (!Array.isArray(rc.declaredHeaders)) rc.declaredHeaders = []
+  if (!Array.isArray(rc.headerParams)) rc.headerParams = []
   if (!Array.isArray(rc.body.formData)) rc.body.formData = []
   if (!Array.isArray(rc.body.urlencoded)) rc.body.urlencoded = []
   return rc
@@ -109,7 +108,8 @@ function applyFlatConstraint(rc, target, change) {
   const map = {
     'request.queryParams': 'queryParams',
     'request.pathParams': 'pathParams',
-    'request.declaredHeaders': 'declaredHeaders',
+    'request.headerParams': 'headerParams',
+    'request.cookieParams': 'cookieParams',
     'request.body.formData': 'formData',
     'request.body.urlencoded': 'urlencoded',
   }
@@ -167,20 +167,20 @@ function applyResponseSchemaConstraint(resp, change) {
 
 /**
  * 把测值类变更写入草稿结构（参数行 value 或 body.json.example）。
- * headers/query/path：path 为参数名；body：整段 value；response.examplesById：path 为响应 id。
+ * headers/query/path：path 为参数名；body：整段 value；response.examples：path 为响应 id。
  */
 function applyTestValue(rc, resp, change) {
   const target = change.target
   if (
-    target === 'testValue.request.headers' ||
-    target === 'testValue.request.query' ||
-    target === 'testValue.request.path'
+    target === 'requestValue.headers' ||
+    target === 'requestValue.query' ||
+    target === 'requestValue.path'
   ) {
     const name = change.path
     const pool =
-      target === 'testValue.request.headers'
-        ? rc.declaredHeaders
-        : target === 'testValue.request.path'
+      target === 'requestValue.headers'
+        ? rc.headerParams
+        : target === 'requestValue.path'
           ? rc.pathParams
           : rc.queryParams
     const row = findParamRow(pool, name)
@@ -190,24 +190,24 @@ function applyTestValue(rc, resp, change) {
       return true
     }
     if (!Array.isArray(pool)) {
-      if (target === 'testValue.request.headers') rc.declaredHeaders = []
-      else if (target === 'testValue.request.path') rc.pathParams = []
+      if (target === 'requestValue.headers') rc.headerParams = []
+      else if (target === 'requestValue.path') rc.pathParams = []
       else rc.queryParams = []
     }
     const rows =
-      target === 'testValue.request.headers'
-        ? rc.declaredHeaders
-        : target === 'testValue.request.path'
+      target === 'requestValue.headers'
+        ? rc.headerParams
+        : target === 'requestValue.path'
           ? rc.pathParams
           : rc.queryParams
     rows.push({ name, type: 'string', value })
     return true
   }
-  if (target === 'testValue.request.body') {
+  if (target === 'requestValue.body') {
     rc.body.json.example = change.action === 'clear' ? null : change.value
     return true
   }
-  if (target === 'testValue.response.examplesById') {
+  if (target === 'responseValue.examples') {
     const id = change.path
     let entry = resp.responses.find((r) => r && String(r.id) === String(id))
     if (!entry) {
@@ -255,20 +255,20 @@ export function applyApiDesignChangesToDetail(detail, changes) {
     if (
       target === 'request.queryParams' ||
       target === 'request.pathParams' ||
-      target === 'request.declaredHeaders' ||
+      target === 'request.headerParams' ||
+      target === 'request.cookieParams' ||
       target === 'request.body.formData' ||
       target === 'request.body.urlencoded' ||
       target === 'request.body.schema' ||
-      target === 'testValue.request.headers' ||
-      target === 'testValue.request.query' ||
-      target === 'testValue.request.path' ||
-      target === 'testValue.request.body'
+      target === 'requestValue.headers' ||
+      target === 'requestValue.query' ||
+      target === 'requestValue.path' ||
+      target === 'requestValue.body'
     ) {
       if (!rc) rc = ensureRequestConfig(next)
       touchRequest = true
-      if (target.startsWith('testValue.')) {
-        if (!resp) resp = ensureResponseConfig(next)
-        applyTestValue(rc, resp, change)
+      if (target.startsWith('requestValue.')) {
+        applyTestValue(rc, resp || ensureResponseConfig(next), change)
       } else if (target === 'request.body.schema') {
         applyBodySchemaConstraint(rc, change)
       } else {
@@ -277,7 +277,7 @@ export function applyApiDesignChangesToDetail(detail, changes) {
       continue
     }
 
-    if (target === 'response.schema' || target === 'testValue.response.examplesById') {
+    if (target === 'response.schema' || target === 'responseValue.examples') {
       if (!resp) resp = ensureResponseConfig(next)
       touchResponse = true
       if (target === 'response.schema') {

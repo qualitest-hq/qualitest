@@ -201,7 +201,6 @@ class LoginFlowKeyCollisionGateTest {
 
     private static GraphNode httpNode(String id, Long apiId) {
         Map<String, Object> data = new HashMap<>();
-        data.put("callMode", "project");
         data.put("testProjectApiId", String.valueOf(apiId));
         return GraphNode.builder().id(id).type("http").name(id).data(data).build();
     }

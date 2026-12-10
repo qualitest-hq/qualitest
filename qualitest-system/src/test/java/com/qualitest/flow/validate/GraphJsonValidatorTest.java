@@ -79,7 +79,7 @@ class GraphJsonValidatorTest {
     }
 
     /**
-     * 前提：图仅缺 callMode（完整校验会 error）。
+     * 前提：图含废弃 callMode（完整校验会 error）。
      * 期望：persistMinimal 地板通过。
      */
     @Test
@@ -216,7 +216,7 @@ class GraphJsonValidatorTest {
         String json = """
                 {
                   "nodes": [
-                    {"id":"1","type":"http","name":"h","position":{"x":0,"y":0},"data":{"callMode":"external","externalUrl":"https://e.example/a","httpMethod":"GET"}},
+                    {"id":"1","type":"http-external","name":"h","position":{"x":0,"y":0},"data":{"url":"https://e.example/a","method":"GET"}},
                     {"id":"2","type":"assert","name":"a","position":{"x":100,"y":0},"data":{"rules":[{"left":"","operator":"eq","right":"0"}]}}
                   ],
                   "edges":[{"id":"e1","source":"1","target":"2"}]
@@ -229,7 +229,7 @@ class GraphJsonValidatorTest {
         String json2 = """
                 {
                   "nodes": [
-                    {"id":"1","type":"http","name":"h","position":{"x":0,"y":0},"data":{"callMode":"external","externalUrl":"https://e.example/a","httpMethod":"GET"}},
+                    {"id":"1","type":"http-external","name":"h","position":{"x":0,"y":0},"data":{"url":"https://e.example/a","method":"GET"}},
                     {"id":"2","type":"assert","name":"a","position":{"x":100,"y":0},"data":{"rules":[{"left":"http.body.$.data.code","operator":"eq","right":"0"}]}}
                   ],
                   "edges":[{"id":"e1","source":"1","target":"2"}]
@@ -247,8 +247,8 @@ class GraphJsonValidatorTest {
         String json = """
                 {
                   "nodes": [
-                    {"id":"1","type":"http","name":"h","position":{"x":0,"y":0},"data":{
-                      "callMode":"external","externalUrl":"https://e.example/a","httpMethod":"GET",
+                    {"id":"1","type":"http-external","name":"h","position":{"x":0,"y":0},"data":{
+                      "url":"https://e.example/a","method":"GET",
                       "extracts":[{"from":"body","expr":"$.data[","name":"flow.x"}]
                     }}
                   ],
@@ -271,8 +271,8 @@ class GraphJsonValidatorTest {
                   "meta":{},
                   "nodes": [
                     {"id":"e1","type":"scenario-entry","name":"入口","position":{"x":0,"y":0},"data":{"scenarios":[{"id":"s1","name":"默认","envId":"","inSeed":{}}]}},
-                    {"id":"1","type":"http","name":"h","position":{"x":0,"y":0},"data":{
-                      "callMode":"external","externalUrl":"https://e.example/a","httpMethod":"GET",
+                    {"id":"1","type":"http-external","name":"h","position":{"x":0,"y":0},"data":{
+                      "url":"https://e.example/a","method":"GET",
                       "extracts":[{"from":"body","expr":"$.data.rows[?(@.couponId==3002)][0].couponId","name":"flow.couponId"}]
                     }}
                   ],
@@ -388,7 +388,7 @@ class GraphJsonValidatorTest {
                       {"id":"b_if","kind":"if","conditions":[{"left":"flow.x","operator":"eq","right":"1"}]},
                       {"id":"b_else","kind":"else","target":"n2"}
                     ]}},
-                    {"id":"n2","type":"http","name":"h","position":{"x":1,"y":0},"data":{"callMode":"external","externalUrl":"https://x","httpMethod":"GET"}}
+                    {"id":"n2","type":"http-external","name":"h","position":{"x":1,"y":0},"data":{"url":"https://x","method":"GET"}}
                   ],
                   "edges":[
                     {"id":"e0","source":"e1","target":"c1"},
@@ -408,7 +408,7 @@ class GraphJsonValidatorTest {
                       {"id":"b_if","kind":"if","target":"n2","conditions":[{"left":"flow.x","operator":"eq","right":"1"}]},
                       {"id":"b_else","kind":"else","target":"n2"}
                     ]}},
-                    {"id":"n2","type":"http","name":"h","position":{"x":1,"y":0},"data":{"callMode":"external","externalUrl":"https://x","httpMethod":"GET"}}
+                    {"id":"n2","type":"http-external","name":"h","position":{"x":1,"y":0},"data":{"url":"https://x","method":"GET"}}
                   ],
                   "edges":[
                     {"id":"e0","source":"e1","target":"c1"}
@@ -427,7 +427,7 @@ class GraphJsonValidatorTest {
                       {"id":"b_if","kind":"if","conditions":[{"left":"flow.x","operator":"eq","right":"1"}]},
                       {"id":"b_else","kind":"else"}
                     ]}},
-                    {"id":"n2","type":"http","name":"h","position":{"x":1,"y":0},"data":{"callMode":"external","externalUrl":"https://x","httpMethod":"GET"}}
+                    {"id":"n2","type":"http-external","name":"h","position":{"x":1,"y":0},"data":{"url":"https://x","method":"GET"}}
                   ],
                   "edges":[
                     {"id":"e0","source":"e1","target":"c1"},
@@ -452,7 +452,7 @@ class GraphJsonValidatorTest {
                     {"id":"c1","type":"condition","name":"c","position":{"x":0,"y":0},"data":{"branches":[
                       {"id":"b_if","kind":"if","target":"n2","conditions":[{"left":"flow.x","operator":"eq","right":"1"}]}
                     ]}},
-                    {"id":"n2","type":"http","name":"h","position":{"x":0,"y":0},"data":{"callMode":"project"}}
+                    {"id":"n2","type":"http","name":"h","position":{"x":0,"y":0},"data":{}}
                   ],
                   "edges":[
                     {"id":"e1","source":"c1","target":"n2","sourceHandle":"out-b_if"}
@@ -491,7 +491,7 @@ class GraphJsonValidatorTest {
                   "meta":{},
                   "nodes": [
                     {"id":"e1","type":"scenario-entry","name":"入口","position":{"x":0,"y":0},"data":{"scenarios":[{"id":"s1","name":"默认","envId":"","inSeed":{}}]}},
-                    {"id":"1","type":"http","name":"h","position":{"x":0,"y":0},"data":{"callMode":"external","externalUrl":"https://e.example/a","httpMethod":"GET"}},
+                    {"id":"1","type":"http-external","name":"h","position":{"x":0,"y":0},"data":{"url":"https://e.example/a","method":"GET"}},
                     {"id":"2","type":"assert","name":"a","position":{"x":100,"y":0},"data":{"rules":[{"left":"nodes.missing.http.body.code","operator":"eq","right":"0"}]}}
                   ],
                   "edges":[{"id":"e1","source":"1","target":"2"}]
@@ -506,7 +506,7 @@ class GraphJsonValidatorTest {
                   "meta":{},
                   "nodes": [
                     {"id":"e1","type":"scenario-entry","name":"入口","position":{"x":0,"y":0},"data":{"scenarios":[{"id":"s1","name":"默认","envId":"","inSeed":{}}]}},
-                    {"id":"1","type":"http","name":"h","position":{"x":0,"y":0},"data":{"callMode":"external","externalUrl":"https://e.example/a","httpMethod":"GET"}},
+                    {"id":"1","type":"http-external","name":"h","position":{"x":0,"y":0},"data":{"url":"https://e.example/a","method":"GET"}},
                     {"id":"d1","type":"delay","name":"d","position":{"x":50,"y":0},"data":{"ms":10}},
                     {"id":"2","type":"assert","name":"a","position":{"x":100,"y":0},"data":{"rules":[{"left":"nodes.d1.http.body.code","operator":"eq","right":"0"}]}}
                   ],
@@ -522,7 +522,7 @@ class GraphJsonValidatorTest {
                   "meta":{},
                   "nodes": [
                     {"id":"e1","type":"scenario-entry","name":"入口","position":{"x":0,"y":0},"data":{"scenarios":[{"id":"s1","name":"默认","envId":"","inSeed":{}}]}},
-                    {"id":"1","type":"http","name":"h","position":{"x":0,"y":0},"data":{"callMode":"external","externalUrl":"https://e.example/a","httpMethod":"GET"}},
+                    {"id":"1","type":"http-external","name":"h","position":{"x":0,"y":0},"data":{"url":"https://e.example/a","method":"GET"}},
                     {"id":"2","type":"assert","name":"a","position":{"x":100,"y":0},"data":{"rules":[{"left":"nodes.1.http.body.code","operator":"eq","right":"0"}]}}
                   ],
                   "edges":[{"id":"e1","source":"1","target":"2"}]
@@ -808,8 +808,8 @@ class GraphJsonValidatorTest {
                   "nodes": [
                     {"id":"e1","type":"scenario-entry","name":"入口","position":{"x":0,"y":0},
                      "data":{"scenarios":[{"id":"s1","name":"默认","envId":"","inSeed":{}}]}},
-                    {"id":"http1","type":"http","name":"h","position":{"x":80,"y":0},
-                     "data":{"callMode":"external","externalUrl":"https://e.example/a","httpMethod":"GET"}},
+                    {"id":"http1","type":"http-external","name":"h","position":{"x":80,"y":0},
+                     "data":{"url":"https://e.example/a","method":"GET"}},
                     {"id":"a1","type":"assert","name":"a","position":{"x":160,"y":0},
                      "data":{"rules":[{"left":"nodes.http1.out.status","operator":"eq","right":"200"}]}}
                   ],
@@ -996,8 +996,8 @@ class GraphJsonValidatorTest {
                      "data":{"scenarios":[{"id":"s1","name":"默认","envId":"","inSeed":{}}]}},
                     {"id":"fe","type":"subflow-entry","name":"子流入口","position":{"x":0,"y":120},
                      "data":{"fallbackOut":{"code":"NO_RETURN","message":"未执行到返回节点"}}},
-                    {"id":"chain","type":"http","name":"登录","position":{"x":200,"y":0},
-                     "data":{"callMode":"external","externalUrl":"https://e.example/login","httpMethod":"POST"}},
+                    {"id":"chain","type":"http-external","name":"登录","position":{"x":200,"y":0},
+                     "data":{"url":"https://e.example/login","method":"POST"}},
                     %s
                   ],
                   "edges": [
@@ -1132,8 +1132,8 @@ class GraphJsonValidatorTest {
                   "meta":{},
                   "nodes": [
                     {"id":"e1","type":"scenario-entry","name":"入口","position":{"x":0,"y":0},"data":{"scenarios":[{"id":"s1","name":"默认","envId":"","inSeed":{}}]}},
-                    {"id":"1","type":"http","name":"h","position":{"x":0,"y":0},"data":{
-                      "callMode":"external","externalUrl":"https://e.example/a","httpMethod":"GET",
+                    {"id":"1","type":"http-external","name":"h","position":{"x":0,"y":0},"data":{
+                      "url":"https://e.example/a","method":"GET",
                       "extracts":[{"from":"body","expr":"$.token","name":"token"}]
                     }}
                   ],
@@ -1199,7 +1199,7 @@ class GraphJsonValidatorTest {
                   "meta":{},
                   "nodes": [
                     {"id":"e1","type":"scenario-entry","name":"入口","position":{"x":0,"y":0},"data":{"scenarios":[{"id":"s1","name":"默认","envId":"","inSeed":{}}]}},
-                    {"id":"1","type":"http","name":"h","position":{"x":0,"y":0},"data":{"callMode":"external","externalUrl":"https://e.example/a","httpMethod":"GET"%s}}
+                    {"id":"1","type":"http-external","name":"h","position":{"x":0,"y":0},"data":{"url":"https://e.example/a","method":"GET"%s}}
                   ],
                   "edges":[{"id":"e0","source":"e1","target":"1"}]
                 }
@@ -1214,5 +1214,55 @@ class GraphJsonValidatorTest {
         } catch (Exception e) {
             throw new RuntimeException(e);
         }
+    }
+
+    /**
+     * 前提：HTTP 节点仍写顶层 statusCheck。
+     * 期望：校验报错并提示迁移 successCheck.status。
+     */
+    @Test
+    @Order(900)
+    @DisplayName("HTTP 顶层 statusCheck 报错")
+    void validate_rejectsTopLevelStatusCheck() {
+        String graph = """
+                {
+                  "meta":{},
+                  "nodes": [
+                    {"id":"e1","type":"scenario-entry","name":"入口","position":{"x":0,"y":0},
+                     "data":{"scenarios":[{"id":"s1","name":"默认","envId":"","inSeed":{}}]}},
+                    {"id":"1","type":"http","name":"探活","position":{"x":0,"y":0},
+                     "data":{"testProjectApiId":"1","statusCheck":{"mode":"whitelist","values":[200]}}}
+                  ],
+                  "edges":[{"id":"e0","source":"e1","target":"1"}]
+                }
+                """;
+        GraphValidationResult result = validator.validateJson(graph);
+        assertTrue(result.getErrors().stream().anyMatch(e -> e.contains("statusCheck")
+                && e.contains("successCheck.status")));
+    }
+
+    /**
+     * 前提：successCheck 仍用扇平 mode。
+     * 期望：校验报错。
+     */
+    @Test
+    @Order(901)
+    @DisplayName("HTTP 扇平 successCheck.mode 报错")
+    void validate_rejectsFlatSuccessCheck() {
+        String graph = """
+                {
+                  "meta":{},
+                  "nodes": [
+                    {"id":"e1","type":"scenario-entry","name":"入口","position":{"x":0,"y":0},
+                     "data":{"scenarios":[{"id":"s1","name":"默认","envId":"","inSeed":{}}]}},
+                    {"id":"1","type":"http","name":"h","position":{"x":0,"y":0},
+                     "data":{"testProjectApiId":"1","successCheck":{"mode":"off"}}}
+                  ],
+                  "edges":[{"id":"e0","source":"e1","target":"1"}]
+                }
+                """;
+        GraphValidationResult result = validator.validateJson(graph);
+        assertTrue(result.getErrors().stream().anyMatch(e -> e.contains("扇平")
+                && e.contains("successCheck.bizCode")));
     }
 }

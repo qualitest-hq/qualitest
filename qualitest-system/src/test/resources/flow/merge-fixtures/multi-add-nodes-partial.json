@@ -38,29 +38,27 @@
     "addNodes": [
       {
         "id": "9001",
-        "type": "http",
+        "type": "http-external",
         "position": {
           "x": 40,
           "y": 80
         },
         "data": {
-          "callMode": "external",
-          "externalUrl": "https://example.com/login",
-          "httpMethod": "POST"
+          "url": "https://example.com/login",
+          "method": "POST"
         },
         "name": "登录"
       },
       {
         "id": "9002",
-        "type": "http",
+        "type": "http-external",
         "position": {
           "x": 240,
           "y": 80
         },
         "data": {
-          "callMode": "external",
-          "externalUrl": "https://example.com/profile",
-          "httpMethod": "GET"
+          "url": "https://example.com/profile",
+          "method": "GET"
         },
         "name": "获取用户信息"
       }

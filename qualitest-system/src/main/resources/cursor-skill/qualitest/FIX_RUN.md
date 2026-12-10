@@ -25,7 +25,7 @@
 ## 注意
 
 - 拓扑用 `get_graph_summary` / `get_node_detail`。
-- HTTP 优先 `callMode=project` + `testProjectApiId`。
+- 项目 HTTP 用 `submit_http_node` + `testProjectApiId`；外联用 `submit_http_external_node`。
 <!-- /mcp:autorun -->
 
 无写流权限时：本 Prompt 无写流步骤可用；用只读工具勘察后，请用户在「成员角色」勾选 `mcp:flow:write`、重连 MCP 并再 sync Skill。

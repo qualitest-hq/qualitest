@@ -32,9 +32,7 @@ class FlowDesignHttpNodeNormalizerLoginExtractTest {
     @Order(1)
     @DisplayName("空 extracts 不自动补登录 extract")
     void emptyExtracts_notFilled() {
-        Map<String, Object> data = new HashMap<>();
-        data.put("callMode", "project");
-        TestProjectApi api = TestProjectApi.builder()
+        Map<String, Object> data = new HashMap<>();        TestProjectApi api = TestProjectApi.builder()
                 .apiPath("/api/account/auth/login")
                 .authConfig("{\"mode\":\"none\"}")
                 .responseConfig("""
@@ -59,9 +57,7 @@ class FlowDesignHttpNodeNormalizerLoginExtractTest {
     @Order(2)
     @DisplayName("已有凭证行保持原样")
     void existingCredentialRow_unchanged() {
-        Map<String, Object> data = new HashMap<>();
-        data.put("callMode", "project");
-        data.put("extracts", List.of(Map.of(
+        Map<String, Object> data = new HashMap<>();        data.put("extracts", List.of(Map.of(
                 "name", "flow.token",
                 "expr", "$.data.token",
                 "from", "body"
@@ -94,9 +90,7 @@ class FlowDesignHttpNodeNormalizerLoginExtractTest {
     @Order(3)
     @DisplayName("自定义 expr 保持原样")
     void customExpr_unchanged() {
-        Map<String, Object> data = new HashMap<>();
-        data.put("callMode", "project");
-        data.put("extracts", List.of(Map.of(
+        Map<String, Object> data = new HashMap<>();        data.put("extracts", List.of(Map.of(
                 "name", "flow.token",
                 "expr", "$.custom",
                 "from", "body"

@@ -116,8 +116,7 @@ export function findUpstreamProjectHttpNode(
       if (type === 'http') {
         const data = (pred.data ?? {}) as Record<string, unknown>;
         const apiId = String(data.testProjectApiId ?? '').trim();
-        const callMode = String(data.callMode ?? 'project').trim().toLowerCase();
-        if (apiId && callMode !== 'external') return pred;
+        if (apiId) return pred;
       }
       const deeper = walk(predId);
       if (deeper) return deeper;
@@ -391,8 +390,6 @@ export function collectAssertReferencedApiIds(graph: {
 
   const addHttpApiId = (node: { type?: string; data?: Record<string, unknown> } | undefined) => {
     if (!node || String(node.type ?? '').trim().toLowerCase() !== 'http') return;
-    const callMode = String(node.data?.callMode ?? 'project').trim().toLowerCase();
-    if (callMode === 'external') return;
     const apiId = String(node.data?.testProjectApiId ?? '').trim();
     if (apiId) apiIds.add(apiId);
   };

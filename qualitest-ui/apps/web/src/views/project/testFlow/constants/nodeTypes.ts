@@ -29,6 +29,7 @@ const L = NODE_TYPE_LABELS;
 /** 各节点类型的主题色（画布单色来源） */
 export const NODE_COLORS = {
   http: '#0b6edc',
+  'http-external': '#0369a1',
   assert: '#16a34a',
   delay: '#64748b',
   condition: '#c2410c',
@@ -140,10 +141,31 @@ export const NODE_TYPES = {
     icon: 'HTTP',
     desc: '调用项目接口 · 含响应提取',
     defaults: {
-      callMode: 'project',
       testProjectApiId: '',
       timeoutMs: 30000,
       extracts: [],
+    },
+  },
+  'http-external': {
+    label: L['http-external'],
+    color: NODE_COLORS['http-external'],
+    icon: '↗HTTP',
+    desc: '调用任意 URL · OAuth / 第三方回调',
+    defaults: {
+      url: '',
+      method: 'GET',
+      requestValue: {
+        headers: {},
+        cookies: {},
+        query: {},
+        body: '',
+      },
+      preRequestScript: '',
+      postRequestScript: '',
+      successCheck: { bizCode: { mode: 'off' } },
+      timeoutMs: 30000,
+      extracts: [],
+      extractsOnFailure: 'skip',
     },
   },
   assert: {

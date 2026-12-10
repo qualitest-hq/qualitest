@@ -14,7 +14,6 @@ import com.qualitest.project.domain.TestProject;
 import com.qualitest.project.domain.TestProjectApi;
 import com.qualitest.project.mapper.TestProjectApiMapper;
 import com.qualitest.project.mapper.TestProjectMapper;
-import com.qualitest.project.auth.AuthHeaderResolver;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.MethodOrderer;
 import org.junit.jupiter.api.DisplayName;
@@ -69,7 +68,7 @@ class FlowDesignPatchNormalizerTest {
         GraphNode httpNode = GraphNode.builder()
                 .id("bad")
                 .type("http")
-                .name("登录").data(new HashMap<>(Map.of("callMode", "project")))
+                .name("登录").data(new HashMap<>(Map.of()))
                 .build();
         GraphEdge edge = GraphEdge.builder()
                 .source("bad")
@@ -112,8 +111,8 @@ class FlowDesignPatchNormalizerTest {
                 .edges(new ArrayList<>())
                 .build();
         GraphNode add = GraphNode.builder()
-                .type("http")
-                .name("下一步").data(new HashMap<>(Map.of("callMode", "external")))
+                .type("http-external")
+                .name("下一步").data(new HashMap<>(Map.of("url", "https://example.com/next", "method", "GET")))
                 .build();
         FlowDesignPatch patch = new FlowDesignPatch();
         patch.setAddNodes(new ArrayList<>(List.of(add)));
@@ -136,7 +135,6 @@ class FlowDesignPatchNormalizerTest {
     void normalize_invalidApiId_clearedWithWarning() {
         Map<String, Object> data = new HashMap<>();
         String shellName = "非法API";
-        data.put("callMode", "project");
         data.put("testProjectApiId", "not-a-number");
         GraphNode node = GraphNode.builder()
                 .id("9001")
@@ -155,7 +153,7 @@ class FlowDesignPatchNormalizerTest {
 
     /**
      * 前提：合法 API 绑定，Mapper 返回登录接口（含 method=POST）。
-     * 期望：补全 apiName；不写入 apiPath（路径只跟资产）；不在 data 落展示摘要。
+     * 期望：不在 data 写 apiName/apiPath（展示名在节点顶层；路径只跟资产）。
      */
     @Test
     @Order(4)
@@ -171,7 +169,6 @@ class FlowDesignPatchNormalizerTest {
 
         Map<String, Object> data = new HashMap<>();
         String shellName = "登录";
-        data.put("callMode", "project");
         data.put("testProjectApiId", String.valueOf(API_ID));
         GraphNode node = GraphNode.builder()
                 .id("9002")
@@ -186,7 +183,7 @@ class FlowDesignPatchNormalizerTest {
         FlowDesignPatchNormalizer.NormalizeResult result = normalizer.normalize(patch, graphWithMeta(), PROJECT_ID);
 
         Map<String, Object> normalized = result.patch().getAddNodes().get(0).getData();
-        assertEquals("用户登录", normalized.get("apiName"));
+        assertNull(normalized.get("apiName"), "节点不存 apiName，名称从接口资产读");
         assertNull(normalized.get("apiPath"), "节点不存 apiPath，路径只跟资产");
     }
 
@@ -211,7 +208,7 @@ class FlowDesignPatchNormalizerTest {
                 .id(httpId)
                 .type("http")
                 .position(GraphNodePosition.builder().x(40).y(80).build())
-                .name("登录").data(new HashMap<>(Map.of("callMode", "project",
+                .name("登录").data(new HashMap<>(Map.of(
                         "testProjectApiId", String.valueOf(API_ID),
                         "requestConfig", Map.of("method", "POST"),
                         "apiPath", "/api/account/auth/login",
@@ -251,7 +248,7 @@ class FlowDesignPatchNormalizerTest {
                 .id("9101")
                 .type("http")
                 .position(GraphNodePosition.builder().x(40).y(80).build())
-                .name("登录").data(new HashMap<>(Map.of("callMode", "project",
+                .name("登录").data(new HashMap<>(Map.of(
                         "testProjectApiId", String.valueOf(API_ID),
                         "apiPath", "/api/account/auth/login")))
                 .build();
@@ -286,7 +283,7 @@ class FlowDesignPatchNormalizerTest {
                 .id(httpId)
                 .type("http")
                 .position(GraphNodePosition.builder().x(40).y(80).build())
-                .name("登录").data(new HashMap<>(Map.of("callMode", "project", "testProjectApiId", String.valueOf(API_ID))))
+                .name("登录").data(new HashMap<>(Map.of( "testProjectApiId", String.valueOf(API_ID))))
                 .build();
         GraphNode assertNode = GraphNode.builder()
                 .id(assertId)
@@ -310,7 +307,7 @@ class FlowDesignPatchNormalizerTest {
 
     /**
      * 前提：updateNodes 为已有 http 节点绑定合法 API。
-     * 期望：补全 apiName=用户登录；不写入 apiPath。
+     * 期望：不写 apiName；不写入 apiPath。
      */
     @Test
     @Order(8)
@@ -327,7 +324,7 @@ class FlowDesignPatchNormalizerTest {
                 .id("9101")
                 .type("http")
                 .position(GraphNodePosition.builder().x(40).y(80).build())
-                .name("登录").data(new HashMap<>(Map.of("callMode", "project")))
+                .name("登录").data(new HashMap<>(Map.of()))
                 .build();
         GraphJson base = graphWithMeta();
         base.getNodes().add(existingHttp);
@@ -344,8 +341,52 @@ class FlowDesignPatchNormalizerTest {
         FlowDesignPatchNormalizer.NormalizeResult result = normalizer.normalize(patch, base, PROJECT_ID);
 
         Map<String, Object> normalized = result.patch().getUpdateNodes().get(0).getData();
-        assertEquals("用户登录", normalized.get("apiName"));
+        assertNull(normalized.get("apiName"), "节点不存 apiName，名称从接口资产读");
         assertNull(normalized.get("apiPath"), "节点不存 apiPath，路径只跟资产");
+    }
+
+    /**
+     * 前提：updateNodes 仅含 requestValue 增量，并误带 requestBody / requestConfig。
+     * 期望：规范化后剔除厚字段，successCheck 默认，requestValue 保留。
+     */
+    @Test
+    @Order(81)
+    @DisplayName("updateNode 增量 patch 后重规范化 HTTP")
+    void normalize_updateNodeIncremental_reNormalizesHttp() {
+        when(mapper.selectTestProjectApiById(API_ID)).thenReturn(TestProjectApi.builder()
+                .testProjectApiId(API_ID)
+                .testProjectId(PROJECT_ID)
+                .apiName("用户登录")
+                .apiPath("/api/account/auth/login")
+                .requestConfig("{\"method\":\"POST\",\"queryParams\":[],\"pathParams\":[],\"headerParams\":[]}")
+                .build());
+        GraphNode existingHttp = GraphNode.builder()
+                .id("9102")
+                .type("http")
+                .position(GraphNodePosition.builder().x(40).y(80).build())
+                .name("登录")
+                .data(new HashMap<>(Map.of("testProjectApiId", String.valueOf(API_ID))))
+                .build();
+        GraphJson base = graphWithMeta();
+        base.getNodes().add(existingHttp);
+
+        Map<String, Object> updateData = new HashMap<>();
+        updateData.put("requestBody", "{\"mobile\":\"1\"}");
+        updateData.put("requestConfig", Map.of("method", "POST"));
+        updateData.put("requestValue", Map.of("query", Map.of("k", "v")));
+        GraphNode update = GraphNode.builder().id("9102").data(updateData).build();
+        FlowDesignPatch patch = new FlowDesignPatch();
+        patch.setUpdateNodes(new ArrayList<>(List.of(update)));
+
+        FlowDesignPatchNormalizer.NormalizeResult result = normalizer.normalize(patch, base, PROJECT_ID);
+
+        Map<String, Object> normalized = result.patch().getUpdateNodes().get(0).getData();
+        assertNull(normalized.get("requestBody"));
+        assertNull(normalized.get("requestConfig"));
+        assertNotNull(normalized.get("requestValue"));
+        @SuppressWarnings("unchecked")
+        Map<String, Object> successCheck = (Map<String, Object>) normalized.get("successCheck");
+        assertNotNull(successCheck.get("bizCode"));
     }
 
     /**
@@ -433,20 +474,19 @@ class FlowDesignPatchNormalizerTest {
     }
 
     /**
-     * 前提：外联 HTTP 带 externalUrl 与 POST。
-     * 期望：不在 data 落展示摘要；callMode/httpMethod 保留。
+     * 前提：http-external 带 url 与 POST。
+     * 期望：method 保留；不落展示摘要。
      */
     @Test
     @Order(12)
     @DisplayName("外联 HTTP 不落 data 摘要")
     void normalize_noLongerWritesDataSummary() {
         Map<String, Object> data = new HashMap<>();
-        data.put("callMode", "external");
-        data.put("externalUrl", "https://oauth.example.com/token");
-        data.put("httpMethod", "POST");
+        data.put("url", "https://oauth.example.com/token");
+        data.put("method", "POST");
         GraphNode node = GraphNode.builder()
                 .id("ext1")
-                .type("http")
+                .type("http-external")
                 .name("OAuth")
                 .position(GraphNodePosition.builder().x(40).y(80).build())
                 .data(data)
@@ -459,14 +499,14 @@ class FlowDesignPatchNormalizerTest {
         FlowDesignPatchNormalizer.NormalizeResult result = normalizer.normalize(patch, graphWithMeta(), PROJECT_ID);
 
         Map<String, Object> normalized = result.patch().getAddNodes().get(0).getData();
-        assertEquals("external", normalized.get("callMode"));
-        assertEquals("POST", normalized.get("httpMethod"));
+        assertEquals("POST", normalized.get("method"));
+        assertEquals("https://oauth.example.com/token", normalized.get("url"));
         assertTrue(result.ok());
     }
 
     /**
-     * 前提：外联 HTTP 缺少 externalUrl。
-     * 期望：warnings 含「外联模式缺少 externalUrl」，不阻断 normalize。
+     * 前提：http-external 缺少 url。
+     * 期望：不阻断 normalize（缺 url 仅内部 warnings）。
      */
     @Test
     @Order(14)
@@ -474,11 +514,10 @@ class FlowDesignPatchNormalizerTest {
     void normalize_externalHttp_missingExternalUrl_producesWarning() {
         Map<String, Object> data = new HashMap<>();
         String shellName = "OAuth";
-        data.put("callMode", "external");
-        data.put("httpMethod", "POST");
+        data.put("method", "POST");
         GraphNode node = GraphNode.builder()
                 .id("ext2")
-                .type("http")
+                .type("http-external")
                 .position(GraphNodePosition.builder().x(40).y(80).build())
                 .data(data)
                 .build();
@@ -534,14 +573,14 @@ class FlowDesignPatchNormalizerTest {
     @DisplayName("同批两节点同位时第二颗网格错开")
     void normalize_sameBatchDuplicatePosition_secondShifted() {
         GraphNode a = GraphNode.builder()
-                .type("http")
+                .type("http-external")
                 .position(GraphNodePosition.builder().x(40.0).y(80.0).build())
-                .name("A").data(new HashMap<>(Map.of("callMode", "external", "externalUrl", "http://x")))
+                .name("A").data(new HashMap<>(Map.of("url", "http://x", "method", "GET")))
                 .build();
         GraphNode b = GraphNode.builder()
-                .type("http")
+                .type("http-external")
                 .position(GraphNodePosition.builder().x(40.0).y(80.0).build())
-                .name("B").data(new HashMap<>(Map.of("callMode", "external", "externalUrl", "http://y")))
+                .name("B").data(new HashMap<>(Map.of("url", "http://y", "method", "GET")))
                 .build();
         FlowDesignPatch patch = new FlowDesignPatch();
         patch.setAddNodes(new ArrayList<>(List.of(a, b)));
@@ -575,9 +614,9 @@ class FlowDesignPatchNormalizerTest {
                 .edges(new ArrayList<>())
                 .build();
         GraphNode add = GraphNode.builder()
-                .type("http")
+                .type("http-external")
                 .position(GraphNodePosition.builder().x(40.0).y(80.0).build())
-                .name("下一步").data(new HashMap<>(Map.of("callMode", "external", "externalUrl", "http://z")))
+                .name("下一步").data(new HashMap<>(Map.of("url", "http://z", "method", "GET")))
                 .build();
         FlowDesignPatch patch = new FlowDesignPatch();
         patch.setAddNodes(new ArrayList<>(List.of(add)));
@@ -591,13 +630,13 @@ class FlowDesignPatchNormalizerTest {
     }
 
     /**
-     * 前提：绑定需登录接口；节点上已有误落的 profileManaged 行。
-     * 期望：设计期规范化剥掉托管行，不写入新的托管 Authorization（补头仅运行期）。
+     * 前提：绑定需登录接口；节点 data 误带历史 headers 行列表。
+     * 期望：规范化剥掉顶层 headers，不写入托管 Authorization（补头仅运行期）。
      */
     @Test
     @Order(16)
-    @DisplayName("设计期不补托管头，并剥掉已有 profileManaged")
-    void normalize_stripsManagedAuthHeader_doesNotAdd() {
+    @DisplayName("设计期剔除节点顶层 headers")
+    void normalize_stripsLegacyHeadersList_doesNotAdd() {
         when(mapper.selectTestProjectApiById(API_ID)).thenReturn(TestProjectApi.builder()
                 .testProjectApiId(API_ID)
                 .testProjectId(PROJECT_ID)
@@ -606,15 +645,13 @@ class FlowDesignPatchNormalizerTest {
                 .authConfig("{\"mode\":\"inherit\",\"authProfileId\":\"clientBearer\"}")
                 .requestConfig("{\"method\":\"GET\"}")
                 .build());
-        Map<String, Object> managed = new HashMap<>();
-        managed.put("_enabled", true);
-        managed.put("name", "Authorization");
-        managed.put("value", "Bearer {{asset.clientAuth.token}}");
-        managed.put(AuthHeaderResolver.PROFILE_MANAGED, true);
+        Map<String, Object> legacyHeader = new HashMap<>();
+        legacyHeader.put("_enabled", true);
+        legacyHeader.put("name", "Authorization");
+        legacyHeader.put("value", "Bearer {{asset.clientAuth.token}}");
         Map<String, Object> data = new HashMap<>();
-        data.put("callMode", "project");
         data.put("testProjectApiId", String.valueOf(API_ID));
-        data.put("headers", new ArrayList<>(List.of(managed)));
+        data.put("headers", new ArrayList<>(List.of(legacyHeader)));
         GraphNode node = GraphNode.builder()
                 .id("9301")
                 .type("http")
@@ -627,13 +664,8 @@ class FlowDesignPatchNormalizerTest {
 
         FlowDesignPatchNormalizer.NormalizeResult result = normalizer.normalize(patch, graphWithMeta(), PROJECT_ID);
 
-        @SuppressWarnings("unchecked")
-        List<Map<String, Object>> headers =
-                (List<Map<String, Object>>) result.patch().getAddNodes().get(0).getData().get("headers");
-        if (headers != null) {
-            assertTrue(headers.stream().noneMatch(AuthHeaderResolver::isProfileManaged),
-                    () -> "headers=" + headers);
-        }
+        Map<String, Object> normalized = result.patch().getAddNodes().get(0).getData();
+        assertFalse(normalized.containsKey("headers"));
     }
 
     /**
@@ -652,7 +684,6 @@ class FlowDesignPatchNormalizerTest {
                 .authConfig("{\"mode\":\"none\"}")
                 .build());
         Map<String, Object> data = new HashMap<>();
-        data.put("callMode", "project");
         data.put("testProjectApiId", String.valueOf(API_ID));
         GraphNode node = GraphNode.builder()
                 .id("9302")
@@ -684,7 +715,7 @@ class FlowDesignPatchNormalizerTest {
         GraphNode n1 = GraphNode.builder()
                 .id("n_login")
                 .type("http")
-                .name("登录").data(new HashMap<>(Map.of("callMode", "project")))
+                .name("登录").data(new HashMap<>(Map.of()))
                 .build();
         FlowDesignPatch add = new FlowDesignPatch();
         add.setAddNodes(new ArrayList<>(List.of(n1)));
@@ -701,7 +732,7 @@ class FlowDesignPatchNormalizerTest {
         GraphNode upd = GraphNode.builder()
                 .id("n_login")
                 .type("http")
-                .name("登录改").data(new HashMap<>(Map.of("callMode", "project")))
+                .name("登录改").data(new HashMap<>(Map.of()))
                 .build();
         FlowDesignPatch update = new FlowDesignPatch();
         update.setUpdateNodes(new ArrayList<>(List.of(upd)));
@@ -730,9 +761,9 @@ class FlowDesignPatchNormalizerTest {
         )));
         GraphNode cond = GraphNode.builder().id("n_cond").type("condition").name("分支").data(condData).build();
         GraphNode probe = GraphNode.builder().id("n_probe").type("http")
-                .name("探活").data(new HashMap<>(Map.of("callMode", "project"))).build();
+                .name("探活").data(new HashMap<>(Map.of())).build();
         GraphNode login = GraphNode.builder().id("n_login").type("http")
-                .name("登录").data(new HashMap<>(Map.of("callMode", "project"))).build();
+                .name("登录").data(new HashMap<>(Map.of())).build();
         FlowDesignPatch patch = new FlowDesignPatch();
         patch.setAddNodes(new ArrayList<>(List.of(cond, probe, login)));
         patch.setAddEdges(new ArrayList<>(List.of(
@@ -778,7 +809,7 @@ class FlowDesignPatchNormalizerTest {
 
         GraphNode status = GraphNode.builder().id("n_status").type("condition").name("探活是否200").data(statusData).build();
         GraphNode login = GraphNode.builder().id("n_login").type("http")
-                .name("登录").data(new HashMap<>(Map.of("callMode", "project"))).build();
+                .name("登录").data(new HashMap<>(Map.of())).build();
         FlowDesignPatch patch = new FlowDesignPatch();
         patch.setAddNodes(new ArrayList<>(List.of(status, login)));
         // 仅 ELSE 有出边；IF 无出边应清 target
@@ -807,7 +838,7 @@ class FlowDesignPatchNormalizerTest {
         GraphNode upd = GraphNode.builder()
                 .id("never_seen")
                 .type("http")
-                .name("x").data(new HashMap<>(Map.of("callMode", "project")))
+                .name("x").data(new HashMap<>(Map.of()))
                 .build();
         FlowDesignPatch patch = new FlowDesignPatch();
         patch.setUpdateNodes(new ArrayList<>(List.of(upd)));
@@ -853,7 +884,6 @@ class FlowDesignPatchNormalizerTest {
     private static FlowDesignPatch dualBearerHttpAddPatch(String nodeId) {
         Map<String, Object> data = new HashMap<>();
         String shellName = "资料";
-        data.put("callMode", "project");
         data.put("testProjectApiId", String.valueOf(API_ID));
         GraphNode node = GraphNode.builder()
                 .id(nodeId)
@@ -975,7 +1005,7 @@ class FlowDesignPatchNormalizerTest {
         )));
         GraphNode cond = GraphNode.builder().id("n_cond").type("condition").name("凭证是否存在").data(condData).build();
         GraphNode login = GraphNode.builder().id("n_login").type("http")
-                .name("登录").data(new HashMap<>(Map.of("callMode", "project"))).build();
+                .name("登录").data(new HashMap<>(Map.of())).build();
         FlowDesignPatch patch = new FlowDesignPatch();
         patch.setAddNodes(new ArrayList<>(List.of(cond, login)));
         patch.setAddEdges(new ArrayList<>(List.of(

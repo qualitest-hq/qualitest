@@ -28,11 +28,10 @@
         "y": 80
       },
       "data": {
-        "testProjectApiId": "2020797886924791801",
-        "httpMethod": "GET",
-        "apiPath": "/api/test"
+        "callMode": "project",
+        "testProjectApiId": "2020797886924791801"
       },
-      "name": "缺少 callMode"
+      "name": "废弃 callMode"
     }
   ],
   "edges": [

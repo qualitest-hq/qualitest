@@ -16,6 +16,7 @@ import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -32,7 +33,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class IssuedHttpWireParityTest {
 
     /**
-     * 前提：资产 cookies 与节点 cookies 各有一行。
+     * 前提：节点 requestValue.cookies 含两行。
      * 期望：合成单条 Cookie 头（name=value; …），不出现以 cookie 名为名的独立头。
      */
     @Test
@@ -44,18 +45,15 @@ class IssuedHttpWireParityTest {
                 .testProjectId(1L)
                 .apiPath("/api/me")
                 .requestConfig("""
-                        {"configVersion":1,"method":"GET","queryParams":[],"pathParams":[],
-                         "declaredHeaders":[],"body":{"mode":"none"}}
+                        {"method":"GET","queryParams":[],"pathParams":[],
+                         "headerParams":[],"body":{"mode":"none"}}
                         """)
-                .cookies("{\"sid\":\"from-asset\"}")
                 .authConfig("{\"mode\":\"none\"}")
                 .build();
 
-        Map<String, Object> nodeData = new HashMap<>();
-        nodeData.put("callMode", "project");
-        nodeData.put("testProjectApiId", "1");
-        nodeData.put("cookies", List.of(
-                Map.of("name", "token", "value", "abc", "_enabled", true)
+        Map<String, Object> nodeData = new HashMap<>();        nodeData.put("testProjectApiId", "1");
+        nodeData.put("requestValue", Map.of(
+                "cookies", Map.of("sid", "from-asset", "token", "abc")
         ));
 
         FlowHttpRequestBuilder.BuiltHttpRequest built = FlowHttpRequestBuilder.buildFromProject(
@@ -91,20 +89,17 @@ class IssuedHttpWireParityTest {
                 .apiPath("/files/{name}")
                 .requestConfig("""
                         {
-                          "configVersion":1,
                           "method":"GET",
                           "queryParams":[],
                           "pathParams":[{"name":"name","value":"a b","_enabled":true}],
-                          "declaredHeaders":[],
+                          "headerParams":[],
                           "body":{"mode":"none"}
                         }
                         """)
                 .authConfig("{\"mode\":\"none\"}")
                 .build();
 
-        Map<String, Object> nodeData = new HashMap<>();
-        nodeData.put("callMode", "project");
-        nodeData.put("testProjectApiId", "2");
+        Map<String, Object> nodeData = new HashMap<>();        nodeData.put("testProjectApiId", "2");
 
         FlowHttpRequestBuilder.BuiltHttpRequest built = FlowHttpRequestBuilder.buildFromProject(
                 FlowRunContext.builder().env(Map.of("baseUrl", "http://localhost:8801")).build(),
@@ -129,23 +124,20 @@ class IssuedHttpWireParityTest {
                 .apiPath("/list")
                 .requestConfig("""
                         {
-                          "configVersion":1,
                           "method":"GET",
                           "queryParams":[
                             {"name":"q","value":"hello world","_enabled":true},
                             {"name":"empty","value":"","_enabled":true}
                           ],
                           "pathParams":[],
-                          "declaredHeaders":[],
+                          "headerParams":[],
                           "body":{"mode":"none"}
                         }
                         """)
                 .authConfig("{\"mode\":\"none\"}")
                 .build();
 
-        Map<String, Object> nodeData = new HashMap<>();
-        nodeData.put("callMode", "project");
-        nodeData.put("testProjectApiId", "3");
+        Map<String, Object> nodeData = new HashMap<>();        nodeData.put("testProjectApiId", "3");
 
         FlowHttpRequestBuilder.BuiltHttpRequest built = FlowHttpRequestBuilder.buildFromProject(
                 FlowRunContext.builder().env(Map.of("baseUrl", "http://localhost:8801")).build(),
@@ -170,22 +162,19 @@ class IssuedHttpWireParityTest {
                 .apiPath("/search")
                 .requestConfig("""
                         {
-                          "configVersion":1,
                           "method":"GET",
                           "queryParams":[
                             {"name":"page","value":"","_enabled":false}
                           ],
                           "pathParams":[],
-                          "declaredHeaders":[],
+                          "headerParams":[],
                           "body":{"mode":"none"}
                         }
                         """)
                 .authConfig("{\"mode\":\"none\"}")
                 .build();
 
-        Map<String, Object> nodeData = new HashMap<>();
-        nodeData.put("callMode", "project");
-        nodeData.put("testProjectApiId", "4");
+        Map<String, Object> nodeData = new HashMap<>();        nodeData.put("testProjectApiId", "4");
         nodeData.put("requestValue", Map.of(
                 "query", Map.of("page", "2", "extra", "x")
         ));
@@ -223,11 +212,10 @@ class IssuedHttpWireParityTest {
             String apiPath = c.getString("apiPath");
 
             JSONObject requestConfig = new JSONObject();
-            requestConfig.put("configVersion", 1);
             requestConfig.put("method", "GET");
             requestConfig.put("queryParams", c.getJSONArray("queryParams"));
             requestConfig.put("pathParams", c.getJSONArray("pathParams"));
-            requestConfig.put("declaredHeaders", new JSONArray());
+            requestConfig.put("headerParams", new JSONArray());
             JSONObject body = new JSONObject();
             body.put("mode", "none");
             requestConfig.put("body", body);
@@ -240,21 +228,23 @@ class IssuedHttpWireParityTest {
                     .authConfig("{\"mode\":\"none\"}")
                     .build();
 
-            Map<String, Object> nodeData = new HashMap<>();
-            nodeData.put("callMode", "project");
-            nodeData.put("testProjectApiId", String.valueOf(100L + i));
+            Map<String, Object> nodeData = new HashMap<>();            nodeData.put("testProjectApiId", String.valueOf(100L + i));
             JSONArray cookieRows = c.getJSONArray("cookieRows");
             if (cookieRows != null && !cookieRows.isEmpty()) {
-                List<Map<String, Object>> cookies = new ArrayList<>();
+                Map<String, Object> cookieBucket = new LinkedHashMap<>();
                 for (int r = 0; r < cookieRows.size(); r++) {
                     JSONObject row = cookieRows.getJSONObject(r);
-                    Map<String, Object> m = new HashMap<>();
-                    m.put("name", row.getString("name"));
-                    m.put("value", row.getString("value"));
-                    m.put("_enabled", row.getBooleanValue("_enabled", true));
-                    cookies.add(m);
+                    String name = row.getString("name");
+                    if (name == null || name.isBlank()) {
+                        continue;
+                    }
+                    cookieBucket.put(name, row.getString("value"));
                 }
-                nodeData.put("cookies", cookies);
+                if (!cookieBucket.isEmpty()) {
+                    Map<String, Object> rv = new HashMap<>();
+                    rv.put("cookies", cookieBucket);
+                    nodeData.put("requestValue", rv);
+                }
             }
 
             FlowHttpRequestBuilder.BuiltHttpRequest built = FlowHttpRequestBuilder.buildFromProject(

@@ -67,8 +67,10 @@ public class GetApiDesignContextTool implements ApiDesignTool {
         result.put("bodySchemaLeaves", requestSummary.getJSONArray("bodySchemaLeaves"));
         result.put("responseSchemaLeaves",
                 FlowDesignApiSummarizer.summarizeResponseLeaves(effective.getResponseConfig()));
-        result.put("testValueSummary",
-                FlowDesignApiSummarizer.summarizeTestValueConfig(api.getTestValueConfig()));
+        JSONObject tvSummary = FlowDesignApiSummarizer.summarizeRequestValue(api.getRequestValue());
+        tvSummary.put("responseExampleIds",
+                FlowDesignApiSummarizer.summarizeResponseExampleIds(api.getResponseValue()));
+        result.put("testValueSummary", tvSummary);
 
         String pre = resolveScript(ctx.getPreRequestScript(), api.getPreRequestScript());
         String post = resolveScript(ctx.getPostRequestScript(), api.getPostRequestScript());

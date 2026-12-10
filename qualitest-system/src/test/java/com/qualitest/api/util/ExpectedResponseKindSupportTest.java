@@ -76,7 +76,7 @@ class ExpectedResponseKindSupportTest {
     void fromResponseConfigJson_defaultAndExplicit() {
         assertEquals("json", ExpectedResponseKindSupport.fromResponseConfigJson(null));
         assertEquals("json", ExpectedResponseKindSupport.fromResponseConfigJson(
-                "{\"configVersion\":1,\"responses\":[]}"));
+                "{\"responses\":[]}"));
         assertEquals("html", ExpectedResponseKindSupport.fromResponseConfigJson(
                 "{\"expectedResponseKind\":\"html\",\"responses\":[]}"));
     }

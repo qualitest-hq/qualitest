@@ -1,7 +1,9 @@
 package com.qualitest.ai.tools.flow;
 
+import com.alibaba.fastjson2.JSON;
 import com.alibaba.fastjson2.JSONArray;
 import com.alibaba.fastjson2.JSONObject;
+import com.qualitest.ai.tools.FlowDesignIds;
 import com.qualitest.ai.tools.FlowDesignToolContext;
 import com.qualitest.ai.tools.FlowDesignToolNames;
 import com.qualitest.ai.tools.QualitestTool;
@@ -10,6 +12,7 @@ import com.qualitest.flow.diagnose.HttpNodeApiHealthChecker;
 import com.qualitest.flow.diagnose.HttpNodeApiHealthWarning;
 import com.qualitest.flow.model.GraphJson;
 import com.qualitest.flow.model.GraphNode;
+import com.qualitest.flow.model.GraphNodeShellSupport;
 import com.qualitest.project.domain.TestProjectApi;
 import com.qualitest.project.mapper.TestProjectApiMapper;
 
@@ -24,7 +27,7 @@ import java.util.TreeSet;
  * <p>
  * 解析当前画布（优先草稿 graphJson，否则按 testFlowId 加载），检查绑定接口是否仍在、
  * 测值参数是否孤儿、抽取路径是否还能对上响应结构。不写库。
- * 返回 healthy、warningCount、warningCodes、warnings（可带残留 apiName/path/method）。
+ * 返回 healthy、warningCount、warningCodes、warnings（可带绑定接口名/路径及节点残留 path/method）。
  * 返回前按体检结果形状做字节上限裁剪。
  */
 public class GetFlowApiHealthTool implements QualitestTool {
@@ -61,8 +64,7 @@ public class GetFlowApiHealthTool implements QualitestTool {
                 graph.toJsonString(),
                 id -> apiCache.computeIfAbsent(id, this::loadActiveApi));
 
-        // 节点上残留的接口名/路径，用于 API 已删时仍能提示换绑目标
-        Map<String, Map<String, Object>> nodeHints = collectHttpNodeHints(graph);
+        Map<String, Map<String, Object>> nodeHints = collectHttpNodeHints(graph, apiCache);
         JSONArray warningArr = new JSONArray();
         TreeSet<String> codes = new TreeSet<>();
         for (HttpNodeApiHealthWarning w : warnings) {
@@ -103,7 +105,6 @@ public class GetFlowApiHealthTool implements QualitestTool {
         if (warnings.isEmpty()) {
             result.put("message", "当前画布无 API 语义告警");
         } else {
-            // 给模型的修复指引：缺接口则换绑；孤儿测值或抽取失效则对照接口详情调整
             result.put("hint", "API_MISSING 时用 search_apis 按 apiName/apiPath 找现行接口，"
                     + "再 submit_http_node（op=update）换绑 testProjectApiId；"
                     + "ORPHAN_PARAM / EXTRACT_PATH_MISSING 时对照 get_api_details 调整测值或抽取");
@@ -126,10 +127,11 @@ public class GetFlowApiHealthTool implements QualitestTool {
     }
 
     /**
-     * 遍历图中 HTTP 节点，收集 data 里残留的 apiName / apiPath / httpMethod。
-     * 接口资产已删时节点上仍可能留有这些字段，用于定位应换绑到哪个接口。
+     * 遍历图中 HTTP 节点，拼出换绑提示：优先按 testProjectApiId 查库取接口名与路径；
+     * 接口缺失时用节点展示名，并带上 data 里可能残留的 apiPath / httpMethod。
      */
-    private static Map<String, Map<String, Object>> collectHttpNodeHints(GraphJson graph) {
+    private Map<String, Map<String, Object>> collectHttpNodeHints(
+            GraphJson graph, Map<Long, TestProjectApi> apiCache) {
         Map<String, Map<String, Object>> hints = new LinkedHashMap<>();
         if (graph == null || graph.getNodes() == null) {
             return hints;
@@ -144,23 +146,43 @@ public class GetFlowApiHealthTool implements QualitestTool {
             }
             Map<String, Object> data = node.getData();
             Map<String, Object> hint = new LinkedHashMap<>();
-            Object apiName = data.get("apiName");
-            Object apiPath = data.get("apiPath");
-            Object httpMethod = data.get("httpMethod");
-            if (apiName != null) {
-                hint.put("apiName", apiName);
-            }
-            if (apiPath != null) {
-                hint.put("apiPath", apiPath);
-            }
-            if (httpMethod != null) {
-                hint.put("httpMethod", httpMethod);
+            Long apiId = FlowDesignIds.parseLong(data.get("testProjectApiId"));
+            TestProjectApi api = apiId != null
+                    ? apiCache.computeIfAbsent(apiId, this::loadActiveApi)
+                    : null;
+            if (api != null) {
+                putIfPresent(hint, "apiName", api.getApiName());
+                putIfPresent(hint, "apiPath", api.getApiPath());
+                putIfPresent(hint, "httpMethod", httpMethodFromRequestConfig(api.getRequestConfig()));
+            } else {
+                putIfPresent(hint, "apiPath", data.get("apiPath"));
+                putIfPresent(hint, "httpMethod", data.get("httpMethod"));
+                String display = GraphNodeShellSupport.displayName(node);
+                if (display != null && !display.isBlank()) {
+                    hint.put("apiName", display);
+                }
             }
             if (!hint.isEmpty()) {
                 hints.put(node.getId(), hint);
             }
         }
         return hints;
+    }
+
+    private static String httpMethodFromRequestConfig(String requestConfigJson) {
+        if (requestConfigJson == null || requestConfigJson.isBlank()) {
+            return null;
+        }
+        try {
+            JSONObject rc = JSON.parseObject(requestConfigJson);
+            if (rc == null) {
+                return null;
+            }
+            String method = rc.getString("method");
+            return method != null && !method.isBlank() ? method.trim().toUpperCase() : null;
+        } catch (Exception ignored) {
+            return null;
+        }
     }
 
     /** 非空字符串才写入 JSON 字段 */
@@ -171,6 +193,16 @@ public class GetFlowApiHealthTool implements QualitestTool {
         String text = String.valueOf(value);
         if (!text.isBlank() && !"null".equals(text)) {
             item.put(key, text);
+        }
+    }
+
+    private static void putIfPresent(Map<String, Object> hint, String key, Object value) {
+        if (value == null) {
+            return;
+        }
+        String text = String.valueOf(value);
+        if (!text.isBlank() && !"null".equals(text)) {
+            hint.put(key, text);
         }
     }
 }

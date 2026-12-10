@@ -81,7 +81,7 @@ public class TestProjectApiServiceImpl implements ITestProjectApiService {
     }
 
     /**
-     * 获取 API 详情；返回前将 test_value_config 叠加到 request/response，供调试/设计页直接展示有效配置。
+     * 获取 API 详情；返回前将 request_value 叠加到 request/response，供调试/设计页直接展示有效配置。
      */
     @Override
     public TestProjectApiResult selectTestProjectApiResult(Long testProjectApiId) {
@@ -149,20 +149,19 @@ public class TestProjectApiServiceImpl implements ITestProjectApiService {
         TestProjectApi existing = null;
         if (testProjectApi.getTestProjectApiId() != null
                 && (testProjectApi.getRequestConfig() != null || testProjectApi.getResponseConfig() != null)
-                && testProjectApi.getTestValueConfig() == null) {
+                && testProjectApi.getRequestValue() == null
+                && testProjectApi.getResponseValue() == null) {
             existing = testProjectApiMapper.selectTestProjectApiById(testProjectApi.getTestProjectApiId());
         }
-        peelStructureTestValues(testProjectApi, existing != null ? existing.getTestValueConfig() : null);
+        peelStructureTestValues(testProjectApi, existing);
         testProjectApi.setUpdateTime(DateUtils.getNowDate());
         return testProjectApiMapper.updateTestProjectApi(testProjectApi);
     }
 
     /**
-     * 保存前：若本次带了 request 或 response，把参数行上的值和示例拆进 test_value_config。
-     * 定义列只留参数名、类型、是否必填和 schema。只改写本次提交的列。
-     * 未传 testValueConfig 时，用库里已有试填值做合并底稿，空白格子不删旧值。
+     * 保存前：若本次带了 request 或 response，把参数行上的值和示例拆进 request_value / response_value。
      */
-    private void peelStructureTestValues(TestProjectApi api, String existingTestValueJson) {
+    private void peelStructureTestValues(TestProjectApi api, TestProjectApi existing) {
         if (api == null) {
             return;
         }
@@ -171,18 +170,23 @@ public class TestProjectApiServiceImpl implements ITestProjectApiService {
         if (!peelReq && !peelResp) {
             return;
         }
-        String baseTv = api.getTestValueConfig() != null ? api.getTestValueConfig() : existingTestValueJson;
+        String baseRv = api.getRequestValue() != null ? api.getRequestValue()
+                : (existing != null ? existing.getRequestValue() : null);
+        String baseRespV = api.getResponseValue() != null ? api.getResponseValue()
+                : (existing != null ? existing.getResponseValue() : null);
         ApiTestValuePeelSupport.PeelResult peeled = ApiTestValuePeelSupport.peel(
                 peelReq ? api.getRequestConfig() : "{}",
                 peelResp ? api.getResponseConfig() : "{}",
-                baseTv);
+                baseRv,
+                baseRespV);
         if (peelReq) {
             api.setRequestConfig(peeled.getRequestConfig());
+            api.setRequestValue(peeled.getRequestValue());
         }
         if (peelResp) {
             api.setResponseConfig(peeled.getResponseConfig());
+            api.setResponseValue(peeled.getResponseValue());
         }
-        api.setTestValueConfig(peeled.getTestValueConfig());
     }
 
     /** 本次提交含 authConfig 时规范化后写入；未提交（null）则不改动。 */
@@ -330,7 +334,25 @@ public class TestProjectApiServiceImpl implements ITestProjectApiService {
                 projectAuthJson = project.getAuthConfig();
             }
         }
+        String authJson = effectiveAuthJsonForDebug(result);
         result.setManagedAuthHeader(ManagedAuthHeaderSupport.resolve(
-                result.getAuthConfig(), projectAuthJson, result.getApiPath()));
+                authJson, projectAuthJson, result.getApiPath()));
+    }
+
+    /** 调试台鉴权：接口 requestValue.auth 非空时覆盖 authConfig。 */
+    private static String effectiveAuthJsonForDebug(TestProjectApiResult result) {
+        if (result == null) {
+            return null;
+        }
+        var rv = com.qualitest.flow.http.RequestValueSupport.fromApiRequestValue(
+                com.qualitest.project.domain.TestProjectApi.builder()
+                        .requestValue(result.getRequestValue())
+                        .requestConfig(result.getRequestConfig())
+                        .build());
+        var auth = rv.getJSONObject(com.qualitest.flow.http.RequestValueSupport.KEY_AUTH);
+        if (auth != null && !auth.isEmpty()) {
+            return auth.toJSONString();
+        }
+        return result.getAuthConfig();
     }
 }

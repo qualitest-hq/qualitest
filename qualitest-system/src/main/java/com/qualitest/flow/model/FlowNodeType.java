@@ -11,7 +11,8 @@ import java.util.stream.Collectors;
 /**
  * 测试流画布节点 type 枚举（持久化小写 code）。
  * <ul>
- *   <li>HTTP — 调 HTTP；data.callMode 为 project（项目接口）或 external（外联 URL）</li>
+ *   <li>HTTP — 调项目已登记接口</li>
+ *   <li>HTTP_EXTERNAL — 调外联 URL（不绑项目接口）</li>
  *   <li>ASSERT — 对上下文做比较断言</li>
  *   <li>CONDITION — IF / ELIF / ELSE 分支</li>
  *   <li>ASSIGN — 写入 flow 或 out 变量</li>
@@ -33,8 +34,10 @@ import java.util.stream.Collectors;
 @Getter
 public enum FlowNodeType {
 
-    /** HTTP 请求 */
+    /** HTTP 请求（项目接口） */
     HTTP("http", "HTTP"),
+    /** 外联 HTTP（完整 URL，不绑项目接口） */
+    HTTP_EXTERNAL("http-external", "HTTP External"),
     /** 断言 */
     ASSERT("assert", "Assert"),
     /** 延时等待 */

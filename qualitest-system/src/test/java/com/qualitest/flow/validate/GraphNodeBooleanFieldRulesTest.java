@@ -34,7 +34,7 @@ class GraphNodeBooleanFieldRulesTest {
 
     /** 期望的 alwaysRun 允许 type 全集；用来锁死 ALWAYS_RUN_ALLOWED_TYPES 不被悄悄改掉 */
     private static final Set<String> EXPECTED_ALWAYS_RUN_TYPES = Set.of(
-            "http", "script", "assign", "subflow", "delay", "assert", "condition",
+            "http", "http-external", "script", "assign", "subflow", "delay", "assert", "condition",
             "input", "pluginAction", "http-return", "subflow-return");
 
     /** 入口类 type：不允许挂 alwaysRun */

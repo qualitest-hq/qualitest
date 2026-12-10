@@ -15,11 +15,10 @@
       "protocolType": "http",
       "apiStatus": "normal",
       "requestConfig": {
-        "configVersion": 1,
         "method": "POST",
         "queryParams": [],
         "pathParams": [],
-        "declaredHeaders": [],
+        "headerParams": [],
         "body": { "mode": "json", "json": { "schema": { "type": "object", "properties": {} } } }
       },
       "authConfig": { "mode": "none" },

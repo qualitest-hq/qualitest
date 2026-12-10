@@ -111,8 +111,8 @@ class FlowGraphValidateServiceTest {
                 {"nodes":[
                    {"id":"se","type":"scenario-entry","name":"入口","position":{"x":0,"y":0},
                     "data":{"scenarios":[{"id":"s1","name":"默认","envId":"","inSeed":{}}]}},
-                   {"id":"h1","type":"http","name":"HTTP","position":{"x":100,"y":0},
-                    "data":{"callMode":"external","externalUrl":"https://e.example","httpMethod":"GET"}}
+                   {"id":"h1","type":"http-external","name":"HTTP","position":{"x":100,"y":0},
+                    "data":{"url":"https://e.example","method":"GET"}}
                  ],
                  "edges":[{"id":"e1","source":"se","target":"h1","animated":true}]}
                 """;
@@ -139,7 +139,7 @@ class FlowGraphValidateServiceTest {
         String json = """
                 {"nodes":[
                    {"id":"h1","type":"http","name":"孤立","position":{"x":0,"y":0},
-                    "data":{"callMode":"external","externalUrl":"https://e.example","httpMethod":"GET"}}
+                    "data":{"url":"https://e.example","method":"GET"}}
                  ],"edges":[]}
                 """;
         FlowGraphValidateResult deferred =
@@ -291,8 +291,8 @@ class FlowGraphValidateServiceTest {
                 {"nodes":[
                    {"id":"se","type":"scenario-entry","name":"入口","position":{"x":0,"y":0},
                     "data":{"scenarios":[{"id":"s1","name":"默认","envId":"","inSeed":{}}]}},
-                   {"id":"h1","type":"http","name":"HTTP","position":{"x":100,"y":0},
-                    "data":{"callMode":"external","externalUrl":"https://e.example","httpMethod":"GET"}}
+                   {"id":"h1","type":"http-external","name":"HTTP","position":{"x":100,"y":0},
+                    "data":{"url":"https://e.example","method":"GET"}}
                  ],
                  "edges":[{"id":"e1","source":"se","target":"h1"}]}
                 """;

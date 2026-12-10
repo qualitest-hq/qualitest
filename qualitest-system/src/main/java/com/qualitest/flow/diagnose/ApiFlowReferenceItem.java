@@ -18,8 +18,8 @@ public class ApiFlowReferenceItem {
     public String nodeId;
     /** 节点展示名 */
     public String nodeName;
-    /** 节点 callMode，一般为 project */
-    public String callMode;
+    /** 节点 type，项目 HTTP 一般为 http */
+    public String nodeType;
     /** 所查的 API id */
     @JsonFormat(shape = JsonFormat.Shape.STRING)
     public Long testProjectApiId;

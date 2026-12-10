@@ -224,7 +224,7 @@ class TestFlowDesignAgentTest {
         when(agentRunner.run(any())).thenAnswer(inv -> {
             inv.getArgument(0, AiAgentRunner.AgentRunOptions.class).getToolExecutor().execute(
                     FlowDesignToolNames.SUBMIT_HTTP_NODE.getId(),
-                    "{\"id\":\"9001\",\"data\":{\"callMode\":\"project\",\"name\":\"登录\"}}");
+                    "{\"id\":\"9001\",\"data\":{\"name\":\"登录\"}}");
             return AiAgentRunner.AgentRunResult.builder()
                     .terminalViaTool(true)
                     .stepsUsed(8)
@@ -351,7 +351,7 @@ class TestFlowDesignAgentTest {
             AiAgentRunner.AgentRunOptions opts = inv.getArgument(0);
             opts.getToolExecutor().execute(
                     FlowDesignToolNames.SUBMIT_HTTP_NODE.getId(),
-                    "{\"id\":\"9001\",\"data\":{\"callMode\":\"project\",\"name\":\"登录\"}}");
+                    "{\"id\":\"9001\",\"data\":{\"name\":\"登录\"}}");
             return AiAgentRunner.AgentRunResult.builder()
                     .content(assistantText)
                     .stepsUsed(1)

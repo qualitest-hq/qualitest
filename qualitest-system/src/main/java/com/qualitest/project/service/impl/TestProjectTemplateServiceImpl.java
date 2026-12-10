@@ -346,7 +346,7 @@ public class TestProjectTemplateServiceImpl implements ITestProjectTemplateServi
     }
 
     /**
-     * 模板新增或修改写入前，把每条预制口参数行上的值和响应示例拆进该口的 testValueConfig。
+     * 模板新增或修改写入前，把每条预制口参数行上的值和响应示例拆进该口的 requestValue。
      * 定义里只留参数名、类型、是否必填和 schema。
      */
     private void peelTemplateApis(TestProjectTemplate entity) {

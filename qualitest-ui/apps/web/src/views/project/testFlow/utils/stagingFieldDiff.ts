@@ -19,9 +19,11 @@ export interface StagingFieldRow {
 
 const NODE_DATA_LABELS: Record<string, string> = {
   name: '节点名称',
-  externalUrl: '请求 URL',
-  httpMethod: 'HTTP 方法',
-  callMode: '调用模式',
+  url: '请求 URL',
+  method: 'HTTP 方法',
+  preRequestScript: '前置脚本',
+  postRequestScript: '后置脚本',
+  requestValue: '请求参数',
   script: '脚本',
   source: '脚本 source',
   code: '脚本 code',

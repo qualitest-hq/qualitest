@@ -93,7 +93,7 @@ class ManagedAuthHeaderSupportTest {
                   "match":{"pathPrefix":["/login"]},
                   "headerName":"Authorization","headerValueTemplate":"Bearer {{asset.adminAuth.token}}",
                   "apis":[{"apiPath":"/login","authConfig":{"mode":"none"},
-                    "requestConfig":{"configVersion":1,"method":"POST"}}]
+                    "requestConfig":{"method":"POST"}}]
                 }]}
                 """;
         String apiAuth = ApiAuthConfigSupport.toStorageJson(

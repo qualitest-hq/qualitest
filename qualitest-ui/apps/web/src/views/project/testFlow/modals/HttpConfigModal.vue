@@ -89,6 +89,12 @@
                     ref="bodyPanelRef"
                     v-model="draft.requestConfig.body"
                 />
+                <div v-else-if="activeTab === 'scripts'" class="http-modal__scripts">
+                  <label class="http-modal__script-label">前置脚本（仅本节点）</label>
+                  <textarea v-model="nodePreScript" class="http-modal__script-area" rows="6" spellcheck="false" />
+                  <label class="http-modal__script-label">后置脚本（仅本节点）</label>
+                  <textarea v-model="nodePostScript" class="http-modal__script-area" rows="6" spellcheck="false" />
+                </div>
               </div>
             </template>
             <div v-else class="http-modal__empty">
@@ -130,6 +136,8 @@ import {
   countFilledRows,
   HTTP_METHODS,
   structureRequestConfigForAsset,
+  prepareRequestConfigForAssetPersist,
+  copyApiBindingToNodeData,
 } from '../utils/httpWorkbenchUtils'
 import { resolveCanvasApiDetail } from '../utils/resolveCanvasApiDetail'
 import { flattenApiTree } from '../utils/apiPickerUtils'
@@ -161,6 +169,8 @@ const nodeHealthWarnCount = computed(
 const draft = ref(null)
 /** 打开/换绑 API 时的资产有效配置，保存时用作差分基线 */
 const assetBaseline = ref(null)
+/** 当前所绑接口详情，写回时透传 responseConfig / authConfig / bizCodeConfig */
+const linkedApiDetail = ref<Record<string, unknown> | null>(null)
 const activeTab = ref('headers')
 const apiSearch = ref('')
 const apiTree = ref([])
@@ -196,6 +206,14 @@ const apiMeta = computed(() => {
   return apiSearch.value.trim() ? `匹配 ${filtered} / ${total} 个接口` : `共 ${total} 个接口`
 })
 
+const nodePreScript = ref('')
+const nodePostScript = ref('')
+
+function loadScriptsFromNode(nodeData: Record<string, unknown> | undefined) {
+  nodePreScript.value = nodeData?.preRequestScript != null ? String(nodeData.preRequestScript) : ''
+  nodePostScript.value = nodeData?.postRequestScript != null ? String(nodeData.postRequestScript) : ''
+}
+
 const workbenchTabs = computed(() => {
   if (!draft.value) return []
   const d = draft.value
@@ -213,9 +231,13 @@ const workbenchTabs = computed(() => {
     { id: 'body', label: 'Body', count: bodyCount },
     { id: 'path', label: 'Path', count: countFilledRows(d.requestConfig.pathParams) },
     { id: 'cookies', label: 'Cookies', count: countFilledRows(d.cookieRows) },
+    {
+      id: 'scripts',
+      label: '脚本',
+      count: (nodePreScript.value.trim() ? 1 : 0) + (nodePostScript.value.trim() ? 1 : 0),
+    },
   ]
 })
-
 
 async function loadApiTree() {
   if (store.canvasMode === 'template') {
@@ -239,14 +261,18 @@ async function selectApi(apiId) {
       ElMessage.error(store.canvasMode === 'template' ? '未找到预制接口' : '加载接口详情失败')
       return
     }
+    linkedApiDetail.value = detail as Record<string, unknown>
     const baseline = buildWorkbenchFromApiDetail(detail)
     assetBaseline.value = baseline
     const node = store.nodes.find((n) => n.id === props.nodeId)
-    const nodeData = node?.data
-      ? { ...node.data, testProjectApiId: String(apiId) }
-      : { testProjectApiId: String(apiId) }
+    const nodeData: Record<string, unknown> = {
+      ...(node?.data ? { ...(node.data as Record<string, unknown>) } : {}),
+      testProjectApiId: String(apiId),
+    }
     delete nodeData.apiPath
     delete nodeData.httpMethod
+    copyApiBindingToNodeData(nodeData, detail as Record<string, unknown>)
+    loadScriptsFromNode(nodeData)
     draft.value = buildWorkbenchFromApiAndNode(detail, nodeData)
     draft.value.apiPath = baseline.apiPath
     activeTab.value = 'headers'
@@ -263,7 +289,9 @@ async function openForNode(nodeId) {
   loadApiTree()
 
   const apiId = node.data?.testProjectApiId
+  loadScriptsFromNode((node.data || {}) as Record<string, unknown>)
   if (!apiId) {
+    linkedApiDetail.value = null
     draft.value = buildWorkbenchFromApiAndNode(null, node.data || {})
     assetBaseline.value = buildWorkbenchFromApiDetail(null)
     return
@@ -272,13 +300,16 @@ async function openForNode(nodeId) {
     const detail = await resolveCanvasApiDetail(apiId)
     if (!detail) {
       // 模板无合成 id 时仍可用节点本地 apiPath 打开
+      linkedApiDetail.value = null
       draft.value = buildWorkbenchFromApiAndNode(null, node.data || {})
       assetBaseline.value = buildWorkbenchFromApiDetail(null)
       return
     }
+    linkedApiDetail.value = detail as Record<string, unknown>
     assetBaseline.value = buildWorkbenchFromApiDetail(detail)
     draft.value = buildWorkbenchFromApiAndNode(detail, node.data || {})
   } catch {
+    linkedApiDetail.value = null
     draft.value = buildWorkbenchFromApiAndNode(null, node.data || {})
     assetBaseline.value = buildWorkbenchFromApiDetail(null)
     ElMessage.warning('加载接口详情失败，已用节点本地数据打开')
@@ -289,6 +320,20 @@ function close() {
   emit('update:visible', false)
   draft.value = null
   assetBaseline.value = null
+  linkedApiDetail.value = null
+}
+
+function serializeApiJsonColumn(raw: unknown): string | undefined {
+  if (raw == null) return undefined
+  if (typeof raw === 'string') {
+    const trimmed = raw.trim()
+    return trimmed.length ? trimmed : undefined
+  }
+  try {
+    return JSON.stringify(raw)
+  } catch {
+    return undefined
+  }
 }
 
 function clearOverrides() {
@@ -306,17 +351,23 @@ function clearOverrides() {
 
 /**
  * 把草稿里的方法、路径和参数定义写回所绑接口，先去掉行上的值和 JSON 示例。
- * 不传 testValueConfig，接口已有试填值保持不动。节点试填值由随后的 commit 写入 requestValue。
+ * 不传 requestValue，接口已有试填值保持不动。节点试填值由随后的 commit 写入 requestValue。
  * 项目模式调更新接口；模板模式写回当前模板草稿里的对应预制口，并刷新画布接口目录。
  */
 async function persistHttpStructure(current: NonNullable<typeof draft.value>) {
-  const requestConfig = structureRequestConfigForAsset(current.requestConfig)
+  const requestConfig = structureRequestConfigForAsset(prepareRequestConfigForAssetPersist(current))
+  const sharedColumns = linkedApiDetail.value || {}
   if (store.canvasMode === 'template') {
     const draftStore = useTemplateFlowDraftStore()
     const apis = draftStore.patchTemplateApiStructure(
       String(current.testProjectApiId),
       current.apiPath,
       requestConfig,
+      {
+        responseConfig: sharedColumns.responseConfig,
+        authConfig: sharedColumns.authConfig,
+        bizCodeConfig: sharedColumns.bizCodeConfig,
+      },
     )
     if (!apis) {
       throw new Error('未找到所绑预制接口')
@@ -325,12 +376,23 @@ async function persistHttpStructure(current: NonNullable<typeof draft.value>) {
     store.setTemplateApiContext(tree, catalog)
     return
   }
-  await updateTestProjectApi({
+  const payload: Record<string, unknown> = {
     testProjectApiId: current.testProjectApiId,
     testProjectId: store.testProjectId,
     apiPath: current.apiPath,
     requestConfig: JSON.stringify(requestConfig),
-  })
+  }
+  const responseConfig = serializeApiJsonColumn(sharedColumns.responseConfig)
+  const authConfig = serializeApiJsonColumn(sharedColumns.authConfig)
+  const bizCodeConfig = serializeApiJsonColumn(sharedColumns.bizCodeConfig)
+  if (responseConfig !== undefined) payload.responseConfig = responseConfig
+  if (authConfig !== undefined) payload.authConfig = authConfig
+  if (bizCodeConfig !== undefined) payload.bizCodeConfig = bizCodeConfig
+  const res = await updateTestProjectApi(payload)
+  const code = res?.code ?? res?.data?.code
+  if (code != null && Number(code) !== 200) {
+    throw new Error(res?.msg || res?.data?.msg || '写回接口结构失败')
+  }
   await store.loadProjectApiCatalog()
 }
 
@@ -357,10 +419,22 @@ async function save() {
     ElMessage.error(message)
     return
   }
-  replaceNodeData(
-    props.nodeId,
-    commitHttpWorkbenchData(node.data as Record<string, unknown>, draft.value, assetBaseline.value),
+  const committed = commitHttpWorkbenchData(
+    node.data as Record<string, unknown>,
+    draft.value,
+    assetBaseline.value,
   )
+  if (nodePreScript.value.trim()) {
+    committed.preRequestScript = nodePreScript.value
+  } else {
+    delete committed.preRequestScript
+  }
+  if (nodePostScript.value.trim()) {
+    committed.postRequestScript = nodePostScript.value
+  } else {
+    delete committed.postRequestScript
+  }
+  replaceNodeData(props.nodeId, committed)
   const shellName = String((node as { name?: string }).name ?? '').trim()
   // 仍是类型默认名（含旧「HTTP」）时，可用接口名覆盖展示名
   if (!shellName || isDefaultNodeName('http', shellName)) {

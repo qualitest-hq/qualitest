@@ -104,6 +104,7 @@
 ### G. 接口入库通道（IDEA / MCP / 合并规则）
 
 - **职责**：外部批量导入、幂等合并、sync 影响分析；非 Web 主路径。
+- **契约**：导入只认新版字段（如 `headerParams` / `requestValue` 等）；包内若仍带 `declaredHeaders`、`testValueConfig`、`configVersion` 等旧名会整批拒收，提示**升级 IDEA 插件**或按新契约重导。
 - **后端**：`api/ProjectApiController`（如 `/api/project/importApis`）；`ApiImportServiceImpl`、`ApiImportMergeService`
 - **前端**：无独立菜单（调试台 / MCP 间接使用）
 - **拥有的事实**：写入 **F** 的 `test_project_api`；导入规则在 `api/util/*`、`api/service/*`。

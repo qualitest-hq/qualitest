@@ -202,7 +202,7 @@ const lockedAssetKeys = computed(() => {
     if (!api) continue
     collectAssetKeysFromText(api.requestConfig, keys)
     collectAssetKeysFromText(api.headers, keys)
-    collectAssetKeysFromText(api.testValueConfig, keys)
+    collectAssetKeysFromText(api.requestValue, keys)
   }
   const profile = selectedProfile.value
   const headerTpl = profile?.headerValueTemplate || profile?.valueTemplate

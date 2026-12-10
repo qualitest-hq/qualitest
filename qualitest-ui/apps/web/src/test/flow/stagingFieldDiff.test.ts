@@ -18,14 +18,14 @@ describe('buildNodeStagingFieldRows', () => {
     // 期望：只输出 name 一行差异
     const rows = buildNodeStagingFieldRows(
       {
-        type: 'http',
+        type: 'http-external',
         name: '登录',
-        data: { externalUrl: 'https://a.com' },
+        data: { url: 'https://a.com' },
       },
       {
-        type: 'http',
+        type: 'http-external',
         name: '登录V2',
-        data: { externalUrl: 'https://a.com' },
+        data: { url: 'https://a.com' },
       },
     );
     expect(rows).toHaveLength(1);
@@ -55,26 +55,18 @@ describe('buildNodeStagingFieldRows', () => {
     expect(rows[0].draftValue).toContain('\n');
   });
 
-  it('headers 含 profileManaged 时标签带按项目鉴权补全', () => {
-    // 前提：draft headers 含托管 Authorization，baseline 无
-    // 期望：字段标签为「请求头（按项目鉴权补全）」
+  it('headers 变更时标签为请求头', () => {
     const rows = buildNodeStagingFieldRows(
       { type: 'http', data: {} },
       {
         type: 'http',
         data: {
-          headers: [
-            {
-              name: 'Authorization',
-              value: 'Bearer {{flow.token}}',
-              profileManaged: true,
-            },
-          ],
+          headers: [{ name: 'Authorization', value: 'Bearer t' }],
         },
       },
     );
     expect(rows.some((r) => r.key === 'data.headers')).toBe(true);
-    expect(rows.find((r) => r.key === 'data.headers')?.label).toBe('请求头（按项目鉴权补全）');
+    expect(rows.find((r) => r.key === 'data.headers')?.label).toBe('请求头');
   });
 });
 

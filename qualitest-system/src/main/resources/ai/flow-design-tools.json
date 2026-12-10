@@ -24,7 +24,7 @@
     "type": "function",
     "function": {
       "name": "get_api_details",
-      "description": "批量获取 API 造流摘要（单条也用本工具）。每条含 path/query/header/body 参数摘要、body 示例、响应 schema 摘要、designHints、responseConvention、鉴权 auth/headerHint。一次传入本流关键 testProjectApiId（去重后最多 5 条）；不够再调第二次。超字节会从尾部暂缓部分 id（deferredIds），不会整包清空",
+      "description": "批量获取 API 造流摘要（单条也用本工具）。每条含 path/query/header/body 参数摘要、body 示例、响应 schema 摘要、responseConvention、鉴权 auth/headerHint。一次传入本流关键 testProjectApiId（去重后最多 5 条）；不够再调第二次。超字节会从尾部暂缓部分 id（deferredIds），不会整包清空",
       "parameters": {
         "type": "object",
         "properties": {
@@ -38,33 +38,6 @@
         },
         "required": [
           "testProjectApiIds"
-        ]
-      }
-    }
-  },
-  {
-    "type": "function",
-    "function": {
-      "name": "append_api_design_hints",
-      "description": "向接口 design_hints 追加造流设计提示并直接落库（人机均可维护；导入不覆盖）。确认业务约定（如 body 字段二选一、金额符号）后调用；只追加 design_hints。每条尽量短（≤200 字）。",
-      "parameters": {
-        "type": "object",
-        "properties": {
-          "testProjectApiId": {
-            "type": "string",
-            "description": "项目 API ID"
-          },
-          "hints": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            },
-            "description": "待追加的短提示列表"
-          }
-        },
-        "required": [
-          "testProjectApiId",
-          "hints"
         ]
       }
     }
@@ -394,7 +367,7 @@
     "type": "function",
     "function": {
       "name": "get_flow_api_health",
-      "description": "检查当前画布「项目接口」HTTP 节点的 API 语义健康告警（API_MISSING / ORPHAN_PARAM / EXTRACT_PATH_MISSING）。用户提到左上角「API 语义」告警、绑定失效、接口不存在或已删除、修复测试流异常（非 Run 失败）时优先调用；返回 nodeId、绑定 apiId、message，以及节点残留 apiName/apiPath 便于换绑",
+      "description": "检查当前画布「项目接口」HTTP 节点的 API 语义健康告警（API_MISSING / ORPHAN_PARAM / EXTRACT_PATH_MISSING）。用户提到左上角「API 语义」告警、绑定失效、接口不存在或已删除、修复测试流异常（非 Run 失败）时优先调用；返回 nodeId、绑定 apiId、message，以及按 testProjectApiId 查库的 apiName/apiPath（缺失时用节点名与残留 path/method）便于换绑",
       "parameters": {
         "type": "object",
         "properties": {
@@ -449,7 +422,7 @@
     "type": "function",
     "function": {
       "name": "submit_http_node",
-      "description": "新增或修改单个HTTP节点（恰好 1 个 Staging 单元）。必填 op=add|update；update 须 id；校验失败按 errors 再调本工具修正。callMode=project 须 testProjectApiId；external 须 externalUrl。alwaysRun=true 时失败后继续阶段仍执行。retryUntil 可选：maxAttempts 最多请求次数（默认 1）、intervalMs 两次间隔毫秒、until 通过条件数组（left/operator/right，全部满足才最终通过；不配则只看状态码与业务码）。",
+      "description": "新增或修改单个项目 HTTP 节点（type=http，恰好 1 个 Staging 单元）。须 testProjectApiId 绑定项目接口；requestValue 须在本节点写全（headers/cookies/auth/query/path/body），跑流不回落接口试填。外联 URL 请用 submit_http_external_node。必填 op=add|update；update 须 id。",
       "parameters": {
         "type": "object",
         "properties": {
@@ -468,53 +441,28 @@
           "data": {
             "type": "object",
             "required": [
-              "callMode"
+              "testProjectApiId"
             ],
             "properties": {
-              "callMode": {
-                "type": "string",
-                "enum": [
-                  "project",
-                  "external"
-                ],
-                "description": "project=项目接口库；external=外联 URL"
-              },
               "testProjectApiId": {
                 "type": "string",
-                "description": "callMode=project 时必填：项目接口 id"
-              },
-              "externalUrl": {
-                "type": "string",
-                "description": "callMode=external 时必填：完整 URL，可含 {{env.*}}/{{flow.*}}"
-              },
-              "httpMethod": {
-                "type": "string",
-                "description": "HTTP 方法，如 GET/POST；省略时由接口库或规范化补齐"
-              },
-              "headers": {
-                "type": "array",
-                "items": {
-                  "type": "object",
-                  "properties": {
-                    "name": {
-                      "type": "string"
-                    },
-                    "value": {
-                      "type": "string"
-                    }
-                  }
-                }
-              },
-              "requestBody": {
-                "type": "string"
+                "description": "必填：项目接口 id"
               },
               "requestValue": {
                 "type": "object",
-                "description": "节点测值（一份，四桶）。跑流只读此对象；值可为字面量或 {{flow.*}}/{{asset.*}}。",
+                "description": "节点测值（跑流唯一来源）。须写全本跳要发的头/Cookie/鉴权/参数/正文；勿依赖接口试填自动补齐。",
                 "properties": {
                   "headers": {
                     "type": "object",
                     "description": "请求头测值，按 header 名"
+                  },
+                  "cookies": {
+                    "type": "object",
+                    "description": "Cookie 测值，按名称；跑流合成 Cookie 头"
+                  },
+                  "auth": {
+                    "type": "object",
+                    "description": "鉴权测值，同接口 authConfig 形：mode=none|inherit|override、authProfileId、header"
                   },
                   "query": {
                     "type": "object",
@@ -563,52 +511,64 @@
                 },
                 "description": "响应抽取；交完整数组。name 必须为 flow|env|asset.… 完整路径（按点嵌套）"
               },
-              "statusCheck": {
-                "type": "object",
-                "description": "HTTP 状态码门禁。默认 2xx；探活常用 mode=whitelist、values=[200,401,403]（活着+去登录；5xx 仍失败）；off 不校验状态码。探活活着判定另看 http.expectedMatch（对照接口 expectedResponseKind）。",
-                "properties": {
-                  "mode": {
-                    "type": "string",
-                    "enum": [
-                      "2xx",
-                      "whitelist",
-                      "off"
-                    ],
-                    "description": "2xx 仅 2xx 通过；whitelist 仅 values 内通过；off 不校验"
-                  },
-                  "values": {
-                    "type": "array",
-                    "description": "mode=whitelist 时的允许状态码",
-                    "items": {
-                      "type": "integer"
-                    }
-                  }
-                }
-              },
               "successCheck": {
                 "type": "object",
-                "description": "业务码校验。mode=inherit|off；可选 successValues 非空数组（整数或字符串，如 [1]、[\"SUCCESS\"]）覆盖项目/接口约定。",
+                "description": "两层成功判定：先 status 后 bizCode。禁止顶层 statusCheck 或扇平 successCheck.mode。",
                 "properties": {
-                  "mode": {
-                    "type": "string",
-                    "enum": [
-                      "inherit",
-                      "off"
-                    ],
-                    "description": "inherit 校验业务码；off 关闭"
-                  },
-                  "successValues": {
-                    "type": "array",
-                    "description": "可选；非空时优先于项目约定与接口 biz_code_config；元素为整数或字符串（如 SUCCESS）",
-                    "items": {
-                      "oneOf": [
-                        {
+                  "status": {
+                    "type": "object",
+                    "description": "HTTP 状态门禁。缺省 2xx；探活 mode=whitelist、successValues=[200,401,403]；off 不校验。探活活着另看 http.expectedMatch。",
+                    "properties": {
+                      "mode": {
+                        "type": "string",
+                        "enum": [
+                          "2xx",
+                          "whitelist",
+                          "off"
+                        ]
+                      },
+                      "successValues": {
+                        "type": "array",
+                        "description": "mode=whitelist 时必填非空",
+                        "items": {
                           "type": "integer"
-                        },
-                        {
-                          "type": "string"
                         }
-                      ]
+                      }
+                    }
+                  },
+                  "bizCode": {
+                    "type": "object",
+                    "description": "业务码校验。type=http 缺省 inherit；http-external 缺省 off。",
+                    "properties": {
+                      "mode": {
+                        "type": "string",
+                        "enum": [
+                          "inherit",
+                          "off"
+                        ]
+                      },
+                      "successValues": {
+                        "type": "array",
+                        "description": "可选；非空时优先于项目约定与接口 biz_code_config",
+                        "items": {
+                          "oneOf": [
+                            {
+                              "type": "integer"
+                            },
+                            {
+                              "type": "string"
+                            }
+                          ]
+                        }
+                      },
+                      "codePath": {
+                        "type": "string",
+                        "description": "可选；缺省走本端响应约定"
+                      },
+                      "messagePath": {
+                        "type": "string",
+                        "description": "可选；缺省走本端响应约定"
+                      }
                     }
                   }
                 }
@@ -617,13 +577,13 @@
                 "type": "number",
                 "description": "请求超时毫秒；省略用系统/接口默认"
               },
-              "preScript": {
+              "preRequestScript": {
                 "type": "string",
-                "description": "仅 callMode=external 生效（project 用接口库 preRequestScript）。宿主 api（服务端 GraalJS，无浏览器 btoa/atob、无 pm）：variables|environment|globals 的 get/set/unset/has；request.url|method 可赋；request.headers.add/remove/get/list；request.body 须整对象重赋（嵌套改字段不回写）；base64Encode/Decode、jsonParse/jsonStringify、urlEncode/Decode、xmlParse/xmlStringify、signContent（按 key 排序拼 k=v&）、md5/sha1/sha256/sha512/sm3、hmacSha1/hmacSha256/hmacSha512、rsaSign/rsaVerify/rsaEncrypt/rsaDecrypt（PEM 或裸 Base64）、aesGcmEncrypt/Decrypt、aesEncrypt/Decrypt、sm2Sign/sm2Verify/sm2Encrypt/sm2Decrypt、sm4Encrypt/Decrypt、sendRequest。改 query 改 url。例：api.request.body={kind:'json',raw:api.jsonStringify({password:api.base64Encode(api.environment.get('pwd'))})}。"
+                "description": "节点前置脚本；跑流只执行节点脚本，不读接口脚本。"
               },
-              "postScript": {
+              "postRequestScript": {
                 "type": "string",
-                "description": "仅 callMode=external 生效（project 用接口库 postRequestScript）。宿主 api（服务端 GraalJS）：variables|environment|globals；可读 api.response.code|statusText|headers|json()|text()；可用 api.test/expect 断言；工具函数含 base64Encode/Decode、jsonParse/jsonStringify、urlEncode/Decode、xmlParse/xmlStringify、signContent（按 key 排序拼 k=v&）、md5/sha1/sha256/sha512/sm3、hmacSha1/hmacSha256/hmacSha512、rsaSign/rsaVerify/rsaEncrypt/rsaDecrypt（PEM 或裸 Base64）、aesGcmEncrypt/Decrypt、aesEncrypt/Decrypt、sm2Sign/sm2Verify/sm2Encrypt/sm2Decrypt、sm4Encrypt/Decrypt、sendRequest。request 在后置只读。"
+                "description": "节点后置脚本；跑流只执行节点脚本，不读接口脚本。"
               },
               "extractsOnFailure": {
                 "type": "string",
@@ -632,10 +592,6 @@
                   "write"
                 ],
                 "description": "步骤失败时是否仍执行 extracts。默认 skip（不写）；write 时失败也写入内存抽取（asset 落盘仍仅步骤最终通过时）。"
-              },
-              "authProfileId": {
-                "type": "string",
-                "description": "可选；覆盖本节点使用的多端鉴权 Profile id；省略则按项目/接口默认"
               },
               "alwaysRun": {
                 "type": "boolean",
@@ -688,6 +644,100 @@
           "name": {
             "type": "string",
             "description": "节点展示名（写在参数顶层，勿放入 data）"
+          }
+        },
+        "required": [
+          "op",
+          "data",
+          "name"
+        ]
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "submit_http_external_node",
+      "description": "新增或修改单个外联 HTTP 节点（type=http-external，恰好 1 个 Staging 单元）。必填 url 与 method；requestValue 仅用 headers/cookies/query/body（字符串 body 须配合 Content-Type）。脚本用 preRequestScript/postRequestScript。successCheck.bizCode 默认 off。须 flow:external 权限才可跑通。",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "op": {
+            "type": "string",
+            "enum": [
+              "add",
+              "update"
+            ],
+            "description": "add=新增；update=修改已有（须带 id）"
+          },
+          "id": {
+            "type": "string",
+            "description": "节点 id；update 必填"
+          },
+          "data": {
+            "type": "object",
+            "required": [
+              "url",
+              "method"
+            ],
+            "properties": {
+              "url": {
+                "type": "string",
+                "description": "完整 URL，可含 {{env.*}}/{{flow.*}}"
+              },
+              "method": {
+                "type": "string",
+                "description": "HTTP 方法，如 GET/POST"
+              },
+              "requestValue": {
+                "type": "object",
+                "description": "测值四桶：headers/cookies/query/body；禁止 path/auth",
+                "properties": {
+                  "headers": {
+                    "type": "object"
+                  },
+                  "cookies": {
+                    "type": "object"
+                  },
+                  "query": {
+                    "type": "object"
+                  },
+                  "body": {
+                    "description": "正文字符串或对象；有 body 须在 headers 写 Content-Type"
+                  }
+                }
+              },
+              "preRequestScript": {
+                "type": "string",
+                "description": "外联前置 GraalJS 脚本（api.request.* 可改）"
+              },
+              "postRequestScript": {
+                "type": "string",
+                "description": "外联后置 GraalJS 脚本（可读 api.response.*）"
+              },
+              "extracts": {
+                "type": "array",
+                "description": "同 submit_http_node"
+              },
+              "successCheck": {
+                "type": "object",
+                "description": "successCheck.status / successCheck.bizCode；bizCode 默认 off"
+              },
+              "timeoutMs": {
+                "type": "number"
+              },
+              "retryUntil": {
+                "type": "object",
+                "description": "同 submit_http_node"
+              },
+              "alwaysRun": {
+                "type": "boolean"
+              }
+            }
+          },
+          "name": {
+            "type": "string",
+            "description": "节点展示名（顶层，勿放入 data）"
           }
         },
         "required": [

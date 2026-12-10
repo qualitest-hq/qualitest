@@ -29,6 +29,7 @@ public final class GraphNodeBooleanFieldRules {
     public static final Set<String> ALWAYS_RUN_ALLOWED_TYPES =
             Set.of(
                     FlowNodeType.HTTP.getCode(),
+                    FlowNodeType.HTTP_EXTERNAL.getCode(),
                     FlowNodeType.SCRIPT.getCode(),
                     FlowNodeType.ASSIGN.getCode(),
                     FlowNodeType.SUBFLOW.getCode(),
@@ -44,6 +45,7 @@ public final class GraphNodeBooleanFieldRules {
     public static final Set<String> SNAPSHOT_BEFORE_ALLOWED_TYPES =
             Set.of(
                     FlowNodeType.HTTP.getCode(),
+                    FlowNodeType.HTTP_EXTERNAL.getCode(),
                     FlowNodeType.SCRIPT.getCode(),
                     FlowNodeType.ASSIGN.getCode());
 

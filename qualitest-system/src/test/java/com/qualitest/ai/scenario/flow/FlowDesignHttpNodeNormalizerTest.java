@@ -27,20 +27,19 @@ class FlowDesignHttpNodeNormalizerTest {
 
     @Test
     @Order(1)
-    @DisplayName("requestBody 写入 requestValue.body，不落 requestConfig")
-    void normalize_writesRequestBodyToRequestValue() {
+    @DisplayName("requestBody 不并入 requestValue，规范后剔除")
+    void normalize_dropsRequestBodyWithoutMerge() {
         TestProjectApi api = TestProjectApi.builder()
                 .testProjectApiId(2001L)
                 .apiName("客户端用户登录")
                 .apiPath("/api/account/auth/login")
                 .requestConfig("""
-                        {"configVersion":1,"body":{"mode":"json","json":{"example":{"mobile":"","password":""}}},"method":"POST","queryParams":[],"pathParams":[],"declaredHeaders":[]}
+                        {"body":{"mode":"json","json":{"example":{"mobile":"","password":""}}},"method":"POST","queryParams":[],"pathParams":[],"headerParams":[]}
                         """)
                 .build();
 
-        Map<String, Object> data = new HashMap<>();
-        data.put("callMode", "project");
-        data.put("testProjectApiId", "2001");
+        Map<String, Object> data = new HashMap<>();        data.put("testProjectApiId", "2001");
+        data.put("apiName", "客户端用户登录");
         data.put("apiPath", "/api/account/auth/login");
         data.put("requestBody", "{\"mobile\":\"13800000001\",\"password\":\"Test@123456\"}");
 
@@ -48,14 +47,16 @@ class FlowDesignHttpNodeNormalizerTest {
 
         assertNull(data.get("requestBody"));
         assertNull(data.get("requestConfig"));
+        assertNull(data.get("apiName"));
         assertNull(data.get("apiPath"));
         assertNull(data.get("httpMethod"));
         @SuppressWarnings("unchecked")
         Map<String, Object> rv = (Map<String, Object>) data.get("requestValue");
-        assertTrue(rv.containsKey("body"));
+        assertTrue(rv == null || !String.valueOf(rv.get("body")).contains("Test@123456"));
         @SuppressWarnings("unchecked")
         Map<String, Object> successCheck = (Map<String, Object>) data.get("successCheck");
-        assertEquals("inherit", successCheck.get("mode"));
+        Map<String, Object> bizCode = (Map<String, Object>) successCheck.get("bizCode");
+        assertEquals("inherit", bizCode.get("mode"));
     }
 
     @Test
@@ -66,16 +67,14 @@ class FlowDesignHttpNodeNormalizerTest {
                 .testProjectApiId(1L)
                 .apiPath("/api/demo")
                 .requestConfig("""
-                        {"configVersion":1,"method":"GET","queryParams":[{"name":"mobile","type":"string"}],"pathParams":[],"declaredHeaders":[],"body":{"mode":"none"}}
+                        {"method":"GET","queryParams":[{"name":"mobile","type":"string"}],"pathParams":[],"headerParams":[],"body":{"mode":"none"}}
                         """)
-                .testValueConfig("""
-                        {"request":{"query":{"mobile":"13900000000"}}}
+                .requestValue("""
+                        {"query":{"mobile":"13900000000"}}
                         """)
                 .build();
 
-        Map<String, Object> data = new HashMap<>();
-        data.put("callMode", "project");
-        data.put("testProjectApiId", "1");
+        Map<String, Object> data = new HashMap<>();        data.put("testProjectApiId", "1");
         data.put("requestValue", Map.of("query", Map.of("mobile", "{{flow.mobile}}")));
         data.put("requestConfig", Map.of("method", "GET"));
 
@@ -97,16 +96,14 @@ class FlowDesignHttpNodeNormalizerTest {
                 .testProjectApiId(1L)
                 .apiPath("/api/demo")
                 .requestConfig("""
-                        {"configVersion":1,"method":"GET","queryParams":[{"name":"q","type":"string"}],"pathParams":[],"declaredHeaders":[],"body":{"mode":"none"}}
+                        {"method":"GET","queryParams":[{"name":"q","type":"string"}],"pathParams":[],"headerParams":[],"body":{"mode":"none"}}
                         """)
-                .testValueConfig("""
-                        {"request":{"query":{"q":"hello"}}}
+                .requestValue("""
+                        {"query":{"q":"hello"}}
                         """)
                 .build();
 
-        Map<String, Object> data = new HashMap<>();
-        data.put("callMode", "project");
-        data.put("requestValue", Map.of("query", Map.of("q", "hello")));
+        Map<String, Object> data = new HashMap<>();        data.put("requestValue", Map.of("query", Map.of("q", "hello")));
         data.put("requestConfig", Map.of("queryParams", List.of(Map.of("name", "q", "value", "hello"))));
 
         FlowDesignHttpNodeNormalizer.normalize(data, api);
@@ -123,9 +120,7 @@ class FlowDesignHttpNodeNormalizerTest {
     @Order(4)
     @DisplayName("extracts expr 原样保留，非 $ 开头交给图校验报错")
     void normalize_extractsKeepsNonJsonPathExpr() {
-        Map<String, Object> data = new HashMap<>();
-        data.put("callMode", "project");
-        data.put("extracts", List.of(Map.of("name", "flow.mobile", "expr", "responses.mobile")));
+        Map<String, Object> data = new HashMap<>();        data.put("extracts", List.of(Map.of("name", "flow.mobile", "expr", "responses.mobile")));
 
         FlowDesignHttpNodeNormalizer.normalize(data, null);
 
@@ -142,9 +137,7 @@ class FlowDesignHttpNodeNormalizerTest {
     @Order(6)
     @DisplayName("提取路径保持原样不补 data")
     void normalizeExtracts_keepsExprUnchanged() {
-        Map<String, Object> data = new HashMap<>();
-        data.put("callMode", "project");
-        data.put("extracts", List.of(
+        Map<String, Object> data = new HashMap<>();        data.put("extracts", List.of(
                 Map.of("name", "flow.adminToken", "expr", "$.token"),
                 Map.of("name", "flow.token", "expr", "$.data.token"),
                 Map.of("name", "flow.mobile", "expr", "$.mobile")
@@ -199,16 +192,17 @@ class FlowDesignHttpNodeNormalizerTest {
 
     @Test
     @Order(9)
-    @DisplayName("external 模式默认 successCheck 为 off")
-    void normalize_external_defaultsSuccessCheckOff() {
+    @DisplayName("http-external 默认 successCheck 为 off")
+    void normalize_httpExternal_defaultsSuccessCheckOff() {
         Map<String, Object> data = new HashMap<>();
-        data.put("callMode", "external");
-        data.put("externalUrl", "https://example.com");
+        data.put("url", "https://example.com");
+        data.put("method", "GET");
 
-        FlowDesignHttpNodeNormalizer.normalize(data, null);
+        FlowDesignHttpNodeNormalizer.normalize("http-external", data, null, null);
 
         @SuppressWarnings("unchecked")
         Map<String, Object> successCheck = (Map<String, Object>) data.get("successCheck");
-        assertEquals("off", successCheck.get("mode"));
+        Map<String, Object> bizCode = (Map<String, Object>) successCheck.get("bizCode");
+        assertEquals("off", bizCode.get("mode"));
     }
 }

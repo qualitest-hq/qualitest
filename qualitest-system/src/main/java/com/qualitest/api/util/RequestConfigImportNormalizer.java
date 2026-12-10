@@ -13,9 +13,9 @@ import java.util.Locale;
 /**
  * 导入时规范化 {@code requestConfig} JSON。
  * <p>
- * 补齐标准字段：{@code configVersion}、{@code method}、{@code queryParams}、
- * {@code pathParams}、{@code declaredHeaders}、{@code body}。
- * 空白、非法 JSON、版本错误或含顶层 {@code params} 键时失败。
+ * 补齐标准字段：{@code method}、{@code queryParams}、
+ * {@code pathParams}、{@code headerParams}、{@code cookieParams}、{@code body}。
+ * 空白、非法 JSON 或含顶层 {@code params} 键时失败。
  * <p>
  * 参数 {@code type} 处理：
  * <ul>
@@ -24,9 +24,6 @@ import java.util.Locale;
  * </ul>
  */
 public final class RequestConfigImportNormalizer {
-
-    /** 当前请求配置协议版本号 */
-    public static final int CONFIG_VERSION = ApiConfigJsonSupport.CONFIG_VERSION;
 
     private RequestConfigImportNormalizer() {
     }
@@ -47,7 +44,6 @@ public final class RequestConfigImportNormalizer {
                 throw new ServiceException("requestConfig 必须是 JSON 对象");
             }
             ObjectNode obj = (ObjectNode) root;
-            ApiConfigJsonSupport.requireConfigVersion(obj, "requestConfig");
             if (obj.has("params")) {
                 throw new ServiceException("requestConfig 不得包含 params 键，请使用 queryParams");
             }
@@ -60,26 +56,15 @@ public final class RequestConfigImportNormalizer {
     }
 
     /**
-     * 校验对象上的 {@code configVersion}（供响应配置规范化等复用）。
-     *
-     * @param obj   配置根对象
-     * @param label 错误信息前缀
-     */
-    static void requireConfigVersion(ObjectNode obj, String label) {
-        ApiConfigJsonSupport.requireConfigVersion(obj, label);
-    }
-
-    /**
      * 将源对象整理为标准 requestConfig：
-     * 写入版本号与大写 HTTP 方法；拷贝并矫正三类参数数组的 type；
+     * 规范大写 HTTP 方法；拷贝并矫正三类参数数组的 type；
      * 规范化 body 内表单字段；body 缺失时写入 {@code mode=none}。
      *
-     * @param src 已通过版本校验的源对象
+     * @param src 源对象
      * @return 新的标准对象（不修改 src 上未 deepCopy 的部分）
      */
     private static ObjectNode normalizeObject(ObjectNode src) {
         ObjectNode out = JsonNodeFactory.instance.objectNode();
-        out.put("configVersion", CONFIG_VERSION);
 
         // HTTP 方法：缺省 GET，有值则转大写
         String method = "GET";
@@ -93,14 +78,16 @@ public final class RequestConfigImportNormalizer {
 
         ArrayNode pathParams = ApiConfigJsonSupport.copyArrayOrEmpty(src.get("pathParams"));
         ArrayNode queryParams = ApiConfigJsonSupport.copyArrayOrEmpty(src.get("queryParams"));
-        ArrayNode declaredHeaders = ApiConfigJsonSupport.copyArrayOrEmpty(src.get("declaredHeaders"));
-        // 路径 / 查询 / 请求头：不允许 file，text 改为 string
+        ArrayNode headerParams = ApiConfigJsonSupport.copyArrayOrEmpty(src.get("headerParams"));
+        ArrayNode cookieParams = ApiConfigJsonSupport.copyArrayOrEmpty(src.get("cookieParams"));
         normalizeParamTypes(pathParams, false);
         normalizeParamTypes(queryParams, false);
-        normalizeParamTypes(declaredHeaders, false);
+        normalizeParamTypes(headerParams, false);
+        normalizeParamTypes(cookieParams, false);
         out.set("pathParams", pathParams);
         out.set("queryParams", queryParams);
-        out.set("declaredHeaders", declaredHeaders);
+        out.set("headerParams", headerParams);
+        out.set("cookieParams", cookieParams);
 
         JsonNode body = src.get("body");
         if (body != null && body.isObject()) {

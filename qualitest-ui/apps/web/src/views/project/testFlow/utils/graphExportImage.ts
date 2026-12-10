@@ -150,8 +150,8 @@ function getEdgeDisplayLabel(
   return '';
 }
 
-function getHttpExportLines(data: Record<string, unknown>): string[] {
-  const lines = [formatHttpRequestLine(data)];
+function getHttpExportLines(data: Record<string, unknown>, nodeType?: string | null): string[] {
+  const lines = [formatHttpRequestLine(data, nodeType)];
   const extracts = filterFilledExtracts((data.extracts as never[]) || []);
   extracts.slice(0, 5).forEach((t) => lines.push(formatExtractTargetDest(t as Record<string, unknown>)));
   if (extracts.length > 5) lines.push(`还有 ${extracts.length - 5} 项…`);
@@ -186,8 +186,8 @@ function buildExportNodeSvg(node: Node): string {
       svg += `<text x="${x + 14}" y="${rowTop + COND_ROW_H * 0.55}" fill="#5a6b86" font-size="13" font-weight="700" font-family="Segoe UI,PingFang SC,sans-serif">${svgText(branchKindLabel(b))}</text>`;
       svg += `<text x="${x + 58}" y="${rowTop + COND_ROW_H * 0.55}" fill="#0f172a" font-size="13" font-family="Segoe UI,PingFang SC,sans-serif">${svgText(truncateText(formatBranchSummary(b), 28))}</text>`;
     });
-  } else if (node.type === 'http') {
-    getHttpExportLines(data).forEach((line, i) => {
+  } else if (node.type === 'http' || node.type === 'http-external') {
+    getHttpExportLines(data, node.type).forEach((line, i) => {
       const fill = i === 0 ? '#5a6b86' : cfg.color;
       svg += `<text x="${x + 14}" y="${y + 58 + i * 18}" fill="${fill}" font-size="13" font-family="Segoe UI,PingFang SC,sans-serif">${svgText(truncateText(line, 36))}</text>`;
     });
