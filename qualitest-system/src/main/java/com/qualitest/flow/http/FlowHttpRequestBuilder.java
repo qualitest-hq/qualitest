@@ -14,7 +14,6 @@ import com.qualitest.flow.exception.FlowErrorCode;
 import com.qualitest.flow.exception.FlowExecutionException;
 import com.qualitest.project.domain.TestProjectApi;
 import com.qualitest.project.support.TestProjectApiEffectiveConfigResolver;
-import lombok.Getter;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -82,36 +81,7 @@ public final class FlowHttpRequestBuilder {
         DebugHttpForwardParams.DebugBodySpec bodySpec =
                 buildBody(requestConfig, method, ctx, headers, issued.bodyBucket());
 
-        return assembleBuiltRequest(method, fullUrl, headers, bodySpec, nodeData);
-    }
-
-    private static BuiltHttpRequest assembleBuiltRequest(
-            String method,
-            String fullUrl,
-            Map<String, String> headers,
-            DebugHttpForwardParams.DebugBodySpec bodySpec,
-            Map<String, Object> nodeData) {
-        Integer timeoutMs = resolveTimeout(nodeData);
-
-        DebugHttpForwardParams params = DebugHttpForwardParams.builder()
-                .method(method)
-                .url(fullUrl)
-                .headers(toHeaderPairs(headers))
-                .timeoutMs(timeoutMs)
-                .followRedirects(true)
-                .allowInsecureTls(false)
-                .body(bodySpec)
-                .build();
-
-        Map<String, Object> requestSnapshot = new LinkedHashMap<>();
-        requestSnapshot.put("method", method);
-        requestSnapshot.put("url", fullUrl);
-        requestSnapshot.put("headers", new LinkedHashMap<>(headers));
-        if (bodySpec != null) {
-            requestSnapshot.put("body", bodySpec);
-        }
-
-        return new BuiltHttpRequest(params, method, fullUrl, requestSnapshot);
+        return HttpRequestBuildSupport.assembleBuiltRequest(method, fullUrl, headers, bodySpec, nodeData);
     }
 
     /** 方法只读接口 request_config.method。空则 GET。 */
@@ -200,7 +170,7 @@ public final class FlowHttpRequestBuilder {
     }
 
     /** 同名头（大小写不敏感）先删再写，保证 requestValue.headers 能盖过托管鉴权头。 */
-    static void putHeaderCaseInsensitive(Map<String, String> headers, String name, String value) {
+    private static void putHeaderCaseInsensitive(Map<String, String> headers, String name, String value) {
         if (headers == null || name == null || name.isBlank()) {
             return;
         }
@@ -236,24 +206,6 @@ public final class FlowHttpRequestBuilder {
         HttpWirePacker.appendCookieRows(headers, resolveHeaderRows(rows, ctx));
     }
 
-    @SuppressWarnings("unchecked")
-    private static void appendHeaderRows(Map<String, String> headers, List<Map<String, Object>> rows, FlowRunContext ctx) {
-        if (rows == null) {
-            return;
-        }
-        for (Map<String, Object> row : rows) {
-            if (row == null || Boolean.FALSE.equals(row.get("_enabled"))) {
-                continue;
-            }
-            String name = headerRowName(row);
-            if (name.isEmpty()) {
-                continue;
-            }
-            String val = STRICT.resolve(String.valueOf(row.getOrDefault("value", "")), ctx);
-            headers.put(name, val);
-        }
-    }
-
     /** 按严格规则替换请求头和 Cookie 行里的 {{…}}。未定义则失败。 */
     private static List<Map<String, Object>> resolveHeaderRows(List<Map<String, Object>> rows, FlowRunContext ctx) {
         List<Map<String, Object>> resolved = new ArrayList<>();
@@ -270,40 +222,6 @@ public final class FlowHttpRequestBuilder {
             resolved.add(copy);
         }
         return resolved;
-    }
-
-    /** 从 KV 行取头名（字段 name）。 */
-    private static String headerRowName(Map<String, Object> row) {
-        return row.get("name") != null ? String.valueOf(row.get("name")).trim() : "";
-    }
-
-    @SuppressWarnings("unchecked")
-    private static List<Map<String, Object>> parseHeaderRows(Object raw) {
-        if (raw == null) {
-            return List.of();
-        }
-        if (raw instanceof List<?> list) {
-            List<Map<String, Object>> out = new ArrayList<>();
-            for (Object item : list) {
-                if (item instanceof Map<?, ?> m) {
-                    out.add((Map<String, Object>) m);
-                }
-            }
-            return out;
-        }
-        JSONObject obj = parseJsonObject(raw);
-        if (obj == null) {
-            return List.of();
-        }
-        List<Map<String, Object>> out = new ArrayList<>();
-        for (String key : obj.keySet()) {
-            Map<String, Object> row = new LinkedHashMap<>();
-            row.put("_enabled", true);
-            row.put("name", key);
-            row.put("value", obj.getString(key));
-            out.add(row);
-        }
-        return out;
     }
 
     /**
@@ -399,7 +317,7 @@ public final class FlowHttpRequestBuilder {
         byte[] data = readFileBytes(file);
         String fileName = file.getFileName().toString();
         String contentType = guessFileContentType(fileName);
-        if (!hasHeader(headers, "Content-Type")) {
+        if (!HttpRequestBuildSupport.hasHeader(headers, "Content-Type")) {
             headers.put("Content-Type", contentType);
         }
         DebugHttpForwardParams.DebugBodySpec spec = new DebugHttpForwardParams.DebugBodySpec();
@@ -527,7 +445,7 @@ public final class FlowHttpRequestBuilder {
             Object bodyBucket, FlowRunContext ctx, Map<String, String> headers) {
         String rawJson = stringifyBodyBucket(bodyBucket);
         String resolved = STRICT.resolve(rawJson, ctx);
-        if (!hasHeader(headers, "Content-Type")) {
+        if (!HttpRequestBuildSupport.hasHeader(headers, "Content-Type")) {
             headers.put("Content-Type", "application/json");
         }
         DebugHttpForwardParams.DebugBodySpec spec = new DebugHttpForwardParams.DebugBodySpec();
@@ -579,7 +497,7 @@ public final class FlowHttpRequestBuilder {
                 fields.add(List.of(name, val));
             }
         }
-        if (!hasHeader(headers, "Content-Type")) {
+        if (!HttpRequestBuildSupport.hasHeader(headers, "Content-Type")) {
             headers.put("Content-Type", "application/x-www-form-urlencoded");
         }
         DebugHttpForwardParams.DebugBodySpec spec = new DebugHttpForwardParams.DebugBodySpec();
@@ -595,7 +513,7 @@ public final class FlowHttpRequestBuilder {
             text = "";
         }
         String resolved = STRICT.resolve(text, ctx);
-        if (!hasHeader(headers, "Content-Type")) {
+        if (!HttpRequestBuildSupport.hasHeader(headers, "Content-Type")) {
             headers.put("Content-Type", "xml".equals(mode) ? "application/xml" : "text/plain");
         }
         DebugHttpForwardParams.DebugBodySpec spec = new DebugHttpForwardParams.DebugBodySpec();
@@ -603,79 +521,5 @@ public final class FlowHttpRequestBuilder {
         spec.setRaw(resolved);
         spec.setContentType(headers.get("Content-Type"));
         return spec;
-    }
-
-    private static Integer resolveTimeout(Map<String, Object> nodeData) {
-        Object ms = nodeData.get("timeoutMs");
-        if (ms instanceof Number n) {
-            return n.intValue();
-        }
-        if (ms != null) {
-            try {
-                return Integer.parseInt(String.valueOf(ms));
-            } catch (NumberFormatException ignored) {
-                return 30000;
-            }
-        }
-        return 30000;
-    }
-
-    private static List<DebugHttpForwardParams.HeaderPair> toHeaderPairs(Map<String, String> headers) {
-        List<DebugHttpForwardParams.HeaderPair> pairs = new ArrayList<>();
-        for (Map.Entry<String, String> e : headers.entrySet()) {
-            pairs.add(new DebugHttpForwardParams.HeaderPair(e.getKey(), e.getValue()));
-        }
-        return pairs;
-    }
-
-    private static boolean hasHeader(Map<String, String> headers, String name) {
-        return findHeaderKey(headers, name) != null;
-    }
-
-    /** 忽略大小写查找头名；未找到返回 null */
-    private static String findHeaderKey(Map<String, String> headers, String name) {
-        if (headers == null || name == null) {
-            return null;
-        }
-        for (String key : headers.keySet()) {
-            if (key != null && key.equalsIgnoreCase(name)) {
-                return key;
-            }
-        }
-        return null;
-    }
-
-    private static JSONObject parseJsonObject(Object raw) {
-        if (raw == null) {
-            return null;
-        }
-        if (raw instanceof JSONObject jo) {
-            return jo;
-        }
-        if (raw instanceof Map<?, ?> map) {
-            return new JSONObject(map);
-        }
-        try {
-            return JSON.parseObject(String.valueOf(raw));
-        } catch (Exception e) {
-            return null;
-        }
-    }
-
-    /** build 方法的返回值：转发参数 + 写入 step_details 的请求快照字段 */
-    @Getter
-    public static class BuiltHttpRequest {
-        private final DebugHttpForwardParams forwardParams;
-        private final String method;
-        private final String url;
-        private final Map<String, Object> requestSnapshot;
-
-        public BuiltHttpRequest(DebugHttpForwardParams forwardParams, String method, String url,
-                                Map<String, Object> requestSnapshot) {
-            this.forwardParams = forwardParams;
-            this.method = method;
-            this.url = url;
-            this.requestSnapshot = requestSnapshot;
-        }
     }
 }

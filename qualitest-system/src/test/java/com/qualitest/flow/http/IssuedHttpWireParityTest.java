@@ -56,7 +56,7 @@ class IssuedHttpWireParityTest {
                 "cookies", Map.of("sid", "from-asset", "token", "abc")
         ));
 
-        FlowHttpRequestBuilder.BuiltHttpRequest built = FlowHttpRequestBuilder.buildFromProject(
+        BuiltHttpRequest built = FlowHttpRequestBuilder.buildFromProject(
                 FlowRunContext.builder().env(Map.of("baseUrl", "http://localhost:8801")).build(),
                 api,
                 nodeData);
@@ -101,7 +101,7 @@ class IssuedHttpWireParityTest {
 
         Map<String, Object> nodeData = new HashMap<>();        nodeData.put("testProjectApiId", "2");
 
-        FlowHttpRequestBuilder.BuiltHttpRequest built = FlowHttpRequestBuilder.buildFromProject(
+        BuiltHttpRequest built = FlowHttpRequestBuilder.buildFromProject(
                 FlowRunContext.builder().env(Map.of("baseUrl", "http://localhost:8801")).build(),
                 api,
                 nodeData);
@@ -139,7 +139,7 @@ class IssuedHttpWireParityTest {
 
         Map<String, Object> nodeData = new HashMap<>();        nodeData.put("testProjectApiId", "3");
 
-        FlowHttpRequestBuilder.BuiltHttpRequest built = FlowHttpRequestBuilder.buildFromProject(
+        BuiltHttpRequest built = FlowHttpRequestBuilder.buildFromProject(
                 FlowRunContext.builder().env(Map.of("baseUrl", "http://localhost:8801")).build(),
                 api,
                 nodeData);
@@ -179,7 +179,7 @@ class IssuedHttpWireParityTest {
                 "query", Map.of("page", "2", "extra", "x")
         ));
 
-        FlowHttpRequestBuilder.BuiltHttpRequest built = FlowHttpRequestBuilder.buildFromProject(
+        BuiltHttpRequest built = FlowHttpRequestBuilder.buildFromProject(
                 FlowRunContext.builder().env(Map.of("baseUrl", "http://localhost:8801")).build(),
                 api,
                 nodeData);
@@ -247,7 +247,7 @@ class IssuedHttpWireParityTest {
                 }
             }
 
-            FlowHttpRequestBuilder.BuiltHttpRequest built = FlowHttpRequestBuilder.buildFromProject(
+            BuiltHttpRequest built = FlowHttpRequestBuilder.buildFromProject(
                     FlowRunContext.builder().env(Map.of("baseUrl", baseUrl)).build(),
                     api,
                     nodeData);
@@ -295,7 +295,7 @@ class IssuedHttpWireParityTest {
         }
     }
 
-    private static Map<String, String> headerMap(FlowHttpRequestBuilder.BuiltHttpRequest built) {
+    private static Map<String, String> headerMap(BuiltHttpRequest built) {
         assertNotNull(built.getForwardParams());
         List<DebugHttpForwardParams.HeaderPair> pairs = built.getForwardParams().getHeaders();
         Map<String, String> out = new HashMap<>();

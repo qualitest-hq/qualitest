@@ -41,10 +41,7 @@ class FlowDesignHttpNodeNormalizerLoginExtractTest {
                         }}}]}
                         """)
                 .build();
-        String projectAuth = ProjectAuthConfigSupport.toJson(
-                AuthProfileTestFixtures.adminThenClient());
-
-        FlowDesignHttpNodeNormalizer.normalize(data, api, projectAuth);
+        FlowDesignHttpNodeNormalizer.normalize(data, api);
 
         assertNull(data.get("extracts"));
     }
@@ -71,8 +68,7 @@ class FlowDesignHttpNodeNormalizerLoginExtractTest {
                         """)
                 .build();
 
-        FlowDesignHttpNodeNormalizer.normalize(
-                data, api, ProjectAuthConfigSupport.toJson(ProjectAuthConfigSupport.ruoyiBearerTemplate()));
+        FlowDesignHttpNodeNormalizer.normalize(data, api);
 
         @SuppressWarnings("unchecked")
         List<Map<String, Object>> extracts = (List<Map<String, Object>>) data.get("extracts");
@@ -99,8 +95,7 @@ class FlowDesignHttpNodeNormalizerLoginExtractTest {
                 .apiPath("/login")
                 .build();
 
-        FlowDesignHttpNodeNormalizer.normalize(
-                data, api, AuthProfileTestFixtures.adminThenClientJson());
+        FlowDesignHttpNodeNormalizer.normalize(data, api);
 
         @SuppressWarnings("unchecked")
         List<Map<String, Object>> extracts = (List<Map<String, Object>>) data.get("extracts");

@@ -12,7 +12,6 @@ import com.qualitest.flow.model.GraphEdge;
 import com.qualitest.flow.model.GraphJson;
 import com.qualitest.flow.model.GraphNode;
 import com.qualitest.flow.model.GraphRunScenario;
-import com.qualitest.flow.model.FlowNodeType;
 import org.springframework.stereotype.Component;
 
 import java.util.ArrayList;
@@ -275,16 +274,6 @@ public class FlowDesignPatchMerger {
         }
 
         return graph;
-    }
-
-    /** 在节点列表中按 id 查找，未找到返回 null */
-    static GraphNode findNode(List<GraphNode> nodes, String id) {
-        return GraphLookupUtils.findNode(nodes, id);
-    }
-
-    /** 在边列表中按 id 查找，未找到返回 null */
-    static GraphEdge findEdge(List<GraphEdge> edges, String id) {
-        return GraphLookupUtils.findEdge(edges, id);
     }
 
     /**

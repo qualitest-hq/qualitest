@@ -241,7 +241,7 @@ class FlowDesignPatchConfirmServiceTest {
 
         FlowDesignPatchConfirmResult updateResult = confirmService.confirmUnit(updateRequest);
         assertNotNull(updateResult.getGraphJson());
-        GraphNode merged = FlowDesignPatchMerger.findNode(updateResult.getGraphJson().getNodes(), "9001");
+        GraphNode merged = com.qualitest.flow.graph.GraphLookupUtils.findNode(updateResult.getGraphJson().getNodes(), "9001");
         assertNotNull(merged);
         assertEquals("登录V2", merged.getName());
     }

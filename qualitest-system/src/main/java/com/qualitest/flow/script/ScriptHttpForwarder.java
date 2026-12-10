@@ -73,7 +73,7 @@ public final class ScriptHttpForwarder {
             nodeData.put("timeoutMs", timeoutMs);
         }
 
-        ExternalHttpRequestBuilder.BuiltHttpRequest built = ExternalHttpRequestBuilder.build(ctx, nodeData);
+        com.qualitest.flow.http.BuiltHttpRequest built = ExternalHttpRequestBuilder.build(ctx, nodeData);
         long t0 = System.currentTimeMillis();
         DebugHttpForwardResult result = forwardService.forward(built.getForwardParams());
         long durationMs = System.currentTimeMillis() - t0;

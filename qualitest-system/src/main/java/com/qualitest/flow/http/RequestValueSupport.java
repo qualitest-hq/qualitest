@@ -14,9 +14,10 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * HTTP 请求测值的读写与合并工具。
+ * HTTP 请求测值的读写工具。
  * <p>
- * 测值按四个部位存放：请求头 {@code headers}、查询 {@code query}、路径 {@code path}、正文 {@code body}。
+ * 测值按六个部位存放：请求头 {@code headers}、Cookie {@code cookies}、鉴权 {@code auth}、
+ * 查询 {@code query}、路径 {@code path}、正文 {@code body}。
  * 接口资产写在 {@code request_value} 列；流程图 HTTP 节点写在 {@code data.requestValue}。
  * 调试台使用接口测值；跑流只读节点测值。
  * {@code body.mode} 决定是否发出正文；叠测值时不修改 mode。
@@ -27,7 +28,7 @@ public final class RequestValueSupport {
     public static final String KEY_HEADERS = "headers";
     /** Cookie 测值桶 */
     public static final String KEY_COOKIES = "cookies";
-    /** 鉴权测值桶（运行时读取后续批次） */
+    /** 鉴权测值桶 */
     public static final String KEY_AUTH = "auth";
     /** Query 测值桶：参数名 → 值 */
     public static final String KEY_QUERY = "query";
@@ -44,7 +45,7 @@ public final class RequestValueSupport {
     private RequestValueSupport() {
     }
 
-    /** 四桶是否皆空（无有效测值）。 */
+    /** 六桶是否皆空（无有效测值）。 */
     public static boolean isEmpty(JSONObject rv) {
         if (rv == null || rv.isEmpty()) {
             return true;
@@ -57,7 +58,7 @@ public final class RequestValueSupport {
         return true;
     }
 
-    /** 只拷贝非空四桶；入参空则返回空对象。 */
+    /** 只拷贝非空测值桶；入参空则返回空对象。 */
     public static JSONObject copyBuckets(JSONObject rv) {
         JSONObject out = new JSONObject();
         if (rv == null) {
@@ -88,14 +89,9 @@ public final class RequestValueSupport {
         }
     }
 
-    /** 从测值对象取四桶；无请求结构时顶层杂项归入 body。 */
-    public static JSONObject fromRequestObject(JSONObject requestObj) {
-        return fromRequestObject(requestObj, null);
-    }
-
     /**
-     * 从测值对象取四桶。
-     * 已在四桶内的字段原样保留；写在根上的杂项按请求结构参数名抬进 headers/query/path，
+     * 从测值对象取测值桶。
+     * 已在桶内的字段原样保留；写在根上的杂项按请求结构参数名抬进 headers/cookies/query/path，
      * 结构认不出的抬进 body。
      *
      * @param requestConfigJson 请求结构 JSON，用于按参数名判断杂项该进哪一桶；可空
@@ -152,7 +148,7 @@ public final class RequestValueSupport {
     }
 
     /**
-     * 从节点 data.requestValue 解析四桶。
+     * 从节点 data.requestValue 解析测值桶。
      * 未写该字段返回空对象；有结构时用 api.requestConfig 抬顶层杂项。
      */
     public static JSONObject fromNodeData(Object nodeData, TestProjectApi api) {
@@ -168,27 +164,7 @@ public final class RequestValueSupport {
         return fromRequestObject(rv, rc);
     }
 
-    /**
-     * 合并两份测值：以 base 为底。
-     * headers/query/path 按键名覆盖；body 只要 overlay 带了就整段替换（不做字段级深合并）。
-     */
-    public static JSONObject mergeRequestValues(JSONObject base, JSONObject overlay) {
-        JSONObject out = copyBuckets(base);
-        if (overlay == null || overlay.isEmpty()) {
-            return out;
-        }
-        mergeMapBucket(out, KEY_HEADERS, overlay.getJSONObject(KEY_HEADERS));
-        mergeMapBucket(out, KEY_COOKIES, overlay.getJSONObject(KEY_COOKIES));
-        mergeMapBucket(out, KEY_AUTH, overlay.getJSONObject(KEY_AUTH));
-        mergeMapBucket(out, KEY_QUERY, overlay.getJSONObject(KEY_QUERY));
-        mergeMapBucket(out, KEY_PATH, overlay.getJSONObject(KEY_PATH));
-        if (overlay.containsKey(KEY_BODY) && overlay.get(KEY_BODY) != null) {
-            out.put(KEY_BODY, copyValue(overlay.get(KEY_BODY)));
-        }
-        return out;
-    }
-
-    /** 整理为落盘 Map：只含非空四桶；四桶皆空返回 null（表示节点不写测值字段）。 */
+    /** 整理为落盘 Map：只含非空测值桶；全部为空返回 null（表示节点不写测值字段）。 */
     public static Map<String, Object> toPersistMap(JSONObject rv) {
         JSONObject copy = copyBuckets(rv);
         if (isEmpty(copy)) {
@@ -203,13 +179,8 @@ public final class RequestValueSupport {
         return map;
     }
 
-    /** 从请求结构收集全部参数名（声明头 + query + path + 表单字段）。 */
-    public static Set<String> collectParamNames(String requestConfigJson) {
-        return indexParamNames(requestConfigJson).all();
-    }
-
-    /** 按部位收集结构中的参数名，供杂项抬桶与孤儿测值检查使用。 */
-    public static ParamNameIndex indexParamNames(String requestConfigJson) {
+    /** 按部位收集结构中的参数名，供杂项抬桶使用。 */
+    private static ParamNameIndex indexParamNames(String requestConfigJson) {
         ParamNameIndex idx = new ParamNameIndex();
         if (requestConfigJson == null || requestConfigJson.isBlank()) {
             return idx;
@@ -270,19 +241,6 @@ public final class RequestValueSupport {
             m = new JSONObject(m);
         }
         return m;
-    }
-
-    /** 把 overlay 中的键值合并进 out 的同名 Map 桶。 */
-    private static void mergeMapBucket(JSONObject out, String key, JSONObject overlay) {
-        if (overlay == null || overlay.isEmpty()) {
-            return;
-        }
-        JSONObject base = out.getJSONObject(key);
-        if (base == null) {
-            base = new JSONObject();
-            out.put(key, base);
-        }
-        base.putAll(overlay);
     }
 
     /** 判断桶内容是否有有效值（空 Map/空串/空集合视为空）。 */
@@ -372,27 +330,11 @@ public final class RequestValueSupport {
     }
 
     /** 请求结构里各部位已声明的参数名集合。 */
-    public static final class ParamNameIndex {
-        /** 声明头名 */
+    private static final class ParamNameIndex {
         final Set<String> headers = new LinkedHashSet<>();
-        /** cookie 名 */
         final Set<String> cookies = new LinkedHashSet<>();
-        /** query 参数名 */
         final Set<String> query = new LinkedHashSet<>();
-        /** path 变量名 */
         final Set<String> path = new LinkedHashSet<>();
-        /** formData / urlencoded 字段名 */
         final Set<String> bodyFields = new LinkedHashSet<>();
-
-        /** 四部位参数名并集 */
-        public Set<String> all() {
-            Set<String> all = new LinkedHashSet<>();
-            all.addAll(headers);
-            all.addAll(cookies);
-            all.addAll(query);
-            all.addAll(path);
-            all.addAll(bodyFields);
-            return all;
-        }
     }
 }

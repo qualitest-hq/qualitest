@@ -11,6 +11,11 @@ import java.util.Map;
  */
 @Data
 public class ApiRequestStructure {
+    public static final String FIELD_QUERY_PARAMS = "queryParams";
+    public static final String FIELD_PATH_PARAMS = "pathParams";
+    public static final String FIELD_HEADER_PARAMS = "headerParams";
+    public static final String FIELD_COOKIE_PARAMS = "cookieParams";
+
     /** HTTP 方法，如 GET / POST */
     private String method;
     /** Query 参数定义列表 */

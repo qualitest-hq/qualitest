@@ -29,7 +29,8 @@ import java.util.Map;
 public final class FlowDesignHttpNodeNormalizer {
 
     private static final List<String> EXTERNAL_REQUEST_VALUE_KEYS =
-            List.of(RequestValueSupport.KEY_HEADERS, "cookies", RequestValueSupport.KEY_QUERY, RequestValueSupport.KEY_BODY);
+            List.of(RequestValueSupport.KEY_HEADERS, RequestValueSupport.KEY_COOKIES,
+                    RequestValueSupport.KEY_QUERY, RequestValueSupport.KEY_BODY);
 
     private FlowDesignHttpNodeNormalizer() {
     }
@@ -54,16 +55,9 @@ public final class FlowDesignHttpNodeNormalizer {
     }
 
     /**
-     * 规范化节点 data（就地修改）；未传 type 时按项目 HTTP 处理。
-     */
-    public static void normalize(Map<String, Object> data, TestProjectApi api, String projectAuthJson) {
-        normalize(FlowNodeType.HTTP.getCode(), data, api, projectAuthJson);
-    }
-
-    /**
      * 按节点 type 规范化 data（就地修改）。
      */
-    public static void normalize(String nodeType, Map<String, Object> data, TestProjectApi api, String projectAuthJson) {
+    public static void normalize(String nodeType, Map<String, Object> data, TestProjectApi api) {
         if (data == null) {
             return;
         }
@@ -74,9 +68,9 @@ public final class FlowDesignHttpNodeNormalizer {
         normalizeHttpProject(data, api);
     }
 
-    /** 无项目鉴权 JSON 时规范化项目 HTTP。 */
+    /** 规范化项目 HTTP 节点 data（就地修改）。 */
     public static void normalize(Map<String, Object> data, TestProjectApi api) {
-        normalize(FlowNodeType.HTTP.getCode(), data, api, null);
+        normalize(FlowNodeType.HTTP.getCode(), data, api);
     }
 
     /** 外联 HTTP 节点规范化。 */

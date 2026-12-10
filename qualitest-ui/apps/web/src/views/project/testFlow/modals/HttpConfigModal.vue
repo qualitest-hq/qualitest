@@ -422,7 +422,6 @@ async function save() {
   const committed = commitHttpWorkbenchData(
     node.data as Record<string, unknown>,
     draft.value,
-    assetBaseline.value,
   )
   if (nodePreScript.value.trim()) {
     committed.preRequestScript = nodePreScript.value

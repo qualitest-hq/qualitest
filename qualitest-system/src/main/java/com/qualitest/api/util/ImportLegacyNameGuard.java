@@ -28,13 +28,20 @@ public final class ImportLegacyNameGuard {
     private static final Set<String> CONFIG_SUBTREE_LEGACY = Set.of(
             "declaredHeaders",
             "configVersion",
-            "examplesById");
+            "examplesById",
+            "removedParams",
+            "archivedExamples");
 
     /** 导入包 JSON 顶层废弃键（与 formatVersion 无关） */
     private static final Set<String> PACK_ROOT_LEGACY = Set.of("configVersion");
 
     /** 流程图节点 data 上废弃键 */
-    private static final Set<String> FLOW_NODE_DATA_LEGACY = Set.of("callMode");
+    private static final Set<String> FLOW_NODE_DATA_LEGACY = Set.of(
+            "callMode",
+            "statusCheck",
+            "apiAuthMode",
+            "authProfileId",
+            "requestBody");
 
     private ImportLegacyNameGuard() {
     }

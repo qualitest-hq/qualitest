@@ -1044,7 +1044,7 @@ public class GraphJsonValidator {
     private static void validateHttpSuccessCheckStatus(
             String prefix, Map<?, ?> statusMap, List<String> errors) {
         Object modeObj = statusMap.get("mode");
-        String mode = modeObj != null ? String.valueOf(modeObj).trim().toLowerCase() : "";
+        String mode = modeObj != null ? String.valueOf(modeObj).trim().toLowerCase(Locale.ROOT) : "";
         if (!mode.isEmpty()
                 && !SuccessCheckResolver.STATUS_MODE_2XX.equals(mode)
                 && !SuccessCheckResolver.STATUS_MODE_WHITELIST.equals(mode)
@@ -1071,7 +1071,7 @@ public class GraphJsonValidator {
     private static void validateHttpSuccessCheckBizCode(String prefix, Map<?, ?> bizMap, List<String> errors) {
         Object modeObj = bizMap.get("mode");
         if (modeObj != null && !String.valueOf(modeObj).isBlank()) {
-            String mode = String.valueOf(modeObj).trim().toLowerCase();
+            String mode = String.valueOf(modeObj).trim().toLowerCase(Locale.ROOT);
             if (!SuccessCheckResolver.BIZ_MODE_INHERIT.equals(mode)
                     && !SuccessCheckResolver.BIZ_MODE_OFF.equals(mode)) {
                 errors.add(prefix + " successCheck.bizCode.mode 非法（须为 inherit / off）");

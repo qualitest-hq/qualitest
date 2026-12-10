@@ -12,7 +12,6 @@ import com.qualitest.flow.model.GraphNode;
 import com.qualitest.flow.model.GraphNodeShellSupport;
 import com.qualitest.flow.model.GraphRunScenario;
 import com.qualitest.flow.model.FlowNodeType;
-import com.qualitest.flow.http.FlowHttpRequestBuilder;
 import com.qualitest.flow.validate.AssertPathDesignGate;
 import com.qualitest.flow.validate.DesignAuthRiskGates;
 import com.qualitest.flow.validate.FlowGraphValidateResult;
@@ -923,23 +922,6 @@ public class FlowDesignPatchNormalizer {
         return FlowDesignIds.parseLongId(id) != null;
     }
 
-    /** 校验 patch 中 HTTP 节点（新增或更新）绑定的 API 是否属于当前项目，并按项目鉴权补托管头 */
-    private void validateApiBindings(FlowDesignPatch patch, GraphJson baseGraph, Long testProjectId, List<String> warnings) {
-        String projectAuthJson = loadProjectAuthConfig(testProjectId);
-        if (patch.getAddNodes() != null) {
-            for (GraphNode node : patch.getAddNodes()) {
-                validateHttpNodeApiBinding(node, testProjectId, projectAuthJson, warnings);
-            }
-        }
-        if (patch.getUpdateNodes() != null) {
-            for (GraphNode update : patch.getUpdateNodes()) {
-                GraphNode effective = resolveUpdateNodeForApiValidation(baseGraph, update);
-                validateHttpNodeApiBinding(effective, testProjectId, projectAuthJson, warnings);
-                syncApiBindingFieldsToUpdate(update, effective);
-            }
-        }
-    }
-
     /**
      * 读取当前测试项目的鉴权配置 JSON。
      * 无项目 id、无 mapper 或项目不存在时返回 null。
@@ -950,6 +932,22 @@ public class FlowDesignPatchNormalizer {
         }
         TestProject project = testProjectMapper.selectTestProjectById(testProjectId);
         return project != null ? project.getAuthConfig() : null;
+    }
+
+    /** 校验 patch 中 HTTP 节点（新增或更新）绑定的 API 是否属于当前项目 */
+    private void validateApiBindings(FlowDesignPatch patch, GraphJson baseGraph, Long testProjectId, List<String> warnings) {
+        if (patch.getAddNodes() != null) {
+            for (GraphNode node : patch.getAddNodes()) {
+                validateHttpNodeApiBinding(node, testProjectId, warnings);
+            }
+        }
+        if (patch.getUpdateNodes() != null) {
+            for (GraphNode update : patch.getUpdateNodes()) {
+                GraphNode effective = resolveUpdateNodeForApiValidation(baseGraph, update);
+                validateHttpNodeApiBinding(effective, testProjectId, warnings);
+                syncApiBindingFieldsToUpdate(update, effective);
+            }
+        }
     }
 
     /**
@@ -1008,7 +1006,7 @@ public class FlowDesignPatchNormalizer {
 
     /** 校验 http / http-external 节点绑定与 data 规范化。 */
     private void validateHttpNodeApiBinding(
-            GraphNode node, Long testProjectId, String projectAuthJson, List<String> warnings) {
+            GraphNode node, Long testProjectId, List<String> warnings) {
         if (node == null) {
             return;
         }

@@ -6,9 +6,7 @@ import com.qualitest.flow.context.FlowRunContext;
 import com.qualitest.flow.context.PlaceholderResolver;
 import com.qualitest.flow.exception.FlowErrorCode;
 import com.qualitest.flow.exception.FlowExecutionException;
-import lombok.Getter;
 
-import java.net.URI;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
@@ -50,44 +48,7 @@ public final class ExternalHttpRequestBuilder {
         resolvedUrl = appendQuery(resolvedUrl, requestValue, ctx);
         DebugHttpForwardParams.DebugBodySpec bodySpec = buildBody(requestValue, method, ctx, headers);
 
-        Integer timeoutMs = resolveTimeout(nodeData);
-        DebugHttpForwardParams params = DebugHttpForwardParams.builder()
-                .method(method)
-                .url(resolvedUrl)
-                .headers(toHeaderPairs(headers))
-                .timeoutMs(timeoutMs)
-                .followRedirects(true)
-                .allowInsecureTls(false)
-                .body(bodySpec)
-                .build();
-
-        Map<String, Object> requestSnapshot = new LinkedHashMap<>();
-        requestSnapshot.put("method", method);
-        requestSnapshot.put("url", resolvedUrl);
-        requestSnapshot.put("headers", new LinkedHashMap<>(headers));
-        if (bodySpec != null) {
-            requestSnapshot.put("body", bodySpec);
-        }
-        return new BuiltHttpRequest(params, method, resolvedUrl, requestSnapshot);
-    }
-
-    /** 从 url 提取 host/path 用于摘要展示 */
-    public static String formatSummary(String method, String url) {
-        try {
-            String resolved = url != null ? url.trim() : "";
-            if (resolved.contains("{{")) {
-                int slash = resolved.indexOf('/', resolved.indexOf("}}") + 2);
-                String hostPart = slash > 0 ? resolved.substring(0, slash) : resolved;
-                String pathPart = slash > 0 ? resolved.substring(slash) : "";
-                return method + " ↗ " + hostPart + pathPart;
-            }
-            URI uri = new URI(resolved.startsWith("http") ? resolved : "https://" + resolved);
-            String host = uri.getHost() != null ? uri.getHost() : resolved;
-            String path = uri.getRawPath() != null && !uri.getRawPath().isBlank() ? uri.getRawPath() : "/";
-            return method + " ↗ " + host + path;
-        } catch (Exception e) {
-            return method + " ↗ " + (url != null ? url : "—");
-        }
+        return HttpRequestBuildSupport.assembleBuiltRequest(method, resolvedUrl, headers, bodySpec, nodeData);
     }
 
     private static String resolveMethod(Map<String, Object> nodeData) {
@@ -127,9 +88,9 @@ public final class ExternalHttpRequestBuilder {
                 headers.put(name, value);
             }
         }
-        Object cookiesObj = requestValue.get("cookies");
+        Object cookiesObj = requestValue.get(RequestValueSupport.KEY_COOKIES);
         if (cookiesObj instanceof Map<?, ?> cookieMap && !cookieMap.isEmpty()) {
-            StringBuilder cookieHeader = new StringBuilder();
+            List<Map<String, Object>> cookieRows = new ArrayList<>();
             for (Map.Entry<?, ?> e : cookieMap.entrySet()) {
                 if (e.getKey() == null) {
                     continue;
@@ -141,19 +102,13 @@ public final class ExternalHttpRequestBuilder {
                 String value = e.getValue() != null
                         ? STRICT.resolve(String.valueOf(e.getValue()), ctx)
                         : "";
-                if (!cookieHeader.isEmpty()) {
-                    cookieHeader.append("; ");
-                }
-                cookieHeader.append(name).append('=').append(value);
+                Map<String, Object> row = new LinkedHashMap<>();
+                row.put("_enabled", true);
+                row.put("name", name);
+                row.put("value", value);
+                cookieRows.add(row);
             }
-            if (!cookieHeader.isEmpty()) {
-                String existingKey = findHeaderKey(headers, "Cookie");
-                if (existingKey != null) {
-                    headers.put(existingKey, headers.get(existingKey) + "; " + cookieHeader);
-                } else {
-                    headers.put("Cookie", cookieHeader.toString());
-                }
-            }
+            HttpWirePacker.appendCookieRows(headers, cookieRows);
         }
         return headers;
     }
@@ -215,70 +170,14 @@ public final class ExternalHttpRequestBuilder {
         if (rawText == null || rawText.isBlank()) {
             return null;
         }
-        if (!hasHeader(headers, "Content-Type")) {
+        if (!HttpRequestBuildSupport.hasHeader(headers, "Content-Type")) {
             throw new FlowExecutionException(FlowErrorCode.TF_STEP_ERROR,
                     "外联 HTTP 有请求体但缺少 Content-Type，请在 requestValue.headers 中显式配置");
         }
         DebugHttpForwardParams.DebugBodySpec spec = new DebugHttpForwardParams.DebugBodySpec();
         spec.setKind("raw");
         spec.setRaw(rawText);
-        spec.setContentType(headers.get(findHeaderKey(headers, "Content-Type")));
+        spec.setContentType(headers.get(HttpRequestBuildSupport.findHeaderKey(headers, "Content-Type")));
         return spec;
-    }
-
-    private static Integer resolveTimeout(Map<String, Object> nodeData) {
-        Object ms = nodeData.get("timeoutMs");
-        if (ms instanceof Number n) {
-            return n.intValue();
-        }
-        if (ms != null) {
-            try {
-                return Integer.parseInt(String.valueOf(ms));
-            } catch (NumberFormatException ignored) {
-                return 30000;
-            }
-        }
-        return 30000;
-    }
-
-    private static List<DebugHttpForwardParams.HeaderPair> toHeaderPairs(Map<String, String> headers) {
-        List<DebugHttpForwardParams.HeaderPair> pairs = new ArrayList<>();
-        for (Map.Entry<String, String> e : headers.entrySet()) {
-            pairs.add(new DebugHttpForwardParams.HeaderPair(e.getKey(), e.getValue()));
-        }
-        return pairs;
-    }
-
-    private static boolean hasHeader(Map<String, String> headers, String name) {
-        return findHeaderKey(headers, name) != null;
-    }
-
-    private static String findHeaderKey(Map<String, String> headers, String name) {
-        if (headers == null || name == null) {
-            return null;
-        }
-        for (String key : headers.keySet()) {
-            if (key != null && key.equalsIgnoreCase(name)) {
-                return key;
-            }
-        }
-        return null;
-    }
-
-    /** 外联组包结果：转发参数 + 步骤报告请求快照 */
-    @Getter
-    public static class BuiltHttpRequest {
-        private final DebugHttpForwardParams forwardParams;
-        private final String method;
-        private final String url;
-        private final Map<String, Object> requestSnapshot;
-
-        public BuiltHttpRequest(DebugHttpForwardParams forwardParams, String method, String url,
-                                Map<String, Object> requestSnapshot) {
-            this.forwardParams = forwardParams;
-            this.method = method;
-            this.url = url;
-            this.requestSnapshot = requestSnapshot;
-        }
     }
 }

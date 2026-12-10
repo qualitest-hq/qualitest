@@ -33,134 +33,34 @@
       <div class="field__hint">参数声明、响应约定与鉴权配置保存时写回所绑接口；本节点测值与脚本仅存节点</div>
   </div>
 
-  <div class="field">
-    <label>超时时间（ms）</label>
-    <input
-        :value="timeoutVal"
-        min="0"
-        placeholder="30000"
-        step="1000"
-        type="number"
-        @input="onTimeoutInput"
-    />
-    <div class="field__hint">单次 HTTP 请求最长等待；留空则执行时沿用环境配置</div>
-  </div>
-
-  <div class="field-group">
-    <div class="field-group__title">成功判定</div>
-    <div class="field">
-      <label>HTTP 状态校验</label>
-      <select :value="successStatusMode" @change="onSuccessStatusModeChange">
-        <option value="2xx">仅 2xx（默认）</option>
-        <option value="whitelist">白名单（如 200,401）</option>
-        <option value="off">关闭（任意状态码继续）</option>
-      </select>
-      <div class="field__hint">探活再登录选白名单 200/401，再用 Condition 看 http.status</div>
-      <input
-          v-if="successStatusMode === 'whitelist'"
-          class="field__inline"
-          :value="successStatusValuesText"
-          placeholder="200,401"
-          @change="onSuccessStatusValuesChange"
-      />
-    </div>
-    <div class="field">
-      <label>业务 Code 校验</label>
-      <select :value="successCheckMode" @change="onSuccessCheckModeChange">
-        <option value="inherit">继承项目响应约定</option>
-        <option value="off">关闭（不校验业务码）</option>
-      </select>
-      <div class="field__hint">先 HTTP 状态、后业务码；无 code 字段或探活节点可选关闭</div>
-    </div>
-  </div>
-
-  <div class="field-group">
-    <div class="field-group__title">重试直到通过</div>
-    <div class="field">
-      <label>最多请求次数</label>
-      <input
-          :value="retryMaxAttempts"
-          :max="RETRY_UNTIL_MAX_ATTEMPTS"
-          :min="1"
-          :placeholder="String(RETRY_UNTIL_DEFAULT_MAX_ATTEMPTS)"
-          step="1"
-          type="number"
-          @change="onRetryMaxAttemptsChange"
-      />
-      <div class="field__hint">默认 1（本节点只请求一次）。大于 1 时，未通过会按下方间隔再次请求</div>
-    </div>
-    <div v-if="retryMaxAttemptsNum > 1" class="field">
-      <label>间隔（ms）</label>
-      <input
-          :value="retryIntervalMs"
-          :max="RETRY_UNTIL_MAX_INTERVAL_MS"
-          :min="0"
-          :placeholder="String(RETRY_UNTIL_DEFAULT_INTERVAL_MS)"
-          step="100"
-          type="number"
-          @change="onRetryIntervalMsChange"
-      />
-      <div class="field__hint">相邻两次请求之间的等待时间</div>
-    </div>
-    <div class="field">
-      <label>通过条件（可选）</label>
-      <DebugAssertEditor
-          v-model="retryUntilRulesModel"
-          :trial-body="trialBody"
-          :trial-source="trialSource"
-      />
-      <div class="field__hint">
-        每条含左值、运算符、右值，须全部满足才算本步最终通过（例如 http.body.data.status eq PAID）。
-        不配则只看上方 HTTP 状态与业务 Code；适合等异步业务状态到位时反复查询
-      </div>
-    </div>
-  </div>
-
-  <div class="field http-prop-extracts">
-    <label>响应提取</label>
-    <DebugExtractEditor v-model="extractsModel" :auto-seed-row="false" :trial-body="trialBody" />
-  </div>
-
-  <SnapshotPropertySection :node="node" />
-  <!-- 失败后仍执行本节点（取消预约、删数据等清理） -->
-  <AlwaysRunPropertySection :node="node" />
+  <HttpExecutionPropertySection
+      :node="node"
+      default-biz-code-mode="inherit"
+      status-hint="探活再登录选白名单 200/401，再用 Condition 看 http.status"
+      biz-code-hint="先 HTTP 状态、后业务码；无 code 字段或探活节点可选关闭"
+  />
 </template>
 
 <script setup>
 /**
- * 项目 HTTP 节点属性：接口绑定、超时、成功判定、重试、提取、快照、始终执行。
+ * 项目 HTTP 节点属性：接口绑定卡片 + 公共 HTTP 执行属性。
  */
 import { computed } from 'vue'
 
-import DebugAssertEditor from '@/views/project/testProject/components/DebugAssertEditor.vue'
-import DebugExtractEditor from '@/views/project/testProject/components/DebugExtractEditor.vue'
-
-import AlwaysRunPropertySection from './AlwaysRunPropertySection.vue'
-import SnapshotPropertySection from './SnapshotPropertySection.vue'
+import HttpExecutionPropertySection from './HttpExecutionPropertySection.vue'
 import { useFlowCanvasStore } from '../../stores/flowCanvasStore'
-import { useFlowNodes } from '../../composables/useFlowNodes'
-import { useFlowTrialBody } from '../../composables/useFlowTrialBody'
 import { getMethodBadgeClass } from '../../constants/flowConfig'
 import { useFlowValidation } from '../../composables/useFlowValidation'
 import { issuesForNode } from '../../utils/flowValidationIssues'
 import { useNodeAuthScope } from '../../composables/useNodeAuthScope'
-import {
-  RETRY_UNTIL_DEFAULT_INTERVAL_MS,
-  RETRY_UNTIL_DEFAULT_MAX_ATTEMPTS,
-  RETRY_UNTIL_MAX_ATTEMPTS,
-  RETRY_UNTIL_MAX_INTERVAL_MS,
-} from '@/utils/flow/retryUntilConstants'
 import { countHttpParamStats } from '../../utils/httpWorkbenchUtils'
 
 const props = defineProps({
   node: { type: Object, required: true },
 })
 
-const { trialBody, trialSource } = useFlowTrialBody({ node: () => props.node })
-
 const emit = defineEmits(['open-http-config'])
 
-const { patchNodeData } = useFlowNodes()
 const { issues } = useFlowValidation()
 
 const { authScope, authLabel } = useNodeAuthScope(() =>
@@ -213,184 +113,6 @@ const httpMeta = computed(() => {
   const stats = countHttpParamStats(props.node.data)
   return `Query ${stats.query} · Path ${stats.path} · Headers ${stats.headers} · Body ${stats.body}`
 })
-
-const timeoutVal = computed(() => {
-  const v = props.node?.data?.timeoutMs
-  return v != null && v !== '' ? v : ''
-})
-
-/** 当前节点业务码校验模式。
- * inherit：按项目响应约定校验 body 业务码；
- * off：关闭业务码校验。
- * 未配置时按 inherit 展示。
- */
-function currentSuccessCheck() {
-  const sc = props.node?.data?.successCheck
-  return sc && typeof sc === 'object' && !Array.isArray(sc) ? { ...sc } : {}
-}
-
-const successCheckMode = computed(() => {
-  const mode = props.node?.data?.successCheck?.bizCode?.mode
-  if (mode === 'off') return 'off'
-  return 'inherit'
-})
-
-/** HTTP 状态门禁：2xx（默认）/ whitelist / off */
-const successStatusMode = computed(() => {
-  const mode = props.node?.data?.successCheck?.status?.mode
-  if (mode === 'off' || mode === 'whitelist') return mode
-  return '2xx'
-})
-
-const successStatusValuesText = computed(() => {
-  const values = props.node?.data?.successCheck?.status?.successValues
-  if (!Array.isArray(values) || !values.length) return '200,401'
-  return values.join(',')
-})
-
-const extractsModel = computed({
-  get() {
-    return props.node?.data?.extracts || []
-  },
-  set(val) {
-    applyPatch({ extracts: val })
-  },
-})
-
-/** 输入框展示的最多请求次数；节点未写时显示默认 1 */
-const retryMaxAttempts = computed(() => {
-  const raw = props.node?.data?.retryUntil?.maxAttempts
-  if (raw == null || String(raw).trim() === '') return String(RETRY_UNTIL_DEFAULT_MAX_ATTEMPTS)
-  return String(raw)
-})
-
-/** 数字形式的最多请求次数，用于控制「间隔」输入是否显示 */
-const retryMaxAttemptsNum = computed(() => {
-  const n = Number(retryMaxAttempts.value)
-  return Number.isFinite(n) && n >= 1 ? Math.trunc(n) : RETRY_UNTIL_DEFAULT_MAX_ATTEMPTS
-})
-
-/** 输入框展示的间隔毫秒；节点未写时显示默认 1000 */
-const retryIntervalMs = computed(() => {
-  const raw = props.node?.data?.retryUntil?.intervalMs
-  if (raw == null || String(raw).trim() === '') return String(RETRY_UNTIL_DEFAULT_INTERVAL_MS)
-  return String(raw)
-})
-
-/** 通过条件规则列表双向绑定到 data.retryUntil.until */
-const retryUntilRulesModel = computed({
-  get() {
-    const until = props.node?.data?.retryUntil?.until
-    return Array.isArray(until) ? until : []
-  },
-  set(val) {
-    patchRetryUntil({ until: Array.isArray(val) ? val : [] })
-  },
-})
-
-/**
- * 合并写入 data.retryUntil。
- * 次数截断到 1～上限，间隔截断到 0～上限；
- * 次数为 1 且没有任何通过条件时删除整段配置（等同于默认只打一次）。
- */
-function patchRetryUntil(partial) {
-  const current = props.node?.data?.retryUntil
-  const base =
-    current && typeof current === 'object' && !Array.isArray(current)
-      ? { ...current }
-      : {}
-  const next = { ...base, ...partial }
-  let maxAttempts = Number(next.maxAttempts)
-  if (!Number.isFinite(maxAttempts) || maxAttempts < 1) {
-    maxAttempts = RETRY_UNTIL_DEFAULT_MAX_ATTEMPTS
-  }
-  maxAttempts = Math.min(RETRY_UNTIL_MAX_ATTEMPTS, Math.trunc(maxAttempts))
-  let intervalMs = Number(next.intervalMs)
-  if (!Number.isFinite(intervalMs) || intervalMs < 0) {
-    intervalMs = RETRY_UNTIL_DEFAULT_INTERVAL_MS
-  }
-  intervalMs = Math.min(RETRY_UNTIL_MAX_INTERVAL_MS, Math.trunc(intervalMs))
-  const until = Array.isArray(next.until)
-    ? next.until.filter((r) => r && String(r.left || '').trim())
-    : []
-  if (maxAttempts <= 1 && until.length === 0) {
-    applyPatch({ retryUntil: null })
-    return
-  }
-  const payload = { maxAttempts, intervalMs }
-  if (until.length) payload.until = until
-  applyPatch({ retryUntil: payload })
-}
-
-/** 用户修改最多请求次数 */
-function onRetryMaxAttemptsChange(e) {
-  const n = Number(e.target.value)
-  patchRetryUntil({
-    maxAttempts: Number.isFinite(n) ? n : RETRY_UNTIL_DEFAULT_MAX_ATTEMPTS,
-  })
-}
-
-/** 用户修改两次请求之间的间隔毫秒 */
-function onRetryIntervalMsChange(e) {
-  const n = Number(e.target.value)
-  patchRetryUntil({
-    intervalMs: Number.isFinite(n) ? n : RETRY_UNTIL_DEFAULT_INTERVAL_MS,
-  })
-}
-
-function applyPatch(patch) {
-  patchNodeData(props.node.id, patch)
-}
-
-function patchSuccessCheck(partial) {
-  const next = { ...currentSuccessCheck(), ...partial }
-  applyPatch({ successCheck: next })
-}
-
-/** 切换业务码校验：inherit 按项目约定校验；off 关闭 */
-function onSuccessCheckModeChange(e) {
-  const biz = { ...(currentSuccessCheck().bizCode || {}) }
-  biz.mode = e.target.value === 'off' ? 'off' : 'inherit'
-  patchSuccessCheck({ bizCode: biz })
-}
-
-/** 切换 HTTP 状态门禁（2xx / 白名单 / 关闭） */
-function onSuccessStatusModeChange(e) {
-  const mode = e.target.value
-  if (mode === '2xx') {
-    const { status, ...rest } = currentSuccessCheck()
-    patchSuccessCheck(rest)
-    return
-  }
-  if (mode === 'off') {
-    patchSuccessCheck({ status: { mode: 'off' } })
-    return
-  }
-  const existing = props.node?.data?.successCheck?.status?.successValues
-  const successValues =
-    Array.isArray(existing) && existing.length ? existing : [200, 401, 403]
-  patchSuccessCheck({ status: { mode: 'whitelist', successValues } })
-}
-
-/** 编辑白名单状态码文本（如 200,401,403）；空输入回落到探活默认白名单 */
-function onSuccessStatusValuesChange(e) {
-  const raw = String(e.target.value || '')
-  const successValues = raw
-    .split(/[,，\s]+/)
-    .map((s) => Number(s.trim()))
-    .filter((n) => Number.isInteger(n) && n > 0)
-  patchSuccessCheck({
-    status: {
-      mode: 'whitelist',
-      successValues: successValues.length ? successValues : [200, 401, 403],
-    },
-  })
-}
-
-function onTimeoutInput(e) {
-  const raw = e.target.value
-  applyPatch({ timeoutMs: raw === '' ? null : Number(raw) })
-}
 </script>
 
 <style scoped lang="scss">
@@ -398,29 +120,6 @@ function onTimeoutInput(e) {
   display: flex;
   flex-direction: column;
   gap: 10px;
-}
-
-.field-group {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  margin-bottom: 4px;
-}
-
-.field-group__title {
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--pd-text);
-}
-
-.field__inline {
-  margin-top: 6px;
-  width: 100%;
-  box-sizing: border-box;
-  padding: 4px 8px;
-  border-radius: 6px;
-  border: 1px solid var(--pd-border-subtle);
-  font-size: 12px;
 }
 
 .api-preview {
@@ -537,5 +236,4 @@ function onTimeoutInput(e) {
     background: #fef0f0;
   }
 }
-
 </style>

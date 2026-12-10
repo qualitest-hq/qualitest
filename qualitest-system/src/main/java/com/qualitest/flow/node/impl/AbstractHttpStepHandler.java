@@ -5,6 +5,10 @@ import com.alibaba.fastjson2.JSONArray;
 import com.alibaba.fastjson2.JSONObject;
 import com.qualitest.api.result.DebugHttpForwardResult;
 import com.qualitest.api.script.ApiRequestScriptService;
+import com.qualitest.api.script.ApiScriptContext;
+import com.qualitest.api.script.ApiScriptExecutionResult;
+import com.qualitest.api.script.ApiScriptSupport;
+import com.qualitest.api.service.IDebugHttpForwardService;
 import com.qualitest.api.util.ExpectedResponseKindSupport;
 import com.qualitest.flow.context.AssetExtractPersistService;
 import com.qualitest.flow.context.CompareRuleEvaluator;
@@ -15,6 +19,7 @@ import com.qualitest.flow.context.JsonPathFacade;
 import com.qualitest.flow.context.PlaceholderResolver;
 import com.qualitest.flow.exception.FlowErrorCode;
 import com.qualitest.flow.exception.FlowExecutionException;
+import com.qualitest.flow.http.BuiltHttpRequest;
 import com.qualitest.flow.http.HttpResponseBodyMediaSupport;
 import com.qualitest.flow.http.HttpResponseBodyParser;
 import com.qualitest.flow.http.HttpRetryUntilSupport;
@@ -25,8 +30,6 @@ import com.qualitest.flow.model.GraphNode;
 import com.qualitest.flow.node.StepError;
 import com.qualitest.flow.node.StepResult;
 import com.qualitest.flow.run.RunStatus;
-import com.qualitest.api.script.ApiScriptExecutionResult;
-import com.qualitest.api.service.IDebugHttpForwardService;
 import com.qualitest.project.auth.ProjectAuthConfigSupport;
 import com.qualitest.project.domain.TestProjectApi;
 
@@ -37,9 +40,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * HTTP 类节点共用执行骨架：重试循环、状态/业务码判定、extracts 与步骤报告组装。
- * <p>
- * 子类实现单轮 {@link #executeOnce} 及外联/脱敏等业务差异。
+ * HTTP 类节点共用执行骨架：单轮脚本/转发/响应解析、重试循环、状态与业务码判定、extracts 与步骤报告组装。
  */
 public abstract class AbstractHttpStepHandler extends AbstractStubNodeHandler {
 
@@ -69,49 +70,59 @@ public abstract class AbstractHttpStepHandler extends AbstractStubNodeHandler {
     /** 业务码解析是否按外联节点默认关闭 */
     protected abstract boolean externalNodeForSuccessCheck();
 
-    /**
-     * 执行单轮 HTTP（不含重试间隔与多轮 extracts 延后策略）。
-     *
-     * @param allowExtracts false 时跳过变量抽取与素材库落盘（多轮中间请求用）
-     */
-    protected abstract StepResult executeOnce(
+    /** 子类请求准备结果：成功产出组包请求与可选接口视图，失败直接返回早退步骤结果 */
+    protected record PreparedHttpRequest(
+            BuiltHttpRequest built, TestProjectApi effectiveApi, StepResult earlyFailure) {
+
+        static PreparedHttpRequest ok(BuiltHttpRequest built, TestProjectApi effectiveApi) {
+            return new PreparedHttpRequest(built, effectiveApi, null);
+        }
+
+        static PreparedHttpRequest fail(StepResult failure) {
+            return new PreparedHttpRequest(null, null, failure);
+        }
+    }
+
+    /** 准备单轮 HTTP 请求（项目节点加载 API 并组包；外联节点校验权限并组包） */
+    protected abstract PreparedHttpRequest prepareRequest(
             FlowRunContext ctx, GraphNode node, String incomingEdgeId, String nodeName,
-            Map<String, Object> data, long t0, boolean allowExtracts);
+            Map<String, Object> data, long startTimeMs);
 
     @Override
     public StepResult execute(FlowRunContext ctx, GraphNode node, String incomingEdgeId) {
-        long t0 = System.currentTimeMillis();
+        long startTimeMs = System.currentTimeMillis();
         Map<String, Object> data = node.getData() != null ? node.getData() : Map.of();
         String nodeName = resolveNodeName(node);
         HttpRetryUntilSupport.Resolved retry = HttpRetryUntilSupport.resolve(data);
 
         try {
-            return executeAttempts(ctx, node, incomingEdgeId, nodeName, data, t0, retry);
+            return executeAttempts(ctx, node, incomingEdgeId, nodeName, data, startTimeMs, retry);
         } catch (FlowExecutionException e) {
-            return failed(node, incomingEdgeId, nodeName, System.currentTimeMillis() - t0, ctx,
+            return failed(node, incomingEdgeId, nodeName, startTimeMs, ctx,
                     e.getErrorCode(), e.getMessage());
         } catch (Exception e) {
-            return failed(node, incomingEdgeId, nodeName, System.currentTimeMillis() - t0, ctx,
+            return failed(node, incomingEdgeId, nodeName, startTimeMs, ctx,
                     FlowErrorCode.TF_STEP_ERROR, e.getMessage() != null ? e.getMessage() : "HTTP 步骤异常");
         }
     }
 
     private StepResult executeAttempts(
             FlowRunContext ctx, GraphNode node, String incomingEdgeId, String nodeName,
-            Map<String, Object> data, long t0, HttpRetryUntilSupport.Resolved retry) {
+            Map<String, Object> data, long startTimeMs, HttpRetryUntilSupport.Resolved retry) {
         List<Map<String, Object>> attemptSummaries = new ArrayList<>();
         int max = Math.max(1, retry.maxAttempts());
         for (int attempt = 1; attempt <= max; attempt++) {
             if (attempt > 1) {
                 StepResult interrupted = sleepBetweenAttempts(
-                        retry.intervalMs(), node, incomingEdgeId, nodeName, t0, ctx);
+                        retry.intervalMs(), node, incomingEdgeId, nodeName, startTimeMs, ctx);
                 if (interrupted != null) {
                     return attachRetryReportIfNeeded(
-                            interrupted, retry, attempt - 1, attemptSummaries, t0);
+                            interrupted, retry, attempt - 1, attemptSummaries, startTimeMs);
                 }
             }
             boolean allowExtractsNow = max == 1;
-            StepResult last = executeOnce(ctx, node, incomingEdgeId, nodeName, data, t0, allowExtractsNow);
+            StepResult last = executeOnce(
+                    ctx, node, incomingEdgeId, nodeName, data, startTimeMs, allowExtractsNow, retry);
             attemptSummaries.add(HttpRetryUntilSupport.attemptSummary(attempt, last));
 
             boolean passed = RunStatus.PASSED.getCode().equals(last.getStatus());
@@ -123,14 +134,89 @@ public abstract class AbstractHttpStepHandler extends AbstractStubNodeHandler {
             if (!allowExtractsNow) {
                 last = commitDeferredExtracts(last, data, ctx, node);
             }
-            return attachRetryReportIfNeeded(last, retry, attempt, attemptSummaries, t0);
+            return attachRetryReportIfNeeded(last, retry, attempt, attemptSummaries, startTimeMs);
         }
         throw new IllegalStateException("HTTP retry loop exited without result");
     }
 
+    private StepResult executeOnce(
+            FlowRunContext ctx, GraphNode node, String incomingEdgeId, String nodeName,
+            Map<String, Object> data, long startTimeMs, boolean allowExtracts,
+            HttpRetryUntilSupport.Resolved retryCfg) {
+        PreparedHttpRequest prepared = prepareRequest(ctx, node, incomingEdgeId, nodeName, data, startTimeMs);
+        if (prepared.earlyFailure() != null) {
+            return prepared.earlyFailure();
+        }
+        BuiltHttpRequest built = prepared.built();
+        TestProjectApi effectiveApi = prepared.effectiveApi();
+
+        String preRequestScript = trimToNull(data.get("preRequestScript"));
+        String postRequestScript = trimToNull(data.get("postRequestScript"));
+
+        ApiScriptExecutionResult preScriptResult = null;
+        if (preRequestScript != null) {
+            preScriptResult = apiRequestScriptService.executePreIfPresent(
+                    preRequestScript, ctx.getFlow(), ctx.getEnv(), Map.of(), built.getForwardParams());
+            if (!preScriptResult.isSuccess()) {
+                return scriptFailed(node, incomingEdgeId, nodeName, startTimeMs, ctx, preScriptResult, "preScript");
+            }
+        }
+
+        DebugHttpForwardResult forwardResult = debugHttpForwardService.forward(built.getForwardParams());
+        long durationMs = Math.max(0, System.currentTimeMillis() - startTimeMs);
+
+        if (!forwardResult.isForwarded()) {
+            return failed(node, incomingEdgeId, nodeName, startTimeMs, ctx,
+                    FlowErrorCode.TF_STEP_ERROR,
+                    forwardResult.getError() != null ? forwardResult.getError() : "HTTP 转发被拒绝");
+        }
+        if (forwardResult.getError() != null && forwardResult.getErrorCode() != null) {
+            FlowErrorCode code = mapForwardError(forwardResult.getErrorCode());
+            return failed(node, incomingEdgeId, nodeName, startTimeMs, ctx, code, forwardResult.getError());
+        }
+
+        int status = forwardResult.getStatus() != null ? forwardResult.getStatus() : 0;
+        Map<String, Object> responseHeaders = toObjectHeaders(forwardResult.getResponseHeaders());
+        HttpResponseBodyParser.Parsed parsedBody = HttpResponseBodyParser.parse(
+                forwardResult.getBodyText(), forwardResult.getResponseHeaders());
+        boolean expectedMatch = effectiveApi == null
+                || ExpectedResponseKindSupport.matchesOrSkipByKind(effectiveApi.getResponseConfig(), parsedBody.kind());
+
+        FlowRunContext.HttpResponseSnapshot snapshot = FlowRunContext.HttpResponseSnapshot.builder()
+                .status(status)
+                .headers(responseHeaders)
+                .body(parsedBody.body())
+                .bodyText(forwardResult.getBodyText())
+                .durationMs(durationMs)
+                .responseKind(parsedBody.kind())
+                .expectedMatch(expectedMatch)
+                .build();
+        ctx.putHttpResponse(node.getId(), snapshot);
+
+        ApiScriptExecutionResult postScriptResult = null;
+        if (postRequestScript != null) {
+            ApiScriptContext.ResponseSnapshot responseSnapshot = ApiScriptSupport.fromForwardResult(
+                    status,
+                    forwardResult.getStatusText(),
+                    forwardResult.getResponseHeaders(),
+                    forwardResult.getBodyText(),
+                    durationMs);
+            postScriptResult = apiRequestScriptService.executePostIfPresent(
+                    postRequestScript, ctx.getFlow(), ctx.getEnv(), Map.of(),
+                    built.getForwardParams(), responseSnapshot);
+            if (!postScriptResult.isSuccess()) {
+                return scriptFailed(node, incomingEdgeId, nodeName, startTimeMs, ctx, postScriptResult, "postScript");
+            }
+        }
+
+        return buildHttpStepResult(ctx, node, incomingEdgeId, nodeName, data, built, durationMs,
+                status, responseHeaders, parsedBody, expectedMatch, snapshot, forwardResult,
+                preScriptResult, postScriptResult, effectiveApi, allowExtracts, retryCfg);
+    }
+
     private StepResult sleepBetweenAttempts(
             long intervalMs, GraphNode node, String incomingEdgeId, String nodeName,
-            long t0, FlowRunContext ctx) {
+            long startTimeMs, FlowRunContext ctx) {
         if (intervalMs <= 0) {
             return null;
         }
@@ -139,7 +225,7 @@ public abstract class AbstractHttpStepHandler extends AbstractStubNodeHandler {
             return null;
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
-            return failed(node, incomingEdgeId, nodeName, System.currentTimeMillis() - t0, ctx,
+            return failed(node, incomingEdgeId, nodeName, startTimeMs, ctx,
                     FlowErrorCode.TF_STEP_ERROR, "HTTP 重试等待被中断");
         }
     }
@@ -172,11 +258,11 @@ public abstract class AbstractHttpStepHandler extends AbstractStubNodeHandler {
 
     private static StepResult attachRetryReportIfNeeded(
             StepResult result, HttpRetryUntilSupport.Resolved retry,
-            int attemptsDone, List<Map<String, Object>> attemptSummaries, long t0) {
+            int attemptsDone, List<Map<String, Object>> attemptSummaries, long startTimeMs) {
         if (result == null) {
             return null;
         }
-        long totalMs = Math.max(0, System.currentTimeMillis() - t0);
+        long totalMs = Math.max(0, System.currentTimeMillis() - startTimeMs);
         boolean reportRetry = retry.needsLoop() || retry.hasUntil()
                 || (attemptSummaries != null && attemptSummaries.size() > 1);
         if (!reportRetry) {
@@ -192,135 +278,30 @@ public abstract class AbstractHttpStepHandler extends AbstractStubNodeHandler {
         return result.toBuilder().http(http).durationMs(totalMs).build();
     }
 
-    /** 组包后的请求线信息（项目 / 外联 builder 均可转成此结构） */
-    protected record HttpWire(String method, String url, Map<String, Object> requestSnapshot) {
-    }
-
-    protected StepResult buildHttpStepResult(
+    private StepResult buildHttpStepResult(
             FlowRunContext ctx, GraphNode node, String incomingEdgeId, String nodeName,
-            Map<String, Object> data,
-            HttpWire built, long durationMs,
+            Map<String, Object> data, BuiltHttpRequest built, long durationMs,
             int status, Map<String, Object> responseHeaders, HttpResponseBodyParser.Parsed parsedBody,
+            boolean expectedMatch, FlowRunContext.HttpResponseSnapshot snapshot,
             DebugHttpForwardResult forwardResult,
-            ApiScriptExecutionResult preScriptResult,
-            ApiScriptExecutionResult postScriptResult,
-            TestProjectApi api,
-            boolean allowExtracts) {
-        Object body = parsedBody.body();
-        String responseKind = parsedBody.kind();
-        boolean expectedMatch = api == null
-                || ExpectedResponseKindSupport.matchesOrSkipByKind(api.getResponseConfig(), responseKind);
+            ApiScriptExecutionResult preScriptResult, ApiScriptExecutionResult postScriptResult,
+            TestProjectApi api, boolean allowExtracts, HttpRetryUntilSupport.Resolved retryCfg) {
+        Map<String, Object> httpDetails = buildHttpDetails(
+                built, durationMs, status, responseHeaders, parsedBody, expectedMatch,
+                forwardResult, preScriptResult, postScriptResult);
 
-        FlowRunContext.HttpResponseSnapshot snapshot = FlowRunContext.HttpResponseSnapshot.builder()
-                .status(status)
-                .headers(responseHeaders)
-                .body(body)
-                .bodyText(forwardResult.getBodyText())
-                .durationMs(durationMs)
-                .responseKind(responseKind)
-                .expectedMatch(expectedMatch)
-                .build();
-        ctx.putHttpResponse(node.getId(), snapshot);
-
-        Map<String, Object> httpDetails = new LinkedHashMap<>();
-        httpDetails.put("nodeType", flowNodeType.getCode());
-        httpDetails.put("method", built.method());
-        httpDetails.put("url", built.url());
-        httpDetails.put("status", status);
-        httpDetails.put("request", built.requestSnapshot());
-        Map<String, Object> responseSnapshot = new LinkedHashMap<>();
-        responseSnapshot.put("status", status);
-        responseSnapshot.put("headers", responseHeaders);
-        responseSnapshot.put("body", body);
-        if (parsedBody.isXml()) {
-            responseSnapshot.put("bodyText", forwardResult.getBodyText());
-        }
-        responseSnapshot.put("responseKind", responseKind);
-        responseSnapshot.put("expectedMatch", expectedMatch);
-        Map<String, Object> bodyMedia = HttpResponseBodyMediaSupport.buildMarker(forwardResult);
-        if (bodyMedia != null) {
-            responseSnapshot.put("bodyMedia", bodyMedia);
-        }
-        httpDetails.put("response", responseSnapshot);
-        httpDetails.put("durationMs", durationMs);
-        httpDetails.put("responseKind", responseKind);
-        httpDetails.put("expectedMatch", expectedMatch);
-        if (preScriptResult != null) {
-            httpDetails.put("preScript", preScriptResult.toStepScriptDetails());
-        }
-        if (postScriptResult != null) {
-            httpDetails.put("postScript", postScriptResult.toStepScriptDetails());
-        }
-        if (desensitizeHttpDetails()) {
-            httpDetails = HttpStepDetailsDesensitizer.desensitize(httpDetails);
+        StepResult statusFailed = evaluateStatusCheck(
+                data, status, httpDetails, ctx, node, incomingEdgeId, nodeName, durationMs, snapshot, allowExtracts);
+        if (statusFailed != null) {
+            return statusFailed;
         }
 
-        SuccessCheckResolver.ResolvedStatus statusCheck = SuccessCheckResolver.resolveStatus(data);
-        Map<String, Object> statusCheckReport = new LinkedHashMap<>();
-        statusCheckReport.put("mode", statusCheck.getMode());
-        if (!statusCheck.getSuccessValues().isEmpty()) {
-            statusCheckReport.put("successValues", statusCheck.getSuccessValues());
-        }
-        boolean statusPassed = statusCheck.passes(status);
-        statusCheckReport.put("passed", statusPassed);
-        httpDetails.put("statusCheck", statusCheckReport);
-
-        if (!statusPassed) {
-            List<JSONObject> appliedExtracts = maybeApplyExtracts(data, ctx, snapshot, false, allowExtracts);
-            return httpStepResult(node, incomingEdgeId, nodeName, durationMs, httpDetails, appliedExtracts, ctx,
-                    RunStatus.FAILED.getCode(),
-                    StepError.of(FlowErrorCode.TF_HTTP_STATUS, "HTTP " + status));
-        }
-
-        HttpRetryUntilSupport.Resolved retryCfg = HttpRetryUntilSupport.resolve(data);
-
-        if (status < 200 || status >= 300) {
-            StepResult untilFailed = evaluateUntilOrNull(
-                    ctx, node, incomingEdgeId, nodeName, data, durationMs, httpDetails,
-                    snapshot, allowExtracts, retryCfg);
-            if (untilFailed != null) {
-                return untilFailed;
-            }
-            return passedHttpStep(node, incomingEdgeId, nodeName, data, durationMs,
-                    httpDetails, ctx, snapshot, allowExtracts);
-        }
-
-        String apiPath = api != null ? api.getApiPath() : null;
-        if (apiPath == null || apiPath.isBlank()) {
-            apiPath = extractPathFromUrl(built.url());
-        }
-        String conventionJson = ProjectAuthConfigSupport.resolveResponseConventionJson(
-                apiPath, ctx.getProjectAuthConfig());
-        SuccessCheckResolver.ResolvedBizCode check = SuccessCheckResolver.resolveBizCode(
-                data, externalNodeForSuccessCheck(), api, conventionJson);
-        if (check.shouldApply()) {
-            String codeAbs = JsonPathFacade.toAbsolutePath(check.getCodePath());
-            String msgAbs = JsonPathFacade.toAbsolutePath(check.getMessagePath());
-            Object actualCode = PlaceholderResolver.simpleJsonPath(body, codeAbs);
-            Object messageObj = PlaceholderResolver.simpleJsonPath(body, msgAbs);
-            String message = messageObj != null ? String.valueOf(messageObj) : null;
-            boolean passed = check.isSuccess(actualCode);
-
-            Map<String, Object> bizCheck = new LinkedHashMap<>();
-            bizCheck.put("codePath", check.getCodePath());
-            bizCheck.put("actualCode", actualCode);
-            bizCheck.put("successValues", check.successValuesForReport());
-            bizCheck.put("passed", passed);
-            if (message != null && !message.isBlank()) {
-                bizCheck.put("message", message);
-            }
-            if (actualCode == null) {
-                bizCheck.put("parseMissed", true);
-                bizCheck.put("bodySnippet", bodySnippet(body, 200));
-            }
-            httpDetails.put("bizCheck", bizCheck);
-
-            if (!passed) {
-                List<JSONObject> appliedExtracts = maybeApplyExtracts(data, ctx, snapshot, false, allowExtracts);
-                String errorMsg = formatBizCodeFailure(actualCode, message, check.getCodePath(), body);
-                return httpStepResult(node, incomingEdgeId, nodeName, durationMs, httpDetails, appliedExtracts, ctx,
-                        RunStatus.FAILED.getCode(),
-                        StepError.of(FlowErrorCode.TF_BIZ_CODE, errorMsg));
+        if (status >= 200 && status < 300) {
+            StepResult bizFailed = evaluateBizCodeCheck(
+                    data, built, parsedBody.body(), api, httpDetails, ctx, node,
+                    incomingEdgeId, nodeName, durationMs, snapshot, allowExtracts);
+            if (bizFailed != null) {
+                return bizFailed;
             }
         }
 
@@ -333,6 +314,114 @@ public abstract class AbstractHttpStepHandler extends AbstractStubNodeHandler {
 
         return passedHttpStep(node, incomingEdgeId, nodeName, data, durationMs,
                 httpDetails, ctx, snapshot, allowExtracts);
+    }
+
+    private Map<String, Object> buildHttpDetails(
+            BuiltHttpRequest built, long durationMs, int status,
+            Map<String, Object> responseHeaders, HttpResponseBodyParser.Parsed parsedBody,
+            boolean expectedMatch, DebugHttpForwardResult forwardResult,
+            ApiScriptExecutionResult preScriptResult, ApiScriptExecutionResult postScriptResult) {
+        Map<String, Object> httpDetails = new LinkedHashMap<>();
+        httpDetails.put("nodeType", flowNodeType.getCode());
+        httpDetails.put("method", built.getMethod());
+        httpDetails.put("url", built.getUrl());
+        httpDetails.put("status", status);
+        httpDetails.put("request", built.getRequestSnapshot());
+
+        Map<String, Object> responseSnapshot = new LinkedHashMap<>();
+        responseSnapshot.put("status", status);
+        responseSnapshot.put("headers", responseHeaders);
+        responseSnapshot.put("body", parsedBody.body());
+        if (parsedBody.isXml()) {
+            responseSnapshot.put("bodyText", forwardResult.getBodyText());
+        }
+        responseSnapshot.put("responseKind", parsedBody.kind());
+        responseSnapshot.put("expectedMatch", expectedMatch);
+        Map<String, Object> bodyMedia = HttpResponseBodyMediaSupport.buildMarker(forwardResult);
+        if (bodyMedia != null) {
+            responseSnapshot.put("bodyMedia", bodyMedia);
+        }
+        httpDetails.put("response", responseSnapshot);
+        httpDetails.put("durationMs", durationMs);
+        httpDetails.put("responseKind", parsedBody.kind());
+        httpDetails.put("expectedMatch", expectedMatch);
+        if (preScriptResult != null) {
+            httpDetails.put("preScript", preScriptResult.toStepScriptDetails());
+        }
+        if (postScriptResult != null) {
+            httpDetails.put("postScript", postScriptResult.toStepScriptDetails());
+        }
+        return desensitizeHttpDetails()
+                ? HttpStepDetailsDesensitizer.desensitize(httpDetails)
+                : httpDetails;
+    }
+
+    private StepResult evaluateStatusCheck(
+            Map<String, Object> data, int status, Map<String, Object> httpDetails,
+            FlowRunContext ctx, GraphNode node, String incomingEdgeId, String nodeName,
+            long durationMs, FlowRunContext.HttpResponseSnapshot snapshot, boolean allowExtracts) {
+        SuccessCheckResolver.ResolvedStatus statusCheck = SuccessCheckResolver.resolveStatus(data);
+        Map<String, Object> statusCheckReport = new LinkedHashMap<>();
+        statusCheckReport.put("mode", statusCheck.getMode());
+        if (!statusCheck.getSuccessValues().isEmpty()) {
+            statusCheckReport.put("successValues", statusCheck.getSuccessValues());
+        }
+        boolean statusPassed = statusCheck.passes(status);
+        statusCheckReport.put("passed", statusPassed);
+        httpDetails.put("statusCheck", statusCheckReport);
+        if (statusPassed) {
+            return null;
+        }
+        List<JSONObject> appliedExtracts = maybeApplyExtracts(data, ctx, snapshot, false, allowExtracts);
+        return httpStepResult(node, incomingEdgeId, nodeName, durationMs, httpDetails, appliedExtracts, ctx,
+                RunStatus.FAILED.getCode(),
+                StepError.of(FlowErrorCode.TF_HTTP_STATUS, "HTTP " + status));
+    }
+
+    private StepResult evaluateBizCodeCheck(
+            Map<String, Object> data, BuiltHttpRequest built, Object body, TestProjectApi api,
+            Map<String, Object> httpDetails, FlowRunContext ctx, GraphNode node,
+            String incomingEdgeId, String nodeName, long durationMs,
+            FlowRunContext.HttpResponseSnapshot snapshot, boolean allowExtracts) {
+        String apiPath = api != null ? api.getApiPath() : null;
+        if (apiPath == null || apiPath.isBlank()) {
+            apiPath = extractPathFromUrl(built.getUrl());
+        }
+        String conventionJson = ProjectAuthConfigSupport.resolveResponseConventionJson(
+                apiPath, ctx.getProjectAuthConfig());
+        SuccessCheckResolver.ResolvedBizCode check = SuccessCheckResolver.resolveBizCode(
+                data, externalNodeForSuccessCheck(), api, conventionJson);
+        if (!check.shouldApply()) {
+            return null;
+        }
+        String codeAbs = JsonPathFacade.toAbsolutePath(check.getCodePath());
+        String msgAbs = JsonPathFacade.toAbsolutePath(check.getMessagePath());
+        Object actualCode = PlaceholderResolver.simpleJsonPath(body, codeAbs);
+        Object messageObj = PlaceholderResolver.simpleJsonPath(body, msgAbs);
+        String message = messageObj != null ? String.valueOf(messageObj) : null;
+        boolean passed = check.isSuccess(actualCode);
+
+        Map<String, Object> bizCheck = new LinkedHashMap<>();
+        bizCheck.put("codePath", check.getCodePath());
+        bizCheck.put("actualCode", actualCode);
+        bizCheck.put("successValues", check.successValuesForReport());
+        bizCheck.put("passed", passed);
+        if (message != null && !message.isBlank()) {
+            bizCheck.put("message", message);
+        }
+        if (actualCode == null) {
+            bizCheck.put("parseMissed", true);
+            bizCheck.put("bodySnippet", bodySnippet(body, 200));
+        }
+        httpDetails.put("bizCheck", bizCheck);
+        if (passed) {
+            return null;
+        }
+        List<JSONObject> appliedExtracts = maybeApplyExtracts(data, ctx, snapshot, false, allowExtracts);
+        String errorMsg = formatBizCodeFailure(actualCode, message, check.getCodePath(), body);
+        return httpStepResult(node, incomingEdgeId, nodeName, durationMs, httpDetails, appliedExtracts, ctx,
+                RunStatus.FAILED.getCode(),
+                StepError.of(FlowErrorCode.TF_BIZ_CODE, errorMsg));
     }
 
     private StepResult passedHttpStep(
@@ -450,9 +539,9 @@ public abstract class AbstractHttpStepHandler extends AbstractStubNodeHandler {
         return s.substring(0, Math.max(0, maxLen)) + "...";
     }
 
-    protected StepResult scriptFailed(GraphNode node, String incomingEdgeId, String nodeName, long t0,
+    protected StepResult scriptFailed(GraphNode node, String incomingEdgeId, String nodeName, long startTimeMs,
                                       FlowRunContext ctx, ApiScriptExecutionResult scriptResult, String phase) {
-        long durationMs = Math.max(0, System.currentTimeMillis() - t0);
+        long durationMs = Math.max(0, System.currentTimeMillis() - startTimeMs);
         FlowErrorCode code = scriptResult.getErrorCode() != null
                 ? scriptResult.getErrorCode()
                 : FlowErrorCode.TF_SCRIPT_ERROR;
@@ -476,9 +565,9 @@ public abstract class AbstractHttpStepHandler extends AbstractStubNodeHandler {
                 .build();
     }
 
-    protected StepResult failed(GraphNode node, String incomingEdgeId, String nodeName, long t0,
+    protected StepResult failed(GraphNode node, String incomingEdgeId, String nodeName, long startTimeMs,
                                 FlowRunContext ctx, FlowErrorCode code, String message) {
-        long durationMs = Math.max(0, System.currentTimeMillis() - t0);
+        long durationMs = Math.max(0, System.currentTimeMillis() - startTimeMs);
         return StepResult.builder()
                 .nodeId(node.getId())
                 .nodeType(flowNodeType.getCode())
@@ -489,6 +578,14 @@ public abstract class AbstractHttpStepHandler extends AbstractStubNodeHandler {
                 .flowAfter(copyFlow(ctx))
                 .error(StepError.of(code, message))
                 .build();
+    }
+
+    private static String trimToNull(Object raw) {
+        if (raw == null) {
+            return null;
+        }
+        String s = String.valueOf(raw).trim();
+        return s.isEmpty() ? null : s;
     }
 
     protected static FlowErrorCode mapForwardError(String errorCode) {

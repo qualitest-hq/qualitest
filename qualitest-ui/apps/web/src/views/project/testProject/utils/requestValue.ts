@@ -149,7 +149,6 @@ export function mergeRequestValues(base: RequestValue, overlay: RequestValue): R
 
 export function fromNodeData(
   nodeData: Record<string, unknown> | null | undefined,
-  _apiRequestValue?: unknown,
   requestConfig?: Record<string, unknown> | null,
 ): RequestValue {
   if (!nodeData) return {}

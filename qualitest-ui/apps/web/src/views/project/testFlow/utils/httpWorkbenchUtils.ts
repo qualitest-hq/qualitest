@@ -129,39 +129,31 @@ export function applyRequestValueToWorkbench(
   }
   collectParamRowPools(draft);
   applyRequestValueToStructure(draft.requestConfig, requestValue);
-  // headers 桶：既写入结构 headerParams，也合并进草稿 headerRows（发出头）
-  const hdr = (requestValue as RequestValue).headers;
-  if (hdr && typeof hdr === 'object') {
-    const rows = [...(draft.headerRows || [])];
-    for (const [name, value] of Object.entries(hdr)) {
-      const key = String(name || '').trim();
-      if (!key) continue;
-      const existing = rows.find((r) => String(r.name || '').trim() === key);
-      if (existing) {
-        existing.value = value as string;
-        existing._enabled = true;
-      } else {
-        rows.push({ ...emptyKVRow(), name: key, value: value as string, _enabled: true });
-      }
+function mergeBucketIntoKvRows(
+  existingRows: KVRow[] | undefined,
+  bucket: Record<string, unknown> | undefined,
+): KVRow[] | null {
+  if (!bucket || typeof bucket !== 'object') return null;
+  const rows = [...(existingRows || [])];
+  for (const [name, value] of Object.entries(bucket)) {
+    const key = String(name || '').trim();
+    if (!key) continue;
+    const existing = rows.find((r) => String(r.name || '').trim() === key);
+    if (existing) {
+      existing.value = value as string;
+      existing._enabled = true;
+    } else {
+      rows.push({ ...emptyKVRow(), name: key, value: value as string, _enabled: true });
     }
-    draft.headerRows = normalizeKvRows(rows);
   }
-  const ck = (requestValue as RequestValue).cookies;
-  if (ck && typeof ck === 'object') {
-    const rows = [...(draft.cookieRows || [])];
-    for (const [name, value] of Object.entries(ck)) {
-      const key = String(name || '').trim();
-      if (!key) continue;
-      const existing = rows.find((r) => String(r.name || '').trim() === key);
-      if (existing) {
-        existing.value = value as string;
-        existing._enabled = true;
-      } else {
-        rows.push({ ...emptyKVRow(), name: key, value: value as string, _enabled: true });
-      }
-    }
-    draft.cookieRows = normalizeKvRows(rows);
-  }
+  return normalizeKvRows(rows);
+}
+
+  // headers / cookies 桶：既写入结构声明，也合并进草稿发出行
+  const mergedHeaders = mergeBucketIntoKvRows(draft.headerRows, (requestValue as RequestValue).headers);
+  if (mergedHeaders) draft.headerRows = mergedHeaders;
+  const mergedCookies = mergeBucketIntoKvRows(draft.cookieRows, (requestValue as RequestValue).cookies);
+  if (mergedCookies) draft.cookieRows = mergedCookies;
   for (const rows of collectParamRowPools(draft)) {
     ensureTrailingEmptyRow(rows);
   }
@@ -188,7 +180,7 @@ export function buildWorkbenchFromApiAndNode(
     draft.testProjectApiId = String(nodeData.testProjectApiId);
   }
   const rc = (parseFlexibleJson(apiDetail?.requestConfig) as Record<string, unknown>) || draft.requestConfig;
-  const rv = fromNodeData(nodeData, apiDetail?.requestValue, rc as Record<string, unknown>);
+  const rv = fromNodeData(nodeData, rc as Record<string, unknown>);
   applyRequestValueToWorkbench(draft, rv);
   return draft;
 }
@@ -384,7 +376,6 @@ export function structureRequestConfigForAsset(requestConfig: HttpWorkbenchDraft
 export function applyWorkbenchToNodeData(
   data: Record<string, unknown>,
   draft: HttpWorkbenchDraft,
-  _assetBaseline?: HttpWorkbenchDraft | null,
 ) {
   data.testProjectApiId = draft.testProjectApiId;
   delete data.apiName;
@@ -407,10 +398,9 @@ export function applyWorkbenchToNodeData(
 export function commitHttpWorkbenchData(
   nodeData: Record<string, unknown>,
   draft: HttpWorkbenchDraft,
-  assetBaseline?: HttpWorkbenchDraft | null,
 ): Record<string, unknown> {
   const data = { ...nodeData };
-  applyWorkbenchToNodeData(data, draft, assetBaseline);
+  applyWorkbenchToNodeData(data, draft);
   return data;
 }
 

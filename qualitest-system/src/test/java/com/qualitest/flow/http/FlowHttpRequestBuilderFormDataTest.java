@@ -78,7 +78,7 @@ class FlowHttpRequestBuilderFormDataTest {
                 .env(Map.of("baseUrl", "http://localhost:8801"))
                 .build();
 
-        FlowHttpRequestBuilder.BuiltHttpRequest built =
+        BuiltHttpRequest built =
                 FlowHttpRequestBuilder.buildFromProject(ctx, effective, nodeData);
 
         assertEquals("POST", built.getMethod());
@@ -140,7 +140,7 @@ class FlowHttpRequestBuilderFormDataTest {
                 .env(Map.of("baseUrl", "http://localhost:8801"))
                 .build();
 
-        FlowHttpRequestBuilder.BuiltHttpRequest built =
+        BuiltHttpRequest built =
                 FlowHttpRequestBuilder.buildFromProject(ctx, effective, nodeData);
 
         DebugHttpForwardParams.DebugBodySpec body = built.getForwardParams().getBody();
@@ -205,7 +205,7 @@ class FlowHttpRequestBuilderFormDataTest {
                 .asset(Map.of("cover", cover))
                 .build();
 
-        FlowHttpRequestBuilder.BuiltHttpRequest built =
+        BuiltHttpRequest built =
                 FlowHttpRequestBuilder.buildFromProject(ctx, effective, nodeData);
 
         DebugHttpForwardParams.DebugBodySpec body = built.getForwardParams().getBody();
@@ -252,7 +252,7 @@ class FlowHttpRequestBuilderFormDataTest {
                 .env(Map.of("baseUrl", "http://localhost:8801"))
                 .build();
 
-        FlowHttpRequestBuilder.BuiltHttpRequest built =
+        BuiltHttpRequest built =
                 FlowHttpRequestBuilder.buildFromProject(ctx, effective, nodeData);
 
         DebugHttpForwardParams.DebugBodySpec body = built.getForwardParams().getBody();
@@ -345,7 +345,7 @@ class FlowHttpRequestBuilderFormDataTest {
                 .asset(Map.of("clientAuth", Map.of("phone", "13800000001", "code", "123456")))
                 .build();
 
-        FlowHttpRequestBuilder.BuiltHttpRequest built =
+        BuiltHttpRequest built =
                 FlowHttpRequestBuilder.buildFromProject(ctx, effective, nodeData);
 
         DebugHttpForwardParams.DebugBodySpec body = built.getForwardParams().getBody();

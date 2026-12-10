@@ -198,7 +198,7 @@ class FlowDesignHttpNodeNormalizerTest {
         data.put("url", "https://example.com");
         data.put("method", "GET");
 
-        FlowDesignHttpNodeNormalizer.normalize("http-external", data, null, null);
+        FlowDesignHttpNodeNormalizer.normalize("http-external", data, null);
 
         @SuppressWarnings("unchecked")
         Map<String, Object> successCheck = (Map<String, Object>) data.get("successCheck");

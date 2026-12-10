@@ -4,15 +4,13 @@
  */
 
 import { formatAuthModeLabel, parseJsonMaybe, splitPathLines } from '../../testProject/utils/projectAuthConfig'
+import { HTTP_METHODS } from '../../testProject/utils/httpMethodMeta'
 import { ensureTemplateApiIds, newTemplateApiId } from './templateApiId'
 import { partitionTemplateParams, persistEnvVariableEntries } from './templateParamUtils'
 import { LOGIN_FLOW_NODE_LAYOUT, LOGIN_FLOW_EDGES, hydrateTemplateFlowsGraphs } from './templateCanvasHydrate'
 import { synthesizeTemplateApiCatalog } from './synthesizeTemplateApiTree'
 
 export { partitionTemplateParams }
-
-/** 模板编辑里可选的 HTTP 方法。 */
-const HTTP_METHODS = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD', 'OPTIONS']
 
 /** 深拷贝 JSON 可序列化对象，避免表单与提交互相污染。 */
 function cloneJson(value) {
@@ -117,18 +115,12 @@ export function emptyPrefabFlow(templateApis = [], overrides = {}) {
     description: '',
     ensuredApis: apis,
     graphJson: buildLoginGraphJson({
-      method: loginApi ? resolveApiMethod(loginApi) : 'POST',
-      apiPath: loginPath,
       from: 'body',
       expr: '$.token',
       entryKey: 'adminAuth',
       fieldPath: 'token',
-      probeMethod: 'GET',
-      probePath,
       loginApiId: loginApi?.testProjectApiId,
       probeApiId: probeApi?.testProjectApiId,
-      loginApiName: loginApi?.apiName,
-      probeApiName: probeApi?.apiName,
       ...overrides,
     }),
   }
@@ -154,8 +146,6 @@ export function buildLoginGraphJson({
   loginApiId,
   /** 预制探活 API 合成 id */
   probeApiId,
-  loginApiName,
-  probeApiName,
 }) {
   const assetEntry = String(entryKey || 'adminAuth').trim() || 'adminAuth'
   const assetField = String(fieldPath || 'token').trim() || 'token'

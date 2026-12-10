@@ -74,7 +74,7 @@ class FlowHttpRequestBuilderThinNodeTest {
                 .flow(Map.of("mobile", "13800001111"))
                 .build();
 
-        FlowHttpRequestBuilder.BuiltHttpRequest built =
+        BuiltHttpRequest built =
                 FlowHttpRequestBuilder.buildFromProject(ctx, effective, nodeData);
 
         assertEquals("GET", built.getMethod());
@@ -138,7 +138,7 @@ class FlowHttpRequestBuilderThinNodeTest {
                 .env(Map.of("baseUrl", "http://localhost:8801"))
                 .build();
 
-        FlowHttpRequestBuilder.BuiltHttpRequest built =
+        BuiltHttpRequest built =
                 FlowHttpRequestBuilder.buildFromProject(ctx, api, nodeData);
 
         DebugHttpForwardParams.DebugBodySpec body = built.getForwardParams().getBody();
@@ -186,7 +186,7 @@ class FlowHttpRequestBuilderThinNodeTest {
                 .env(Map.of("baseUrl", "http://localhost:8801"))
                 .build();
 
-        FlowHttpRequestBuilder.BuiltHttpRequest built =
+        BuiltHttpRequest built =
                 FlowHttpRequestBuilder.buildFromProject(ctx, api, nodeData);
 
         DebugHttpForwardParams.DebugBodySpec body = built.getForwardParams().getBody();
@@ -226,7 +226,7 @@ class FlowHttpRequestBuilderThinNodeTest {
                 .projectAuthConfig(projectAuth)
                 .build();
 
-        FlowHttpRequestBuilder.BuiltHttpRequest built =
+        BuiltHttpRequest built =
                 FlowHttpRequestBuilder.buildFromProject(ctx, api, nodeData);
         assertEquals("Bearer tok-client", built.getForwardParams().getHeaders().stream()
                 .filter(h -> "Authorization".equalsIgnoreCase(h.getName()))
@@ -239,7 +239,7 @@ class FlowHttpRequestBuilderThinNodeTest {
         ));
         ctx.getFlow().put("adminToken", "tok-admin");
 
-        FlowHttpRequestBuilder.BuiltHttpRequest builtExplicit =
+        BuiltHttpRequest builtExplicit =
                 FlowHttpRequestBuilder.buildFromProject(ctx, api, nodeData);
         assertEquals("Bearer tok-admin", builtExplicit.getForwardParams().getHeaders().stream()
                 .filter(h -> "Authorization".equalsIgnoreCase(h.getName()))
@@ -252,7 +252,7 @@ class FlowHttpRequestBuilderThinNodeTest {
                 "headers", Map.of("authorization", "Bearer {{flow.lowerToken}}")
         ));
         ctx.getFlow().put("lowerToken", "tok-lower");
-        FlowHttpRequestBuilder.BuiltHttpRequest builtLower =
+        BuiltHttpRequest builtLower =
                 FlowHttpRequestBuilder.buildFromProject(ctx, api, nodeData);
         long authCount = builtLower.getForwardParams().getHeaders().stream()
                 .filter(h -> "Authorization".equalsIgnoreCase(h.getName()))
@@ -291,7 +291,7 @@ class FlowHttpRequestBuilderThinNodeTest {
         FlowRunContext ctx = FlowRunContext.builder()
                 .env(Map.of("baseUrl", "http://localhost:8801"))
                 .build();
-        FlowHttpRequestBuilder.BuiltHttpRequest built =
+        BuiltHttpRequest built =
                 FlowHttpRequestBuilder.buildFromProject(ctx, api, nodeData);
         assertEquals("hdr", built.getForwardParams().getHeaders().stream()
                 .filter(h -> "X-Test".equalsIgnoreCase(h.getName()))
@@ -338,7 +338,7 @@ class FlowHttpRequestBuilderThinNodeTest {
                 .env(Map.of("baseUrl", "http://localhost:8801"))
                 .build();
 
-        FlowHttpRequestBuilder.BuiltHttpRequest built =
+        BuiltHttpRequest built =
                 FlowHttpRequestBuilder.buildFromProject(ctx, api, nodeData);
 
         assertTrue(built.getUrl().contains("pageNum=1"));
