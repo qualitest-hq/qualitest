@@ -69,10 +69,10 @@ class McpJsonRpcDispatcherTest {
     }
 
     /**
-     * 前提：POST initialize，testProjectId=42，项目未开 MCP 自动写流与导入接口。
+     * 前提：POST initialize，testProjectId=42，成员无 mcp:flow:write / mcp:api:import。
      * 期望：成功响应；sessionId 非空；serverInfo 含 testProjectId=42、version 无门控后缀、guideVersion 非空；
      * capabilities 含 tools、prompts、resources；tools 对象存在且不含 listChanged
-     * （表示不主动推送工具列表变更，改开关须客户端重连）。
+     * （表示不主动推送工具列表变更，改角色 MCP 权限后须客户端重连）。
      */
     @Test
     @Order(1)
@@ -103,7 +103,7 @@ class McpJsonRpcDispatcherTest {
     }
 
     /**
-     * 前提：POST initialize，项目已开 MCP 自动写流。
+     * 前提：POST initialize，成员具备 mcp:flow:write。
      * 期望：serverInfo.version 带 +autowrite；mcpAutoWriteEnabled=true。
      */
     @Test

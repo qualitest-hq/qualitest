@@ -3,7 +3,7 @@
 
 本地已有 `.cursor/skills/qualitest/SKILL.md` 且文内 `guideVersion` 与 `get_mcp_guide_version`（或 initialize.serverInfo.guideVersion）**字符串全等**时：日常只用 Skill，**不要**再 `prompts/get` `qualitest_core` / `qualitest_survey` / `qualitest_fix_run`（防叠灌）。版本不一致或用户要求更新时，执行 `qualitest_sync_local_skill`。
 
-`guideVersion` 为合成串：`{规程指纹}[+autowrite][+autorun][+importApis]`。改项目写流/跑流/导入开关并保存后须重连或刷新 MCP，并再跑同步 Skill，否则本地规程与 `tools/list` 可能不一致。
+`guideVersion` 为合成串：`{规程指纹}[+autowrite][+autorun][+importApis]`。改成员角色 MCP 权限后须重连或刷新 MCP，并再跑同步 Skill，否则本地规程与 `tools/list` 可能不一致。
 
 **只调用当前 `tools/list` 里出现的工具**。
 
@@ -11,14 +11,14 @@
 
 1. 编辑器已接入质衡 MCP 并配好 Project Token（Token 只绑定项目身份，不区分读写权限）。
 <!-- mcp:autowrite -->
-2. **写流 / 新建流**前：质衡「项目设置」已开启并保存「允许 MCP 自动写流」。保存后请重连或刷新 MCP，否则编辑器常仍只列只读工具。
+2. **写流 / 新建流**前：Token 所属成员的角色已勾选 `mcp:flow:write`。改权限后请重连或刷新 MCP，否则编辑器常仍只列只读工具。
 3. **改图必须带已有 `testFlowId`**。没有则先 `list_flows`；仍没有合适流则用 `create_flow` 新建空画布后再继续。
 <!-- /mcp:autowrite -->
 <!-- mcp:autorun -->
-4. **自动跑流**前：另开「允许 MCP 自动跑流」。只开写流不能调用 `run_test_flow`。保存后请重连 MCP 并再 sync Skill。
+4. **自动跑流**前：角色另有 `mcp:run`。只有写流权不能调用 `run_test_flow`。改权限后请重连 MCP 并再 sync Skill。
 <!-- /mcp:autorun -->
 <!-- mcp:import -->
-5. **导入接口**前：另开「允许 MCP 导入接口」。只开导入不能改图；只开写流不能调用 `import_apis`。保存后请重连 MCP 并再 sync Skill。
+5. **导入接口**前：角色另有 `mcp:api:import`。只有导入权不能改图；只有写流权不能调用 `import_apis`。改权限后请重连 MCP 并再 sync Skill。
 <!-- /mcp:import -->
 
 ## 硬规矩
@@ -35,7 +35,7 @@
 - 跑流须显式 `testProjectEnvId` 或场景已绑环境；不会自动选「默认环境」。缺环境时错误会列出可选 `envId=…（名称）` 便于复制。
 - 多端鉴权按最长 `pathPrefix` 选 Profile；多端都未命中不加托管头（仅一套 Profile 时未命中仍用该套）。告警文案带 `profileId` / `pathPrefix`。
 - **改测试流名称/说明**只能用 `update_flow_meta`；禁止用 `create_flow` 新建冒充改名。
-- 当前 `tools/list` 无跑流工具时：改图落盘后结束；跑通请用户在 Web 点 Run，或开启「允许 MCP 自动跑流」并重连后再调。
+- 当前 `tools/list` 无跑流工具时：改图落盘后结束；跑通请用户在 Web 点 Run，或给角色勾选 `mcp:run` 并重连后再调。
 <!-- /mcp:autowrite -->
 <!-- mcp:autorun -->
 - 造流、修流、修失败、用户要「跑通/验证」时：必要 `submit_*`（及缺省时的 upsert）完成后 **立刻** `run_test_flow`。
@@ -50,7 +50,7 @@
 <!-- mcp:import -->
 - 库无目标接口时：从业务仓抽取后 `import_apis`，再 `get_api_details`；造流时 HTTP 用 `callMode=project`，优先项目内绑定而非 external+绝对 URL。
 <!-- /mcp:import -->
-- 库无目标接口且当前 `tools/list` 无导入类工具时：请用户在 Web / IDEA 插件入库，或开启「允许 MCP 导入接口」并重连后再 sync Skill。
+- 库无目标接口且当前 `tools/list` 无导入类工具时：请用户在 Web / IDEA 插件入库，或给角色勾选 `mcp:api:import` 并重连后再 sync Skill。
 
 ## 推荐顺序
 
@@ -117,7 +117,7 @@
 
 | 工具 | 要点 |
 |------|------|
-| `run_test_flow` | 跑库中最新图；须 `testFlowId`；可选场景/环境 id；未绑环境不会自动选；须开「允许 MCP 自动跑流」 |
+| `run_test_flow` | 跑库中最新图；须 `testFlowId`；可选场景/环境 id；未绑环境不会自动选；须有 `mcp:run` |
 <!-- /mcp:autorun -->
 
 ## 对用户说明

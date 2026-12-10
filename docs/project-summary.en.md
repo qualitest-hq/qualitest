@@ -102,7 +102,7 @@ HTTP `retryUntil`: max N attempts (default 1), interval M ms, optional `until` r
 
 Details: [ai-staging.en.md](./ai-staging.en.md) · [flow-variables-and-values.en.md](./flow-variables-and-values.en.md) · [assets.en.md](./assets.en.md) · [faq.en.md](./faq.en.md)
 
-New chat + short prompt + real api ids for long flows. Staging must clear before save counts. Semi-auto: confirm asset/auth proposals in chat. Failure paths: “expect business reject” + literals. MCP read-only by default (can list auth Profiles); enable write (build the flow) / run (hit Run) / **import APIs** in Project settings (reconnect after toggle). Scenarios for backend & frontend: [mcp.en.md §0](./mcp.en.md). Import works for any stack via `import_apis` — not Java-only.
+New chat + short prompt + real api ids for long flows. Staging must clear before save counts. Semi-auto: confirm asset/auth proposals in chat. Failure paths: “expect business reject” + literals. MCP read-only by default (can list auth Profiles); grant write (`mcp:flow:write`) / run (`mcp:run`) / **import APIs** (`mcp:api:import`) on the member role (reconnect after changing permissions). Scenarios for backend & frontend: [mcp.en.md §0](./mcp.en.md). Import works for any stack via `import_apis` — not Java-only.
 
 ---
 

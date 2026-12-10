@@ -10,7 +10,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * 测 FlowDesignToolNames MCP 门控：写流、跑流、导入三道开关如何决定工具可调用性。
+ * 测 FlowDesignToolNames MCP 门控：写流 / 跑流 / 导接口权限如何决定工具可调用性。
  * 纯函数，无数据库。
  * 单跑：mvn test -DskipTests=false -pl qualitest-system -am -Dtest=FlowDesignToolNamesMcpGateTest
  */
@@ -36,7 +36,7 @@ class FlowDesignToolNamesMcpGateTest {
     }
 
     /**
-     * 前提：仅开启自动写流（跑流关）。
+     * 前提：仅具备写流门控（跑流关）。
      * 期望：submit / update_flow_meta 可调；run_test_flow / import_apis 不可调。
      */
     @Test

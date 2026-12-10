@@ -46,24 +46,6 @@ public class TestProjectResult implements Serializable {
     private String authConfig;
 
     /**
-     * 是否允许 MCP 自动写流：开启后持 Token 方可经 MCP 新建流、改图画布（不含跑流）。
-     */
-    private Boolean mcpAutoWriteEnabled;
-
-    /**
-     * 是否允许 MCP 自动跑流：开启后持 Token 方可经 MCP 调用 run_test_flow。
-     * 默认关闭。通常须同时开启写流。
-     */
-    private Boolean mcpAutorunEnabled;
-
-    /**
-     * 是否允许 MCP 导入接口。
-     * 开启后，持项目 Token 可调用 import_apis 写入本项目接口库。
-     * 默认关闭。本字段只控制导入接口，不控制改图画布与跑流。
-     */
-    private Boolean mcpImportApisEnabled;
-
-    /**
      * 跑流并发模式。
      * parallel：多条 Run 可同时执行；
      * serial_by_env：同一测试环境同时只跑一条，其余排队（默认）。

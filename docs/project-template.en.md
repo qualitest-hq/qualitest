@@ -96,6 +96,6 @@ Acceptance sketch: project with a working login → check login flow → save as
 | Prefab login flow included | Save full template from a working project (or import a full pack) |
 | Edit login flow | Edit on the test-project canvas, then save as again (template admin cannot edit flows) |
 | Business API sync | IntelliJ plugin, MCP `import_apis`, or project API library — not templates |
-| Survey / write flows / import APIs | [MCP](./mcp.en.md) (**does not** write templates; import needs **Allow MCP import APIs**) |
+| Survey / write flows / import APIs | [MCP](./mcp.en.md) (**does not** write templates; import needs member permission `mcp:api:import`) |
 
 Asset references and credential storage: [assets.en.md](./assets.en.md).

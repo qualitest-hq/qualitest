@@ -146,7 +146,7 @@ scripts\quick-start.bat
 
 **不用手抄第二遍，顺手就能自测**
 
-**Java**：装 IntelliJ 插件，Controller 一键同步。**其它语言 / 栈**：在 Cursor 等编辑器接 MCP，开启「允许 MCP 导入接口」后用 `import_apis` 入库。团队共享同一份清单；调试台立刻自测，再也不用问「这个路径到底是多少」。
+**Java**：装 IntelliJ 插件，Controller 一键同步。**其它语言 / 栈**：在 Cursor 等编辑器接 MCP，给成员角色勾选 `mcp:api:import` 后用 `import_apis` 入库。团队共享同一份清单；调试台立刻自测，再也不用问「这个路径到底是多少」。
 
 </td>
 <td width="50%" valign="top">
@@ -242,7 +242,7 @@ scripts\quick-start.bat
 
 ### MCP 接入
 
-默认只能看；可分别开启「允许 MCP 自动写流」「允许 MCP 自动跑流」「允许 MCP 导入接口」。人话说明见 [`docs/mcp.md`](./docs/mcp.md)。
+默认只能看；写流 / 跑流 / 导接口由成员角色权限（`mcp:flow:write` / `mcp:run` / `mcp:api:import`）决定。人话说明见 [`docs/mcp.md`](./docs/mcp.md)。
 
 <p align="center">
   <img src="./docs/images/mcp-write.gif" alt="MCP 写流：Cursor 搭流后 Web 画布 SSE 同步" width="960" />

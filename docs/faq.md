@@ -109,13 +109,13 @@ Staging **全部 ✕** 取消坏提案，或**新建一条流**重来。不要�
 | **自动写流** | 让 Cursor 帮你搭 / 改测试流，不用手拖画布 | **后端**：改完接口顺手造链路；**前端**：按页面路径（登录→列表→提交）先验通接口再查页面 |
 | **自动跑流** | 让 Cursor 帮你点运行，挂了把失败步骤拉回对话 | 两边都少切浏览器；前端还能先分清是页面锅还是服务端链路锅 |
 
-默认只能看。写库 / 跑库要在项目设置里打开。更细的场景说明见 [mcp.md §0](./mcp.md)。
+默认只能看。写库 / 跑库要在**成员角色**上勾选对应 `mcp:*` 权限。更细的场景说明见 [mcp.md §0](./mcp.md)。
 
 ### Cursor / 其它 MCP 客户端改不了画布
 
-**默认只读**（查流、查失败现场等）。项目设置开启并**保存**「允许 MCP 自动写流」后，可经 MCP 调用 `submit_*` / `create_flow` 等改图；另开「允许 MCP 自动跑流」后可调 `run_test_flow`；「允许 MCP 导入接口」控制 `import_apis`（不影响写流）。
+**默认只读**（查流、查失败现场等）。给 Token 所属成员的角色勾选 `mcp:flow:write` 后，可经 MCP 调用 `submit_*` / `create_flow` 等改图；另有 `mcp:run` 可调 `run_test_flow`；`mcp:api:import` 控制 `import_apis`（不影响写流）。
 
-**改开关后必须重连或刷新 MCP**，否则编辑器常仍只见旧工具列表（服务端不主动推送工具列表变更）。未开写流时改图仍走 Web **AI 助手** → Staging → 保存。
+**改角色权限后必须重连或刷新 MCP**，否则编辑器常仍只见旧工具列表（服务端不主动推送工具列表变更）。无写流权限时改图仍走 Web **AI 助手** → Staging → 保存。
 
 → [mcp.md](./mcp.md) · [ai-staging.md §4](./ai-staging.md)
 
@@ -143,6 +143,6 @@ HTTP 步骤连不上被测地址。常见：
 
 ### 新建项目时为什么要勾「项目模板」
 
-模板写入 Profile、登录口免登、**预制登录口**，以及**预制环境（URL + 变量）/ 预制参数（仅 asset 口令）/ 预制测试流**（内置模板种子 `adminAuth` / `clientAuth`，占位环境写成 `http://localhost:8801`；登录流 extracts 派生托管头）；`template_prompts` 默认可为空（靶场业务提示见 demo 提示集，不进鉴权模板）。不勾无法创建。**业务 API** 走 IDEA 插件上传，或 MCP `import_apis`（项目设置开「允许 MCP 导入接口」），也可在 Web 接口库手工维护——**不限 Java**。商城类双端项目建议勾「管理端 Bearer」+「客户端 Bearer」。
+模板写入 Profile、登录口免登、**预制登录口**，以及**预制环境（URL + 变量）/ 预制参数（仅 asset 口令）/ 预制测试流**（内置模板种子 `adminAuth` / `clientAuth`，占位环境写成 `http://localhost:8801`；登录流 extracts 派生托管头）；`template_prompts` 默认可为空（靶场业务提示见 demo 提示集，不进鉴权模板）。不勾无法创建。**业务 API** 走 IDEA 插件上传，或 MCP `import_apis`（成员角色有 `mcp:api:import`），也可在 Web 接口库手工维护——**不限 Java**。商城类双端项目建议勾「管理端 Bearer」+「客户端 Bearer」。
 
 → [project-template.md](./project-template.md) · [project-summary.md §4.1](./project-summary.md) · [mcp.md §3.5](./mcp.md) · 手册 **T1.2**（项目模板）· **T1.3**（插件上传，可选）

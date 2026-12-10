@@ -10,12 +10,6 @@
         <result property="assetVariables" column="asset_variables"/>
         <!-- 项目多端配置 JSON：鉴权头 + 响应约定 + 预制接口 -->
         <result property="authConfig" column="auth_config"/>
-        <!-- 是否允许 MCP 自动写流 -->
-        <result property="mcpAutoWriteEnabled" column="mcp_auto_write_enabled"/>
-        <!-- 是否允许 MCP 自动跑流 -->
-        <result property="mcpAutorunEnabled" column="mcp_autorun_enabled"/>
-        <!-- 是否允许 MCP 导入接口（import_apis） -->
-        <result property="mcpImportApisEnabled" column="mcp_import_apis_enabled"/>
         <result property="runConcurrencyMode" column="run_concurrency_mode"/>
         <result property="allowPause" column="allow_pause"/>
         <result property="openHttpAllowExternal" column="open_http_allow_external"/>
@@ -29,7 +23,7 @@
     </resultMap>
 
     <sql id="selectTestProjectVo">
-        select test_project_id, project_name, asset_variables, auth_config, mcp_auto_write_enabled, mcp_autorun_enabled, mcp_import_apis_enabled, run_concurrency_mode, allow_pause, open_http_allow_external, inspection_profile, last_api_sync_time, api_count, owner_id, del_status, create_time, update_time
+        select test_project_id, project_name, asset_variables, auth_config, run_concurrency_mode, allow_pause, open_http_allow_external, inspection_profile, last_api_sync_time, api_count, owner_id, del_status, create_time, update_time
         from test_project
     </sql>
 
@@ -38,9 +32,6 @@
                tp.project_name       as projectName,
                tp.asset_variables    as assetVariables,
                tp.auth_config         as authConfig,
-               tp.mcp_auto_write_enabled as mcpAutoWriteEnabled,
-               tp.mcp_autorun_enabled as mcpAutorunEnabled,
-               tp.mcp_import_apis_enabled as mcpImportApisEnabled,
                tp.run_concurrency_mode as runConcurrencyMode,
                tp.allow_pause as allowPause,
                tp.open_http_allow_external as openHttpAllowExternal,
@@ -100,9 +91,6 @@
         select tp.test_project_id    as testProjectId,
                tp.project_name       as projectName,
                tp.auth_config         as authConfig,
-               tp.mcp_auto_write_enabled as mcpAutoWriteEnabled,
-               tp.mcp_autorun_enabled as mcpAutorunEnabled,
-               tp.mcp_import_apis_enabled as mcpImportApisEnabled,
                tp.run_concurrency_mode as runConcurrencyMode,
                tp.allow_pause as allowPause,
                tp.open_http_allow_external as openHttpAllowExternal,
@@ -138,9 +126,6 @@
                tp.project_name,
                tp.asset_variables,
                tp.auth_config,
-               tp.mcp_auto_write_enabled,
-               tp.mcp_autorun_enabled,
-               tp.mcp_import_apis_enabled,
                tp.run_concurrency_mode,
                tp.allow_pause,
                tp.open_http_allow_external,
@@ -177,15 +162,6 @@
             </if>
             <if test="authConfig != null">
                 auth_config,
-            </if>
-            <if test="mcpAutoWriteEnabled != null">
-                mcp_auto_write_enabled,
-            </if>
-            <if test="mcpAutorunEnabled != null">
-                mcp_autorun_enabled,
-            </if>
-            <if test="mcpImportApisEnabled != null">
-                mcp_import_apis_enabled,
             </if>
             <if test="runConcurrencyMode != null and runConcurrencyMode != ''">
                 run_concurrency_mode,
@@ -230,15 +206,6 @@
             </if>
             <if test="authConfig != null">
                 #{authConfig},
-            </if>
-            <if test="mcpAutoWriteEnabled != null">
-                #{mcpAutoWriteEnabled},
-            </if>
-            <if test="mcpAutorunEnabled != null">
-                #{mcpAutorunEnabled},
-            </if>
-            <if test="mcpImportApisEnabled != null">
-                #{mcpImportApisEnabled},
             </if>
             <if test="runConcurrencyMode != null and runConcurrencyMode != ''">
                 #{runConcurrencyMode},
@@ -285,19 +252,9 @@
             <if test="authConfig != null">
                 auth_config = #{authConfig},
             </if>
-            <if test="mcpAutoWriteEnabled != null">
-                mcp_auto_write_enabled = #{mcpAutoWriteEnabled},
-            </if>
-            <if test="mcpAutorunEnabled != null">
-                mcp_autorun_enabled = #{mcpAutorunEnabled},
-            </if>
-            <if test="mcpImportApisEnabled != null">
-                mcp_import_apis_enabled = #{mcpImportApisEnabled},
-            </if>
             <if test="runConcurrencyMode != null and runConcurrencyMode != ''">
                 run_concurrency_mode = #{runConcurrencyMode},
-            </if>
-            <if test="allowPause != null">
+            </if>            <if test="allowPause != null">
                 allow_pause = #{allowPause},
             </if>
             <if test="openHttpAllowExternal != null">

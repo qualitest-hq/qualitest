@@ -100,7 +100,7 @@ class McpPromptResourceServiceTest {
         assertTrue(text.contains("create_flow"));
         assertTrue(text.contains("update_flow_meta"));
         assertTrue(text.contains("submit_*") || text.contains("`submit_"));
-        assertTrue(text.contains("Web 点 Run") || text.contains("允许 MCP 自动跑流"));
+        assertTrue(text.contains("Web 点 Run") || text.contains("mcp:run"));
         assertFalse(text.contains("立刻") && text.contains("run_test_flow"));
         assertFalse(text.contains("import_apis"));
     }

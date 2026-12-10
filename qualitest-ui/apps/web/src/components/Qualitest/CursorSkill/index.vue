@@ -52,7 +52,7 @@
                   <li v-for="(step, idx) in g.steps" :key="idx">{{ step }}</li>
                 </ol>
                 <p class="cursor-skill-dialog__hint">
-                  规程正文给 Agent 看；Token 只绑项目，写流 / 跑流 / 导入看项目设置里对应 MCP 开关。
+                  规程正文给 Agent 看；Token 只绑项目，写流 / 跑流 / 导入看成员角色的 MCP 权限。
                   建议保存位置：
                   <code class="cursor-skill-dialog__path">{{ g.saveHint }}</code>
                 </p>
@@ -80,8 +80,8 @@
 <script setup>
 /**
  * 顶栏图标：弹出 MCP 人话用法、示例提问，以及多编辑器规程 Tabs，可复制当前 Tab 全文。
- * 当前路由若带 testProjectId，则按该项目写流/导入开关拉取已裁剪规程；否则拉取只读规程。
- * 每次打开弹框都会重新请求，以便换项目或改开关后拿到最新正文。
+ * 当前路由若带 testProjectId，则按当前成员在该项目的 MCP 权限裁剪规程；否则拉取只读规程。
+ * 每次打开弹框都会重新请求，以便换项目或改角色 MCP 权限后拿到最新正文。
  */
 import { ElMessage } from 'element-plus'
 import { useRoute } from 'vue-router'

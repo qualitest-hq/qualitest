@@ -11,8 +11,8 @@ import java.util.stream.Collectors;
  * 每个工具两个开关：webAgent（是否进 Web 造流助手）、mcpAllowed（是否默认允许 MCP）。
  * 插件贡献工具不在本枚举，由说明书 ai.tools 动态合并（定义上盖 toolKind=plugin）。
  * 改图 submit、create_flow、update_flow_meta、素材/鉴权/环境写入等默认不进 MCP；
- * 仅当项目开启「允许 MCP 自动写流」后，由运行时追加进工具列表并可调用。
- * run_test_flow 另由「允许 MCP 自动跑流」控制（且须写流已开）。
+ * 仅当成员有 mcp:flow:write 后，由运行时追加进工具列表并可调用。
+ * run_test_flow 另由 mcp:run 控制（且须写流门控已开）。
  */
 public enum FlowDesignToolNames {
 
@@ -28,7 +28,7 @@ public enum FlowDesignToolNames {
     LIST_PROJECT_ENVS("list_project_envs", true, true),
     /**
      * 新增或更新项目测试环境实体（名称/URL/环境变量等），调用即写库。
-     * 不修改画布场景绑定；MCP 须开「允许 MCP 自动写流」。
+     * 不修改画布场景绑定；MCP 须成员权限 mcp:flow:write。
      */
     UPSERT_PROJECT_ENV("upsert_project_env", true, false),
     /** 列举项目素材库变量键与字段名（不含明文） */
@@ -52,8 +52,8 @@ public enum FlowDesignToolNames {
     /**
      * MCP 专用：按结构化 items 导入或更新项目接口库（方法+path 幂等写入）。
      * 不进入 Web 造流助手列表；默认也不在 MCP 只读白名单。
-     * 仅当项目开启「允许 MCP 导入接口」时，才会出现在 tools/list 并允许 tools/call。
-     * 本工具不走「允许 MCP 自动写流」开关。
+     * 仅当成员有 mcp:api:import 时，才会出现在 tools/list 并允许 tools/call。
+     * 本工具不走 mcp:flow:write 门控。
      */
     IMPORT_APIS("import_apis", false, false),
     /** 读取单个节点的 type 与完整 data */
@@ -81,9 +81,9 @@ public enum FlowDesignToolNames {
     GET_FLOW("get_flow", false, true),
     /** 仅 MCP：返回造流规程版本指纹（只读，始终可调用） */
     GET_MCP_GUIDE_VERSION("get_mcp_guide_version", false, true),
-    /** 仅 MCP：新建空画布测试流（须项目开启 MCP 自动写流） */
+    /** 仅 MCP：新建空画布测试流（须成员权限 mcp:flow:write） */
     CREATE_FLOW("create_flow", false, false),
-    /** 浅合并更新测试流名称/说明并立即写库（Web + MCP；须项目开启 MCP 自动写流才可经 MCP 调用） */
+    /** 浅合并更新测试流名称/说明并立即写库（Web + MCP；经 MCP 调用须 mcp:flow:write） */
     UPDATE_FLOW_META("update_flow_meta", true, false),
 
     /** 新增或修改单个 HTTP 节点（每次调用一个 Staging 单元） */
@@ -183,7 +183,7 @@ public enum FlowDesignToolNames {
 
     /**
      * 是否为「导入项目接口」工具名（import_apis）。
-     * 该工具由项目的「允许 MCP 导入接口」开关单独控制。
+     * 该工具由成员权限 mcp:api:import 单独控制。
      */
     public static boolean isMcpImportApisTool(String name) {
         return IMPORT_APIS.id.equals(name);
@@ -191,7 +191,7 @@ public enum FlowDesignToolNames {
 
     /**
      * 是否为 MCP 自动写流类工具。
-     * 需项目开启「允许 MCP 自动写流」后，才可列入 tools/list 并接受 tools/call。
+     * 需成员权限 mcp:flow:write 后，才可列入 tools/list 并接受 tools/call。
      * 包括：全部 submit_*、create_flow、update_flow_meta、素材/鉴权/环境写入、
      * 追加接口设计提示、release_flow_lock。
      * 不包括 import_apis、run_test_flow、插件贡献工具。
@@ -214,7 +214,7 @@ public enum FlowDesignToolNames {
 
     /**
      * 是否为 MCP 自动跑流工具（当前仅 run_test_flow）。
-     * 列入 tools/list 并接受 tools/call 时，须项目同时开启「允许 MCP 自动写流」与「允许 MCP 自动跑流」。
+     * 列入 tools/list 并接受 tools/call 时，须同时具备 mcp:flow:write 与 mcp:run。
      */
     public static boolean isMcpAutorunTool(String name) {
         return name != null && RUN_TEST_FLOW.id.equals(name);
@@ -238,9 +238,9 @@ public enum FlowDesignToolNames {
      *   <li>run_test_flow：仅当 autorunEnabled 与 autoWriteEnabled 均为 true</li>
      * </ul>
      *
-     * @param autoWriteEnabled  是否开启「允许 MCP 自动写流」
-     * @param autorunEnabled    是否开启「允许 MCP 自动跑流」
-     * @param importApisEnabled 是否开启「允许 MCP 导入接口」
+     * @param autoWriteEnabled  是否具备 mcp:flow:write
+     * @param autorunEnabled    是否具备 mcp:run
+     * @param importApisEnabled 是否具备 mcp:api:import
      */
     public static boolean isMcpCallable(String name, boolean autoWriteEnabled,
                                         boolean autorunEnabled, boolean importApisEnabled) {
@@ -261,8 +261,8 @@ public enum FlowDesignToolNames {
      * 只含造流助手工具。列流、建流、读单条流、导入接口、规程版本不在此列。
      * 改图类工具要开写流；run_test_flow 要写流和跑流都开。其余只读画布工具始终可调用。
      *
-     * @param autoWriteEnabled 是否开启「允许 MCP 自动写流」
-     * @param autorunEnabled   是否开启「允许 MCP 自动跑流」
+     * @param autoWriteEnabled 是否具备写流门控（Web 全自动 / MCP mcp:flow:write）
+     * @param autorunEnabled   是否具备跑流门控（Web 全自动 / MCP mcp:run）
      */
     public static boolean isTurnSessionCallable(String name, boolean autoWriteEnabled, boolean autorunEnabled) {
         if (!isWebAgent(name)) {

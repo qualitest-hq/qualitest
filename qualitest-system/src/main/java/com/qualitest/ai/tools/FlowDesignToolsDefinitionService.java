@@ -284,7 +284,7 @@ public class FlowDesignToolsDefinitionService {
     }
 
     /**
-     * 按项目门控快照组装 MCP tools/list。
+     * 按成员 MCP 门控快照组装 MCP tools/list。
      *
      * @param gates 成员角色 MCP 门控快照；null 按只读
      */
@@ -307,7 +307,7 @@ public class FlowDesignToolsDefinitionService {
      * 回合会话的 tools/list。
      * 定义取自画布设计工具表，再转成 MCP 的 name / description / inputSchema。
      * 是否列入由回合会话可调用规则决定：关写流则无改图工具，关跑流则无 run_test_flow。
-     * 不含列流、建流、导入接口、规程版本。导入开关不改变本列表。
+     * 不含列流、建流、导入接口、规程版本。导接口权限不改变本列表。
      *
      * @param gates 成员角色 MCP 门控快照；null 按只读
      */

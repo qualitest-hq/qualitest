@@ -119,7 +119,7 @@ public class McpPromptResourceService {
     }
 
     /**
-     * 按项目门控快照返回合成规程版本串。
+     * 按成员 MCP 门控快照返回合成规程版本串。
      *
      * @param gates 成员角色 MCP 门控快照；null 按只读
      * @return 合成版本串
@@ -132,7 +132,7 @@ public class McpPromptResourceService {
     }
 
     /**
-     * 在任意前缀后按开关追加门控后缀（先 +autowrite，再 +autorun，再 +importApis；未开则不加）。
+     * 在任意前缀后按成员 MCP 门控追加后缀（先 +autowrite，再 +autorun，再 +importApis；无对应权限则不加）。
      * 用于规程 guideVersion，也用于握手 serverInfo.version。
      *
      * @param base              前缀文本（规程指纹或协议版本号等）
@@ -157,7 +157,7 @@ public class McpPromptResourceService {
     }
 
     /**
-     * 按项目门控快照追加门控后缀。
+     * 按成员 MCP 门控快照追加门控后缀。
      *
      * @param base  前缀文本
      * @param gates 成员角色 MCP 门控快照；null 按只读
@@ -245,7 +245,7 @@ public class McpPromptResourceService {
     }
 
     /**
-     * 按 Prompt 名称与项目门控快照返回 prompts/get 载荷。
+     * 按 Prompt 名称与成员 MCP 门控快照返回 prompts/get 载荷。
      *
      * @param name  Prompt 名
      * @param gates 成员角色 MCP 门控快照；null 按只读
@@ -273,7 +273,7 @@ public class McpPromptResourceService {
     }
 
     /**
-     * 按 URI 返回 resources/read 载荷；正文为按开关裁剪后的造流硬规矩。
+     * 按 URI 返回 resources/read 载荷；正文为按成员 MCP 门控裁剪后的造流硬规矩。
      * 仅支持造流硬规矩那一条 URI；其它或空 URI 抛业务异常。
      *
      * @param uri               资源地址
@@ -299,7 +299,7 @@ public class McpPromptResourceService {
     }
 
     /**
-     * 按 URI 与项目门控快照返回 resources/read 载荷。
+     * 按 URI 与成员 MCP 门控快照返回 resources/read 载荷。
      *
      * @param uri   资源地址
      * @param gates 成员角色 MCP 门控快照；null 按只读
@@ -313,7 +313,7 @@ public class McpPromptResourceService {
     }
 
     /**
-     * 返回按开关裁剪后的造流硬规矩正文（供 Web 各编辑器规程拼接）。
+     * 返回按成员 MCP 门控裁剪后的造流硬规矩正文（供 Web 各编辑器规程拼接）。
      *
      * @param autoWriteEnabled  是否具备写流 MCP 权限
      * @param autorunEnabled    是否具备跑流 MCP 权限
@@ -337,7 +337,7 @@ public class McpPromptResourceService {
 
     /**
      * 组装完整 Cursor Skill 文件内容：
-     * 按开关改写 YAML description、写入合成 guideVersion，再接上裁剪后的造流硬规矩正文。
+     * 按成员 MCP 门控改写 YAML description、写入合成 guideVersion，再接上裁剪后的造流硬规矩正文。
      *
      * @param autoWriteEnabled  是否具备写流 MCP 权限
      * @param autorunEnabled    是否具备跑流 MCP 权限
@@ -355,7 +355,7 @@ public class McpPromptResourceService {
     }
 
     /**
-     * 按开关重写 Skill YAML 中的 description 字段，只保留当前已开通能力相关的唤醒词。
+     * 按成员 MCP 门控重写 Skill YAML 中的 description 字段，只保留当前已开通能力相关的唤醒词。
      *
      * @param frontmatter       原始 YAML 头
      * @param autoWriteEnabled  是否具备写流 MCP 权限
@@ -381,7 +381,7 @@ public class McpPromptResourceService {
     }
 
     /**
-     * 按开关拼出 Skill description 纯文本（不含 YAML 缩进）。
+     * 按成员 MCP 门控拼出 Skill description 纯文本（不含 YAML 缩进）。
      * 开写流时带上改流相关词；开跑流时带上跑通相关词；开导入时带上导入相关词。
      *
      * @param autoWriteEnabled  是否具备写流 MCP 权限
@@ -409,12 +409,12 @@ public class McpPromptResourceService {
         if (importApisEnabled) {
             sb.append("、import_apis");
         }
-        sb.append("、项目 Token、允许 MCP 自动写流");
+        sb.append("、项目 Token、成员角色 MCP 权限、mcp:flow:write");
         if (autorunEnabled) {
-            sb.append("、允许 MCP 自动跑流");
+            sb.append("、mcp:run");
         }
         if (importApisEnabled) {
-            sb.append("、允许 MCP 导入接口");
+            sb.append("、mcp:api:import");
         }
         sb.append("，或要在 Cursor 里直接");
         if (autoWriteEnabled) {
@@ -453,7 +453,7 @@ public class McpPromptResourceService {
      *
      * @param frontmatter  YAML 头（以 --- 起止，含 name、description 等）
      * @param guideVersion 要写入的合成规程版本
-     * @param core         已按开关裁剪的造流硬规矩正文
+     * @param core         已按成员 MCP 门控裁剪的造流硬规矩正文
      * @return 完整 Markdown
      */
     static String composeCursorSkill(String frontmatter, String guideVersion, String core) {

@@ -69,7 +69,7 @@ export const ui = {
     mcpAutoWriteDesc: "Cursor 帮你搭 / 改画布；submit 成功就写库，Web 开着会经 SSE 跟上。后端改完接口造链路；前端按页面路径先验接口。",
     mcpAutoWriteAlt: "MCP 写流：Cursor 搭流后 Web 画布 SSE 同步",
     mcpAutoWriteSteps: [
-      "项目设置开启「允许 MCP 自动写流」并保存",
+      "成员角色勾选 mcp:flow:write（写流）",
       "重连 MCP 后 create_flow / submit_*",
       "回到 Web 画布确认 SSE 同步结果",
     ] as const,
@@ -77,7 +77,7 @@ export const ui = {
     mcpAutoRunDesc: "Cursor 帮你点运行；挂了把失败步骤拉回对话再修。前后端都少切浏览器。",
     mcpAutoRunAlt: "MCP 跑流：Cursor 调 run_test_flow，失败拉回对话",
     mcpAutoRunSteps: [
-      "另开「允许 MCP 自动跑流」并保存后重连",
+      "成员角色另勾选 mcp:run（跑流）后重连",
       "run_test_flow 跑库中最新图",
       "失败用 get_run_failure 拉回对话再修",
     ] as const,
@@ -172,7 +172,7 @@ export const ui = {
     mcpAutoWriteDesc: "Cursor builds / edits the canvas; successful submit persists. Open Web canvas syncs over SSE. Backend authors the chain after an API change; frontend mirrors the page path first.",
     mcpAutoWriteAlt: "MCP write: Cursor builds the flow; Web canvas syncs over SSE",
     mcpAutoWriteSteps: [
-      "Enable Allow MCP auto-write in project settings and save",
+      "Grant member role mcp:flow:write",
       "Reconnect MCP, then create_flow / submit_*",
       "Confirm the Web canvas synced over SSE",
     ] as const,
@@ -180,7 +180,7 @@ export const ui = {
     mcpAutoRunDesc: "Cursor hits Run; failures return to the chat so you can fix them there. Both sides hop to the browser less.",
     mcpAutoRunAlt: "MCP run: Cursor calls run_test_flow; failures return to chat",
     mcpAutoRunSteps: [
-      "Also enable Allow MCP auto-run, save, then reconnect",
+      "Also grant member role mcp:run, then reconnect",
       "run_test_flow against the latest graph in the DB",
       "On failure, get_run_failure and fix in chat",
     ] as const,

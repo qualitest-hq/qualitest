@@ -1655,7 +1655,7 @@
     "type": "function",
     "function": {
       "name": "run_test_flow",
-      "description": "触发指定测试流 Run。须传 testFlowId（无画布当前流）。若本轮有未落盘的 submit_* 会先自动写库再跑。返回 runId/status/失败摘要。须项目已开启「允许 MCP 自动跑流」。可选 entryNodeId、runScenarioId、testProjectEnvId。场景值树取自 scenario-entry.inSeed。未绑环境时不会自动选。",
+      "description": "触发指定测试流 Run。须传 testFlowId（无画布当前流）。若本轮有未落盘的 submit_* 会先自动写库再跑。返回 runId/status/失败摘要。须成员权限 mcp:run。可选 entryNodeId、runScenarioId、testProjectEnvId。场景值树取自 scenario-entry.inSeed。未绑环境时不会自动选。",
       "parameters": {
         "type": "object",
         "properties": {
@@ -1732,7 +1732,7 @@
     "type": "function",
     "function": {
       "name": "get_mcp_guide_version",
-      "description": "MCP 专用：返回当前造流规程 guideVersion（合成串：CORE/SURVEY/FIX_RUN 内容指纹 + 可选 +autowrite/+importApis，与当前项目写流/导入开关一致）。用于判断业务仓 .cursor/skills/qualitest/SKILL.md 是否过期；字符串全等则勿再 prompts/get 规程正文。无需参数。",
+      "description": "MCP 专用：返回当前造流规程 guideVersion（合成串：CORE/SURVEY/FIX_RUN 内容指纹 + 可选 +autowrite/+autorun/+importApis，与当前成员 MCP 门控一致）。用于判断业务仓 .cursor/skills/qualitest/SKILL.md 是否过期；字符串全等则勿再 prompts/get 规程正文。无需参数。",
       "parameters": {
         "type": "object",
         "properties": {},
@@ -1744,7 +1744,7 @@
     "type": "function",
     "function": {
       "name": "create_flow",
-      "description": "MCP 专用：在当前项目新建一条空画布测试流并立即写库。仅用于新建；改名或改说明请用 update_flow_meta，禁止用新建冒充改名。可选 flowGroupId 挂到目录。返回 testFlowId，供后续 submit_* / run_test_flow 使用。须项目已开启「允许 MCP 自动写流」 【MCP 自动写】工具内直接写库。",
+      "description": "MCP 专用：在当前项目新建一条空画布测试流并立即写库。仅用于新建；改名或改说明请用 update_flow_meta，禁止用新建冒充改名。可选 flowGroupId 挂到目录。返回 testFlowId，供后续 submit_* / run_test_flow 使用。须成员权限 mcp:flow:write 【MCP 自动写】工具内直接写库。",
       "parameters": {
         "type": "object",
         "properties": {
@@ -1771,7 +1771,7 @@
     "type": "function",
     "function": {
       "name": "release_flow_lock",
-      "description": "释放本端持有的测试流写锁。改图完成、或跑流通过后不再继续改时调用；锁不在本端名下时返回成功且无副作用。须项目已开启「允许 MCP 自动写流」。",
+      "description": "释放本端持有的测试流写锁。改图完成、或跑流通过后不再继续改时调用；锁不在本端名下时返回成功且无副作用。须成员权限 mcp:flow:write。",
       "parameters": {
         "type": "object",
         "properties": {
@@ -1790,7 +1790,7 @@
     "type": "function",
     "function": {
       "name": "update_flow_meta",
-      "description": "浅合并更新已有测试流的名称与/或说明与/或分组；立即写库。不改节点/边/场景与 testFlowId。flowDescription 传空串清空，不传则不动。flowGroupId 传空串清空为未分组。至少传 flowName、flowDescription 或 flowGroupId 之一。须项目已开启「允许 MCP 自动写流」 【MCP 自动写】工具内直接写库。",
+      "description": "浅合并更新已有测试流的名称与/或说明与/或分组；立即写库。不改节点/边/场景与 testFlowId。flowDescription 传空串清空，不传则不动。flowGroupId 传空串清空为未分组。至少传 flowName、flowDescription 或 flowGroupId 之一。须成员权限 mcp:flow:write 【MCP 自动写】工具内直接写库。",
       "parameters": {
         "type": "object",
         "properties": {
@@ -1821,7 +1821,7 @@
     "type": "function",
     "function": {
       "name": "import_apis",
-      "description": "将结构化接口 items[] 按 HTTP 方法 + 规范化 path 写入当前测试项目接口库：已存在则更新，不存在则新增，成功即落库。须项目已开启「允许 MCP 导入接口」。建议分批、单次少批量。不会改写接口上的设计提示。更新时未传分组/注释则保留库内原值；新增未传分组则落入默认分组。 【MCP 导入接口】成功即写入项目接口库，不覆盖接口设计提示。",
+      "description": "将结构化接口 items[] 按 HTTP 方法 + 规范化 path 写入当前测试项目接口库：已存在则更新，不存在则新增，成功即落库。须成员权限 mcp:api:import。建议分批、单次少批量。不会改写接口上的设计提示。更新时未传分组/注释则保留库内原值；新增未传分组则落入默认分组。 【MCP 导入接口】成功即写入项目接口库，不覆盖接口设计提示。",
       "parameters": {
         "type": "object",
         "properties": {

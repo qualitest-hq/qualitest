@@ -597,7 +597,7 @@ HTTP `inputShape` 怎么拆（**仅** HTTP）：
 | 读写**返回节点**（`from` / `http-return` 的 `status`）；跑流语境看 **`out`** / `nodes.<子流节点id>.out` | 流级大一统出参表 |
 | `submit_*` / 读图工具字段与画布契约对齐 | 与已实现节点壳不一致的字段名 |
 
-**Staging 例外（产品已落地）**：MCP **默认只读**。项目开启「允许 MCP 自动写流」后，`create_flow` / `submit_*` / upsert 等工具**成功即写库**，不经 Web Staging 确认；与 §7.1 默认路径并存，细则见 [mcp.md](./mcp.md)。Web 端 AI 助手仍走 Staging。
+**Staging 例外（产品已落地）**：MCP **默认只读**。成员角色有 `mcp:flow:write` 后，`create_flow` / `submit_*` / upsert 等工具**成功即写库**，不经 Web Staging 确认；与 §7.1 默认路径并存，细则见 [mcp.md](./mcp.md)。Web 端 AI 助手仍走 Staging。
 
 ---
 

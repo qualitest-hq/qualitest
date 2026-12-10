@@ -5,14 +5,14 @@
 <!-- mcp:autowrite -->
 ## 前置（写流）
 
-- 须已开启「允许 MCP 自动写流」才能 `submit_*`（且 `tools/list` 须已出现这些工具）。
+- 须有成员权限 `mcp:flow:write` 才能 `submit_*`（且 `tools/list` 须已出现这些工具）。
 - 改图必须带已有 `testFlowId`。
 <!-- /mcp:autowrite -->
 
 <!-- mcp:autorun -->
 ## 前置（跑流）
 
-- 须已开启「允许 MCP 自动跑流」才能 `run_test_flow`（且 `tools/list` 须已出现该工具）。
+- 须有成员权限 `mcp:run` 才能 `run_test_flow`（且 `tools/list` 须已出现该工具）。
 
 ## 流程
 
@@ -28,5 +28,5 @@
 - HTTP 优先 `callMode=project` + `testProjectApiId`。
 <!-- /mcp:autorun -->
 
-未开启写流时：本 Prompt 无写流步骤可用；用只读工具勘察后，请用户开启「允许 MCP 自动写流」、重连 MCP 并再 sync Skill。
-未开启自动跑流时：可改图落盘；请用户在 Web 点 Run，或开启「允许 MCP 自动跑流」并重连后再 sync Skill。
+无写流权限时：本 Prompt 无写流步骤可用；用只读工具勘察后，请用户在「成员角色」勾选 `mcp:flow:write`、重连 MCP 并再 sync Skill。
+无跑流权限时：可改图落盘；请用户在 Web 点 Run，或勾选 `mcp:run` 并重连后再 sync Skill。

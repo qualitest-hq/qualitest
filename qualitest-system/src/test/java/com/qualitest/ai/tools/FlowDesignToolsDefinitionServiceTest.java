@@ -173,7 +173,7 @@ class FlowDesignToolsDefinitionServiceTest {
     }
 
     /**
-     * 前提：开启 MCP 自动写流、未开跑流时的工具列表。
+     * 前提：具备写流门控、无跑流门控时的工具列表。
      * 期望：含只读工具与写工具，不含 run_test_flow；名称无重复。
      */
     @Test
@@ -228,7 +228,7 @@ class FlowDesignToolsDefinitionServiceTest {
 
     /**
      * 前提：MCP 跑流列表中的 run_test_flow。
-     * 期望：inputSchema 必填 testFlowId；描述写明无画布当前流与自动跑流开关。
+     * 期望：inputSchema 必填 testFlowId；描述写明无画布当前流与 mcp:run 门控。
      */
     @Test
     @Order(8)
@@ -243,7 +243,7 @@ class FlowDesignToolsDefinitionServiceTest {
         assertFalse(desc.contains("触发当前测试流"));
         assertTrue(desc.contains("testFlowId"));
         assertTrue(desc.contains("无画布"));
-        assertTrue(desc.contains("允许 MCP 自动跑流"));
+        assertTrue(desc.contains("mcp:run"));
         Map<String, Object> schema = (Map<String, Object>) runTool.get("inputSchema");
         List<String> required = (List<String>) schema.get("required");
         assertTrue(required.contains("testFlowId"));

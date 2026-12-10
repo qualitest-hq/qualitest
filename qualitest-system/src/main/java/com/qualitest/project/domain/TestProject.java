@@ -50,24 +50,6 @@ public class TestProject extends BaseEntity {
     private String authConfig;
 
     /**
-     * 是否允许 MCP 自动写流：开启后持 Token 方可经 MCP 新建流、改图画布（不含跑流）。
-     */
-    private Boolean mcpAutoWriteEnabled;
-
-    /**
-     * 是否允许 MCP 自动跑流：开启后持 Token 方可经 MCP 调用 run_test_flow。
-     * 默认关闭。通常须同时开启写流；关写流时应一并关闭本字段。
-     */
-    private Boolean mcpAutorunEnabled;
-
-    /**
-     * 是否允许 MCP 导入接口。
-     * 开启后，持项目 Token 可调用 import_apis，向本项目接口库做方法+path 幂等写入。
-     * 默认关闭。本字段只控制导入接口，不控制改图画布与跑流。
-     */
-    private Boolean mcpImportApisEnabled;
-
-    /**
      * 跑流并发模式，对应列 run_concurrency_mode。
      * parallel：多条 Run 可同时执行；
      * serial_by_env：同一测试环境同时只跑一条，其余进入该环境排队（默认）。

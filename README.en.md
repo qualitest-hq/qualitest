@@ -129,7 +129,7 @@ You focus on **what** to test; the platform cuts the busywork.
 
 **No second copy-paste — and you can self-test**
 
-**Java**: install the IntelliJ plugin and sync Controllers in one click. **Other stacks**: connect MCP in Cursor (etc.), enable **Allow MCP import APIs**, then `import_apis` into the project library. Teams share one inventory; self-test in the console — no private Postman collections, no “what’s the real path?” chats.
+**Java**: install the IntelliJ plugin and sync Controllers in one click. **Other stacks**: connect MCP in Cursor (etc.), grant the member role `mcp:api:import`, then `import_apis` into the project library. Teams share one inventory; self-test in the console — no private Postman collections, no “what’s the real path?” chats.
 
 </td>
 <td width="50%" valign="top">
@@ -225,7 +225,7 @@ Open the AI panel beside a flow, describe intent (e.g. “retry after login fail
 
 ### MCP
 
-Read-only by default; enable **Allow MCP auto-write**, **Allow MCP auto-run**, and/or **Allow MCP import APIs**. Plain-language write-up: [`docs/mcp.en.md`](./docs/mcp.en.md).
+Read-only by default; write / run / import are gated by member-role permissions (`mcp:flow:write` / `mcp:run` / `mcp:api:import`). Plain-language write-up: [`docs/mcp.en.md`](./docs/mcp.en.md).
 
 <p align="center">
   <img src="./docs/images/mcp-write.gif" alt="MCP write: Cursor builds the flow; Web canvas syncs over SSE" width="960" />

@@ -1,7 +1,7 @@
 /**
  * 项目设置抽屉逻辑：拉取用户项目上下文、Token 与 HTTP 调试传输偏好。
  * 抽屉内多端鉴权、Token、MCP 区块是否可写/可见由 capabilities 控制；
- * MCP 工具范围随成员角色绑定的权限变化，不再维护项目级 MCP 开关。
+ * MCP 工具范围由成员角色的 mcp:* 权限决定。
  */
 import { computed, reactive, ref, watch } from 'vue'
 

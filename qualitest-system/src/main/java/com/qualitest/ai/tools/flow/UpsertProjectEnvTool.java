@@ -22,7 +22,7 @@ import java.util.Map;
  * <p>
  * 写入的是环境库记录本身，不修改画布上的运行场景绑定。
  * 调用成功即落库，无 Staging；模板画布禁止调用。
- * 经 MCP 调用时须项目已开启「允许 MCP 自动写流」。
+ * 经 MCP 调用时须成员权限 mcp:flow:write。
  * 破坏性还原开关按请求值写入，不按环境名推断或强制关闭。
  */
 @RequiredArgsConstructor

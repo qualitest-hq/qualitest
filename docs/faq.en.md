@@ -98,13 +98,13 @@ Library file upload → form-data row **`type=file`** → `{{asset.<key>.storage
 | **Auto-write** | Cursor builds / edits the test flow — no hand-dragging | **Backend**: author the chain after shipping an API. **Frontend**: mirror the page path (login → list → submit) and verify APIs before blaming the UI |
 | **Auto-run** | Cursor hits Run; failures come back into the chat | Both sides hop to the browser less; frontend can tell page bugs from server-chain bugs sooner |
 
-Read-only by default. Enable write / run in project settings. Longer scenarios: [mcp.en.md §0](./mcp.en.md).
+Read-only by default. Grant write / run on the member role (`mcp:*`). Longer scenarios: [mcp.en.md §0](./mcp.en.md).
 
 ### MCP cannot edit the canvas
 
-**Read-only by default** (list flows, inspect failed runs, etc.). After you enable and **save** **“Allow MCP auto-write”** in Project settings, MCP can call `submit_*` / `create_flow` and similar write tools; **“Allow MCP auto-run”** gates `run_test_flow`; **“Allow MCP import APIs”** gates `import_apis` only (independent of auto-write).
+**Read-only by default** (list flows, inspect failed runs, etc.). After the Token owner’s member role has `mcp:flow:write`, MCP can call `submit_*` / `create_flow` and similar write tools; `mcp:run` gates `run_test_flow`; `mcp:api:import` gates `import_apis` only (independent of write).
 
-**After toggling either switch you must reconnect or refresh MCP** — editors often keep the old tool list (the server does not push tool-list changes). Without auto-write, edit on Web AI → Staging → Save.
+**After changing role permissions you must reconnect or refresh MCP** — editors often keep the old tool list (the server does not push tool-list changes). Without write permission, edit on Web AI → Staging → Save.
 
 → [mcp.en.md](./mcp.en.md) · [ai-staging.md](./ai-staging.md)
 
@@ -124,6 +124,6 @@ Backend up; correct `url` and `X-Project-Token`. [deploy.en.md](./deploy.en.md),
 
 ### Why must new projects pick an auth template?
 
-Templates seed Profiles, anonymous login APIs, prefab envs/params/flows. Managed headers come from login-flow extracts or `match_config.credential` (no weak dual `adminAuth` default). **Business APIs** come from the IDEA plugin, MCP `import_apis` (enable **Allow MCP import APIs**), or the Web API library — **not Java-only**. Dual mall: pick admin Bearer + client Bearer.
+Templates seed Profiles, anonymous login APIs, prefab envs/params/flows. Managed headers come from login-flow extracts or `match_config.credential` (no weak dual `adminAuth` default). **Business APIs** come from the IDEA plugin, MCP `import_apis` (member role has `mcp:api:import`), or the Web API library — **not Java-only**. Dual mall: pick admin Bearer + client Bearer.
 
 → [project-template.en.md](./project-template.en.md) · [project-summary.en.md §4.1](./project-summary.en.md) · [mcp.en.md](./mcp.en.md)

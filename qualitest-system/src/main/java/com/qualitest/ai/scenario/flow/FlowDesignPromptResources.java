@@ -30,7 +30,7 @@ public final class FlowDesignPromptResources {
 
     /**
      * MCP 协议工具定义：名称、说明与参数 Schema（只读、写流、导入接口均收录在此文件）。
-     * 运行时再按项目开关裁剪可见工具列表。
+     * 运行时再按成员 MCP 门控裁剪可见工具列表。
      */
     public static final String MCP_PROTOCOL_TOOLS = "ai/mcp-protocol-tools.json";
 
