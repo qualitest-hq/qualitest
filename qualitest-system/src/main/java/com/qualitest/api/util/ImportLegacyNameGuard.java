@@ -46,8 +46,12 @@ public final class ImportLegacyNameGuard {
         if (params == null) {
             return;
         }
-        if (params.getConfigVersion() != null) {
-            throw legacyField("configVersion");
+        if (params.getUnknownFields() != null) {
+            for (String key : PACK_ROOT_LEGACY) {
+                if (params.getUnknownFields().containsKey(key)) {
+                    throw legacyField(key);
+                }
+            }
         }
         List<ApiImportParams.ApiImportItem> list = params.getApiList();
         if (list == null || list.isEmpty()) {
@@ -168,11 +172,12 @@ public final class ImportLegacyNameGuard {
         if (item == null) {
             return;
         }
-        if (item.getTestValueConfig() != null) {
-            throw legacyField("testValueConfig");
-        }
-        if (item.getDesignHints() != null) {
-            throw legacyField("designHints");
+        if (item.getUnknownFields() != null) {
+            for (String key : API_ITEM_TOP_LEGACY) {
+                if (item.getUnknownFields().containsKey(key)) {
+                    throw legacyField(key);
+                }
+            }
         }
         String inRequest = findLegacyInConfigJsonString(item.getRequestConfig());
         if (inRequest != null) {

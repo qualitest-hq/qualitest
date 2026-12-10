@@ -316,8 +316,8 @@ class TestProjectApiEffectiveConfigResolverTest {
      */
     @Test
     @Order(9)
-    @DisplayName("issuedRequestConfig：无 TV、无节点时不发结构 example")
-    void issuedRequestConfig_stripsAssetExampleWithoutNodeValue() {
+    @DisplayName("runRequestConfig：无 TV、无节点时不发结构 example")
+    void runRequestConfig_stripsAssetExampleWithoutNodeValue() {
         TestProjectApi api = TestProjectApi.builder()
                 .requestConfig("""
                         {"method":"POST","queryParams":[],"pathParams":[],"headerParams":[],
@@ -325,7 +325,7 @@ class TestProjectApiEffectiveConfigResolverTest {
                         """)
                 .build();
 
-        var issued = TestProjectApiEffectiveConfigResolver.issueForRun(api, Map.of());
+        var issued = TestProjectApiEffectiveConfigResolver.resolveRunOverlay(api, Map.of());
 
         var json = issued.requestConfig().getJSONObject("body").getJSONObject("json");
         assertFalse(json.containsKey("example"));
@@ -339,8 +339,8 @@ class TestProjectApiEffectiveConfigResolverTest {
      */
     @Test
     @Order(10)
-    @DisplayName("issueForRun：无节点测值时不回落接口 body")
-    void issueForRun_withoutNodeValue_doesNotFallbackApiBody() {
+    @DisplayName("resolveRunOverlay：无节点测值时不回落接口 body")
+    void resolveRunOverlay_withoutNodeValue_doesNotFallbackApiBody() {
         TestProjectApi api = TestProjectApi.builder()
                 .requestConfig("""
                         {"method":"POST","queryParams":[],"pathParams":[],"headerParams":[],
@@ -351,7 +351,7 @@ class TestProjectApiEffectiveConfigResolverTest {
                         """)
                 .build();
 
-        var issued = TestProjectApiEffectiveConfigResolver.issueForRun(api, Map.of());
+        var issued = TestProjectApiEffectiveConfigResolver.resolveRunOverlay(api, Map.of());
 
         var json = issued.requestConfig().getJSONObject("body").getJSONObject("json");
         assertFalse(json.containsKey("example"));
@@ -365,8 +365,8 @@ class TestProjectApiEffectiveConfigResolverTest {
      */
     @Test
     @Order(11)
-    @DisplayName("issueForRun：resolve 视图仍不回落接口测值")
-    void issueForRun_resolvedView_doesNotFallbackTv() {
+    @DisplayName("resolveRunOverlay：resolve 视图仍不回落接口测值")
+    void resolveRunOverlay_resolvedView_doesNotFallbackTv() {
         TestProjectApi source = TestProjectApi.builder()
                 .requestConfig("""
                         {"method":"POST","queryParams":[],"pathParams":[],"headerParams":[],
@@ -378,7 +378,7 @@ class TestProjectApiEffectiveConfigResolverTest {
                 .build();
         TestProjectApi view = TestProjectApiEffectiveConfigResolver.resolve(source).toApiView(source);
 
-        var issued = TestProjectApiEffectiveConfigResolver.issueForRun(view, Map.of());
+        var issued = TestProjectApiEffectiveConfigResolver.resolveRunOverlay(view, Map.of());
 
         var json = issued.requestConfig().getJSONObject("body").getJSONObject("json");
         assertFalse(json.containsKey("example"));

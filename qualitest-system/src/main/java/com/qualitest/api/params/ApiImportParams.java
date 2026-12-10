@@ -1,5 +1,7 @@
 package com.qualitest.api.params;
 
+import com.fasterxml.jackson.annotation.JsonAnySetter;
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.qualitest.api.model.ApiAuthConfig;
 import com.qualitest.api.model.ApiImportUploadType;
 import lombok.AllArgsConstructor;
@@ -14,7 +16,9 @@ import jakarta.validation.constraints.NotNull;
 import java.io.Serial;
 import java.io.Serializable;
 import java.util.Date;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
  * API 批量导入请求参数。
@@ -44,16 +48,31 @@ public class ApiImportParams implements Serializable {
     private ApiImportUploadType uploadType;
 
     /**
-     * 废弃字段，仅用于导入拒收检测。
-     */
-    private Object configVersion;
-
-    /**
      * 接口信息列表（支持批量导入）
      */
     @Valid
     @NotEmpty(message = "接口列表不能为空")
     private List<ApiImportItem> apiList;
+
+    /**
+     * 未在模型中声明的顶层键（反序列化时收集），供废弃字段拒收检测使用。
+     */
+    @JsonIgnore
+    private Map<String, Object> unknownFields;
+
+    /**
+     * 收集未知顶层键。
+     *
+     * @param key   JSON 键名
+     * @param value 原始值
+     */
+    @JsonAnySetter
+    public void putUnknownField(String key, Object value) {
+        if (unknownFields == null) {
+            unknownFields = new LinkedHashMap<>();
+        }
+        unknownFields.put(key, value);
+    }
 
     /**
      * 单条接口导入项。
@@ -148,13 +167,23 @@ public class ApiImportParams implements Serializable {
         private ApiAuthConfig auth;
 
         /**
-         * 废弃字段，仅用于导入拒收检测。
+         * 未在模型中声明的条目键（反序列化时收集），供废弃字段拒收检测使用。
          */
-        private Object testValueConfig;
+        @JsonIgnore
+        private Map<String, Object> unknownFields;
 
         /**
-         * 废弃字段，仅用于导入拒收检测。
+         * 收集未知条目键。
+         *
+         * @param key   JSON 键名
+         * @param value 原始值
          */
-        private Object designHints;
+        @JsonAnySetter
+        public void putUnknownField(String key, Object value) {
+            if (unknownFields == null) {
+                unknownFields = new LinkedHashMap<>();
+            }
+            unknownFields.put(key, value);
+        }
     }
 }

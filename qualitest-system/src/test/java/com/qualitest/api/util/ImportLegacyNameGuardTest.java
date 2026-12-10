@@ -74,7 +74,7 @@ class ImportLegacyNameGuardTest {
     @DisplayName("负例：testValueConfig 拒收")
     void testValueConfig_rejected() {
         ApiImportParams.ApiImportItem item = okItem();
-        item.setTestValueConfig("{}");
+        item.putUnknownField("testValueConfig", "{}");
         ServiceException ex = assertThrows(ServiceException.class,
                 () -> ImportLegacyNameGuard.assertNoLegacyApiImport(
                         ApiImportParams.builder().apiList(List.of(item)).build()));
@@ -86,7 +86,7 @@ class ImportLegacyNameGuardTest {
     @DisplayName("负例：designHints 拒收")
     void designHints_rejected() {
         ApiImportParams.ApiImportItem item = okItem();
-        item.setDesignHints("x");
+        item.putUnknownField("designHints", "x");
         assertThrows(ServiceException.class,
                 () -> ImportLegacyNameGuard.assertNoLegacyApiImport(
                         ApiImportParams.builder().apiList(List.of(item)).build()));
@@ -101,6 +101,27 @@ class ImportLegacyNameGuardTest {
         assertThrows(ServiceException.class,
                 () -> ImportLegacyNameGuard.assertNoLegacyApiImport(
                         ApiImportParams.builder().apiList(List.of(item)).build()));
+    }
+
+    /**
+     * 前提：上传 JSON 经 Jackson 绑定为 ApiImportParams，顶层带 configVersion，条目带 testValueConfig。
+     * 期望：未知键被收集到 unknownFields，守卫仍整批拒收（分别报对应字段名）。
+     */
+    @Test
+    @Order(20)
+    @DisplayName("负例：反序列化后的废弃键仍被拒收")
+    void deserializedImport_legacyKeys_rejected() throws Exception {
+        String itemOnly = "{\"apiList\":[{\"apiName\":\"ping\",\"apiPath\":\"/ping\",\"testValueConfig\":{}}]}";
+        ApiImportParams byItem = MAPPER.readValue(itemOnly, ApiImportParams.class);
+        ServiceException itemEx = assertThrows(ServiceException.class,
+                () -> ImportLegacyNameGuard.assertNoLegacyApiImport(byItem));
+        assertTrue(itemEx.getMessage().contains("testValueConfig"));
+
+        String rootOnly = "{\"configVersion\":1,\"apiList\":[{\"apiName\":\"ping\",\"apiPath\":\"/ping\"}]}";
+        ApiImportParams byRoot = MAPPER.readValue(rootOnly, ApiImportParams.class);
+        ServiceException rootEx = assertThrows(ServiceException.class,
+                () -> ImportLegacyNameGuard.assertNoLegacyApiImport(byRoot));
+        assertTrue(rootEx.getMessage().contains("configVersion"));
     }
 
     @Test

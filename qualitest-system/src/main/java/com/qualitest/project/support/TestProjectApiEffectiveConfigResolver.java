@@ -24,7 +24,7 @@ import java.util.Map;
  * 库中 request_config / response_config 只存结构定义；
  * request_value 存接口测值；response_value.examples 存响应示例。
  * {@link #resolve} 叠接口测值到结构行与 {@code body.json.example}，供调试台编辑；
- * {@link #issueForRun} 一次给出叠层 requestConfig + 节点测值供跑流组包/门禁（不回落接口试填）；
+ * {@link #resolveRunOverlay} 一次给出叠层 requestConfig + 节点测值供跑流组包/门禁（不回落接口试填）；
  * JSON 正文不写回结构，组包直读四桶 {@code body}。
  * 叠正文测值时不修改 body.mode：mode=none 时不发正文。
  */
@@ -94,7 +94,7 @@ public final class TestProjectApiEffectiveConfigResolver {
     /**
      * 把四桶测值叠进请求结构副本（调试台路径）。
      * headers/query/path 写参数行；表单写行 value；其余写入 body.json.example。
-     * 跑流请用 {@link #issuedRequestConfig}（JSON 不写回结构）。
+     * 跑流请用 {@link #runRequestConfig}（JSON 不写回结构）。
      */
     public static String overlayRequestValue(String rawRequestConfig, JSONObject requestValue) {
         return overlayRequestValue(rawRequestConfig, requestValue, true);
@@ -300,7 +300,7 @@ public final class TestProjectApiEffectiveConfigResolver {
      * 一次算出跑流所需：叠层后的 requestConfig + 节点测值（避免组包/门禁各解析一遍）。
      * 调试台应走 {@link #resolve}，不要用本方法。
      */
-    public static IssuedHttpOverlay issueForRun(TestProjectApi api, Object nodeData) {
+    public static RunHttpOverlay resolveRunOverlay(TestProjectApi api, Object nodeData) {
         JSONObject requestValue = RequestValueSupport.fromNodeData(nodeData, api);
         if (requestValue == null) {
             requestValue = new JSONObject();
@@ -313,14 +313,14 @@ public final class TestProjectApiEffectiveConfigResolver {
         // writeJsonExample=false：JSON 不进结构；表单仍写行 value
         String overlaid = overlayRequestValue(base, requestValue, false);
         JSONObject requestConfig = parseObjectOrEmpty(overlaid);
-        return new IssuedHttpOverlay(requestConfig, requestValue);
+        return new RunHttpOverlay(requestConfig, requestValue);
     }
 
     /**
-     * 合成跑流用的 requestConfig 副本（内部走 {@link #issueForRun}）。
+     * 合成跑流用的 requestConfig 副本（内部走 {@link #resolveRunOverlay}）。
      */
-    public static JSONObject issuedRequestConfig(TestProjectApi api, Object nodeData) {
-        return issueForRun(api, nodeData).requestConfig();
+    public static JSONObject runRequestConfig(TestProjectApi api, Object nodeData) {
+        return resolveRunOverlay(api, nodeData).requestConfig();
     }
 
     private static JSONObject parseObjectOrEmpty(String json) {
@@ -355,8 +355,8 @@ public final class TestProjectApiEffectiveConfigResolver {
     /**
      * 跑流组包/门禁共用的 issued 快照：结构叠层结果 + 四桶测值。
      */
-    public record IssuedHttpOverlay(JSONObject requestConfig, JSONObject requestValue) {
-        public IssuedHttpOverlay {
+    public record RunHttpOverlay(JSONObject requestConfig, JSONObject requestValue) {
+        public RunHttpOverlay {
             if (requestConfig == null) {
                 requestConfig = new JSONObject();
             }

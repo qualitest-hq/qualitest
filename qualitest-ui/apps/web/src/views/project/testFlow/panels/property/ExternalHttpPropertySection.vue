@@ -91,17 +91,17 @@
     <div class="field-group__title">成功判定</div>
     <div class="field">
       <label>HTTP 状态校验</label>
-      <select :value="statusCheckMode" @change="onStatusCheckModeChange">
+      <select :value="successStatusMode" @change="onSuccessStatusModeChange">
         <option value="2xx">仅 2xx（默认）</option>
         <option value="whitelist">白名单（如 200,401）</option>
         <option value="off">关闭（任意状态码继续）</option>
       </select>
       <input
-          v-if="statusCheckMode === 'whitelist'"
+          v-if="successStatusMode === 'whitelist'"
           class="field__inline"
-          :value="statusCheckValuesText"
+          :value="successStatusValuesText"
           placeholder="200,401"
-          @change="onStatusCheckValuesChange"
+          @change="onSuccessStatusValuesChange"
       />
     </div>
     <div class="field">
@@ -223,13 +223,13 @@ const successCheckMode = computed(() => {
   return 'off'
 })
 
-const statusCheckMode = computed(() => {
+const successStatusMode = computed(() => {
   const mode = props.node?.data?.successCheck?.status?.mode
   if (mode === 'off' || mode === 'whitelist') return mode
   return '2xx'
 })
 
-const statusCheckValuesText = computed(() => {
+const successStatusValuesText = computed(() => {
   const values = props.node?.data?.successCheck?.status?.successValues
   if (!Array.isArray(values) || !values.length) return '200,401'
   return values.join(',')
@@ -330,7 +330,7 @@ function onSuccessCheckModeChange(e) {
   patchSuccessCheck({ bizCode: biz })
 }
 
-function onStatusCheckModeChange(e) {
+function onSuccessStatusModeChange(e) {
   const mode = e.target.value
   if (mode === '2xx') {
     const { status, ...rest } = currentSuccessCheck()
@@ -347,7 +347,7 @@ function onStatusCheckModeChange(e) {
   patchSuccessCheck({ status: { mode: 'whitelist', successValues } })
 }
 
-function onStatusCheckValuesChange(e) {
+function onSuccessStatusValuesChange(e) {
   const raw = String(e.target.value || '')
   const successValues = raw
     .split(/[,，\s]+/)

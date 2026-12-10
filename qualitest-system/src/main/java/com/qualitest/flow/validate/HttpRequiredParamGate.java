@@ -55,8 +55,8 @@ public final class HttpRequiredParamGate {
             if (StrUtil.isBlank(nodeLabel)) {
                 nodeLabel = "HTTP 节点";
             }
-            TestProjectApiEffectiveConfigResolver.IssuedHttpOverlay issued =
-                    TestProjectApiEffectiveConfigResolver.issueForRun(api, data);
+            TestProjectApiEffectiveConfigResolver.RunHttpOverlay issued =
+                    TestProjectApiEffectiveConfigResolver.resolveRunOverlay(api, data);
             JSONObject requestConfig = issued.requestConfig();
             checkParamArray(requestConfig.getJSONArray("queryParams"), "query", nodeLabel, errors);
             checkParamArray(requestConfig.getJSONArray("pathParams"), "path", nodeLabel, errors);

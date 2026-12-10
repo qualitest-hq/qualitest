@@ -55,8 +55,8 @@ public final class FlowHttpRequestBuilder {
             throw new FlowExecutionException(FlowErrorCode.TF_HTTP_UNBOUND, "未绑定 testProjectApiId");
         }
 
-        TestProjectApiEffectiveConfigResolver.IssuedHttpOverlay issued =
-                TestProjectApiEffectiveConfigResolver.issueForRun(api, nodeData);
+        TestProjectApiEffectiveConfigResolver.RunHttpOverlay issued =
+                TestProjectApiEffectiveConfigResolver.resolveRunOverlay(api, nodeData);
         JSONObject requestConfig = issued.requestConfig();
         JSONObject nodeRequestValue = issued.requestValue();
         String method = resolveMethod(requestConfig);
