@@ -135,7 +135,7 @@ class FlowDesignHttpNodeNormalizerTest {
         assertEquals("responses.mobile", row.getString("expr"));
         assertEquals("body", row.getString("from"));
         assertEquals("flow.mobile", row.getString("name"));
-        assertNull(row.get("scope"));
+        assertEquals(3, row.size());
     }
 
     @Test
@@ -174,8 +174,27 @@ class FlowDesignHttpNodeNormalizerTest {
         JSONObject row = extracts.getJSONObject(0);
         assertEquals("asset.adminAuth.token", row.getString("name"));
         assertEquals("$.data", row.getString("expr"));
-        assertNull(row.get("scope"));
-        assertNull(row.get("entryKey"));
+        assertEquals("body", row.getString("from"));
+        assertEquals(3, row.size());
+    }
+
+    /**
+     * 前提：extract 的 name 不是完整路径。
+     * 期望：整行丢弃。
+     */
+    @Test
+    @Order(10)
+    @DisplayName("normalizeExtracts 丢弃非完整路径行")
+    void normalizeExtracts_dropsIncompleteName() {
+        Map<String, Object> data = new HashMap<>();
+        data.put("extracts", List.of(
+                Map.of("name", "token", "from", "body", "expr", "$.data.token")
+        ));
+
+        FlowDesignHttpNodeNormalizer.normalizeExtracts(data);
+
+        JSONArray extracts = (JSONArray) data.get("extracts");
+        assertEquals(0, extracts.size());
     }
 
     @Test

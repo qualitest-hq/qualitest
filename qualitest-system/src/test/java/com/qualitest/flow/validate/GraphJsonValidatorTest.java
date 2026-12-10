@@ -1120,6 +1120,32 @@ class GraphJsonValidatorTest {
     }
 
     /**
+     * 前提：extract 的 name 不是 flow|env|asset.… 完整路径。
+     * 期望：报 name 须为完整路径。
+     */
+    @Test
+    @Order(57)
+    @DisplayName("http extract name 非完整路径报错")
+    void httpExtractInvalidName_producesError() {
+        String json = """
+                {
+                  "meta":{},
+                  "nodes": [
+                    {"id":"e1","type":"scenario-entry","name":"入口","position":{"x":0,"y":0},"data":{"scenarios":[{"id":"s1","name":"默认","envId":"","inSeed":{}}]}},
+                    {"id":"1","type":"http","name":"h","position":{"x":0,"y":0},"data":{
+                      "callMode":"external","externalUrl":"https://e.example/a","httpMethod":"GET",
+                      "extracts":[{"from":"body","expr":"$.token","name":"token"}]
+                    }}
+                  ],
+                  "edges":[{"id":"e0","source":"e1","target":"1"}]
+                }
+                """;
+        GraphValidationResult result = validator.validateJson(json);
+        assertFalse(result.isOk());
+        assertTrue(result.getErrors().stream().anyMatch(e -> e.contains("name 须为完整路径")));
+    }
+
+    /**
      * 前提：HTTP 入口路径为 入口 → Input → 返回（Input 在交付前，合法）。
      * 期望：不报「返回节点之后又出现 Input」。
      */

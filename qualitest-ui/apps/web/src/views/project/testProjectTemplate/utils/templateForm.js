@@ -124,7 +124,6 @@ export function emptyPrefabFlow(templateApis = [], overrides = {}) {
       apiPath: loginPath,
       from: 'body',
       expr: '$.token',
-      scope: 'asset',
       entryKey: 'adminAuth',
       fieldPath: 'token',
       probeMethod: 'GET',
@@ -142,14 +141,13 @@ export function emptyPrefabFlow(templateApis = [], overrides = {}) {
  * 组装「探活再登录」画布 graphJson。
  * Condition(凭证 exists) → 探活(statusCheck 白名单 200/401/403，关业务码) →
  * Condition(status=200 且 expectedMatch) 否则登录。
- * 默认把 token 抽到 asset.{entryKey}.{fieldPath}。
+ * 默认 extracts name 为 asset.adminAuth.token（可用参数拼出完整路径）。
  * 探活和登录节点只写 testProjectApiId，不在节点上保存方法和路径。
  */
 export function buildLoginGraphJson({
   extracts,
   from,
   expr,
-  scope,
   entryKey,
   fieldPath,
   timeoutMs = 30000,
@@ -162,32 +160,26 @@ export function buildLoginGraphJson({
   loginApiName,
   probeApiName,
 }) {
-  const extractScope = String(scope || 'asset').trim().toLowerCase() || 'asset'
   const assetEntry = String(entryKey || 'adminAuth').trim() || 'adminAuth'
   const assetField = String(fieldPath || 'token').trim() || 'token'
   const assetLeft = `asset.${assetEntry}.${assetField}`
   let extractList = Array.isArray(extracts)
-    ? extracts.filter((e) => e && (e.expr || e.name || e.entryKey))
+    ? extracts.filter((e) => e && (e.expr || e.name))
     : null
   if (!extractList || !extractList.length) {
     extractList = [
       {
         from: from || 'body',
         expr: String(expr || '').trim() || '$.token',
-        scope: 'asset',
-        name: assetField,
-        entryKey: assetEntry,
-        fieldPath: assetField,
+        name: assetLeft,
       },
     ]
   } else {
     extractList = extractList.map((e) => ({
       from: e.from || 'body',
       expr: String(e.expr || '').trim(),
-      scope: e.scope || extractScope,
       name: String(e.name || '').trim(),
-      entryKey: e.entryKey != null ? String(e.entryKey) : '',
-      fieldPath: e.fieldPath != null ? String(e.fieldPath) : '',
+      ...(e.persist !== undefined ? { persist: e.persist } : {}),
     }))
   }
   const scenarioId = `sc_${Date.now()}`

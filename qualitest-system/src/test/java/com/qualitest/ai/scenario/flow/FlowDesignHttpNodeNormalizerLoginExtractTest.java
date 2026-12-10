@@ -81,9 +81,9 @@ class FlowDesignHttpNodeNormalizerLoginExtractTest {
         @SuppressWarnings("unchecked")
         List<Map<String, Object>> extracts = (List<Map<String, Object>>) data.get("extracts");
         assertEquals(1, extracts.size());
-        assertNull(extracts.get(0).get("scope"));
         assertEquals("flow.token", extracts.get(0).get("name"));
         assertEquals("$.data.token", extracts.get(0).get("expr"));
+        assertEquals("body", extracts.get(0).get("from"));
     }
 
     /**

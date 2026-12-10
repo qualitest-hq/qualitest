@@ -267,42 +267,13 @@ public final class CredentialTargetSupport {
     }
 
     /**
-     * 从 extract 行解析凭证目标。
-     * 优先读 {@code name} 完整路径（flow.… / asset.…）；
-     * 兼容旧种子：{@code scope=asset} + {@code entryKey}/{@code fieldPath}（或短名 name）。
+     * 从 extract 行解析凭证目标：只认 {@code name} 完整路径（flow.… / asset.…）。
      */
     public static CredentialTarget targetFromExtractRow(Map<?, ?> row) {
         if (row == null) {
             return null;
         }
         Object name = row.get("name");
-        CredentialTarget fromName = fromDisplayPath(name == null ? null : String.valueOf(name));
-        if (fromName != null) {
-            return fromName;
-        }
-        String scope = StrUtil.trimToNull(stringOrNull(row.get("scope")));
-        if (scope == null) {
-            return null;
-        }
-        if ("asset".equalsIgnoreCase(scope)) {
-            String entry = StrUtil.trimToNull(stringOrNull(row.get("entryKey")));
-            String field = StrUtil.trimToNull(stringOrNull(row.get("fieldPath")));
-            if (field == null) {
-                field = StrUtil.trimToNull(stringOrNull(name));
-            }
-            return CredentialTarget.asset(entry, field);
-        }
-        if ("flow".equalsIgnoreCase(scope)) {
-            String flowKey = StrUtil.trimToNull(stringOrNull(row.get("fieldPath")));
-            if (flowKey == null) {
-                flowKey = StrUtil.trimToNull(stringOrNull(name));
-            }
-            return flowKey == null ? null : CredentialTarget.flow(flowKey);
-        }
-        return null;
-    }
-
-    private static String stringOrNull(Object raw) {
-        return raw == null ? null : String.valueOf(raw);
+        return fromDisplayPath(name == null ? null : String.valueOf(name));
     }
 }

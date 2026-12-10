@@ -356,18 +356,12 @@ class FlowDesignToolsDefinitionServiceTest {
         assertFalse(httpData.containsKey("summary"));
         assertTrue(httpData.containsKey("alwaysRun"));
         assertTrue(httpData.containsKey("authProfileId"));
-        assertFalse(httpData.getJSONObject("extracts")
-                .getJSONObject("items")
-                .getJSONObject("properties")
-                .containsKey("entryKey"));
-        assertFalse(httpData.getJSONObject("extracts")
-                .getJSONObject("items")
-                .getJSONObject("properties")
-                .containsKey("scope"));
-        assertFalse(httpData.getJSONObject("extracts")
-                .getJSONObject("items")
-                .getJSONObject("properties")
-                .containsKey("fieldPath"));
+        assertEquals(
+                Set.of("from", "expr", "name", "persist"),
+                httpData.getJSONObject("extracts")
+                        .getJSONObject("items")
+                        .getJSONObject("properties")
+                        .keySet());
     }
 
     /**

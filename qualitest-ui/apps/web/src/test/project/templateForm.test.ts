@@ -161,10 +161,9 @@ describe('buildLoginGraphJson', () => {
     expect(byId.login_http.data.httpMethod).toBeUndefined()
     expect(byId.login_http.data.timeoutMs).toBe(30000)
     expect(byId.login_http.data.successCheck).toEqual({ mode: 'inherit' })
-    expect(byId.login_http.data.extracts[0]).toMatchObject({
-      scope: 'asset',
-      entryKey: 'adminAuth',
-      fieldPath: 'token',
+    expect(byId.login_http.data.extracts[0]).toEqual({
+      from: 'body',
+      name: 'asset.adminAuth.token',
       expr: '$.token',
     })
     expect(byId.reuse_end).toBeUndefined()

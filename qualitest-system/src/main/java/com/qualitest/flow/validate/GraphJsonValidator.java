@@ -886,6 +886,7 @@ public class GraphJsonValidator {
 
     /**
      * 校验 HTTP 节点 extracts。
+     * name 须为完整路径 flow|env|asset.…；
      * name 解析为 env 且相对路径命中保留键 baseUrl 时报错；
      * from=body 时要求 expr 非空、以 $ 开头且 JsonPath 可解析；
      * 过滤器后紧跟 [n] 的写法写入 errors。
@@ -910,12 +911,13 @@ public class GraphJsonValidator {
                     row.put(String.valueOf(e.getKey()), e.getValue());
                 }
             }
+            String extractPrefix = p + " HTTP 节点「" + name + "」extracts[" + i + "]";
             ExtractTargetPath.Resolved target = ExtractTargetPath.resolve(row);
-            if (target.isValid()
-                    && "env".equals(target.scope())
+            if (!target.isValid()) {
+                errors.add(extractPrefix + " name 须为完整路径 flow|env|asset.…");
+            } else if ("env".equals(target.scope())
                     && EnvVariableKeys.isReservedRelativePath(target.relativePath())) {
-                errors.add(p + " HTTP 节点「" + name + "」extracts[" + i
-                        + "] 禁止写入 env.baseUrl（Base URL 请在环境管理中改 envUrl）");
+                errors.add(extractPrefix + " 禁止写入 env.baseUrl（Base URL 请在环境管理中改 envUrl）");
             }
             Object fromObj = map.get("from");
             String from = fromObj == null ? "body" : String.valueOf(fromObj).trim().toLowerCase(Locale.ROOT);
@@ -925,20 +927,20 @@ public class GraphJsonValidator {
             Object exprObj = map.get("expr");
             String expr = exprObj == null ? "" : String.valueOf(exprObj).trim();
             if (expr.isEmpty()) {
-                errors.add(p + " HTTP 节点「" + name + "」extracts[" + i + "] body 表达式不能为空");
+                errors.add(extractPrefix + " body 表达式不能为空");
                 continue;
             }
             if (!expr.startsWith("$")) {
-                errors.add(p + " HTTP 节点「" + name + "」extracts[" + i + "] body 表达式须以 $ 开头：" + expr);
+                errors.add(extractPrefix + " body 表达式须以 $ 开头：" + expr);
                 continue;
             }
             if (!JsonPathFacade.isValidPath(expr)) {
-                errors.add(p + " HTTP 节点「" + name + "」extracts[" + i + "] JsonPath 无法解析：" + expr);
+                errors.add(extractPrefix + " JsonPath 无法解析：" + expr);
                 continue;
             }
             if (FILTER_THEN_INDEX.matcher(expr).find()) {
-                errors.add(p + " HTTP 节点「" + name + "」extracts[" + i
-                        + "] 过滤器后的 [n] 作用于每个命中元素而非结果集，常得到 []；单命中会自动解包，去掉 [n] 即可："
+                errors.add(extractPrefix
+                        + " 过滤器后的 [n] 作用于每个命中元素而非结果集，常得到 []；单命中会自动解包，去掉 [n] 即可："
                         + expr);
             }
         }

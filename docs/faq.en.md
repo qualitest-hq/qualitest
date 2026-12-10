@@ -42,7 +42,7 @@ Managed headers apply at Run only from project config; design-time does not pers
 
 Usually the **client Profile’s managed header points at the wrong asset** (`{{asset.adminAuth.token}}`), not a missing login node.
 
-**How it happened:** older Apply with empty flows weakly defaulted both sides to `adminAuth` Bearer. Now Apply reads `match_config.credential`, or **rejects** the row if it cannot derive a full header.
+**How it happened:** Apply with empty flows reads `match_config.credential` to derive managed headers, or **rejects** the row if it cannot derive a full header.
 
 **Fix (existing projects are not auto-migrated):**
 

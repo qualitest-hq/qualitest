@@ -42,7 +42,7 @@
 
 多半是 **Profile 托管头绑错端**（客户端 Profile 的 `headerValueTemplate` 写成了 `{{asset.adminAuth.token}}`），不是画布缺登录节点。
 
-**怎么来的**：精简模板无登录流时，旧版 Apply 曾弱默认两端都成 `adminAuth` Bearer；现已改为读 `match_config.credential`，仍无法派生则拒绝该条。
+**怎么来的**：精简模板无登录流时，Apply 读 `match_config.credential` 派生托管头；仍无法派生则拒绝该条。
 
 **怎么修（存量项目不自动改库）**：
 

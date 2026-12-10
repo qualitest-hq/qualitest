@@ -26,7 +26,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * PrefabricatedTemplateExtrasSupport：凭证派生、画布绑接口、flow/assert/env 合并。
- * 覆盖：流 extracts 派生、match_config.credential 派生、setCookie→Cookie、无来源返回 null、旧 params 不再生效。
+ * 覆盖：流 extracts 派生、非完整路径 extracts 不派生、match_config.credential 派生、setCookie→Cookie、无来源返回 null、非法 params 报错。
  * 单跑：mvn test -DskipTests=false -pl qualitest-system -am -Dtest=PrefabricatedTemplateExtrasSupportTest
  */
 @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
@@ -52,29 +52,22 @@ class PrefabricatedTemplateExtrasSupportTest {
     }
 
     /**
-     * 旧种子 extracts：name 为短名 token，另带 scope/entryKey/fieldPath。
-     * 期望：仍能派生客户端 Bearer 托管头。
+     * 前提：extracts name 不是 asset.… / flow.… 完整路径。
+     * 期望：无法派生凭证。
      */
     @Test
     @Order(2)
-    @DisplayName("旧种子短名 extracts 仍可派生")
-    void derive_fromFlows_legacyShortNameExtract() {
+    @DisplayName("非完整路径 extracts 不派生")
+    void derive_fromFlows_incompleteExtractName_ignored() {
         String flows = """
                 [{"flowName":"客户端登录","graphJson":{"nodes":[{
                   "id":"login_http","type":"http","data":{
-                    "extracts":[{
-                      "from":"body","expr":"$.data.token","name":"token",
-                      "scope":"asset","entryKey":"clientAuth","fieldPath":"token"
-                    }]
+                    "extracts":[{"from":"body","expr":"$.data.token","name":"token"}]
                   }
                 }],"edges":[]}}]
                 """;
 
-        DerivedCredential derived = PrefabricatedTemplateExtrasSupport.deriveCredential(flows);
-
-        assertNotNull(derived);
-        assertEquals("Authorization", derived.getHeaderName());
-        assertEquals("Bearer {{asset.clientAuth.token}}", derived.getHeaderValueTemplate());
+        assertNull(PrefabricatedTemplateExtrasSupport.deriveCredential(flows));
     }
 
     /** setCookie 抽取 → Cookie 托管头。 */
