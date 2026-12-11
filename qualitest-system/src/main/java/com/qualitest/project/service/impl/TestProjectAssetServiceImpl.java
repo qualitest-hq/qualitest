@@ -10,15 +10,17 @@ import com.qualitest.project.params.TestProjectAssetSaveParams;
 import com.qualitest.project.result.TestProjectAssetResult;
 import com.qualitest.project.service.ITestProjectAssetService;
 import com.qualitest.project.support.TestProjectAssetSupport;
+import com.qualitest.file.storage.FileStorageService;
 import com.qualitest.flow.sync.FlowExternalChangePublisher;
 import com.qualitest.flow.sync.FlowExternalChangeSourceHolder;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.ArrayList;
 import java.util.HashSet;
-import java.util.Iterator;
 import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -31,11 +33,16 @@ import java.util.stream.Collectors;
 @Service
 public class TestProjectAssetServiceImpl implements ITestProjectAssetService {
 
+    private static final Logger log = LoggerFactory.getLogger(TestProjectAssetServiceImpl.class);
+
     @Autowired
     private TestProjectMapper testProjectMapper;
 
     @Autowired
     private FlowExternalChangePublisher flowExternalChangePublisher;
+
+    @Autowired(required = false)
+    private FileStorageService fileStorageService;
 
     /**
      * 查询项目下素材列表
@@ -106,8 +113,10 @@ public class TestProjectAssetServiceImpl implements ITestProjectAssetService {
             throw new ServiceException("素材条目不存在");
         }
         TestProjectAssetSupport.assertKeyUnique(entries, params.getKey(), params.getId());
+        Set<String> oldObjectKeys = TestProjectAssetSupport.collectFileObjectKeys(List.of(existing));
         TestProjectAssetSupport.applyUpdate(existing, params);
         persistEntries(testProjectId, entries);
+        cleanupOrphanFiles(oldObjectKeys, entries);
         return TestProjectAssetSupport.toResult(existing, testProjectId);
     }
 
@@ -123,6 +132,10 @@ public class TestProjectAssetServiceImpl implements ITestProjectAssetService {
         }
         Set<Long> toDelete = new HashSet<>(idList);
         List<TestProjectAsset> entries = loadEntries(testProjectId);
+        List<TestProjectAsset> removedEntries = entries.stream()
+                .filter(item -> toDelete.contains(item.getId()))
+                .collect(Collectors.toList());
+        Set<String> oldObjectKeys = TestProjectAssetSupport.collectFileObjectKeys(removedEntries);
         int before = entries.size();
         entries.removeIf(testProjectAsset -> toDelete.contains(testProjectAsset.getId()));
         int removed = before - entries.size();
@@ -133,6 +146,7 @@ public class TestProjectAssetServiceImpl implements ITestProjectAssetService {
             throw new ServiceException("部分素材条目不存在或不在当前项目中");
         }
         persistEntries(testProjectId, entries);
+        cleanupOrphanFiles(oldObjectKeys, entries);
         return removed;
     }
 
@@ -172,6 +186,29 @@ public class TestProjectAssetServiceImpl implements ITestProjectAssetService {
                 .collect(Collectors.toList());
         flowExternalChangePublisher.publishAssetVariablesChanged(
                 testProjectId, FlowExternalChangeSourceHolder.getOrDefault(), keys);
+    }
+
+    /**
+     * 清理不再被当前项目任何素材引用的物理文件；清理失败仅记日志，不回滚主业务
+     *
+     * @param candidateKeys    本次被移除或替换的对象键集合
+     * @param remainingEntries 变更后项目剩余的全部素材条目
+     */
+    private void cleanupOrphanFiles(Set<String> candidateKeys, List<TestProjectAsset> remainingEntries) {
+        if (fileStorageService == null || candidateKeys == null || candidateKeys.isEmpty()) {
+            return;
+        }
+        Set<String> activeKeys = TestProjectAssetSupport.collectFileObjectKeys(remainingEntries);
+        for (String objectKey : candidateKeys) {
+            if (activeKeys.contains(objectKey)) {
+                continue;
+            }
+            try {
+                fileStorageService.delete(objectKey);
+            } catch (Exception e) {
+                log.warn("清理素材物理文件失败 objectKey={}: {}", objectKey, e.getMessage());
+            }
+        }
     }
 
     /**

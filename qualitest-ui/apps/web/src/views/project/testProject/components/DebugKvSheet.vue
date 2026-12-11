@@ -635,14 +635,14 @@ async function onFileInputChange(row, e) {
     row._file = null
     try {
       const res = await uploadCommonFile(f)
-      // 接口返回的 fileName 即服务端存储路径
-      const storagePath = res?.fileName != null ? String(res.fileName).trim() : ''
+      const storagePath = res?.storagePath != null ? String(res.storagePath).trim() : ''
       if (!storagePath) {
         throw new Error('上传成功但未返回文件路径')
       }
       row.value = storagePath
-      // 保留用户看到的原始文件名，保存素材时写入 fileName 字段
+      // 保留用户看到的原始文件名与 objectKey，保存素材时一并落盘
       row._uploadedOriginalName = res?.originalFilename || f.name
+      row._uploadedObjectKey = res?.objectKey != null ? String(res.objectKey).trim() : ''
     } catch (err) {
       ElMessage.error(err?.message || '文件上传失败')
     } finally {

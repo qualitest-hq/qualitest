@@ -233,7 +233,7 @@ async function saveEntry(entry) {
     testProjectId: props.testProjectId,
     key: entry.key,
     remark: entry.remark || '',
-    assets: entry.assets
+    value: entry.value
   }
   const isNew = entry.id == null
   if (!isNew) body.id = entry.id

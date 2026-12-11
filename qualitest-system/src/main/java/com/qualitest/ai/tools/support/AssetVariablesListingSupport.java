@@ -62,21 +62,12 @@ public final class AssetVariablesListingSupport {
 
     /**
      * 取出素材条目的子字段名列表（不含值）。
-     * 常规落盘结构：assets 下以本条 key 为名的一层 object，其属性名即为字段；
-     * 若无该包装层，则退回 assets 顶层键名。
      */
     public static JSONArray extractFieldKeys(TestProjectAsset entry) {
         JSONArray fields = new JSONArray();
-        Map<String, Object> assets = entry.getAssets();
-        if (assets == null || assets.isEmpty()) {
-            return fields;
-        }
-        String wrapKey = entry.getKey();
-        Object wrapped = assets.get(wrapKey);
-        if (wrapped instanceof Map<?, ?> inner) {
+        Object value = entry.getValue();
+        if (value instanceof Map<?, ?> inner) {
             appendTrimmedKeys(fields, inner.keySet());
-        } else {
-            appendTrimmedKeys(fields, assets.keySet());
         }
         return fields;
     }

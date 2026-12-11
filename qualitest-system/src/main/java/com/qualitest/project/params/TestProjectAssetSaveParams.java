@@ -5,7 +5,6 @@ import lombok.*;
 
 import java.io.Serial;
 import java.io.Serializable;
-import java.util.Map;
 
 /**
  * 项目素材库新增/修改 Params
@@ -46,8 +45,8 @@ public class TestProjectAssetSaveParams implements Serializable {
     private String remark;
 
     /**
-     * 须为 { "&lt;key&gt;": { ... } }，且仅一个与 key 同名的子键
+     * 变量值（对象、数组、标量或 file 对象）
      */
-    private Map<String, Object> assets;
+    private Object value;
 
 }

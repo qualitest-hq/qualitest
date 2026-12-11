@@ -9,14 +9,12 @@
 
 ## 1. Shape
 
-Assets live on the **test project**, not the environment. Unique `key`, optional `remark` (not referenced), one wrapper object:
+Assets live on the **test project**, not the environment. Unique `key`, optional `remark` (not referenced), and a direct `value`:
 
 ```json
 {
   "key": "clientAuth",
-  "assets": {
-    "clientAuth": { "mobile": "13800000001", "password": "Test@123456" }
-  }
+  "value": { "mobile": "13800000001", "password": "Test@123456" }
 }
 ```
 
@@ -31,7 +29,7 @@ Built-in templates seed `adminAuth` (`admin` / `admin123`) or `clientAuth` (`138
 | Type | Stored | Reference |
 | ---- | ------ | --------- |
 | Scalar | string / number / … | `{{asset.<key>.<field>}}` |
-| **file** | `{ type, fileName, storagePath }` via platform `/common/upload` | form-data row **`type=file`**, value `{{asset.<key>.storagePath}}` |
+| **file** | `{ type, fileName, storagePath, objectKey }` via platform `/common/upload` (orphan files are deleted on asset update/delete) | form-data row **`type=file`**, value `{{asset.<key>.storagePath}}` |
 | Object / array | nested fields | Dot path |
 
 **Product file path:** library upload → `storagePath` → Run reads disk and builds a **real multipart file part**. Not RustFS (demo media / T3.1). Absolute local paths on the node are debug-only. Keep Qualitest fixtures out of the demo business bucket. Prefer &lt; 1.5MB (engine ~2MB per file).
@@ -53,7 +51,7 @@ List assets before inventing `{{asset.*}}` keys.
 
 ## 4. vs API defaults and node overrides
 
-API `requestValue.request` (headers, query, path, and body) may use `{{asset.*}}` for the main account. Per-flow values go in node `requestValue`. Do not store “disabled user” as default `clientAuth`.
+API `requestValue` (headers, query, path, and body) may use `{{asset.*}}` for the main account. Per-flow values go in node `requestValue`. Do not store “disabled user” as default `clientAuth`.
 
 ---
 

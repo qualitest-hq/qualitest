@@ -96,11 +96,7 @@ public final class FlowRunContextBuilder {
             if (entry == null || entry.getKey() == null || entry.getKey().isBlank()) {
                 continue;
             }
-            Map<String, Object> assets = entry.getAssets();
-            if (assets == null || assets.isEmpty()) {
-                continue;
-            }
-            Object inner = assets.get(entry.getKey());
+            Object inner = entry.getValue();
             if (inner != null) {
                 map.put(entry.getKey(), inner);
             }

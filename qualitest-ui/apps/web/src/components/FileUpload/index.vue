@@ -164,7 +164,7 @@ function handleUploadError(err) {
 // 上传成功：保留相对路径或对象存储完整 URL 作为入库值
 function handleUploadSuccess(res, file) {
   if (res.code === 200) {
-    const stored = toStoredPath(res.fileName || res.url)
+    const stored = toStoredPath(res.storagePath || res.url)
     uploadList.value.push({ name: stored, url: stored })
     uploadedSuccessfully()
   } else {

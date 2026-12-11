@@ -498,7 +498,7 @@ const MENTION_PROVIDERS: MentionProvider[] = [
             const rows = await fetchProjectAssetRows(store.testProjectId);
             items = rows.flatMap((row) => {
               const assetKey = String(row.assetKey ?? row.key ?? '').trim();
-              return parseAssetVarKeys(row.assetVariables ?? row.assets).map((key) => ({
+              return parseAssetVarKeys(row.assetVariables ?? row.value).map((key) => ({
                 type: 'var',
                 subtype: 'asset',
                 id: assetKey ? `${assetKey}.${key}` : key,

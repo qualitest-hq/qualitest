@@ -92,7 +92,7 @@
     "type": "function",
     "function": {
       "name": "upsert_project_env",
-      "description": "新增或更新项目测试环境（名称/URL/环境变量等），调用即写库。新建须 create=true；更新须 testProjectEnvId。envVariables 为条目数组 [{\"key\",\"assets\":{…}}]，回执仅含键名不含值。场景绑环境仍用 submit_scenario。 【MCP 自动写】工具内直接写库。",
+      "description": "新增或更新项目测试环境（名称/URL/环境变量等），调用即写库。新建须 create=true；更新须 testProjectEnvId。envVariables 为条目数组 [{\"key\",\"value\":…}]，回执仅含键名不含值。场景绑环境仍用 submit_scenario。 【MCP 自动写】工具内直接写库。",
       "parameters": {
         "type": "object",
         "properties": {

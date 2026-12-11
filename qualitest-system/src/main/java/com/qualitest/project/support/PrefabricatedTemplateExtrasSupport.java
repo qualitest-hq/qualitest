@@ -276,10 +276,7 @@ public final class PrefabricatedTemplateExtrasSupport {
             if (entry == null || StrUtil.isBlank(entry.getKey())) {
                 continue;
             }
-            Object inner = "";
-            if (entry.getAssets() != null && entry.getAssets().containsKey(entry.getKey())) {
-                inner = entry.getAssets().get(entry.getKey());
-            }
+            Object inner = entry.getValue() != null ? entry.getValue() : "";
             out.add(PrefabParam.builder()
                     .kind("env")
                     .name(entry.getKey())
@@ -776,14 +773,12 @@ public final class PrefabricatedTemplateExtrasSupport {
             if (TestProjectVariableEntrySupport.findByKey(entries, param.getName()) != null) {
                 continue;
             }
-            Map<String, Object> assets = new java.util.LinkedHashMap<>();
-            assets.put(param.getName(), param.getValue() != null ? param.getValue() : "");
             entries.add(com.qualitest.project.domain.TestProjectAsset.builder()
                     .id(IdUtil.getSnowflakeNextId())
                     .key(param.getName())
                     .remark(param.getRemark())
                     .updateTime(TestProjectVariableEntrySupport.nowUpdateTime())
-                    .assets(assets)
+                    .value(param.getValue() != null ? param.getValue() : "")
                     .build());
             changed = true;
         }

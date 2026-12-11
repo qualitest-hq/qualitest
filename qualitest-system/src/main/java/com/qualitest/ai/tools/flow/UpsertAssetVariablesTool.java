@@ -17,7 +17,6 @@ import com.qualitest.project.service.ITestProjectAssetService;
 import com.qualitest.flow.sync.FlowExternalChangeSourceHolder;
 import lombok.RequiredArgsConstructor;
 
-import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
@@ -112,12 +111,10 @@ public class UpsertAssetVariablesTool implements QualitestTool {
      * 组装给模型的成功回执：key、字段名、备注、占位提示、action、status；不含字段明文。
      */
     private static String buildAck(AssetUpsertProposal proposal, int maxBytes, boolean autopilot) {
-        Map<String, Object> assets = new LinkedHashMap<>();
-        assets.put(proposal.getKey(), proposal.getFields());
         JSONObject result = AssetVariablesListingSupport.toSafeItem(TestProjectAsset.builder()
                 .key(proposal.getKey())
                 .remark(proposal.getRemark())
-                .assets(assets)
+                .value(proposal.getFields())
                 .build());
         result.put("action", proposal.getAction());
         result.put("status", proposal.getStatus());

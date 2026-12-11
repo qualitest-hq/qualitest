@@ -71,19 +71,19 @@ public class CommonController {
     /**
      * 通用上传（单个）。浏览器把文件交给本接口，服务端再写入当前配置的存储后端。
      * <p>
-     * 返回字段说明：fileName 为建议入库路径（本地相对路径或云完整 URL）；url 为可直接访问地址；
+     * 返回字段说明：storagePath 为建议入库路径（本地相对路径或云完整 URL）；url 为可直接访问地址；
      * objectKey 为对象键；storage 为实际后端标识。
      */
     @PostMapping("/upload")
     public AjaxResult uploadFile(MultipartFile file) throws Exception {
         try {
             UploadResult result = fileStorageService.upload(file);
-            String fileName = result.getFilePath();
-            String url = fileStorageService.resolveAccessUrl(fileName, serverConfig.getUrl());
+            String storagePath = result.getFilePath();
+            String url = fileStorageService.resolveAccessUrl(storagePath, serverConfig.getUrl());
             AjaxResult ajax = AjaxResult.success();
             ajax.put("url", url);
-            ajax.put("fileName", fileName);
-            ajax.put("newFileName", FileUtils.getName(fileName));
+            ajax.put("storagePath", storagePath);
+            ajax.put("newFileName", FileUtils.getName(storagePath));
             ajax.put("originalFilename", file.getOriginalFilename());
             ajax.put("objectKey", result.getObjectKey());
             ajax.put("storage", result.getStorage());
@@ -100,21 +100,21 @@ public class CommonController {
     public AjaxResult uploadFiles(List<MultipartFile> files) throws Exception {
         try {
             List<String> urls = new ArrayList<String>();
-            List<String> fileNames = new ArrayList<String>();
+            List<String> storagePaths = new ArrayList<String>();
             List<String> newFileNames = new ArrayList<String>();
             List<String> originalFilenames = new ArrayList<String>();
             for (MultipartFile file : files) {
                 UploadResult result = fileStorageService.upload(file);
-                String fileName = result.getFilePath();
-                String url = fileStorageService.resolveAccessUrl(fileName, serverConfig.getUrl());
+                String storagePath = result.getFilePath();
+                String url = fileStorageService.resolveAccessUrl(storagePath, serverConfig.getUrl());
                 urls.add(url);
-                fileNames.add(fileName);
-                newFileNames.add(FileUtils.getName(fileName));
+                storagePaths.add(storagePath);
+                newFileNames.add(FileUtils.getName(storagePath));
                 originalFilenames.add(file.getOriginalFilename());
             }
             AjaxResult ajax = AjaxResult.success();
             ajax.put("urls", StringUtils.join(urls, FILE_DELIMITER));
-            ajax.put("fileNames", StringUtils.join(fileNames, FILE_DELIMITER));
+            ajax.put("storagePaths", StringUtils.join(storagePaths, FILE_DELIMITER));
             ajax.put("newFileNames", StringUtils.join(newFileNames, FILE_DELIMITER));
             ajax.put("originalFilenames", StringUtils.join(originalFilenames, FILE_DELIMITER));
             return ajax;

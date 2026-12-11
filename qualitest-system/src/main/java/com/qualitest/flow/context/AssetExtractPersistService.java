@@ -3,6 +3,7 @@ package com.qualitest.flow.context;
 import cn.hutool.core.util.IdUtil;
 import com.alibaba.fastjson2.JSONArray;
 import com.alibaba.fastjson2.JSONObject;
+import com.qualitest.flow.sync.FlowExternalChangePublisher;
 import com.qualitest.project.domain.TestProject;
 import com.qualitest.project.domain.TestProjectAsset;
 import com.qualitest.project.mapper.TestProjectMapper;
@@ -10,10 +11,10 @@ import com.qualitest.project.support.TestProjectAssetSupport;
 import com.qualitest.project.support.TestProjectVariableEntrySupport;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -33,9 +34,18 @@ public class AssetExtractPersistService {
     private static final Logger log = LoggerFactory.getLogger(AssetExtractPersistService.class);
 
     private final TestProjectMapper testProjectMapper;
+    private final FlowExternalChangePublisher flowExternalChangePublisher;
+
+    @Autowired
+    public AssetExtractPersistService(
+            TestProjectMapper testProjectMapper,
+            FlowExternalChangePublisher flowExternalChangePublisher) {
+        this.testProjectMapper = testProjectMapper;
+        this.flowExternalChangePublisher = flowExternalChangePublisher;
+    }
 
     public AssetExtractPersistService(TestProjectMapper testProjectMapper) {
-        this.testProjectMapper = testProjectMapper;
+        this(testProjectMapper, null);
     }
 
     /**
@@ -75,6 +85,7 @@ public class AssetExtractPersistService {
         String json = testProjectMapper.selectAssetVariablesByTestProjectId(testProjectId);
         List<TestProjectAsset> entries = new ArrayList<>(TestProjectAssetSupport.parseEntries(json));
         boolean changed = false;
+        List<String> updatedKeys = new ArrayList<>();
         for (String entryKey : entryKeys) {
             Object value = assetScope.get(entryKey);
             if (!(value instanceof Map<?, ?> fieldMap) || fieldMap.isEmpty()) {
@@ -82,11 +93,8 @@ public class AssetExtractPersistService {
             }
             TestProjectAsset existing = TestProjectVariableEntrySupport.findByKey(entries, entryKey);
             Map<String, Object> inner = new LinkedHashMap<>();
-            if (existing != null && existing.getAssets() != null) {
-                Object prev = existing.getAssets().get(entryKey);
-                if (prev instanceof Map<?, ?> prevMap) {
-                    inner.putAll((Map<String, Object>) prevMap);
-                }
+            if (existing != null && existing.getValue() instanceof Map<?, ?> prevMap) {
+                inner.putAll((Map<String, Object>) prevMap);
             }
             for (Map.Entry<?, ?> e : fieldMap.entrySet()) {
                 if (e.getKey() == null) {
@@ -94,20 +102,19 @@ public class AssetExtractPersistService {
                 }
                 inner.put(String.valueOf(e.getKey()), e.getValue());
             }
-            Map<String, Object> wrapper = new HashMap<>();
-            wrapper.put(entryKey, inner);
             if (existing == null) {
                 entries.add(TestProjectAsset.builder()
                         .id(IdUtil.getSnowflakeNextId())
                         .key(entryKey)
                         .remark(null)
                         .updateTime(TestProjectVariableEntrySupport.nowUpdateTime())
-                        .assets(wrapper)
+                        .value(inner)
                         .build());
             } else {
-                existing.setAssets(wrapper);
+                existing.setValue(inner);
                 existing.setUpdateTime(TestProjectVariableEntrySupport.nowUpdateTime());
             }
+            updatedKeys.add(entryKey);
             changed = true;
         }
         if (!changed) {
@@ -118,5 +125,9 @@ public class AssetExtractPersistService {
         row.setAssetVariables(TestProjectAssetSupport.toJson(
                 TestProjectVariableEntrySupport.normalizeEntriesForPersist(entries)));
         testProjectMapper.updateAssetVariables(row);
+        // 落盘后广播素材变更事件，通知已打开画布刷新素材列表
+        if (flowExternalChangePublisher != null) {
+            flowExternalChangePublisher.publishAssetVariablesChanged(testProjectId, "run", updatedKeys);
+        }
     }
 }

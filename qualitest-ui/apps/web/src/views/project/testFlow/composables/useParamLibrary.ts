@@ -9,7 +9,6 @@ import { ElMessage } from 'element-plus';
 
 import { getTestProjectEnv } from '@/api/project/testProjectEnv';
 import { copyTextSync } from '@/utils/clipboard';
-import { extractEntryInner } from '../../testProject/utils/variableEntryUtils';
 import {
   normalizeEnvVariableEntries,
   templateAssetParamEntries,
@@ -89,23 +88,19 @@ function flattenEntryLeaves(
   const key = String(entry.key || '').trim();
   if (!key) return [];
   const remark = entry.remark || key;
-  const inner = entry.assets != null
-    ? extractEntryInner({ key, assets: entry.assets })
-    : entry.value;
+  const inner = entry.value;
   if (inner === undefined) return [];
   return flattenValueLeaves(scope, `${scope}.${key}`, inner, remark);
 }
 
 function toAssetEntry(row: Record<string, unknown>): VariableEntry {
   const key = String(row.key ?? row.assetKey ?? '').trim();
-  const rawAssets = row.assets ?? row.assetVariables;
-  const assets = rawAssets && typeof rawAssets === 'object' && !Array.isArray(rawAssets)
-    ? (rawAssets as Record<string, unknown>)
-    : parseJsonSafe(rawAssets);
+  const rawVal = row.value !== undefined ? row.value : row.assetVariables;
+  const value = typeof rawVal === 'string' ? parseJsonSafe(rawVal) : rawVal;
   return {
     key,
     remark: String(row.remark ?? row.assetName ?? key),
-    assets,
+    value,
   };
 }
 
@@ -153,10 +148,10 @@ export function useParamLibrary() {
       ]);
 
       envEntries.value = normalizeEnvVariableEntries(envRow.envVariables).map(
-        (e: { key: string; remark?: string; assets?: Record<string, unknown> }) => ({
+        (e: { key: string; remark?: string; value?: unknown }) => ({
           key: e.key,
           remark: e.remark || e.key,
-          assets: e.assets && typeof e.assets === 'object' ? e.assets : {},
+          value: e.value !== undefined ? e.value : '',
         }),
       );
       envBaseUrl.value = String(envRow.envUrl ?? '').trim();

@@ -114,7 +114,7 @@
 - **职责**：`authProfiles`、pathPrefix 匹配、托管头模板、预制 apis 清单、响应约定；与跑流 / 调试台共用解析。
 - **后端**：`project/auth/`（`ProjectAuthConfigSupport`、`ManagedAuthHeaderApplier`、`AuthHeaderResolver`）；`api/model/ProjectAuthConfig`、`ApiAuthConfig`
 - **前端**：`ProjectSettingDrawer.vue`「项目鉴权」；接口级在 `ApiDesignTab.vue`
-- **拥有的事实**：权威存储 **`test_project.auth_config`**；接口侧 **`test_project_api.auth_config`**（`none` / `inherit` / `override`）。  
+- **拥有的事实**：权威存储 **`test_project.auth_config`**；单次请求的鉴权选择落在接口/节点各自的 `requestValue.auth`（`none` / `inherit` / `override`）。  
   概念细则见 [project-summary.md §4](./project-summary.md)。
 
 ### I. 项目模板（建项种子 / 可导出模板包）
@@ -231,7 +231,7 @@
 
 | 主题 | 设计意图 | 各自真相 | 勿当成 |
 |---|---|---|---|
-| **鉴权分层** | 种子（作者期）≠ 项目 Profile（运行决策）≠ 接口 mode（每接口策略）≠ 补头（运行期） | 运行 Profile → `test_project.auth_config`；接口策略 → `test_project_api.auth_config`；生效头 → `AuthHeaderResolver`（造流 / Run / 调试共用）。预制 `apis[]` **不是**第二本花名册 | 「同一份鉴权抄了四遍」 |
+| **鉴权分层** | 种子（作者期）≠ 项目 Profile（运行决策）≠ 请求级 `requestValue.auth`（本次测值）≠ 补头（运行期） | 运行 Profile → `test_project.auth_config`；请求策略 → 接口/节点各自 `requestValue.auth`；生效头 → `AuthHeaderResolver`（造流 / Run / 调试共用）。预制 `apis[]` **不是**第二本花名册 | 「同一份鉴权抄了四遍」 |
 | **接口 / 画布双轨** | 模板是冷启动与作者态；Apply 后项目只认接口表与项目流 | 已 Apply → `test_project_api` + `test_flow.graphJson`；未 Apply → `test_project_template` 各 JSON 列；`canvasMode=template\|project` | 「接口有两套互相覆盖的权威库」 |
 | **流 CRUD vs SSE** | 写库 REST 与外变更推送分 Controller，同 URL 前缀按方法拆 | 持久化 → `TestFlowServiceImpl`；Events 只推不写 | 「两个 Controller 抢写同一流」 |
 | **插件配置分层** | zip 契约 / 全站包 / 项目挂载 / 环境绑定 / 节点 invoke 实参，层次不同 | 包契约 → zip + 安装快照；环境生效 config → 环境 binding；节点 → `graphJson` 内 args；启用与调用 → `PluginEnableService` + `PluginInvoker` | 「插件 config 散落无主」 |

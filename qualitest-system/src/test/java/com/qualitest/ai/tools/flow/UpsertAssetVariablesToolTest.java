@@ -109,7 +109,7 @@ class UpsertAssetVariablesToolTest {
                         .testProjectId(PROJECT_ID)
                         .key("clientAuth")
                         .remark("旧备注")
-                        .assets(Map.of("clientAuth", Map.of("password", "OLD_PLAINTEXT_LEAK")))
+                        .value(Map.of("password", "OLD_PLAINTEXT_LEAK"))
                         .build());
 
         String json = tool.execute(Map.of(

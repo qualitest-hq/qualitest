@@ -208,7 +208,7 @@ public class ProjectTemplateFromProjectService {
             Map<String, Object> param = new LinkedHashMap<>();
             param.put("kind", "asset");
             param.put("name", key);
-            param.put("value", entry.getAssets() != null ? entry.getAssets() : Map.of());
+            param.put("value", entry.getValue() != null ? entry.getValue() : "");
             if (StrUtil.isNotBlank(entry.getRemark())) {
                 param.put("remark", entry.getRemark());
             }

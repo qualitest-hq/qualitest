@@ -30,7 +30,7 @@ class AssetVariablesListingSupportTest {
     void buildListResult_wrappedAssets_exposesFieldsOnly() {
         String json = """
                 [{"id":1,"key":"login","remark":"账号","updateTime":"2026-01-01 00:00:00",
-                  "assets":{"login":{"phone":"138","password":"secret"}}}]
+                  "value":{"phone":"138","password":"secret"}}]
                 """;
 
         JSONObject result = AssetVariablesListingSupport.buildListResult(json);

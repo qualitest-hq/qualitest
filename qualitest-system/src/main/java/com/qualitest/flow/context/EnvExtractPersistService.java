@@ -13,7 +13,6 @@ import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -65,7 +64,6 @@ public class EnvExtractPersistService {
 
     /**
      * 将内存 env 中指定顶层键合并进环境 {@code env_variables}。
-     * 条目结构与素材库条目相同（key + assets 包装）。
      * 新旧值都是 Map 时浅合并字段；否则用新值整体覆盖。
      * 跳过保留键；只更新 variables 字段，不碰 env_url。
      */
@@ -91,27 +89,23 @@ public class EnvExtractPersistService {
             Object value = envScope.get(topKey);
             TestProjectAsset existing = TestProjectVariableEntrySupport.findByKey(entries, topKey);
             Object mergedValue = value;
-            if (existing != null && existing.getAssets() != null) {
-                Object prev = existing.getAssets().get(topKey);
-                if (prev instanceof Map<?, ?> prevMap && value instanceof Map<?, ?> nextMap) {
-                    Map<String, Object> inner = new LinkedHashMap<>();
-                    prevMap.forEach((k, v) -> inner.put(String.valueOf(k), v));
-                    nextMap.forEach((k, v) -> inner.put(String.valueOf(k), v));
-                    mergedValue = inner;
-                }
+            if (existing != null && existing.getValue() instanceof Map<?, ?> prevMap
+                    && value instanceof Map<?, ?> nextMap) {
+                Map<String, Object> inner = new LinkedHashMap<>();
+                prevMap.forEach((k, v) -> inner.put(String.valueOf(k), v));
+                nextMap.forEach((k, v) -> inner.put(String.valueOf(k), v));
+                mergedValue = inner;
             }
-            Map<String, Object> wrapper = new HashMap<>();
-            wrapper.put(topKey, mergedValue);
             if (existing == null) {
                 entries.add(TestProjectAsset.builder()
                         .id(IdUtil.getSnowflakeNextId())
                         .key(topKey)
                         .remark(null)
                         .updateTime(TestProjectVariableEntrySupport.nowUpdateTime())
-                        .assets(wrapper)
+                        .value(mergedValue)
                         .build());
             } else {
-                existing.setAssets(wrapper);
+                existing.setValue(mergedValue);
                 existing.setUpdateTime(TestProjectVariableEntrySupport.nowUpdateTime());
             }
             changed = true;

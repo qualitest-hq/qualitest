@@ -18,27 +18,10 @@ export function paramTypeSelectClass(type) {
   return ['param-type-select', `is-type-${safe}`]
 }
 
-export function extractEntryInner(data) {
-  if (!data) return undefined
-  const key = data.key
-  const assets = data.assets
-  if (assets && key != null && assets[key] !== undefined) return assets[key]
-  if (assets && typeof assets === 'object') {
-    const keys = Object.keys(assets)
-    if (keys.length === 1) return assets[keys[0]]
-  }
-  return undefined
-}
-
-export function wrapAssetsPayload(key, inner) {
-  const k = (key || '').trim()
-  return { [k]: inner }
-}
-
 /**
- * 解析变量条目 JSON 数组（读库/预览用，不校验 id）
+ * 解析变量条目 JSON 数组（每条含 id、key、remark、value）
  * @param {string|null|undefined} raw
- * @returns {{ id: number|null, key: string, remark: string, assets: object }[]}
+ * @returns {{ id: number|null, key: string, remark: string, value: unknown }[]}
  */
 export function parseVariableEntries(raw) {
   const s = (raw || '').trim()
@@ -50,7 +33,7 @@ export function parseVariableEntries(raw) {
       id: item?.id != null ? item.id : null,
       key: item?.key != null ? String(item.key) : '',
       remark: item?.remark != null ? String(item.remark) : '',
-      assets: item?.assets && typeof item.assets === 'object' ? item.assets : {}
+      value: item?.value !== undefined ? item.value : ''
     }))
   } catch {
     return []
@@ -94,6 +77,7 @@ function fileBaseName(path) {
 /**
  * 构造一张扁平行。
  * uploadedOriginalName：file 行的用户原始文件名，展示与回写用，不入库到行 value。
+ * uploadedObjectKey：file 行的对象存储键，保存时写入 file 对象供后续清理物理文件。
  */
 function makeSheetRow({
   key = '',
@@ -105,7 +89,8 @@ function makeSheetRow({
   entryId = null,
   entryKey = '',
   hideKey = false,
-  uploadedOriginalName = ''
+  uploadedOriginalName = '',
+  uploadedObjectKey = ''
 }) {
   const row = {
     key: hideKey ? '' : key,
@@ -122,19 +107,26 @@ function makeSheetRow({
   if (uploadedOriginalName) {
     row._uploadedOriginalName = uploadedOriginalName
   }
+  if (uploadedObjectKey) {
+    row._uploadedObjectKey = uploadedObjectKey
+  }
   return row
 }
 
 /**
- * 从已落库的 file 对象取出原始文件名，展开到表格行时挂到 _uploadedOriginalName，
- * 避免只显示 storagePath 时丢失用户文件名。
+ * 从已落库的 file 对象取出原始文件名与 objectKey，展开到表格行时挂到元数据，
+ * 避免只显示 storagePath 时丢失文件名与对象键。
  */
 function fileMetaFromValue(value, type) {
   if (String(type || '').toLowerCase() !== 'file' || !value || typeof value !== 'object') {
     return {}
   }
+  const meta = {}
   const name = value.fileName != null ? String(value.fileName).trim() : ''
-  return name ? { uploadedOriginalName: name } : {}
+  const objectKey = value.objectKey != null ? String(value.objectKey).trim() : ''
+  if (name) meta.uploadedOriginalName = name
+  if (objectKey) meta.uploadedObjectKey = objectKey
+  return meta
 }
 
 /** 按顶级 entry 行切分 [start, end) 块索引 */
@@ -247,7 +239,7 @@ export function entriesToSheetRows(entries) {
   const rows = []
   for (const entry of entries || []) {
     const key = (entry?.key || '').trim()
-    const inner = extractEntryInner(entry)
+    const inner = entry?.value
     const type = inferValueType(inner)
     const remark = (entry?.remark ?? '').trim()
     rows.push(
@@ -344,26 +336,34 @@ function parseKvCellValue(row) {
       return s
     }
   }
-  // file：单元格 value 多为存储路径；落库形状为 { type:'file', fileName, storagePath }
+  // file：单元格 value 多为存储路径；落库形状为 { type:'file', fileName, storagePath, objectKey? }
   if (t === 'file') {
     const s = String(raw).trim()
     const original = row?._uploadedOriginalName != null ? String(row._uploadedOriginalName).trim() : ''
-    if (!s) return { type: 'file', fileName: original, storagePath: '' }
+    const objectKey = row?._uploadedObjectKey != null ? String(row._uploadedObjectKey).trim() : ''
+    if (!s) {
+      const emptyFile = { type: 'file', fileName: original, storagePath: '' }
+      if (objectKey) emptyFile.objectKey = objectKey
+      return emptyFile
+    }
     if (s.startsWith('{')) {
       try {
         const o = JSON.parse(s)
         const merged = { type: 'file', ...o }
         if (original && !merged.fileName) merged.fileName = original
+        if (objectKey && !merged.objectKey) merged.objectKey = objectKey
         return merged
       } catch {
         /* fall through */
       }
     }
-    return {
+    const result = {
       type: 'file',
       fileName: original || fileBaseName(s),
       storagePath: s
     }
+    if (objectKey) result.objectKey = objectKey
+    return result
   }
   return String(raw)
 }
@@ -438,7 +438,7 @@ export function sheetRowsToEntries(rows) {
       id: entryId,
       key,
       remark,
-      assets: wrapAssetsPayload(key, inner)
+      value: inner
     })
   }
   return entries

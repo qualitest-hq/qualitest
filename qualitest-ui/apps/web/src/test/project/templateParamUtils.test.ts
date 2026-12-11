@@ -36,10 +36,10 @@ describe('templateParams ↔ 变量条目', () => {
     ]
 
     const entries = templateParamsToVariableEntries(params, 'asset')
-    // 期望：条目包装为 assets.clientAuth
+    // 期望：条目拍平为 value
     expect(entries).toHaveLength(1)
     expect(entries[0].key).toBe('clientAuth')
-    expect(entries[0].assets.clientAuth).toEqual({
+    expect(entries[0].value).toEqual({
       mobile: '13800000001',
       password: 'Test@123456',
     })

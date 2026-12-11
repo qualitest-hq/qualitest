@@ -49,13 +49,11 @@ public final class AssetUpsertSupport {
         if (service == null) {
             throw new ServiceException("素材服务未就绪");
         }
-        Map<String, Object> assets = new LinkedHashMap<>();
-        assets.put(key, fields);
         com.qualitest.project.params.TestProjectAssetSaveParams.TestProjectAssetSaveParamsBuilder params =
                 com.qualitest.project.params.TestProjectAssetSaveParams.builder()
                         .testProjectId(projectId)
                         .key(key)
-                        .assets(assets);
+                        .value(fields);
 
         TestProjectAssetResult existing = findByKeyOrNull(service, projectId, key);
         if (existing == null) {

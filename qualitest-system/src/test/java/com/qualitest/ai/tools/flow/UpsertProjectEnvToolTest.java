@@ -166,7 +166,7 @@ class UpsertProjectEnvToolTest {
                 "envName", "联调",
                 "envVariables", List.of(Map.of(
                         "key", "db",
-                        "assets", Map.of("db", Map.of("host", "127.0.0.1"))))), ctx());
+                        "value", Map.of("host", "127.0.0.1")))), ctx());
         JSONObject root = JSON.parseObject(json);
         assertFalse(root.containsKey("error"), () -> "unexpected error: " + json);
         assertTrue(root.getJSONArray("envVarKeys").contains("db"));

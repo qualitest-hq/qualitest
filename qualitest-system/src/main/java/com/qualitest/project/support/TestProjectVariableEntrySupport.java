@@ -61,14 +61,13 @@ public final class TestProjectVariableEntrySupport {
             if (StrUtil.isBlank(key)) {
                 throw new ServiceException("变量条目缺少 key");
             }
-            JSONObject assetsObj = obj.getJSONObject("assets");
-            Map<String, Object> assets = assetsObj == null ? new LinkedHashMap<>() : new LinkedHashMap<>(assetsObj);
+            Object rawValue = obj.get("value");
             entries.add(TestProjectAsset.builder()
                     .id(id)
                     .key(key.trim())
                     .remark(obj.getString("remark"))
                     .updateTime(obj.getString("updateTime"))
-                    .assets(assets)
+                    .value(normalizeValue(rawValue))
                     .build());
         }
         return entries;
@@ -81,23 +80,11 @@ public final class TestProjectVariableEntrySupport {
         return JSON.toJSONString(entries == null ? Collections.emptyList() : entries);
     }
 
+    /**
+     * 获取当前更新时间字符串（yyyy-MM-dd HH:mm:ss）
+     */
     public static String nowUpdateTime() {
         return DateUtils.parseDateToStr(DateUtils.YYYY_MM_DD_HH_MM_SS, DateUtils.getNowDate());
-    }
-
-    /**
-     * 校验 assets 包装层：有且仅有一个与 key 同名的子键。
-     */
-    public static void validateAssetsWrapper(String key, Map<String, Object> assets) {
-        if (StrUtil.isBlank(key)) {
-            throw new ServiceException("变量 key 不能为空");
-        }
-        if (assets == null || assets.isEmpty()) {
-            throw new ServiceException("assets 结构非法：须包含与 key 同名的子键");
-        }
-        if (assets.size() != 1 || !assets.containsKey(key)) {
-            throw new ServiceException("assets 结构非法：须为 { \"" + key + "\": <value> } 且仅一个子键");
-        }
     }
 
     /**
@@ -125,7 +112,7 @@ public final class TestProjectVariableEntrySupport {
     }
 
     /**
-     * 保存前规范化：补 id、刷新 updateTime、校验 key 与 assets 包装、保证 key 唯一。
+     * 保存前规范化：补 id、刷新 updateTime、校验 key 非空与全局唯一。
      */
     public static List<TestProjectAsset> normalizeEntriesForPersist(List<TestProjectAsset> entries) {
         if (entries == null || entries.isEmpty()) {
@@ -138,15 +125,14 @@ public final class TestProjectVariableEntrySupport {
             if (StrUtil.isBlank(key)) {
                 throw new ServiceException("变量 key 不能为空");
             }
-            Map<String, Object> assets = normalizeAssetsMap(entry.getAssets());
-            validateAssetsWrapper(key, assets);
+            Object value = normalizeValue(entry.getValue());
             Long id = entry.getId() != null ? entry.getId() : IdUtil.getSnowflakeNextId();
             normalized.add(TestProjectAsset.builder()
                     .id(id)
                     .key(key)
                     .remark(entry.getRemark())
                     .updateTime(now)
-                    .assets(assets)
+                    .value(value)
                     .build());
         }
         assertAllKeysUnique(normalized);
@@ -167,27 +153,45 @@ public final class TestProjectVariableEntrySupport {
         return toJson(normalizeEntriesForPersist(entries));
     }
 
+    /**
+     * 根据保存入参构建新的变量条目
+     *
+     * @param params 保存入参
+     * @param id     新生成的条目 ID
+     * @return 新变量条目
+     */
     public static TestProjectAsset buildNewEntry(TestProjectAssetSaveParams params, Long id) {
         String key = params.getKey();
-        Map<String, Object> assets = normalizeAssetsMap(params.getAssets());
         return TestProjectAsset.builder()
                 .id(id)
                 .key(key)
                 .remark(params.getRemark())
                 .updateTime(nowUpdateTime())
-                .assets(assets)
+                .value(normalizeValue(params.getValue()))
                 .build();
     }
 
+    /**
+     * 将保存入参中的键名、备注与值更新到已有变量条目
+     *
+     * @param existing 已有变量条目
+     * @param params   保存入参
+     */
     public static void applyUpdate(TestProjectAsset existing, TestProjectAssetSaveParams params) {
         String newKey = params.getKey();
-        Map<String, Object> assets = normalizeAssetsMap(params.getAssets());
         existing.setKey(newKey);
         existing.setRemark(params.getRemark());
-        existing.setAssets(assets);
+        existing.setValue(normalizeValue(params.getValue()));
         existing.setUpdateTime(nowUpdateTime());
     }
 
+    /**
+     * 按条目 ID 查找变量条目
+     *
+     * @param entries 变量条目列表
+     * @param id      条目 ID
+     * @return 匹配条目，未找到返回 null
+     */
     public static TestProjectAsset findById(List<TestProjectAsset> entries, Long id) {
         if (id == null) {
             return null;
@@ -200,6 +204,13 @@ public final class TestProjectVariableEntrySupport {
         return null;
     }
 
+    /**
+     * 按键名查找变量条目
+     *
+     * @param entries 变量条目列表
+     * @param key     变量键名
+     * @return 匹配条目，未找到返回 null
+     */
     public static TestProjectAsset findByKey(List<TestProjectAsset> entries, String key) {
         if (StrUtil.isBlank(key)) {
             return null;
@@ -243,18 +254,17 @@ public final class TestProjectVariableEntrySupport {
         return keys;
     }
 
-    static Map<String, Object> normalizeAssetsMap(Map<String, Object> assets) {
-        if (assets == null) {
-            return new LinkedHashMap<>();
+    /**
+     * 规范化变量值：将 JSONObject 转为 LinkedHashMap 以保持键顺序
+     *
+     * @param value 原始变量值
+     * @return 规范化后的变量值
+     */
+    static Object normalizeValue(Object value) {
+        if (value instanceof JSONObject jsonObject) {
+            return new LinkedHashMap<>(jsonObject);
         }
-        Map<String, Object> copy = new LinkedHashMap<>(assets);
-        for (Map.Entry<String, Object> e : copy.entrySet()) {
-            Object v = e.getValue();
-            if (v instanceof JSONObject jsonObject) {
-                copy.put(e.getKey(), new LinkedHashMap<>(jsonObject));
-            }
-        }
-        return copy;
+        return value;
     }
 
 }

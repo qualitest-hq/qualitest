@@ -74,7 +74,7 @@ class AssetUpsertProposalServiceTest {
             return TestProjectAssetResult.builder()
                     .id(1L)
                     .key(p.getKey())
-                    .assets(p.getAssets())
+                    .value(p.getValue())
                     .build();
         });
 

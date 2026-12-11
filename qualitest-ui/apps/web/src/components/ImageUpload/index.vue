@@ -170,7 +170,7 @@ function handleExceed() {
 // 上传成功：接口 fileName/url 可能是相对路径或对象存储完整 URL，统一规范后再展示
 function handleUploadSuccess(res, file) {
   if (res.code === 200) {
-    const stored = toStoredPath(res.fileName || res.url)
+    const stored = toStoredPath(res.storagePath || res.url)
     const display = resolveResourceUrl(stored)
     uploadList.value.push({ name: display, url: display })
     uploadedSuccessfully()

@@ -460,12 +460,10 @@ public class ProjectTemplateSlimExpander {
                     continue;
                 }
                 String key = e.getKey().trim();
-                Map<String, Object> assets = new LinkedHashMap<>();
-                assets.put(key, e.getValue() == null ? "" : e.getValue());
                 Map<String, Object> entry = new LinkedHashMap<>();
                 entry.put("key", key);
                 entry.put("remark", "");
-                entry.put("assets", assets);
+                entry.put("value", e.getValue() == null ? "" : e.getValue());
                 vars.add(entry);
             }
         }

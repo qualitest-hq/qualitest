@@ -11,7 +11,7 @@ import request from '@/utils/request'
  * - objectKey：对象键
  *
  * @param {File|Blob} file 待上传文件
- * @returns {Promise<{ url?: string, fileName?: string, newFileName?: string, originalFilename?: string, storage?: string, objectKey?: string }>}
+ * @returns {Promise<{ url?: string, storagePath?: string, newFileName?: string, originalFilename?: string, storage?: string, objectKey?: string }>}
  */
 export function uploadCommonFile(file) {
   const formData = new FormData()

@@ -9,17 +9,15 @@
 
 ## 1. 是什么
 
-素材挂在 **测试项目**（`asset_variables` JSON），不挂环境。每条有项目内唯一 `key`、可选 `remark`（不参与引用）、以及一层包装：
+素材挂在 **测试项目**（`asset_variables` JSON），不挂环境。每条有项目内唯一 `key`、可选 `remark`（不参与引用）、以及直接存放业务值的 `value`：
 
 ```json
 {
   "key": "clientAuth",
   "remark": "主测号",
-  "assets": {
-    "clientAuth": {
-      "mobile": "13800000001",
-      "password": "Test@123456"
-    }
+  "value": {
+    "mobile": "13800000001",
+    "password": "Test@123456"
   }
 }
 ```
@@ -39,7 +37,7 @@ UI 按行选类型（与调试台 KV 表同类）：
 | 类型 | 落盘 | 引用 |
 | ---- | ---- | ---- |
 | 普通标量 | 字符串 / 数等 | `{{asset.<key>.<field>}}` |
-| **file** | `{ type, fileName, storagePath }`；选文件走平台 `/common/upload`（本地或对象存储） | HTTP form-data **`type=file`** 的 value = `{{asset.<key>.storagePath}}` |
+| **file** | `{ type, fileName, storagePath, objectKey }`；选文件走平台 `/common/upload`（本地或对象存储）；删除/替换素材时自动清理无引用物理文件 | HTTP form-data **`type=file`** 的 value = `{{asset.<key>.storagePath}}` |
 | 对象 / 数组 | 可加子字段 | 点分下钻 |
 
 **文件主路径**：素材库上传 → `storagePath`（本地为 `/profile/upload/...`；开启 RustFS/七牛等对象存储时可为完整 URL）→ 跑流读盘组 **真 multipart 文件 part**。存储类型由 yml `qualitest.storage.type` 控制（默认 RUSTFS，三选一；失败直接报错，不静默换后端）。
@@ -65,7 +63,7 @@ UI 按行选类型（与调试台 KV 表同类）：
 
 ## 4. 和接口默认测值、节点覆盖
 
-- 接口资产 `requestValue.request`（请求头、query、path、正文）可以写 `{{asset.*}}`，全项目接口共用主测号。
+- 接口资产 `requestValue`（请求头、query、path、正文）可以写 `{{asset.*}}`，全项目接口共用主测号。
 - 某条流要换测值：改节点 `requestValue`，或换素材/环境；不要改素材污染其它流。
 - 失败用例（停用号等）：优先节点字面量，不要把「坏账号」做成默认 `clientAuth`。
 

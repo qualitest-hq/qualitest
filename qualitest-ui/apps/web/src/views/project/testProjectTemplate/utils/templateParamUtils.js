@@ -3,12 +3,10 @@
  * 以及与变量条目扁平行（素材库同形）的互转。
  */
 import {
-  extractEntryInner,
   parseVariableEntries,
-  wrapAssetsPayload,
 } from '@/views/project/testProject/utils/variableEntryUtils'
 /** @typedef {{ name: string, value?: unknown, remark?: string }} TemplateParamRow */
-/** @typedef {{ id?: number|null, key: string, remark?: string, assets: object }} VariableEntry */
+/** @typedef {{ id?: number|null, key: string, remark?: string, value: unknown }} VariableEntry */
 
 /** 将 templateParams 拆成 asset 一组（只认 kind=asset）。 */
 export function partitionTemplateParams(params) {
@@ -40,7 +38,7 @@ export function templateParamRowToVariableEntry(row) {
     id: null,
     key,
     remark: row.remark != null ? String(row.remark) : '',
-    assets: wrapAssetsPayload(key, row.value != null ? row.value : ''),
+    value: row.value != null ? row.value : '',
   }
 }
 
@@ -64,7 +62,7 @@ export function variableEntryToTemplateParamRow(entry, kind) {
   return {
     kind,
     name,
-    value: extractEntryInner(entry) ?? '',
+    value: entry?.value ?? '',
     remark: entry?.remark != null ? String(entry.remark) : '',
   }
 }
@@ -102,10 +100,7 @@ export function normalizeEnvVariableEntries(raw) {
         id: item.id != null ? item.id : null,
         key: String(item.key).trim(),
         remark: item.remark != null ? String(item.remark) : '',
-        assets:
-          item.assets && typeof item.assets === 'object'
-            ? item.assets
-            : wrapAssetsPayload(String(item.key).trim(), ''),
+        value: item.value !== undefined ? item.value : '',
       }))
   }
   if (typeof raw === 'string') {
@@ -122,9 +117,7 @@ export function persistEnvVariableEntries(raw) {
   return normalizeEnvVariableEntries(raw).map((item) => ({
     key: item.key,
     remark: item.remark || '',
-    assets: item.assets && typeof item.assets === 'object'
-      ? item.assets
-      : wrapAssetsPayload(item.key, ''),
+    value: item.value !== undefined ? item.value : '',
   }))
 }
 
@@ -149,7 +142,7 @@ export function templateEnvsToEnvParamRows(envs) {
       seen.add(key)
       rows.push({
         name: key,
-        value: extractEntryInner(entry) ?? '',
+        value: entry.value ?? '',
         remark: entry.remark != null ? String(entry.remark) : '',
       })
     }
@@ -178,7 +171,7 @@ export function templateAssetParamEntries(assetRows) {
     return {
       key,
       remark: row.remark || key,
-      assets: wrapAssetsPayload(key, v != null ? v : ''),
+      value: v != null ? v : '',
     }
   })
 }

@@ -4,7 +4,6 @@ import lombok.*;
 
 import java.io.Serial;
 import java.io.Serializable;
-import java.util.Map;
 
 /**
  * 项目素材变量
@@ -43,8 +42,8 @@ public class TestProjectAsset implements Serializable {
     private String updateTime;
 
     /**
-     * 固定一层包装：仅含以 key 为名的子 object
+     * 变量值（对象、数组、标量或 file 对象）
      */
-    private Map<String, Object> assets;
+    private Object value;
 
 }

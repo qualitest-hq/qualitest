@@ -3,10 +3,9 @@
  * 用于测试流场景运行、Mock Run 启动时注入 env / asset / flow 初值。
  */
 import type { FlowRunContext } from './types';
-import { extractEntryInner } from '@/views/project/testProject/utils/variableEntryUtils';
 import { parseVariableEntries } from '@/views/project/testProject/utils/variableEntryUtils';
 
-/** 环境变量或素材库条目（key + assets 业务值） */
+/** 环境变量或素材库条目（key + value 业务值） */
 export interface VariableEntryLike {
   key?: string;
   assets?: Record<string, unknown>;
@@ -29,7 +28,7 @@ function entriesToScopeMap(entries: VariableEntryLike[]): Record<string, unknown
   for (const entry of entries) {
     const key = (entry.key ?? '').trim();
     if (!key) continue;
-    const inner = extractEntryInner(entry);
+    const inner = entry.value;
     if (inner !== undefined) map[key] = inner;
   }
   return map;
