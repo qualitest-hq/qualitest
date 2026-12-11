@@ -46,7 +46,9 @@ public class ApiImportMergeService {
         ObjectNode responseValue = ApiConfigJsonSupport.parseObjectOrEmpty(existing.getResponseValue());
 
         ObjectNode mergedRequest = mergeRequestConfig(existingRequest, incomingRequest, requestValue, summary);
-        ObjectNode mergedResponse = mergeResponseConfig(existingResponse, incomingResponse, responseValue, summary);
+        boolean incomingExplicitKind = hasExplicitResponseKind(incomingResponseRaw);
+        ObjectNode mergedResponse = mergeResponseConfig(
+                existingResponse, incomingResponse, responseValue, summary, incomingExplicitKind);
 
         summary.setSchemaUpdated(true);
 
@@ -146,19 +148,26 @@ public class ApiImportMergeService {
                 ApiSchemaSoftMergeSupport.mergeSchema(localSchema, outJson.get("schema")));
     }
 
+    /** 上传的原始响应配置是否显式带了期望响应形态（规范化后一定有值，故必须看原文）。 */
+    private static boolean hasExplicitResponseKind(String incomingResponseRaw) {
+        ObjectNode raw = ApiConfigJsonSupport.parseObjectOrEmpty(incomingResponseRaw);
+        return raw.hasNonNull(ExpectedResponseKindSupport.FIELD);
+    }
+
     private static ObjectNode mergeResponseConfig(
             ObjectNode existing,
             ObjectNode incoming,
             ObjectNode responseValue,
-            ApiImportMergeSummary summary) {
+            ApiImportMergeSummary summary,
+            boolean incomingHasKind) {
         ObjectNode out = JsonNodeFactory.instance.objectNode();
         String incomingKind = ExpectedResponseKindSupport.fromObjectNode(incoming);
+        boolean existingHasKind = existing != null
+                && existing.hasNonNull(ExpectedResponseKindSupport.FIELD);
         String existingKind = ExpectedResponseKindSupport.fromObjectNode(existing);
-        boolean incomingHasKind = incoming != null
-                && incoming.has(ExpectedResponseKindSupport.FIELD)
-                && !incoming.get(ExpectedResponseKindSupport.FIELD).isNull();
+        // 上传未显式指定时保留库内已有形态；库内也没有才采用推断值
         ExpectedResponseKindSupport.putOnObjectNode(out,
-                incomingHasKind ? incomingKind : existingKind);
+                incomingHasKind || !existingHasKind ? incomingKind : existingKind);
 
         ArrayNode existingResponses = ApiConfigJsonSupport.arrayOrEmpty(existing.get("responses"));
         ArrayNode incomingResponses = ApiConfigJsonSupport.arrayOrEmpty(incoming.get("responses"));

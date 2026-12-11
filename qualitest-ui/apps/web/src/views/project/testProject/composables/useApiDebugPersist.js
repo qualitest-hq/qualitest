@@ -99,8 +99,10 @@ export function useApiDebugPersist(props, emit, draft, proxy) {
   }
 
   /**
-   * 按托管鉴权行勾选同步 requestValue.auth：取消勾选 → mode=none；勾选 → 去掉测值覆盖。
-   * 不改写接口 authConfig。无托管行时不主动改 auth 桶。
+   * 按托管鉴权行勾选同步 requestValue.auth：
+   * - 取消勾选：mode 改为 none，保留已有的 authProfileId / header 不清空；
+   * - 勾选：若已有 header 则恢复 override，否则恢复 inherit，保留 authProfileId。
+   * 无托管行时不主动改 auth 桶。
    */
   function buildRequestValueForPersist() {
     const rc = draftRequestConfig.value
@@ -109,17 +111,19 @@ export function useApiDebugPersist(props, emit, draft, proxy) {
     if (!managed) {
       return toPersistRequestValue(rv)
     }
+    const prevAuth = rv.auth && typeof rv.auth === 'object' ? { ...rv.auth } : {}
     if (managed._enabled === false) {
-      rv.auth = {mode: 'none'}
+      rv.auth = { ...prevAuth, mode: 'none' }
     } else {
-      delete rv.auth
+      const nextMode = prevAuth.header && typeof prevAuth.header === 'object' ? 'override' : 'inherit'
+      rv.auth = { ...prevAuth, mode: nextMode }
     }
     return toPersistRequestValue(rv)
   }
 
   /**
    * 收集当前调试草稿。参数行上的值和 JSON 示例原样提交；服务端再拆进 request_value。
-   * 有托管鉴权行时额外传 requestValue，只为同步 auth 测值桶（mode=none / 清除覆盖）。
+   * 有托管鉴权行时额外传 requestValue，同步 auth 测值桶（取消勾选写 mode=none，勾选写 inherit 或 override）。
    * @param responseConfigOverride 可选；设计页或预制口传入当前响应稿，否则用详情里的 responseConfig
    */
   function buildPersistPayload(responseConfigOverride) {

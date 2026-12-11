@@ -1014,7 +1014,6 @@ class FlowDesignToolExecutorTest {
                 .apiGroup("认证")
                 .apiGroupId(3L)
                 .delStatus(0)
-                .authConfig("{\"mode\":\"none\"}")
                 .requestConfig("""
                         %s
                         """.formatted(ApiConfigTestFixtures.LOGIN_REQUEST_CONFIG.trim()))

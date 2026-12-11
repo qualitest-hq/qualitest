@@ -156,7 +156,8 @@ public abstract class AbstractHttpStepHandler extends AbstractStubNodeHandler {
         ApiScriptExecutionResult preScriptResult = null;
         if (preRequestScript != null) {
             preScriptResult = apiRequestScriptService.executePreIfPresent(
-                    preRequestScript, ctx.getFlow(), ctx.getEnv(), Map.of(), built.getForwardParams());
+                    preRequestScript, ctx.getFlow(), ctx.getEnv(), Map.of(), built.getForwardParams(),
+                    ctx.isExternalHttpPermitted());
             if (!preScriptResult.isSuccess()) {
                 return scriptFailed(node, incomingEdgeId, nodeName, startTimeMs, ctx, preScriptResult, "preScript");
             }
@@ -203,7 +204,7 @@ public abstract class AbstractHttpStepHandler extends AbstractStubNodeHandler {
                     durationMs);
             postScriptResult = apiRequestScriptService.executePostIfPresent(
                     postRequestScript, ctx.getFlow(), ctx.getEnv(), Map.of(),
-                    built.getForwardParams(), responseSnapshot);
+                    built.getForwardParams(), responseSnapshot, ctx.isExternalHttpPermitted());
             if (!postScriptResult.isSuccess()) {
                 return scriptFailed(node, incomingEdgeId, nodeName, startTimeMs, ctx, postScriptResult, "postScript");
             }
@@ -296,7 +297,7 @@ public abstract class AbstractHttpStepHandler extends AbstractStubNodeHandler {
             return statusFailed;
         }
 
-        if (status >= 200 && status < 300) {
+        if (SuccessCheckResolver.ResolvedStatus.isTwoXx(status)) {
             StepResult bizFailed = evaluateBizCodeCheck(
                     data, built, parsedBody.body(), api, httpDetails, ctx, node,
                     incomingEdgeId, nodeName, durationMs, snapshot, allowExtracts);
@@ -390,7 +391,7 @@ public abstract class AbstractHttpStepHandler extends AbstractStubNodeHandler {
         String conventionJson = ProjectAuthConfigSupport.resolveResponseConventionJson(
                 apiPath, ctx.getProjectAuthConfig());
         SuccessCheckResolver.ResolvedBizCode check = SuccessCheckResolver.resolveBizCode(
-                data, externalNodeForSuccessCheck(), api, conventionJson);
+                data, externalNodeForSuccessCheck(), conventionJson);
         if (!check.shouldApply()) {
             return null;
         }
@@ -471,7 +472,7 @@ public abstract class AbstractHttpStepHandler extends AbstractStubNodeHandler {
         List<JSONObject> appliedExtracts = maybeApplyExtracts(data, ctx, snapshot, false, allowExtracts);
         return httpStepResult(node, incomingEdgeId, nodeName, durationMs, httpDetails, appliedExtracts, ctx,
                 RunStatus.FAILED.getCode(),
-                StepError.of(FlowErrorCode.TF_ASSERT_FAILED, "通过条件未满足"));
+                StepError.of(FlowErrorCode.TF_UNTIL_FAILED, "通过条件未满足"));
     }
 
     private StepResult httpStepResult(

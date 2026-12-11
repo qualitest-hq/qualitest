@@ -1,9 +1,8 @@
 package com.qualitest.flow.http;
 
-import com.qualitest.project.domain.TestProjectApi;
+import com.qualitest.flow.exception.FlowErrorCode;
+import com.qualitest.flow.exception.FlowExecutionException;
 import com.qualitest.project.support.ResponseConventionSupport;
-import com.qualitest.project.support.TestProjectApiBizCodeService;
-
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -50,7 +49,11 @@ public final class SuccessCheckResolver {
             }
             return ResolvedStatus.whitelist(successValues);
         }
-        return ResolvedStatus.twoXx();
+        if (STATUS_MODE_2XX.equals(mode)) {
+            return ResolvedStatus.twoXx();
+        }
+        throw new FlowExecutionException(FlowErrorCode.TF_STEP_ERROR,
+                "非法的 successCheck.status.mode：" + mode + "（须为 2xx / whitelist / off）");
     }
 
     /**
@@ -59,7 +62,7 @@ public final class SuccessCheckResolver {
      * @param externalNode           是否为外联 HTTP 节点；缺省 mode 时外联 off、项目 inherit
      */
     public static ResolvedBizCode resolveBizCode(Map<String, Object> nodeData, boolean externalNode,
-                                                 TestProjectApi api, String responseConventionJson) {
+                                                 String responseConventionJson) {
         Map<?, ?> section = readSubSection(nodeData, "bizCode");
         String mode = readStringField(section, "mode");
         if (mode == null || mode.isBlank()) {
@@ -68,6 +71,10 @@ public final class SuccessCheckResolver {
         mode = mode.trim().toLowerCase(Locale.ROOT);
         if (BIZ_MODE_OFF.equals(mode)) {
             return ResolvedBizCode.off();
+        }
+        if (!BIZ_MODE_INHERIT.equals(mode) && !"override".equals(mode)) {
+            throw new FlowExecutionException(FlowErrorCode.TF_STEP_ERROR,
+                    "非法的 successCheck.bizCode.mode：" + mode + "（须为 inherit / off / override）");
         }
 
         ResponseConventionSupport.Parsed convention =
@@ -85,11 +92,6 @@ public final class SuccessCheckResolver {
         List<Object> nodeValues = readBizSuccessValues(section);
         if (nodeValues != null && !nodeValues.isEmpty()) {
             successValues = List.copyOf(nodeValues);
-        } else if (api != null) {
-            List<Object> apiValues = TestProjectApiBizCodeService.readSuccessValues(api);
-            if (apiValues != null && !apiValues.isEmpty()) {
-                successValues = List.copyOf(apiValues);
-            }
         }
 
         return new ResolvedBizCode(true, codePath, messagePath, successValues);
@@ -234,7 +236,12 @@ public final class SuccessCheckResolver {
             if (STATUS_MODE_WHITELIST.equals(mode)) {
                 return successValues.contains(status);
             }
-            return status >= 200 && status < 300;
+            return isTwoXx(status);
+        }
+
+        /** 统一 HTTP 2xx 判定（200..299），避免各处散落硬编码。 */
+        public static boolean isTwoXx(Integer status) {
+            return status != null && status >= 200 && status < 300;
         }
     }
 

@@ -9,7 +9,6 @@ import com.qualitest.common.enums.BusinessType;
 import com.qualitest.common.utils.poi.ExcelUtil;
 import com.qualitest.project.domain.TestProjectApi;
 import com.qualitest.project.enums.TestProjectMemberPerm;
-import com.qualitest.project.params.TestProjectApiBizCodeParams;
 import com.qualitest.project.params.TestProjectApiGroupParams;
 import com.qualitest.project.params.TestProjectApiParams;
 import com.qualitest.project.result.TestProjectApiGroupResult;
@@ -18,7 +17,6 @@ import com.qualitest.project.result.TestProjectApiTreeResult;
 import com.qualitest.project.service.ITestProjectApiGroupService;
 import com.qualitest.project.service.ITestProjectApiService;
 import com.qualitest.project.service.ITestProjectMemberService;
-import com.qualitest.project.support.TestProjectApiBizCodeService;
 import com.qualitest.flow.diagnose.ApiFlowHealthPersistService;
 import com.qualitest.flow.diagnose.ApiFlowReferenceItem;
 import com.qualitest.flow.diagnose.ApiFlowReferenceScanService;
@@ -43,8 +41,6 @@ public class TestProjectApiController extends BaseController {
     private final ITestProjectApiService testProjectApiService;
 
     private final ITestProjectApiGroupService testProjectApiGroupService;
-
-    private final TestProjectApiBizCodeService testProjectApiBizCodeService;
 
     private final ApiFlowReferenceScanService apiFlowReferenceScanService;
 
@@ -163,13 +159,18 @@ public class TestProjectApiController extends BaseController {
     @Log(title = "测试项目API", businessType = BusinessType.UPDATE)
     @PutMapping
     public R<Void> edit(@RequestBody TestProjectApi testProjectApi) {
-        Long projectId = testProjectApi.getTestProjectId();
-        if (projectId == null && testProjectApi.getTestProjectApiId() != null) {
+        // 权限只认库里该接口所属项目，不信任请求体的 testProjectId，也不允许借改接口把它挪到别的项目
+        Long projectId = null;
+        if (testProjectApi.getTestProjectApiId() != null) {
             TestProjectApiResult existing = testProjectApiService.selectTestProjectApiResult(
                     testProjectApi.getTestProjectApiId());
             if (existing != null) {
                 projectId = existing.getTestProjectId();
+                testProjectApi.setTestProjectId(projectId);
             }
+        }
+        if (projectId == null) {
+            projectId = testProjectApi.getTestProjectId();
         }
         if (projectId != null) {
             testProjectMemberService.requireCapability(projectId, TestProjectMemberPerm.API_EDIT);
@@ -186,18 +187,6 @@ public class TestProjectApiController extends BaseController {
      * 合并去重后写回 biz_code_config；返回写库后的完整 JSON。
      * 需编辑接口与分组权限。
      */
-    @PreAuthorize("@ss.hasPermi('project:testProject:edit')")
-    @Log(title = "测试项目API业务Code", businessType = BusinessType.UPDATE)
-    @PutMapping("/{testProjectApiId}/bizCodeConfig")
-    public R<String> appendBizCodeConfig(@PathVariable Long testProjectApiId,
-                                         @RequestBody TestProjectApiBizCodeParams params) {
-        requireApiCapability(testProjectApiId, TestProjectMemberPerm.API_EDIT);
-        return ok(testProjectApiBizCodeService.appendSuccessValues(
-                testProjectApiId,
-                params != null ? params.getSuccessValues() : null,
-                params != null ? params.getSource() : null));
-    }
-
     /**
      * 删除测试项目 API；逐项校验删除接口权限。
      */

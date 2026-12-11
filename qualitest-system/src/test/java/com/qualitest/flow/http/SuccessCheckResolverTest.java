@@ -1,6 +1,5 @@
 package com.qualitest.flow.http;
 
-import com.qualitest.project.domain.TestProjectApi;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.MethodOrderer;
 import org.junit.jupiter.api.Order;
@@ -86,7 +85,7 @@ class SuccessCheckResolverTest {
         Map<String, Object> data = successCheck(null,
                 Map.of("mode", "inherit", "successValues", List.of(1)));
         SuccessCheckResolver.ResolvedBizCode r = SuccessCheckResolver.resolveBizCode(
-                data, false, null, PROJECT_200);
+                data, false, PROJECT_200);
 
         assertTrue(r.shouldApply());
         assertTrue(r.isSuccess(1));
@@ -96,30 +95,24 @@ class SuccessCheckResolverTest {
 
     @Test
     @Order(6)
-    @DisplayName("无节点值时接口 biz_code 覆盖 Profile")
-    void apiBizCode_overridesProject() {
-        TestProjectApi api = TestProjectApi.builder()
-                .bizCodeConfig("{\"successValues\":[0]}")
-                .build();
+    @DisplayName("严格边界：无节点覆盖值时直接用项目 Profile")
+    void noNodeValue_usesProjectConvention() {
         Map<String, Object> data = successCheck(null, Map.of("mode", "inherit"));
         SuccessCheckResolver.ResolvedBizCode r = SuccessCheckResolver.resolveBizCode(
-                data, false, api, PROJECT_200);
+                data, false, PROJECT_200);
 
-        assertTrue(r.isSuccess(0));
-        assertFalse(r.isSuccess(200));
+        assertTrue(r.isSuccess(200));
+        assertFalse(r.isSuccess(0));
     }
 
     @Test
     @Order(7)
-    @DisplayName("节点值优先于接口 biz_code")
-    void node_overridesApiBizCode() {
-        TestProjectApi api = TestProjectApi.builder()
-                .bizCodeConfig("{\"successValues\":[0]}")
-                .build();
+    @DisplayName("节点值优先于项目 Profile")
+    void node_overridesProject() {
         Map<String, Object> data = successCheck(null,
                 Map.of("mode", "inherit", "successValues", List.of(1)));
         SuccessCheckResolver.ResolvedBizCode r = SuccessCheckResolver.resolveBizCode(
-                data, false, api, PROJECT_200);
+                data, false, PROJECT_200);
 
         assertTrue(r.isSuccess(1));
         assertFalse(r.isSuccess(0));
@@ -132,7 +125,7 @@ class SuccessCheckResolverTest {
         Map<String, Object> data = successCheck(null,
                 Map.of("mode", "off", "successValues", List.of(1)));
         SuccessCheckResolver.ResolvedBizCode r = SuccessCheckResolver.resolveBizCode(
-                data, false, null, PROJECT_200);
+                data, false, PROJECT_200);
 
         assertFalse(r.shouldApply());
         assertTrue(SuccessCheckResolver.isOff(data));
@@ -145,7 +138,7 @@ class SuccessCheckResolverTest {
         Map<String, Object> data = successCheck(null,
                 Map.of("mode", "inherit", "successValues", List.of("SUCCESS")));
         SuccessCheckResolver.ResolvedBizCode r = SuccessCheckResolver.resolveBizCode(
-                data, false, null, PROJECT_200);
+                data, false, PROJECT_200);
 
         assertTrue(r.isSuccess("SUCCESS"));
         assertFalse(r.isSuccess("success"));
@@ -159,7 +152,7 @@ class SuccessCheckResolverTest {
         Map<String, Object> data = successCheck(null,
                 Map.of("mode", "inherit", "successValues", List.of(0)));
         SuccessCheckResolver.ResolvedBizCode r = SuccessCheckResolver.resolveBizCode(
-                data, false, null, PROJECT_200);
+                data, false, PROJECT_200);
 
         assertTrue(r.isSuccess("0"));
         assertTrue(r.isSuccess(0));
@@ -171,7 +164,7 @@ class SuccessCheckResolverTest {
     @DisplayName("外联缺省 bizCode 为 off")
     void externalDefaultBizOff() {
         SuccessCheckResolver.ResolvedBizCode r = SuccessCheckResolver.resolveBizCode(
-                Map.of(), true, null, PROJECT_200);
+                Map.of(), true, PROJECT_200);
         assertFalse(r.shouldApply());
     }
 }

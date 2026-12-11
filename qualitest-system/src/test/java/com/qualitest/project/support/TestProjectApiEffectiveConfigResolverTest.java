@@ -252,7 +252,6 @@ class TestProjectApiEffectiveConfigResolverTest {
                 .testProjectApiId(100L)
                 .testProjectId(200L)
                 .apiPath("/api/demo")
-                .authConfig("{\"mode\":\"none\"}")
                 .requestConfig("""
                         {
                           "method": "GET",
@@ -271,7 +270,6 @@ class TestProjectApiEffectiveConfigResolverTest {
 
         assertEquals(100L, view.getTestProjectApiId());
         assertEquals("/api/demo", view.getApiPath());
-        assertEquals("{\"mode\":\"none\"}", view.getAuthConfig());
         assertTrue(view.getRequestConfig().contains("hello"));
         assertEquals("{\"H\":\"1\"}", view.getHeaders());
     }

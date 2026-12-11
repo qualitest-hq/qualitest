@@ -34,7 +34,6 @@ class FlowDesignHttpNodeNormalizerLoginExtractTest {
     void emptyExtracts_notFilled() {
         Map<String, Object> data = new HashMap<>();        TestProjectApi api = TestProjectApi.builder()
                 .apiPath("/api/account/auth/login")
-                .authConfig("{\"mode\":\"none\"}")
                 .responseConfig("""
                         {"responses":[{"schema":{"type":"object","properties":{
                           "data":{"type":"object","properties":{"token":{"type":"string"}}}

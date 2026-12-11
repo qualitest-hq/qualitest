@@ -435,7 +435,7 @@
                   },
                   "auth": {
                     "type": "object",
-                    "description": "鉴权测值，同接口 authConfig 形：mode=none|inherit|override、authProfileId、header"
+                    "description": "鉴权测值（必填）：mode=none|inherit|override、authProfileId、header"
                   },
                   "query": {
                     "type": "object",

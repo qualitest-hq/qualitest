@@ -130,9 +130,41 @@ function compareEquals(left: unknown, right: unknown): boolean {
   if (left == null || right == null) return false;
   if (left === right) return true;
   if (typeof left === 'number' || typeof right === 'number') {
-    return Number(left) === Number(right);
+    const l = asNumber(left);
+    const r = asNumber(right);
+    // 一侧不是数值时不相等，不能把缺失/空串/非数字当 0
+    return l != null && r != null && l === r;
   }
   return String(left) === String(right);
+}
+
+/** 转数值；null、空串、非数字返回 null（与后端 asNumber 同语义） */
+function asNumber(val: unknown): number | null {
+  if (val == null) return null;
+  if (typeof val === 'number') return Number.isFinite(val) ? val : null;
+  const text = String(val).trim();
+  if (text === '') return null;
+  const n = Number(text);
+  return Number.isFinite(n) ? n : null;
+}
+
+/** gt/lt/gte/lte：两侧都是数值才比较，否则不通过 */
+function compareOrder(left: unknown, right: unknown, op: string): boolean {
+  const l = asNumber(left);
+  const r = asNumber(right);
+  if (l == null || r == null) return false;
+  switch (op) {
+    case 'gt':
+      return l > r;
+    case 'lt':
+      return l < r;
+    case 'gte':
+      return l >= r;
+    case 'lte':
+      return l <= r;
+    default:
+      return false;
+  }
 }
 
 /** 求值明细：是否通过 + 左值实测 */
@@ -208,16 +240,10 @@ export function evalCompareRuleDetailed(rule: CompareRule, ctx: FlowRunContext):
       passed = !compareEquals(left, right);
       break;
     case 'gt':
-      passed = Number(left) > Number(right);
-      break;
     case 'lt':
-      passed = Number(left) < Number(right);
-      break;
     case 'gte':
-      passed = Number(left) >= Number(right);
-      break;
     case 'lte':
-      passed = Number(left) <= Number(right);
+      passed = compareOrder(left, right, op);
       break;
     case 'contains':
       passed = containsValue(leftRaw, left, right);

@@ -57,10 +57,10 @@ public final class CompareRuleEvaluator {
         boolean passed = switch (op) {
             case "eq" -> compareEquals(left, right);
             case "ne" -> !compareEquals(left, right);
-            case "gt" -> toDouble(left) > toDouble(right);
-            case "lt" -> toDouble(left) < toDouble(right);
-            case "gte" -> toDouble(left) >= toDouble(right);
-            case "lte" -> toDouble(left) <= toDouble(right);
+            case "gt" -> compareOrder(left, right, op);
+            case "lt" -> compareOrder(left, right, op);
+            case "gte" -> compareOrder(left, right, op);
+            case "lte" -> compareOrder(left, right, op);
             case "contains" -> containsValue(leftRaw, left, right);
             case "not_contains" -> !containsValue(leftRaw, left, right);
             default -> false;
@@ -250,9 +250,29 @@ public final class CompareRuleEvaluator {
         }
         // JSON 金额常为 Double(195.0)，断言右值常为整型/整数字符串 → 按数值比较
         if (left instanceof Number || right instanceof Number) {
-            return Double.compare(toDouble(left), toDouble(right)) == 0;
+            Double l = asNumber(left);
+            Double r = asNumber(right);
+            // 一侧不是数值时不相等，不能把缺失/非数字当 0
+            return l != null && r != null && Double.compare(l, r) == 0;
         }
         return String.valueOf(left).equals(String.valueOf(right));
+    }
+
+    /** gt/lt/gte/lte：两侧都能当数值才比较，否则不通过（缺失、非数字不当 0）。 */
+    private static boolean compareOrder(Object left, Object right, String op) {
+        Double l = asNumber(left);
+        Double r = asNumber(right);
+        if (l == null || r == null) {
+            return false;
+        }
+        int cmp = Double.compare(l, r);
+        return switch (op) {
+            case "gt" -> cmp > 0;
+            case "lt" -> cmp < 0;
+            case "gte" -> cmp >= 0;
+            case "lte" -> cmp <= 0;
+            default -> false;
+        };
     }
 
     /**
@@ -287,9 +307,10 @@ public final class CompareRuleEvaluator {
         }
     }
 
-    private static double toDouble(Object val) {
+    /** 转数值；null 或无法解析返回 null。 */
+    private static Double asNumber(Object val) {
         if (val == null) {
-            return 0;
+            return null;
         }
         if (val instanceof Number n) {
             return n.doubleValue();
@@ -297,7 +318,7 @@ public final class CompareRuleEvaluator {
         try {
             return Double.parseDouble(String.valueOf(val).trim());
         } catch (NumberFormatException e) {
-            return 0;
+            return null;
         }
     }
 }

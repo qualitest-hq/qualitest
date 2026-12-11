@@ -36,10 +36,12 @@ public class ApiRequestScriptService {
             Map<String, Object> variables,
             Map<String, Object> environment,
             Map<String, Object> globals,
-            DebugHttpForwardParams forwardParams
+            DebugHttpForwardParams forwardParams,
+            boolean externalHttpPermitted
     ) {
         ApiScriptContext context = ApiScriptSupport.create(
                 ApiScriptPhase.PRE, variables, environment, globals, forwardParams, null);
+        applyFlowHttpLimits(context, externalHttpPermitted);
         ApiScriptExecutionResult result = executePre(source, context);
         if (result.isSuccess()) {
             ApiScriptSupport.applyToForwardParams(context.getRequest(), forwardParams);
@@ -53,11 +55,19 @@ public class ApiRequestScriptService {
             Map<String, Object> environment,
             Map<String, Object> globals,
             DebugHttpForwardParams forwardParams,
-            ApiScriptContext.ResponseSnapshot responseSnapshot
+            ApiScriptContext.ResponseSnapshot responseSnapshot,
+            boolean externalHttpPermitted
     ) {
         ApiScriptContext context = ApiScriptSupport.create(
                 ApiScriptPhase.POST, variables, environment, globals, forwardParams, responseSnapshot);
+        applyFlowHttpLimits(context, externalHttpPermitted);
         return executePost(source, context);
+    }
+
+    /** 跑流脚本的出站限制：按 flow:external 权限放行，并限制单次脚本调用次数 */
+    private static void applyFlowHttpLimits(ApiScriptContext context, boolean externalHttpPermitted) {
+        context.setExternalHttpPermitted(externalHttpPermitted);
+        context.setSendRequestLimit(ScriptConstants.MAX_HTTP_CALLS_PER_SCRIPT);
     }
 
     private ApiScriptExecutionResult execute(ApiScriptPhase phase, String source, ApiScriptContext context) {

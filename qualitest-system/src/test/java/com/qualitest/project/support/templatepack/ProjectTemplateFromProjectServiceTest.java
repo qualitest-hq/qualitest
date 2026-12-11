@@ -186,7 +186,6 @@ class ProjectTemplateFromProjectServiceTest {
         // 前提：空 Profile apis、无流、项目无接口
         when(testProjectService.selectTestProjectById(PROJECT_ID)).thenReturn(TestProject.builder()
                 .testProjectId(PROJECT_ID)
-                .authConfig("{\"authProfiles\":[{\"id\":\"" + PROFILE_ID + "\",\"name\":\"管理端\",\"apis\":[]}]}")
                 .delStatus(0)
                 .build());
         when(testProjectApiService.selectTestProjectApiList(any())).thenReturn(List.of());
@@ -245,7 +244,6 @@ class ProjectTemplateFromProjectServiceTest {
                 """.formatted(PROFILE_ID);
         when(testProjectService.selectTestProjectById(PROJECT_ID)).thenReturn(TestProject.builder()
                 .testProjectId(PROJECT_ID)
-                .authConfig(auth)
                 .delStatus(0)
                 .build());
     }
@@ -257,7 +255,6 @@ class ProjectTemplateFromProjectServiceTest {
                 .apiName("登录")
                 .apiPath("/login")
                 .requestConfig("{\"method\":\"POST\",\"body\":{\"mode\":\"json\",\"json\":{\"example\":{\"username\":\"{{asset.adminAuth.username}}\"}}}}")
-                .authConfig("{\"mode\":\"none\"}")
                 .responseConfig("{}")
                 .headers("{}")
                 .cookies("{}")
@@ -273,7 +270,6 @@ class ProjectTemplateFromProjectServiceTest {
                 .apiName("验证码")
                 .apiPath("/captchaImage")
                 .requestConfig("{\"method\":\"GET\"}")
-                .authConfig("{\"mode\":\"none\"}")
                 .responseConfig("{}")
                 .headers("{}")
                 .cookies("{}")

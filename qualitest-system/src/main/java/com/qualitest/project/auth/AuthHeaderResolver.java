@@ -19,14 +19,28 @@ public final class AuthHeaderResolver {
 
     private AuthHeaderResolver() {}
 
+    /** 未注入托管鉴权头的原因 */
+    public enum SkipReason {
+        /** 显式 mode=none（免登） */
+        MODE_NONE,
+        /** 项目未配置 authProfiles */
+        NO_PROJECT_CONFIG,
+        /** 未显式指定 authProfileId 且 apiPath 未命中任何 pathPrefix */
+        NO_MATCHING_PREFIX,
+        /** 指定的 authProfileId 在项目配置中不存在 */
+        PROFILE_NOT_FOUND,
+        /** Profile 或 override 的头名/值模板不完整 */
+        INVALID_HEADER
+    }
+
     /**
-     * 解析应使用的鉴权头。
-     * {@code skipped=true}：不加头（接口 mode=none、项目无 Profile、path 未命中、头模板不完整）。
+     * 解析应使用的鉴权头（唯一解析函数）。
+     * {@code skipped=true} 时 {@code skipReason} 说明原因。
      */
     public static ResolvedAuthHeader resolve(String apiAuthJson, String projectAuthJson, String apiPath) {
         ApiAuthConfig apiAuth = ApiAuthConfigSupport.parse(apiAuthJson);
         if (ApiAuthConfig.MODE_NONE.equalsIgnoreCase(StrUtil.trim(apiAuth.getMode()))) {
-            return ResolvedAuthHeader.skip();
+            return ResolvedAuthHeader.skip(SkipReason.MODE_NONE);
         }
         if (ApiAuthConfig.MODE_OVERRIDE.equalsIgnoreCase(StrUtil.trim(apiAuth.getMode()))) {
             return resolveOverride(apiAuth);
@@ -34,7 +48,7 @@ public final class AuthHeaderResolver {
 
         ProjectAuthConfig projectAuth = ProjectAuthConfigSupport.parse(projectAuthJson);
         if (ProjectAuthConfigSupport.isEmpty(projectAuth)) {
-            return ResolvedAuthHeader.skip();
+            return ResolvedAuthHeader.skip(SkipReason.NO_PROJECT_CONFIG);
         }
 
         String profileId = StrUtil.trimToNull(apiAuth.getAuthProfileId());
@@ -42,28 +56,31 @@ public final class AuthHeaderResolver {
             profileId = ProjectAuthConfigSupport.resolveProfileId(apiPath, projectAuth);
         }
         if (profileId == null) {
-            return ResolvedAuthHeader.skip();
+            return ResolvedAuthHeader.skip(SkipReason.NO_MATCHING_PREFIX);
         }
         String matchedPrefix = ProjectAuthConfigSupport.resolveMatchedPathPrefix(apiPath, projectAuth);
 
         ProjectAuthProfile profile = ProjectAuthConfigSupport.findProfile(projectAuth, profileId);
+        if (profile == null) {
+            return ResolvedAuthHeader.skip(SkipReason.PROFILE_NOT_FOUND);
+        }
         String name = ProjectAuthConfigSupport.resolveHeaderName(profile);
         String valueTemplate = ProjectAuthConfigSupport.resolveHeaderValueTemplate(profile);
         if (name == null || StrUtil.isBlank(valueTemplate)) {
-            return ResolvedAuthHeader.skip();
+            return ResolvedAuthHeader.skip(SkipReason.INVALID_HEADER);
         }
-        return new ResolvedAuthHeader(false, name, valueTemplate.trim(), profileId, matchedPrefix);
+        return new ResolvedAuthHeader(false, name, valueTemplate.trim(), profileId, matchedPrefix, null);
     }
 
-    /** mode=override：读接口 auth.header；头名或值模板缺失则不加头。 */
+    /** mode=override：读 auth.header；头名或值模板缺失则不加头。 */
     private static ResolvedAuthHeader resolveOverride(ApiAuthConfig apiAuth) {
         ApiAuthConfig.Header header = apiAuth.getHeader();
         String name = header != null ? StrUtil.trimToNull(header.getName()) : null;
         String valueTemplate = header != null ? StrUtil.trimToNull(header.getValueTemplate()) : null;
         if (name == null || valueTemplate == null) {
-            return ResolvedAuthHeader.skip();
+            return ResolvedAuthHeader.skip(SkipReason.INVALID_HEADER);
         }
-        return new ResolvedAuthHeader(false, name, valueTemplate, null, null);
+        return new ResolvedAuthHeader(false, name, valueTemplate, null, null, null);
     }
 
     /**
@@ -95,10 +112,11 @@ public final class AuthHeaderResolver {
      * @param matchedPathPrefix 最长命中的 pathPrefix；显式绑定或未命中前缀时可为 null
      */
     public record ResolvedAuthHeader(
-            boolean skipped, String name, String valueTemplate, String profileId, String matchedPathPrefix) {
-        /** 表示本节点不加托管鉴权头。 */
-        public static ResolvedAuthHeader skip() {
-            return new ResolvedAuthHeader(true, null, null, null, null);
+            boolean skipped, String name, String valueTemplate, String profileId, String matchedPathPrefix,
+            SkipReason skipReason) {
+        /** 表示本节点不加托管鉴权头，并附带原因。 */
+        public static ResolvedAuthHeader skip(SkipReason reason) {
+            return new ResolvedAuthHeader(true, null, null, null, null, reason);
         }
     }
 }

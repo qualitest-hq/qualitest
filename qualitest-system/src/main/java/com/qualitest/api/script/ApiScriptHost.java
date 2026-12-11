@@ -119,8 +119,15 @@ public class ApiScriptHost implements ProxyObject {
 
     private Object sendRequest(Value[] args) {
         requireArgs(args, 1, "sendRequest");
+        if (!context.isExternalHttpPermitted()) {
+            throw new IllegalStateException("无测试流外联 HTTP 权限（flow:external），不能使用 api.sendRequest");
+        }
         if (forwardService == null) {
             throw new IllegalStateException("sendRequest 不可用");
+        }
+        if (!context.tryAcquireSendRequest()) {
+            throw new IllegalStateException("api.sendRequest 单次脚本最多调用 "
+                    + com.qualitest.flow.script.ScriptConstants.MAX_HTTP_CALLS_PER_SCRIPT + " 次");
         }
         Object raw = ScriptValueConverter.guestToJava(args[0]);
         if (!(raw instanceof Map<?, ?> opts)) {

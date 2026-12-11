@@ -34,6 +34,9 @@ public final class ScriptHttpForwarder {
         if (forwardService == null) {
             throw new IllegalStateException("ctx.http 不可用");
         }
+        if (ctx != null && !ctx.isExternalHttpPermitted()) {
+            throw new IllegalStateException("无测试流外联 HTTP 权限（flow:external），不能使用 ctx.http");
+        }
         if (opts == null || opts.isEmpty()) {
             throw new IllegalArgumentException("ctx.http 参数不能为空");
         }

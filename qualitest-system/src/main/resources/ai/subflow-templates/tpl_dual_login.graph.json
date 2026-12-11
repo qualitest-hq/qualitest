@@ -48,15 +48,13 @@
       },
       "data": {
         "testProjectApiId": "",
-        "httpMethod": "POST",
-        "apiPath": "/api/login",
-        "requestConfig": {
-          "method": "POST",
+        "requestValue": {
+          "auth": {
+            "mode": "none"
+          },
           "body": {
-            "mode": "json",
-            "json": {
-              "example": "{\"username\":\"{{in.userA}}\",\"password\":\"{{in.passA}}\"}"
-            }
+            "username": "{{in.userA}}",
+            "password": "{{in.passA}}"
           }
         },
         "extracts": [
@@ -78,15 +76,13 @@
       },
       "data": {
         "testProjectApiId": "",
-        "httpMethod": "POST",
-        "apiPath": "/api/login",
-        "requestConfig": {
-          "method": "POST",
+        "requestValue": {
+          "auth": {
+            "mode": "none"
+          },
           "body": {
-            "mode": "json",
-            "json": {
-              "example": "{\"username\":\"{{in.userB}}\",\"password\":\"{{in.passB}}\"}"
-            }
+            "username": "{{in.userB}}",
+            "password": "{{in.passB}}"
           }
         },
         "extracts": [

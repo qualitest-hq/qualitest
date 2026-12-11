@@ -27,11 +27,11 @@ Runs may also record audit steps (not drag-and-drop nodes): `run_config`, `snaps
 
 ## HTTP project API (`http`)
 
-Bind `testProjectApiId`; display name lives on the node shell `name` (do not persist `data.apiName`). Run uses **`data.requestValue` only** (headers / cookies / auth / query / path / body) — no fallback to the API trial column. Pre/post scripts run from **node** `preRequestScript` / `postRequestScript` (one-time copy when rebinding an API; legacy flows that relied only on API scripts need re-bind or manual copy). **`callMode` is removed** — any `data.callMode` on save/validate errors. Do not persist `data.headers` / `data.cookies` / `apiAuthMode` / `authProfileId`.
+Bind `testProjectApiId`; display name lives on the node shell `name` (do not persist `data.apiName`). Run uses **`data.requestValue` only** (headers / cookies / auth / query / path / body) — no fallback to the API trial column. Pre/post scripts run from **node** `preRequestScript` / `postRequestScript` (one-time copy when binding an API).
 
 ## External HTTP (`http-external`)
 
-Separate node type: required `url` + `method`; trial values in `requestValue` (`headers` / `cookies` / `query` / `body`); scripts `preRequestScript` / `postRequestScript`. No `testProjectApiId`. External-URL permission checks; sensitive fields redacted in reports. Legacy `http` + `callMode=external` / `externalUrl` must migrate here.
+Separate node type: required `url` + `method`; trial values in `requestValue` (`headers` / `cookies` / `query` / `body`); scripts `preRequestScript` / `postRequestScript`. No `testProjectApiId`. External-URL permission checks; sensitive fields redacted in reports.
 
 Common features (`http` + `http-external`, forward + `extracts`):
 
@@ -45,7 +45,7 @@ Common features (`http` + `http-external`, forward + `extracts`):
 - Optional **snapshot before** (`snapshotBefore`, JSON boolean only; `http` / `script` / `assign`) for mutating calls (see concept map §4)
 - Optional **always run** (`alwaysRun`, JSON boolean only; `http` / `script` / `assign` / `subflow`): still executes in the post-failure continue phase
 
-Managed auth at Run: `requestValue.auth` overrides API `authConfig` when non-empty; `requestValue.headers` wins on same header name. Canvas auth chips read **`requestValue.auth` only** (no default from API when unset).
+Managed auth at Run: determined solely by node `requestValue.auth` (required on `http` nodes; missing or invalid `mode` raises `TF_HTTP_AUTH_REQUIRED`); `requestValue.headers` wins on same header name. Canvas auth chips read **`requestValue.auth` only**.
 
 ---
 

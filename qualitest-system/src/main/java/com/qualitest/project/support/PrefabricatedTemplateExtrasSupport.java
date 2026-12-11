@@ -894,11 +894,15 @@ public final class PrefabricatedTemplateExtrasSupport {
         probeHttp.put("name", "探活");
         probeHttp.put("position", pos(480, 60));
         JSONObject probeData = new JSONObject();
-        probeData.put("apiPath", safeProbePath);
         if (StrUtil.isNotBlank(probeApiId)) {
             probeData.put("testProjectApiId", probeApiId.trim());
         }
         probeData.put("timeoutMs", 30000);
+        JSONObject probeAuth = new JSONObject();
+        probeAuth.put("mode", "inherit");
+        JSONObject probeRv = new JSONObject();
+        probeRv.put("auth", probeAuth);
+        probeData.put("requestValue", probeRv);
         JSONObject probeSuccess = new JSONObject();
         JSONObject probeStatus = new JSONObject();
         probeStatus.put("mode", "whitelist");
@@ -933,7 +937,6 @@ public final class PrefabricatedTemplateExtrasSupport {
         loginHttp.put("name", "登录");
         loginHttp.put("position", pos(680, 440));
         JSONObject loginData = new JSONObject();
-        loginData.put("apiPath", safeLoginPath);
         if (StrUtil.isNotBlank(loginApiId)) {
             loginData.put("testProjectApiId", loginApiId.trim());
         }
@@ -1072,6 +1075,9 @@ public final class PrefabricatedTemplateExtrasSupport {
             body.put("password", "{{asset." + key + ".password}}");
         }
         JSONObject requestValue = new JSONObject();
+        JSONObject auth = new JSONObject();
+        auth.put("mode", "none");
+        requestValue.put("auth", auth);
         requestValue.put("body", body);
         return requestValue;
     }

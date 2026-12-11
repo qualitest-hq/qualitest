@@ -38,8 +38,11 @@
       },
       "data": {
         "testProjectApiId": "",
-        "httpMethod": "GET",
-        "apiPath": "/api/captchaImage",
+        "requestValue": {
+          "auth": {
+            "mode": "none"
+          }
+        },
         "extracts": [
           {
             "from": "body",
@@ -87,15 +90,15 @@
       },
       "data": {
         "testProjectApiId": "",
-        "httpMethod": "POST",
-        "apiPath": "/api/login",
-        "requestConfig": {
-          "method": "POST",
+        "requestValue": {
+          "auth": {
+            "mode": "none"
+          },
           "body": {
-            "mode": "json",
-            "json": {
-              "example": "{\"username\":\"{{in.username}}\",\"password\":\"{{in.password}}\",\"code\":\"{{flow.captchaCode}}\",\"uuid\":\"{{flow.captchaUuid}}\"}"
-            }
+            "username": "{{in.username}}",
+            "password": "{{in.password}}",
+            "code": "{{flow.captchaCode}}",
+            "uuid": "{{flow.captchaUuid}}"
           }
         },
         "extracts": [

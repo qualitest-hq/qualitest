@@ -406,10 +406,6 @@ public class ProjectTemplateFromProjectService {
         if (StrUtil.isNotBlank(api.getResponseValue())) {
             row.put("responseValue", parseJsonOrRaw(api.getResponseValue()));
         }
-        if (StrUtil.isNotBlank(api.getBizCodeConfig())) {
-            row.put("bizCodeConfig", parseJsonOrRaw(api.getBizCodeConfig()));
-        }
-        row.put("authConfig", parseAuthConfigObject(api.getAuthConfig()));
         row.put("syncProtected", api.getSyncProtected() != null ? api.getSyncProtected() : 1);
         if (StrUtil.isNotBlank(api.getPreRequestScript())) {
             row.put("preRequestScript", api.getPreRequestScript());

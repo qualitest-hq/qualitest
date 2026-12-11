@@ -141,7 +141,7 @@ export function resolveFailureCategory(step: {
   if (step.nodeType === 'assert') return 'assert';
   const code = step.error?.code;
   if (code === 'TF_BIZ_CODE') return 'bizCode';
-  if (code === 'TF_ASSERT_FAILED') return 'assert';
+  if (code === 'TF_ASSERT_FAILED' || code === 'TF_UNTIL_FAILED') return 'assert';
   if (step.http?.bizCheck?.passed === false) return 'bizCode';
   return 'other';
 }

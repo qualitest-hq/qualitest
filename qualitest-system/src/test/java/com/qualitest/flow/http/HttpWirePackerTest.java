@@ -69,14 +69,29 @@ class HttpWirePackerTest {
 
     @Test
     @Order(2)
-    @DisplayName("花括号原样留在 URL 里")
-    void leavesPlaceholdersUntouched() {
-        // 前提：path 值是未解析的占位符
+    @DisplayName("默认装箱：花括号照常百分号编码（跑流在装箱前已替换完占位符）")
+    void encodesBracesByDefault() {
+        // 前提：path 值带花括号，未开 keepPlaceholders
         List<Map<String, Object>> path = List.of(Map.of("name", "id", "value", "{{orderId}}", "_enabled", true));
-        // 期望：装箱不把花括号换成空，只做百分号编码
+        // 期望：花括号被编码，不被换成空
         HttpWirePacker.PackedHttpWire packed = HttpWirePacker.pack(
                 "http://localhost:8801", "/orders/{id}", path, List.of(), Map.of(), List.of());
         assertTrue(packed.fullUrl().contains("%7B%7BorderId%7D%7D"));
+    }
+
+    @Test
+    @Order(3)
+    @DisplayName("调试台装箱：{{…}} 原样保留，其余部分照常编码")
+    void keepsPlaceholdersWhenRequested() {
+        // 前提：path 与 query 值里混有占位符和需编码的字符
+        List<Map<String, Object>> path = List.of(Map.of("name", "id", "value", "{{flow.orderId}}", "_enabled", true));
+        List<Map<String, Object>> query = List.of(
+                Map.of("name", "kw", "value", "a b{{flow.x}}", "_enabled", true));
+        // 期望：占位符保留，后续前端才能替换；空格仍编成 %20
+        HttpWirePacker.PackedHttpWire packed = HttpWirePacker.pack(
+                "http://localhost:8801", "/orders/{id}", path, query, Map.of(), List.of(), true);
+        assertTrue(packed.fullUrl().contains("/orders/{{flow.orderId}}"), packed.fullUrl());
+        assertTrue(packed.fullUrl().contains("kw=a%20b{{flow.x}}"), packed.fullUrl());
     }
 
     private static List<Map<String, Object>> toRows(JSONArray array) {

@@ -311,8 +311,6 @@ public class ProjectAuthTemplateApplyService {
                     .responseConfig(serializeJsonColumn(prefab.getResponseConfig(), EMPTY_RESPONSE_CONFIG))
                     .requestValue(serializeJsonObject(prefab.getRequestValue()))
                     .responseValue(serializeJsonObject(prefab.getResponseValue()))
-                    .bizCodeConfig(serializeJsonObject(prefab.getBizCodeConfig()))
-                    .authConfig(serializeAuthConfig(prefab))
                     .syncProtected(Integer.valueOf(1).equals(prefab.getSyncProtected()) ? 1 : 0)
                     .preRequestScript(StrUtil.trimToNull(prefab.getPreRequestScript()))
                     .postRequestScript(StrUtil.trimToNull(prefab.getPostRequestScript()))

@@ -409,6 +409,33 @@ class ApiImportMergeServiceTest {
         assertFalse(props.has("legacy"));
     }
 
+    /**
+     * 前提：库内 expectedResponseKind=html；上传包 responseConfig 未写该字段（插件不发）。
+     * 期望：重导后仍为 html，不被推断值 json 覆盖。
+     */
+    @Test
+    @Order(9)
+    @DisplayName("合并：上传未显式指定期望响应形态时保留库内已设值")
+    void merge_keepsExistingExpectedResponseKindWhenIncomingOmits() throws Exception {
+        TestProjectApi existing = TestProjectApi.builder()
+                .requestConfig("""
+                        {"method":"GET","queryParams":[],"pathParams":[],
+                         "headerParams":[],"body":{"mode":"none"}}
+                        """)
+                .responseConfig("""
+                        {"expectedResponseKind":"html","responses":[
+                          {"id":"r1","name":"成功","httpStatus":200,"contentType":"json","schema":null}]}
+                        """)
+                .build();
+        String incomingResponse = """
+                {"responses":[{"id":"r1","name":"成功","httpStatus":200,"contentType":"json","schema":null}]}
+                """;
+
+        var result = service.merge(existing, existing.getRequestConfig(), incomingResponse);
+
+        assertEquals("html", mapper.readTree(result.getResponseConfig()).path("expectedResponseKind").asText());
+    }
+
     private JsonNode findQueryParam(String requestConfigJson, String name) throws Exception {
         JsonNode arr = mapper.readTree(requestConfigJson).path("queryParams");
         for (JsonNode node : arr) {

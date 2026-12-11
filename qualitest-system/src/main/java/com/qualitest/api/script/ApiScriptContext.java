@@ -35,6 +35,23 @@ public class ApiScriptContext {
 
     private boolean testsFailed;
 
+    /** 是否允许 api.sendRequest 出站；调试台默认允许，跑流按 flow:external 权限设置 */
+    private boolean externalHttpPermitted = true;
+
+    /** api.sendRequest 单次脚本调用次数上限；默认不限，跑流设为固定上限 */
+    private int sendRequestLimit = Integer.MAX_VALUE;
+
+    private int sendRequestCount;
+
+    /** 记一次 api.sendRequest 调用；超限返回 false */
+    public boolean tryAcquireSendRequest() {
+        if (sendRequestCount >= sendRequestLimit) {
+            return false;
+        }
+        sendRequestCount++;
+        return true;
+    }
+
     public void mergeScopeMaps(Map<String, Object> vars, Map<String, Object> env, Map<String, Object> globs) {
         if (vars != null) {
             variables.clear();

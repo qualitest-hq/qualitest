@@ -34,7 +34,7 @@ Common causes:
 | `AUTH_LOGIN_FLOWKEY_COLLISION` | Two logins write the same credential path | Use `adminAuth` / `clientAuth` separately |
 | Undefined placeholder (real Run) | Managed header refs `{{asset.*}}` etc. with no writer | Add login extract / inSeed / env; wrong-side Profile → fix project auth |
 
-Managed headers apply at Run only from project config; design-time does not persist them; headers written explicitly in node `requestValue.headers` take precedence. Blank `authConfig` / missing `mode` is illegal. No separate tip codes.
+Managed headers apply at Run only from project config; design-time does not persist them; headers written explicitly in node `requestValue.headers` take precedence. Missing `requestValue.auth` or missing `mode` is illegal. No separate tip codes.
 
 → [ai-staging.en.md §5](./ai-staging.en.md)
 

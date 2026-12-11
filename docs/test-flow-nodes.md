@@ -3,7 +3,8 @@
 画布节点 type 见 `FlowNodeType`（持久化小写 code；UI 展示用英文 label）。流契约 2.0：入口三类 + `http-return` / `subflow-return`；场景图不提供返回节点。下文每种节点单独一节，用 **JSONC**（`jsonc` 代码块，`//` 注释字段含义）展示落盘结构。
 
 英文版：[test-flow-nodes.en.md](./test-flow-nodes.en.md)  
-产品概念 / 项目鉴权：[project-summary.md](./project-summary.md) · 契约草案：[flow-contract-2.0.md](./flow-contract-2.0.md)
+产品概念 / 项目鉴权：[project-summary.md](./project-summary.md) · 契约草案：[flow-contract-2.0.md](./flow-contract-2.0.md)  
+接口与 HTTP 配置/测值完整 JSONC：[http-config-and-values.md](./http-config-and-values.md)
 
 ---
 
@@ -164,7 +165,9 @@
 
 ## HTTP 项目接口（`http`）
 
-绑定项目接口资产；展示名写在节点顶层 `name`，**data 仅存** `testProjectApiId`（不在节点冗余 `apiName`，名称从项目接口目录读）。**不再使用** `callMode`（图上若仍带 `callMode` 会校验报错）。
+绑定项目接口资产；展示名写在节点顶层 `name`，**data 仅存** `testProjectApiId`（不冗余 `apiName`，名称从项目接口目录读）。接口的 `requestConfig` / `responseConfig` / `requestValue` 结构见 [http-config-and-values.md](./http-config-and-values.md)。
+
+**严格边界**：跑流只读节点自己的 `requestValue`、脚本、`successCheck`，不回落接口测值。
 
 ```jsonc
 {
@@ -174,40 +177,52 @@
   "position": { "x": 240, "y": 0 },
   "data": {
     "testProjectApiId": "<apiId>",
-    "requestValue": {                  // 跑流唯一测值来源（headers/cookies/auth/query/path/body）
+
+    // 节点测值：跑流唯一来源；绑定接口时一次性从接口 requestValue 复制，之后各自维护
+    "requestValue": {
       "headers": { "X-Trace": "1" },
-      "auth": { "mode": "inherit" }      // 非空时覆盖接口 authConfig；mode=none 表示本跳免登
+      "cookies": {},
+      "query": {},
+      "path": {},
+      "body": {},
+      "auth": { "mode": "inherit", "authProfileId": "adminBearer" }  // 必填；缺失或 mode 非法 → TF_HTTP_AUTH_REQUIRED
+      // auth.mode：none | inherit | override；公开接口写 { "mode": "none" }
+      // inherit 可省 authProfileId，省略则按项目 Profile path 前缀命中
     },
-    "preRequestScript": "",            // 跑流只读节点脚本，不回落接口库
+    "preRequestScript": "",            // 跑流只读节点脚本，不回落接口
     "postRequestScript": "",
-    "timeoutMs": 30000,
+    "timeoutMs": 30000,                // 1～300000 ms
+
     "successCheck": {
-      "status": {                    // HTTP 状态层；缺省 mode=2xx
-        "mode": "2xx"                // 2xx | whitelist | off
+      "status": {
+        "mode": "2xx"                  // 2xx（缺省）| whitelist | off；非法 mode 抛 TF_STEP_ERROR
         // "successValues": [200, 401, 403]  // whitelist 时必填非空
       },
-      "bizCode": {                   // 业务码层；仅 2xx 通过后可选
-        "mode": "inherit",           // inherit | off；http 缺省 inherit
+      "bizCode": {
+        "mode": "inherit"              // inherit | off | override；http 缺省 inherit
+        // inherit：节点自带值 > 项目 responseConvention（不读接口）
         // "successValues": [0, "SUCCESS"],
         // "codePath": "$.code",
         // "messagePath": "$.msg"
       }
     },
+
     "extracts": [
       {
         "from": "body",
-        "expr": "$.data.token",      // 相对 body 根，须以 $ 开头
-        "name": "flow.token"         // 完整路径：flow|env|asset.…；asset/env 默认可回写
-        // "persist": false          // 仅改本 Run 内存
+        "expr": "$.data.token",        // 相对 body 根，须以 $ 开头
+        "name": "flow.token"           // 完整路径：flow|env|asset.…；asset/env 默认可回写
+        // "persist": false            // 仅改本 Run 内存
       }
     ],
-    // "extractsOnFailure": "write", // 失败也写入内存；默认仅最终通过后提取
-    "snapshotBefore": false,         // 须 JSON 布尔；打档失败看环境插件 onSnapshotFailure
-    "alwaysRun": false,              // 须 JSON 布尔；失败后继续阶段仍执行
-    "retryUntil": {                  // 可选；http / http-external
-      "maxAttempts": 1,              // 默认 1；上限 60
-      "intervalMs": 1000,            // 上限 60000
-      "until": [                     // 可选；全满足才算最终通过
+    // "extractsOnFailure": "write",   // 失败也写入内存；默认 skip（仅最终通过后提取）
+    "snapshotBefore": false,           // 须 JSON 布尔；打档失败看环境插件 onSnapshotFailure
+    "alwaysRun": false,                // 须 JSON 布尔；失败后继续阶段仍执行
+
+    "retryUntil": {                    // 可选；http / http-external
+      "maxAttempts": 1,                // 默认 1；上限 60
+      "intervalMs": 1000,              // 上限 60000
+      "until": [                       // 可选；全满足才算最终通过
         { "left": "http.body.data.status", "operator": "eq", "right": "PAID" }
       ]
     }
@@ -215,18 +230,17 @@
 }
 ```
 
-常用能力摘要（`http` / `http-external` 共用转发、`extracts`、`retryUntil`）：
+常用能力摘要（`http` / `http-external` 共用）：
 
-- **两层成功判定不合并**：`successCheck.status` → 可选 `successCheck.bizCode`（顶层 `statusCheck` 已废弃）
+- **两层成功判定不合并**：`successCheck.status` → 可选 `successCheck.bizCode`；`TF_UNTIL_FAILED` 可重试，后置脚本断言 `TF_ASSERT_FAILED` 不重试
 - **XML 自动解析**：合适 Content-Type / 正文特征时 body 转对象；原文在 `http.bodyText`
 - **extracts**：不定路径命中恰好 1 个时解包为标量；0 个为 `[]`，多个保留数组
-- 占位符解析请求；鉴权头由 `requestValue.auth`（优先）或接口 `authConfig` 决定；显式 `requestValue.headers` 同名覆盖托管头
-- 勿再写 `data.headers` / `data.cookies` / `apiAuthMode` / `authProfileId`（迁入 `requestValue`）
+- 占位符解析请求；托管鉴权头由节点 `requestValue.auth` 决定；显式 `requestValue.headers` 同名覆盖托管头
 - `retryUntil`：整节点时间线仍占 1 步；硬错误不重试
 
 ## 外联 HTTP（`http-external`）
 
-独立节点类型；`url`、`method` 必填；测值在 `requestValue`（`headers` / `cookies` / `query` / `body` 字符串或对象）；脚本字段为 `preRequestScript` / `postRequestScript`。不可填 `testProjectApiId`。校验外联权限；报告脱敏。
+独立节点类型；`url`、`method` 必填；测值在 `requestValue`（仅 `headers` / `cookies` / `query` / `body`；无 `path`、无 `auth`）；脚本字段为 `preRequestScript` / `postRequestScript`。不可填 `testProjectApiId`，不走托管鉴权头。校验外联权限；报告脱敏。
 
 ```jsonc
 {
@@ -238,14 +252,23 @@
     "method": "POST",
     "requestValue": {
       "headers": { "Content-Type": "application/x-www-form-urlencoded" },
-      "body": "grant_type=client_credentials"
+      "cookies": {},
+      "query": {},                     // 追加在 url 之后；编码口径同 HttpWirePacker
+      "body": "grant_type=client_credentials"   // 字符串原样发送，不解析
     },
-    "successCheck": { "mode": "off" }
+    "preRequestScript": "",
+    "postRequestScript": "",
+    "successCheck": {
+      "status": { "mode": "2xx" },
+      "bizCode": { "mode": "off" }     // 外联缺省 off
+    },
+    "timeoutMs": 30000,
+    "extracts": [],
+    "extractsOnFailure": "skip",
+    "retryUntil": {}
   }
 }
 ```
-
-旧图 `type=http` + `callMode=external` 及 `externalUrl` / `httpMethod` 等字段须迁移为本节形态。
 
 ### HTTP 脚本
 

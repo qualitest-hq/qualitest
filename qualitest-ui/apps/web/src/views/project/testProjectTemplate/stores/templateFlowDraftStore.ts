@@ -127,8 +127,6 @@ export const useTemplateFlowDraftStore = defineStore('templateFlowDraft', () => 
     requestConfig: unknown,
     shared?: {
       responseConfig?: unknown
-      authConfig?: unknown
-      bizCodeConfig?: unknown
     },
   ) {
     const current = getDraft()
@@ -140,8 +138,6 @@ export const useTemplateFlowDraftStore = defineStore('templateFlowDraft', () => 
       matched = true
       const next: Record<string, unknown> = { ...api, apiPath, requestConfig }
       if (shared?.responseConfig !== undefined) next.responseConfig = shared.responseConfig
-      if (shared?.authConfig !== undefined) next.authConfig = shared.authConfig
-      if (shared?.bizCodeConfig !== undefined) next.bizCodeConfig = shared.bizCodeConfig
       return next
     })
     if (!matched) return null

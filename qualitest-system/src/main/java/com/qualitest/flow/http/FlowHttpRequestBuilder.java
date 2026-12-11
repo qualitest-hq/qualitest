@@ -4,6 +4,7 @@ import com.alibaba.fastjson2.JSON;
 import com.alibaba.fastjson2.JSONArray;
 import com.alibaba.fastjson2.JSONObject;
 import com.qualitest.api.params.DebugHttpForwardParams;
+import com.qualitest.project.auth.ApiAuthConfigSupport;
 import com.qualitest.project.auth.AuthHeaderResolver;
 import com.qualitest.common.config.QualitestConfig;
 import com.qualitest.common.utils.file.FileUtils;
@@ -124,7 +125,7 @@ public final class FlowHttpRequestBuilder {
 
     private static Map<String, String> mergeHeaders(TestProjectApi api, JSONObject nodeRequestValue, FlowRunContext ctx) {
         Map<String, String> headers = new LinkedHashMap<>();
-        String authJson = resolveRunAuthConfigJson(api, nodeRequestValue);
+        String authJson = resolveRunAuthConfigJson(nodeRequestValue);
         if (api != null && ctx != null && authJson != null && !authJson.isBlank()) {
             AuthHeaderResolver.ResolvedAuthHeader resolved = AuthHeaderResolver.resolve(
                     authJson,
@@ -140,18 +141,29 @@ public final class FlowHttpRequestBuilder {
         return headers;
     }
 
-    /** 跑流鉴权：节点 requestValue.auth 非空优先，否则接口 authConfig。 */
-    private static String resolveRunAuthConfigJson(TestProjectApi api, JSONObject nodeRequestValue) {
+    /**
+     * 跑流鉴权只读节点 requestValue.auth；缺失或 mode 不在 none / inherit / override 内时直接报错。
+     */
+    private static String resolveRunAuthConfigJson(JSONObject nodeRequestValue) {
+        JSONObject auth = null;
         if (nodeRequestValue != null) {
             Object authBucket = nodeRequestValue.get(RequestValueSupport.KEY_AUTH);
             if (authBucket instanceof JSONObject jo && !jo.isEmpty()) {
-                return jo.toJSONString();
-            }
-            if (authBucket instanceof Map<?, ?> map && !map.isEmpty()) {
-                return JSON.toJSONString(map);
+                auth = jo;
+            } else if (authBucket instanceof Map<?, ?> map && !map.isEmpty()) {
+                auth = new JSONObject(map);
             }
         }
-        return api != null ? api.getAuthConfig() : null;
+        if (auth == null || auth.isEmpty()) {
+            throw new FlowExecutionException(FlowErrorCode.TF_HTTP_AUTH_REQUIRED,
+                    "HTTP 节点缺少 requestValue.auth（须显式指定 mode：none / inherit / override）");
+        }
+        String mode = auth.getString("mode");
+        if (ApiAuthConfigSupport.canonicalizeMode(mode) == null) {
+            throw new FlowExecutionException(FlowErrorCode.TF_HTTP_AUTH_REQUIRED,
+                    "HTTP 节点 requestValue.auth.mode 非法：" + mode + "（须为 none / inherit / override）");
+        }
+        return auth.toJSONString();
     }
 
     private static void appendBucketAsHeaders(
@@ -249,9 +261,9 @@ public final class FlowHttpRequestBuilder {
         return switch (mode) {
             case "json" -> buildJsonBody(bodyBucket, ctx, headers);
             case "x-www-form-urlencoded", "urlencoded" -> buildUrlencodedBody(body, ctx, headers);
-            case "text", "xml" -> buildRawBody(body, ctx, mode, headers);
+            case "text", "xml" -> buildRawBody(bodyBucket, ctx, mode, headers);
             case "form-data", "formData", "multipart" -> buildFormDataBody(body, ctx);
-            case "binary" -> buildBinaryBody(body, ctx, headers);
+            case "binary" -> buildBinaryBody(bodyBucket, ctx, headers);
             default -> throw new FlowExecutionException(FlowErrorCode.TF_STEP_ERROR,
                     "不支持的 body.mode：" + mode + "（请使用 json / x-www-form-urlencoded / form-data 等）");
         };
@@ -294,24 +306,8 @@ public final class FlowHttpRequestBuilder {
     }
 
     private static DebugHttpForwardParams.DebugBodySpec buildBinaryBody(
-            JSONObject body, FlowRunContext ctx, Map<String, String> headers) {
-        JSONObject binary = body.getJSONObject("binary");
-        String pathValue = "";
-        if (binary != null) {
-            Object v = binary.get("value");
-            if (v == null) {
-                v = binary.get("filePath");
-            }
-            if (v != null) {
-                pathValue = String.valueOf(v);
-            }
-        }
-        if (pathValue.isBlank()) {
-            pathValue = body.getString("text");
-        }
-        if (pathValue == null) {
-            pathValue = "";
-        }
+            Object bodyBucket, FlowRunContext ctx, Map<String, String> headers) {
+        String pathValue = bodyBucket == null ? "" : String.valueOf(bodyBucket);
         String resolved = STRICT.resolve(pathValue, ctx);
         Path file = resolveReadableFile(resolved);
         byte[] data = readFileBytes(file);
@@ -507,11 +503,8 @@ public final class FlowHttpRequestBuilder {
     }
 
     private static DebugHttpForwardParams.DebugBodySpec buildRawBody(
-            JSONObject body, FlowRunContext ctx, String mode, Map<String, String> headers) {
-        String text = body.getString("text");
-        if (text == null) {
-            text = "";
-        }
+            Object bodyBucket, FlowRunContext ctx, String mode, Map<String, String> headers) {
+        String text = bodyBucket == null ? "" : String.valueOf(bodyBucket);
         String resolved = STRICT.resolve(text, ctx);
         if (!HttpRequestBuildSupport.hasHeader(headers, "Content-Type")) {
             headers.put("Content-Type", "xml".equals(mode) ? "application/xml" : "text/plain");

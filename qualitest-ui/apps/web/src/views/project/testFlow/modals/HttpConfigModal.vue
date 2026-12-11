@@ -169,7 +169,7 @@ const nodeHealthWarnCount = computed(
 const draft = ref(null)
 /** 打开/换绑 API 时的资产有效配置，保存时用作差分基线 */
 const assetBaseline = ref(null)
-/** 当前所绑接口详情，写回时透传 responseConfig / authConfig / bizCodeConfig */
+/** 当前所绑接口详情，写回时透传 responseConfig */
 const linkedApiDetail = ref<Record<string, unknown> | null>(null)
 const activeTab = ref('headers')
 const apiSearch = ref('')
@@ -365,8 +365,6 @@ async function persistHttpStructure(current: NonNullable<typeof draft.value>) {
       requestConfig,
       {
         responseConfig: sharedColumns.responseConfig,
-        authConfig: sharedColumns.authConfig,
-        bizCodeConfig: sharedColumns.bizCodeConfig,
       },
     )
     if (!apis) {
@@ -383,11 +381,7 @@ async function persistHttpStructure(current: NonNullable<typeof draft.value>) {
     requestConfig: JSON.stringify(requestConfig),
   }
   const responseConfig = serializeApiJsonColumn(sharedColumns.responseConfig)
-  const authConfig = serializeApiJsonColumn(sharedColumns.authConfig)
-  const bizCodeConfig = serializeApiJsonColumn(sharedColumns.bizCodeConfig)
   if (responseConfig !== undefined) payload.responseConfig = responseConfig
-  if (authConfig !== undefined) payload.authConfig = authConfig
-  if (bizCodeConfig !== undefined) payload.bizCodeConfig = bizCodeConfig
   const res = await updateTestProjectApi(payload)
   const code = res?.code ?? res?.data?.code
   if (code != null && Number(code) !== 200) {

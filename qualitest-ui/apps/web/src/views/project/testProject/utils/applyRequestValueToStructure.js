@@ -79,6 +79,7 @@ function applyParamDefaultsToArray(rows, params) {
   }
 }
 
+/** 按 body.mode 把 requestValue.body 测值回填到请求体结构（支持 urlencoded / form-data / text / xml / binary / json）。 */
 function applyBodyBucketToRequest(request, bodyValue) {
   const body = ensureObj(request, 'body')
   const mode = String(body.mode || '').toLowerCase()
@@ -88,6 +89,21 @@ function applyBodyBucketToRequest(request, bodyValue) {
   }
   if (mode === 'form-data' || mode === 'multipart/form-data') {
     applyBodyObjectToRows(body, 'formData', bodyValue)
+    return
+  }
+  if (mode === 'text') {
+    body.text = typeof bodyValue === 'string' ? bodyValue : String(bodyValue)
+    return
+  }
+  if (mode === 'xml') {
+    const raw = typeof bodyValue === 'string' ? bodyValue : String(bodyValue)
+    body.xml = raw
+    body.text = raw
+    return
+  }
+  if (mode === 'binary') {
+    const bin = ensureObj(body, 'binary')
+    bin.value = typeof bodyValue === 'string' ? bodyValue : String(bodyValue)
     return
   }
   if (body.mode && body.mode !== 'json' && mode !== 'none') return

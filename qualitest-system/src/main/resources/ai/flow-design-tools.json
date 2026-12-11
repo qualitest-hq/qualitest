@@ -462,7 +462,7 @@
                   },
                   "auth": {
                     "type": "object",
-                    "description": "鉴权测值，同接口 authConfig 形：mode=none|inherit|override、authProfileId、header"
+                    "description": "鉴权测值（http 节点必填，缺失报错）：mode=none|inherit|override；inherit 可选 authProfileId（不写按路径前缀匹配项目 Profile）；override 需 header"
                   },
                   "query": {
                     "type": "object",

@@ -209,10 +209,8 @@ class ProjectAuthTemplateApplyServiceTest {
         assertTrue(row.getCookies().contains("sid"));
         assertTrue(row.getResponseConfig().contains("\"ok\""));
         assertTrue(row.getRequestValue().contains("admin"));
-        assertTrue(row.getBizCodeConfig().contains("200"));
         assertEquals("pre()", row.getPreRequestScript());
         assertEquals("post()", row.getPostRequestScript());
-        assertTrue(row.getAuthConfig().contains("\"none\""));
     }
 
     /**
@@ -241,7 +239,6 @@ class ProjectAuthTemplateApplyServiceTest {
         assertEquals("{\"responses\":[]}", row.getResponseConfig());
         assertNull(row.getApiDescription());
         assertNull(row.getRequestValue());
-        assertNull(row.getBizCodeConfig());
         assertNull(row.getPreRequestScript());
         assertNull(row.getPostRequestScript());
     }

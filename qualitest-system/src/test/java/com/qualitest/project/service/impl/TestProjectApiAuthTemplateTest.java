@@ -24,12 +24,11 @@ class TestProjectApiAuthTemplateTest {
      */
     @Test
     @Order(1)
-    @DisplayName("无测值 auth 用 authConfig")
-    void template_fallsBackToAuthConfig() {
+    @DisplayName("无测值 auth 返回 null")
+    void template_withoutRequestValueAuth_returnsNull() {
         TestProjectApiResult result = new TestProjectApiResult();
-        result.setAuthConfig("{\"mode\":\"inherit\"}");
         result.setRequestValue("{\"headers\":{\"X-A\":\"1\"}}");
-        assertEquals("{\"mode\":\"inherit\"}",
+        assertEquals(null,
                 TestProjectApiServiceImpl.authJsonForManagedHeaderTemplate(result));
     }
 
@@ -39,10 +38,9 @@ class TestProjectApiAuthTemplateTest {
      */
     @Test
     @Order(2)
-    @DisplayName("测值 inherit 覆盖 authConfig")
+    @DisplayName("测值 inherit 返回测值 JSON")
     void template_usesRequestValueAuthWhenNotNone() {
         TestProjectApiResult result = new TestProjectApiResult();
-        result.setAuthConfig("{\"mode\":\"none\"}");
         result.setRequestValue("{\"auth\":{\"mode\":\"inherit\",\"authProfileId\":\"adminBearer\"}}");
         String json = TestProjectApiServiceImpl.authJsonForManagedHeaderTemplate(result);
         assertTrue(json.contains("\"mode\":\"inherit\""));
@@ -50,17 +48,16 @@ class TestProjectApiAuthTemplateTest {
     }
 
     /**
-     * 前提：requestValue.auth.mode=none，接口 authConfig 为 inherit。
-     * 期望：仍回落 authConfig，便于调试台展示可勾回的托管头模板。
+     * 前提：requestValue.auth.mode=none。
+     * 期望：返回 null（不回落已删除的接口 authConfig）。
      */
     @Test
     @Order(3)
-    @DisplayName("测值 none 仍回落 authConfig 作模板")
-    void template_modeNone_fallsBackToAuthConfig() {
+    @DisplayName("测值 none 返回 null")
+    void template_modeNone_returnsNull() {
         TestProjectApiResult result = new TestProjectApiResult();
-        result.setAuthConfig("{\"mode\":\"inherit\"}");
         result.setRequestValue("{\"auth\":{\"mode\":\"none\"}}");
-        assertEquals("{\"mode\":\"inherit\"}",
+        assertEquals(null,
                 TestProjectApiServiceImpl.authJsonForManagedHeaderTemplate(result));
     }
 }

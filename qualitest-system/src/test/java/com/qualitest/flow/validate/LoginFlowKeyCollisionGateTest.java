@@ -209,7 +209,6 @@ class LoginFlowKeyCollisionGateTest {
         return TestProjectApi.builder()
                 .testProjectApiId(id)
                 .apiPath(path)
-                .authConfig("{\"mode\":\"none\"}")
                 .build();
     }
 
@@ -217,7 +216,6 @@ class LoginFlowKeyCollisionGateTest {
         return TestProjectApi.builder()
                 .testProjectApiId(id)
                 .apiPath(path)
-                .authConfig("{\"mode\":\"none\"}")
                 .responseConfig("""
                         {"responses":[{"schema":{"type":"object","properties":{
                           "token":{"type":"string"},
@@ -231,7 +229,6 @@ class LoginFlowKeyCollisionGateTest {
         return TestProjectApi.builder()
                 .testProjectApiId(id)
                 .apiPath(path)
-                .authConfig("{\"mode\":\"none\"}")
                 .responseConfig("""
                         {"responses":[{"schema":{"type":"object","properties":{
                           "threshold":{"type":"integer"},

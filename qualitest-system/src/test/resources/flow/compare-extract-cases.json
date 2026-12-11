@@ -54,6 +54,51 @@
   },
   "compareCases": [
     {
+      "id": "eq-number-vs-nonnumeric-right",
+      "rule": {
+        "left": "http.body.data.code",
+        "operator": "eq",
+        "right": "SUCCESS"
+      },
+      "expected": false
+    },
+    {
+      "id": "eq-number-vs-empty-right",
+      "rule": {
+        "left": "http.body.data.code",
+        "operator": "eq",
+        "right": ""
+      },
+      "expected": false
+    },
+    {
+      "id": "ne-number-vs-nonnumeric-right",
+      "rule": {
+        "left": "http.body.data.code",
+        "operator": "ne",
+        "right": "SUCCESS"
+      },
+      "expected": true
+    },
+    {
+      "id": "lt-missing-left-not-zero",
+      "rule": {
+        "left": "flow.notExists",
+        "operator": "lt",
+        "right": "5"
+      },
+      "expected": false
+    },
+    {
+      "id": "gte-nonnumeric-left",
+      "rule": {
+        "left": "flow.loginUser",
+        "operator": "gte",
+        "right": "0"
+      },
+      "expected": false
+    },
+    {
       "id": "eq-code-zero",
       "rule": {
         "left": "http.body.data.code",

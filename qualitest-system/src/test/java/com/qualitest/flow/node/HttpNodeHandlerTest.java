@@ -103,6 +103,7 @@ class HttpNodeHandlerTest {
 
         Map<String, Object> data = new HashMap<>();
         data.put("testProjectApiId", "1001");
+        data.put("requestValue", Map.of("auth", Map.of("mode", "none")));
         data.put("extracts", List.of(
                 Map.of("from", "body", "expr", "$.data.token", "name", "flow.token"),
                 Map.of("from", "body", "expr", "$.data.code", "name", "flow.code")
@@ -137,7 +138,7 @@ class HttpNodeHandlerTest {
         GraphNode node = GraphNode.builder()
                 .id("n1")
                 .type("http")
-                .data(Map.of("testProjectApiId", "1001"))
+                .data(Map.of("testProjectApiId", "1001", "requestValue", Map.of("auth", Map.of("mode", "none"))))
                 .build();
 
         StepResult result = handler.execute(ctx, node, null);
@@ -185,6 +186,7 @@ class HttpNodeHandlerTest {
                 .id("n1")
                 .type("http")
                 .data(Map.of("testProjectApiId", "1001",
+                        "requestValue", Map.of("auth", Map.of("mode", "none")),
                         "preRequestScript", "api.request.headers.add({key:'X-Flow', value:'yes'});"))
                 .build();
 
@@ -292,6 +294,7 @@ class HttpNodeHandlerTest {
 
         Map<String, Object> data = new HashMap<>();
         data.put("testProjectApiId", "1001");
+        data.put("requestValue", Map.of("auth", Map.of("mode", "none")));
         data.put("extracts", List.of(Map.of(
                 "from", "setCookie",
                 "expr", "JSESSIONID",
@@ -330,7 +333,7 @@ class HttpNodeHandlerTest {
         GraphNode node = GraphNode.builder()
                 .id("n-biz")
                 .type("http")
-                .data(Map.of("testProjectApiId", "1001"))
+                .data(Map.of("testProjectApiId", "1001", "requestValue", Map.of("auth", Map.of("mode", "none"))))
                 .build();
 
         StepResult result = handler.execute(ctx, node, null);
@@ -365,6 +368,7 @@ class HttpNodeHandlerTest {
 
         Map<String, Object> data = new HashMap<>();
         data.put("testProjectApiId", "1001");
+        data.put("requestValue", Map.of("auth", Map.of("mode", "none")));
         putBizOff(data);
         GraphNode node = GraphNode.builder().id("n-off").type("http").data(data).build();
 
@@ -397,20 +401,23 @@ class HttpNodeHandlerTest {
     }
 
     /**
-     * 前提：API biz_code_config.successValues=[0]；分别测 code=0 与 code=200。
+     * 前提：节点 successCheck.bizCode.successValues=[0]；分别测 code=0 与 code=200。
      * 期望：0 通过、200 失败。
      */
     @Test
     @Order(12)
-    @DisplayName("业务码：API 配置 successValues 覆盖默认")
-    void execute_apiBizCodeConfig_overridesDefault() {
+    @DisplayName("业务码：节点 successCheck.bizCode.successValues 覆盖默认")
+    void execute_nodeBizCodeConfig_overridesDefault() {
         TestProjectApi api = TestProjectApi.builder()
                 .testProjectApiId(1001L)
                 .apiPath("/api/login")
                 .requestConfig(ApiConfigTestFixtures.REQUEST_NONE_BODY)
-                .bizCodeConfig("{\"successValues\":[0]}")
                 .build();
         when(apiService.selectTestProjectApiById(1001L)).thenReturn(api);
+        Map<String, Object> nodeData = Map.of(
+                "testProjectApiId", "1001",
+                "requestValue", Map.of("auth", Map.of("mode", "none")),
+                "successCheck", Map.of("bizCode", Map.of("mode", "inherit", "successValues", List.of(0))));
 
         when(forwardService.forward(any())).thenReturn(
                 DebugHttpForwardResult.success(200, "OK", Map.of(), "{\"code\":0,\"msg\":\"ok\"}")
@@ -418,7 +425,7 @@ class HttpNodeHandlerTest {
         GraphNode nodeOk = GraphNode.builder()
                 .id("n-api-ok")
                 .type("http")
-                .data(Map.of("testProjectApiId", "1001"))
+                .data(nodeData)
                 .build();
         StepResult ok = handler.execute(ctx, nodeOk, null);
         assertEquals(RunStatus.PASSED.getCode(), ok.getStatus());
@@ -432,7 +439,7 @@ class HttpNodeHandlerTest {
         GraphNode nodeFail = GraphNode.builder()
                 .id("n-api-fail")
                 .type("http")
-                .data(Map.of("testProjectApiId", "1001"))
+                .data(nodeData)
                 .build();
         StepResult fail = handler.execute(ctx, nodeFail, null);
         assertEquals(RunStatus.FAILED.getCode(), fail.getStatus());
@@ -459,6 +466,7 @@ class HttpNodeHandlerTest {
 
         Map<String, Object> data = new HashMap<>();
         data.put("testProjectApiId", "1001");
+        data.put("requestValue", Map.of("auth", Map.of("mode", "none")));
         putProbeSuccessCheck(data, List.of(200, 401));
         GraphNode node = GraphNode.builder().id("n-probe").type("http").data(data).build();
 
@@ -492,6 +500,7 @@ class HttpNodeHandlerTest {
 
         Map<String, Object> data = new HashMap<>();
         data.put("testProjectApiId", "1001");
+        data.put("requestValue", Map.of("auth", Map.of("mode", "none")));
         putProbeSuccessCheck(data, List.of(200, 401));
         GraphNode node = GraphNode.builder().id("n-probe").type("http").data(data).build();
 
@@ -520,6 +529,7 @@ class HttpNodeHandlerTest {
 
         Map<String, Object> data = new HashMap<>();
         data.put("testProjectApiId", "1001");
+        data.put("requestValue", Map.of("auth", Map.of("mode", "none")));
         data.put("successCheck", Map.of(
                 "status", Map.of("mode", "off"),
                 "bizCode", Map.of("mode", "off")));
@@ -555,6 +565,7 @@ class HttpNodeHandlerTest {
 
         Map<String, Object> data = new HashMap<>();
         data.put("testProjectApiId", "1001");
+        data.put("requestValue", Map.of("auth", Map.of("mode", "none")));
         putBizOff(data);
         GraphNode node = GraphNode.builder().id("n-img").type("http").data(data).build();
 
@@ -594,6 +605,7 @@ class HttpNodeHandlerTest {
 
         Map<String, Object> data = new HashMap<>();
         data.put("testProjectApiId", "1001");
+        data.put("requestValue", Map.of("auth", Map.of("mode", "none")));
         data.put("extracts", List.of(Map.of(
                 "from", "setCookie",
                 "expr", "JSESSIONID",
@@ -637,7 +649,7 @@ class HttpNodeHandlerTest {
         GraphNode node = GraphNode.builder()
                 .id("n-dollar")
                 .type("http")
-                .data(Map.of("testProjectApiId", "1001"))
+                .data(Map.of("testProjectApiId", "1001", "requestValue", Map.of("auth", Map.of("mode", "none"))))
                 .build();
 
         StepResult result = handler.execute(ctx, node, null);
@@ -675,6 +687,7 @@ class HttpNodeHandlerTest {
 
         Map<String, Object> data = new HashMap<>();
         data.put("testProjectApiId", "1001");
+        data.put("requestValue", Map.of("auth", Map.of("mode", "none")));
         putProbeSuccessCheck(data, List.of(200, 401, 403));
         GraphNode node = GraphNode.builder().id("n-probe-html").type("http").data(data).build();
 
@@ -735,6 +748,7 @@ class HttpNodeHandlerTest {
         );
         Map<String, Object> data = new HashMap<>();
         data.put("testProjectApiId", "1001");
+        data.put("requestValue", Map.of("auth", Map.of("mode", "none")));
         putBizOff(data);
         GraphNode node = GraphNode.builder().id("n-xml-kind").type("http").data(data).build();
 
@@ -823,6 +837,7 @@ class HttpNodeHandlerTest {
 
         Map<String, Object> data = new HashMap<>();
         data.put("testProjectApiId", "1001");
+        data.put("requestValue", Map.of("auth", Map.of("mode", "none")));
         putBizOff(data);
         data.put("retryUntil", Map.of(
                 "maxAttempts", 3,
@@ -848,7 +863,7 @@ class HttpNodeHandlerTest {
 
     /**
      * 前提：最多请求 1 次；通过条件要求 status=PAID；Mock 始终返回 PENDING。
-     * 期望：步骤 failed、错误码 TF_ASSERT_FAILED；HTTP 只转发 1 次（不重试）。
+     * 期望：步骤 failed、错误码 TF_UNTIL_FAILED；HTTP 只转发 1 次（不重试）。
      */
     @Test
     @Order(41)
@@ -866,6 +881,7 @@ class HttpNodeHandlerTest {
 
         Map<String, Object> data = new HashMap<>();
         data.put("testProjectApiId", "1001");
+        data.put("requestValue", Map.of("auth", Map.of("mode", "none")));
         putBizOff(data);
         data.put("retryUntil", Map.of(
                 "maxAttempts", 1,
@@ -878,7 +894,7 @@ class HttpNodeHandlerTest {
 
         StepResult result = handler.execute(ctx, node, null);
         assertEquals(RunStatus.FAILED.getCode(), result.getStatus());
-        assertEquals(FlowErrorCode.TF_ASSERT_FAILED.getCode(), result.getError().getCode());
+        assertEquals(FlowErrorCode.TF_UNTIL_FAILED.getCode(), result.getError().getCode());
         org.mockito.Mockito.verify(forwardService, org.mockito.Mockito.times(1)).forward(any());
     }
 
@@ -901,6 +917,7 @@ class HttpNodeHandlerTest {
 
         Map<String, Object> data = new HashMap<>();
         data.put("testProjectApiId", "1001");
+        data.put("requestValue", Map.of("auth", Map.of("mode", "none")));
         data.put("retryUntil", Map.of("maxAttempts", 2, "intervalMs", 0));
         GraphNode node = GraphNode.builder().id("n-5xx").type("http").data(data).build();
 

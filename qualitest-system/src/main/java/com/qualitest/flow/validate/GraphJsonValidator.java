@@ -9,6 +9,7 @@ import com.qualitest.flow.context.CompareRuleEvaluator;
 import com.qualitest.flow.context.ExtractTargetPath;
 import com.qualitest.flow.context.JsonPathFacade;
 import com.qualitest.flow.context.PlaceholderResolver;
+import com.qualitest.project.auth.ApiAuthConfigSupport;
 import com.qualitest.project.support.EnvVariableKeys;
 import com.qualitest.flow.delivery.EntryKind;
 import com.qualitest.flow.delivery.HttpStatusCodes;
@@ -1090,9 +1091,36 @@ public class GraphJsonValidator {
             List<String> errors) {
         String name = displayName;
         appendHttpProjectLegacyHeaderCookieErrors(p, name, data, errors);
+        validateHttpRequestValueAuth(p, name, data, errors);
+        validateHttpTimeoutMs(p, name, data, errors);
         validateHttpSuccessCheck(p, name, data, errors);
         validateHttpExtracts(p, name, data, errors);
         validateHttpRetryUntil(p, name, data, nodeTypesById, errors);
+    }
+
+    /**
+     * 严格边界：项目 HTTP 节点须自带 requestValue.auth，且 mode 须为 none / inherit / override。
+     * 外联 http-external 不走本校验。
+     */
+    private static void validateHttpRequestValueAuth(
+            String p, String displayName, Map<String, Object> data, List<String> errors) {
+        Object rvObj = data == null ? null : data.get("requestValue");
+        if (!(rvObj instanceof Map<?, ?> rv)) {
+            errors.add(p + " HTTP 节点「" + displayName
+                    + "」缺少 requestValue.auth（须显式指定 mode：none / inherit / override）");
+            return;
+        }
+        Object authObj = rv.get("auth");
+        if (!(authObj instanceof Map<?, ?> auth) || auth.isEmpty()) {
+            errors.add(p + " HTTP 节点「" + displayName
+                    + "」缺少 requestValue.auth（须显式指定 mode：none / inherit / override）");
+            return;
+        }
+        Object modeObj = auth.get("mode");
+        if (ApiAuthConfigSupport.canonicalizeMode(modeObj == null ? null : String.valueOf(modeObj)) == null) {
+            errors.add(p + " HTTP 节点「" + displayName
+                    + "」requestValue.auth.mode 须为 none / inherit / override");
+        }
     }
 
     /** 项目 HTTP 节点不得再使用顶层 headers/cookies 行，测值应写在 requestValue。 */
@@ -1150,9 +1178,36 @@ public class GraphJsonValidator {
         if (hasTestProjectApiId(data)) {
             errors.add(p + " 外联 HTTP 节点「" + name + "」不可填写 testProjectApiId");
         }
+        validateHttpTimeoutMs(p, name, data, errors);
         validateHttpSuccessCheck(p, name, data, errors);
         validateHttpExtracts(p, name, data, errors);
         validateHttpRetryUntil(p, name, data, nodeTypesById, errors);
+    }
+
+    /** HTTP / http-external 节点 timeoutMs 须为 1～300000 ms 的正整数。 */
+    private static void validateHttpTimeoutMs(
+            String p, String displayName, Map<String, Object> data, List<String> errors) {
+        if (data == null || !data.containsKey("timeoutMs") || data.get("timeoutMs") == null) {
+            return;
+        }
+        Object raw = data.get("timeoutMs");
+        if (raw instanceof String s && s.isBlank()) {
+            return;
+        }
+        long val;
+        if (raw instanceof Number n) {
+            val = n.longValue();
+        } else {
+            try {
+                val = Long.parseLong(String.valueOf(raw).trim());
+            } catch (NumberFormatException e) {
+                errors.add(p + " HTTP 节点「" + displayName + "」timeoutMs 须为正整数（毫秒）");
+                return;
+            }
+        }
+        if (val < 1 || val > 300_000L) {
+            errors.add(p + " HTTP 节点「" + displayName + "」timeoutMs 须在 1～300000 毫秒内");
+        }
     }
 
     /** 任意节点 data 上的 callMode 已废弃。 */

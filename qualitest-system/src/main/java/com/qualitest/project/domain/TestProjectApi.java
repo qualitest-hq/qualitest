@@ -105,21 +105,6 @@ public class TestProjectApi extends BaseEntity {
     private String responseValue;
 
     /**
-     * 业务响应码白名单 JSON。
-     * 典型字段：successValues、source、updatedAt。
-     * 由 Run 暂停确认或设置页维护；插件/API 批量导入不读写本列。
-     */
-    private String bizCodeConfig;
-
-    /**
-     * 接口鉴权标签 JSON。
-     * 典型内容：mode（none 可不登录 / inherit 需登录 / override 自定义头），
-     * 以及可选的 authProfileId（指定用哪套项目鉴权配置）。
-     * 由接口导入写入；列表与详情原样返回给前端。
-     */
-    private String authConfig;
-
-    /**
      * 上传保护：1=插件/批量导入跳过本接口；0=允许合并更新。缺省 0。
      */
     private Integer syncProtected;

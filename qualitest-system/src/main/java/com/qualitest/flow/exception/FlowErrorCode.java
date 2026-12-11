@@ -7,6 +7,8 @@ public enum FlowErrorCode {
 
     TF_PLACEHOLDER_UNDEFINED("TF_PLACEHOLDER_UNDEFINED", "占位符无法解析"),
     TF_HTTP_UNBOUND("TF_HTTP_UNBOUND", "未绑定 testProjectApiId"),
+    /** 项目 HTTP 节点缺少 requestValue.auth 或 mode 非法（严格边界：不回落接口） */
+    TF_HTTP_AUTH_REQUIRED("TF_HTTP_AUTH_REQUIRED", "HTTP 节点缺少鉴权配置（requestValue.auth）"),
     TF_HTTP_EXTERNAL_DENIED("TF_HTTP_EXTERNAL_DENIED", "外联 URL 被拒绝"),
     /** subflowId 无效、引用非子流定义、跨项目引用等 */
     TF_SUBFLOW_INVALID("TF_SUBFLOW_INVALID", "子流引用无效"),
@@ -17,6 +19,8 @@ public enum FlowErrorCode {
     TF_BIZ_CODE("TF_BIZ_CODE", "业务响应码表示失败"),
     TF_HTTP_TIMEOUT("TF_HTTP_TIMEOUT", "HTTP 请求超时"),
     TF_ASSERT_FAILED("TF_ASSERT_FAILED", "断言未通过"),
+    /** HTTP 轮询 until 条件未满足（可重试；与后置脚本断言 TF_ASSERT_FAILED 区分） */
+    TF_UNTIL_FAILED("TF_UNTIL_FAILED", "通过条件未满足"),
     TF_STEP_ERROR("TF_STEP_ERROR", "步骤执行异常"),
     TF_START_NODE("TF_START_NODE", "开始节点无效"),
     TF_RUN_STEP_LIMIT("TF_RUN_STEP_LIMIT", "超过步数上限"),

@@ -35,7 +35,7 @@ public final class TestProjectApiEffectiveConfigResolver {
 
     /**
      * 由库中 API 实体合成运行时有效配置。
-     * headers、cookies、前后置脚本、biz_code_config、request_value 原样带出。
+     * headers、cookies、前后置脚本、request_value 原样带出。
      * api 为 null 时返回空 JSON 占位，避免空指针。
      */
     public static EffectiveApiConfig resolve(TestProjectApi api) {
@@ -62,7 +62,6 @@ public final class TestProjectApiEffectiveConfigResolver {
                 .cookies(api.getCookies())
                 .preRequestScript(api.getPreRequestScript())
                 .postRequestScript(api.getPostRequestScript())
-                .bizCodeConfig(api.getBizCodeConfig())
                 .requestValue(api.getRequestValue())
                 .responseValue(api.getResponseValue())
                 .build();
@@ -85,7 +84,6 @@ public final class TestProjectApiEffectiveConfigResolver {
                 .cookies(result.getCookies())
                 .preRequestScript(result.getPreRequestScript())
                 .postRequestScript(result.getPostRequestScript())
-                .bizCodeConfig(result.getBizCodeConfig())
                 .build());
         result.setRequestConfig(effective.getRequestConfig());
         result.setResponseConfig(effective.getResponseConfig());
@@ -446,14 +444,12 @@ public final class TestProjectApiEffectiveConfigResolver {
             view.setTestProjectApiId(source.getTestProjectApiId());
             view.setTestProjectId(source.getTestProjectId());
             view.setApiPath(source.getApiPath());
-            view.setAuthConfig(source.getAuthConfig());
             view.setRequestConfig(requestConfig);
             view.setResponseConfig(responseConfig);
             view.setHeaders(headers);
             view.setCookies(cookies);
             view.setPreRequestScript(preRequestScript);
             view.setPostRequestScript(postRequestScript);
-            view.setBizCodeConfig(bizCodeConfig);
             view.setRequestValue(requestValue);
             view.setResponseValue(responseValue);
             return view;

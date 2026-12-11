@@ -38,7 +38,7 @@ public final class RunFailureCategoryResolver {
             if ("TF_BIZ_CODE".equals(code)) {
                 return BIZ_CODE;
             }
-            if ("TF_ASSERT_FAILED".equals(code)) {
+            if ("TF_ASSERT_FAILED".equals(code) || "TF_UNTIL_FAILED".equals(code)) {
                 return ASSERT;
             }
             JSONObject http = details.getJSONObject("http");

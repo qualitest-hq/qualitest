@@ -116,8 +116,9 @@ class HttpRetryUntilSupportTest {
     void isRetryable_byErrorCode() {
         assertTrue(HttpRetryUntilSupport.isRetryable(failed(FlowErrorCode.TF_HTTP_STATUS)));
         assertTrue(HttpRetryUntilSupport.isRetryable(failed(FlowErrorCode.TF_BIZ_CODE)));
-        assertTrue(HttpRetryUntilSupport.isRetryable(failed(FlowErrorCode.TF_ASSERT_FAILED)));
+        assertTrue(HttpRetryUntilSupport.isRetryable(failed(FlowErrorCode.TF_UNTIL_FAILED)));
         assertTrue(HttpRetryUntilSupport.isRetryable(failed(FlowErrorCode.TF_HTTP_TIMEOUT)));
+        assertFalse(HttpRetryUntilSupport.isRetryable(failed(FlowErrorCode.TF_ASSERT_FAILED)));
         assertFalse(HttpRetryUntilSupport.isRetryable(failed(FlowErrorCode.TF_HTTP_UNBOUND)));
         assertFalse(HttpRetryUntilSupport.isRetryable(StepResult.builder()
                 .status(RunStatus.PASSED.getCode())

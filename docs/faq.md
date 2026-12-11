@@ -34,7 +34,7 @@
 | `AUTH_LOGIN_FLOWKEY_COLLISION` | 两套登录写出同一凭证路径 | 双端分用 `adminAuth` / `clientAuth` |
 | 占位符未定义（真跑） | 托管头引用了 `{{asset.*}}` 等，但图里/素材无来源 | 补登录 extract / inSeed / 环境变量；Profile 绑错端时改项目鉴权 |
 
-托管头仅运行期按项目配置自动带；设计期不落节点；节点 `requestValue.headers` 显式写的头优先。空 `authConfig` / 缺 `mode` 非法。无单独提示码。
+托管头仅运行期按项目配置自动带；设计期不落节点；节点 `requestValue.headers` 显式写的头优先。`requestValue.auth` 缺失或缺 `mode` 非法。无单独提示码。
 
 → [ai-staging.md §5](./ai-staging.md)
 

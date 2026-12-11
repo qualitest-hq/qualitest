@@ -114,8 +114,11 @@ public class SearchApisTool implements QualitestTool {
             item.put("method", FlowDesignApiSummarizer.resolveMethod(api));
             item.put("path", api.getApiPath());
             item.put("name", api.getApiName());
+            JSONObject auth = com.qualitest.flow.http.RequestValueSupport
+                    .fromApiRequestValue(api)
+                    .getJSONObject(com.qualitest.flow.http.RequestValueSupport.KEY_AUTH);
             item.put("auth", AuthHeaderHintSupport.compactAuth(
-                    api.getAuthConfig(), projectAuthJson, api.getApiPath()));
+                    auth != null ? auth.toJSONString() : null, projectAuthJson, api.getApiPath()));
             items.add(item);
         }
         String hint = truncated

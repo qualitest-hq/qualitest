@@ -275,8 +275,8 @@ function parseAuthConfig(raw) {
   }
 }
 
-/** 组装落库 JSON；mode 未选或非法时抛错，不静默写成 inherit */
-function buildAuthConfigPayload() {
+/** 组装落库 auth 对象；mode 未选或非法时抛错，不静默写成 inherit */
+function buildAuthPayload() {
   const mode = (auth.mode || '').trim()
   if (!['none', 'inherit', 'override'].includes(mode)) {
     throw new Error('须选择鉴权模式（none / inherit / override）')
@@ -293,7 +293,22 @@ function buildAuthConfigPayload() {
     }
     payload.header = { name, valueTemplate }
   }
-  return JSON.stringify(payload)
+  return payload
+}
+
+/** 解析 requestValue（对象或 JSON 字符串）为普通对象，失败返回空对象。 */
+function parseRequestValueObject(raw) {
+  if (!raw) return {}
+  if (typeof raw === 'object' && !Array.isArray(raw)) return { ...raw }
+  if (typeof raw === 'string') {
+    try {
+      const parsed = JSON.parse(raw)
+      return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {}
+    } catch {
+      return {}
+    }
+  }
+  return {}
 }
 
 function normalizeResponseConfigForSave(text) {
@@ -315,7 +330,7 @@ function syncMetaFromDetail(d) {
   meta.apiStatus = s === '0' || s === 0 || s === false ? '0' : '1'
   meta.syncProtected = d.syncProtected === 1 || d.syncProtected === true || d.syncProtected === '1'
   responseConfigText.value = formatJsonForEdit(d.responseConfig)
-  const parsedAuth = parseAuthConfig(d.authConfig)
+  const parsedAuth = parseAuthConfig(parseRequestValueObject(d.requestValue).auth)
   auth.mode = parsedAuth.mode
   auth.authProfileId = parsedAuth.authProfileId
   auth.headerName = parsedAuth.headerName
@@ -351,16 +366,20 @@ function handleSaveDesign() {
     return
   }
 
-  let authConfigStr
+  let authObj
   try {
-    authConfigStr = buildAuthConfigPayload()
+    authObj = buildAuthPayload()
   } catch (e) {
     proxy.$modal.msgError(e.message || '鉴权配置无效')
     return
   }
 
   saving.value = true
-  // 不传 requestValue。定义上仍带着试填值，服务端拆进 request_value，并用库里已有试填值做合并底稿。
+  // 保留已有 requestValue 桶并更新 auth；定义上带着的试填值由服务端拆进 request_value 合并。
+  const nextRequestValue = JSON.stringify({
+    ...parseRequestValueObject(props.apiDetail.requestValue),
+    auth: authObj
+  })
   const payload = {
     testProjectApiId: props.apiDetail.testProjectApiId,
     testProjectId: props.apiDetail.testProjectId,
@@ -372,12 +391,12 @@ function handleSaveDesign() {
     apiPath: part.apiPath,
     protocolType: meta.protocolType || props.apiDetail.protocolType,
     requestConfig: part.requestConfig,
+    requestValue: nextRequestValue,
     headers: part.headers,
     cookies: part.cookies,
     responseConfig: part.responseConfig,
     preRequestScript: part.preRequestScript ?? '',
     postRequestScript: part.postRequestScript ?? '',
-    authConfig: authConfigStr,
     syncProtected: meta.syncProtected ? 1 : 0
   }
 

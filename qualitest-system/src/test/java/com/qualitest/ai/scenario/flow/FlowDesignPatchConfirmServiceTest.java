@@ -560,13 +560,11 @@ class FlowDesignPatchConfirmServiceTest {
                     .testProjectApiId(id)
                     .testProjectId(100L)
                     .apiPath("/api/account/auth/profile")
-                    .authConfig("{\"mode\":\"inherit\"}")
                     .build();
         });
         TestProjectMapper projectMapper = mock(TestProjectMapper.class);
         when(projectMapper.selectTestProjectById(anyLong())).thenReturn(TestProject.builder()
                 .testProjectId(100L)
-                .authConfig(com.qualitest.project.auth.AuthProfileTestFixtures.adminThenClientJson())
                 .build());
         FlowDesignPatchMerger merger = new FlowDesignPatchMerger();
         FlowDesignPatchNormalizer normalizer = new FlowDesignPatchNormalizer(

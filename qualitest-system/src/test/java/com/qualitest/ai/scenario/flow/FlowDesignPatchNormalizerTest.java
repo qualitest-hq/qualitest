@@ -52,7 +52,6 @@ class FlowDesignPatchNormalizerTest {
         projectMapper = mock(TestProjectMapper.class);
         when(projectMapper.selectTestProjectById(PROJECT_ID)).thenReturn(TestProject.builder()
                 .testProjectId(PROJECT_ID)
-                .authConfig(com.qualitest.project.auth.AuthProfileTestFixtures.adminThenClientJson())
                 .build());
         normalizer = new FlowDesignPatchNormalizer(mapper, projectMapper, new GraphJsonValidator(null), new FlowDesignPatchMerger(), null);
     }
@@ -676,7 +675,6 @@ class FlowDesignPatchNormalizerTest {
                 .testProjectId(PROJECT_ID)
                 .apiName("当前用户")
                 .apiPath("/api/account/auth/profile")
-                .authConfig("{\"mode\":\"inherit\",\"authProfileId\":\"clientBearer\"}")
                 .requestConfig("{\"method\":\"GET\"}")
                 .build());
         Map<String, Object> legacyHeader = new HashMap<>();
@@ -715,7 +713,6 @@ class FlowDesignPatchNormalizerTest {
                 .testProjectId(PROJECT_ID)
                 .apiName("分类列表")
                 .apiPath("/api/mall/category/list")
-                .authConfig("{\"mode\":\"none\"}")
                 .build());
         Map<String, Object> data = new HashMap<>();
         data.put("testProjectApiId", String.valueOf(API_ID));
@@ -896,7 +893,6 @@ class FlowDesignPatchNormalizerTest {
                 .testProjectId(PROJECT_ID)
                 .apiName("资料")
                 .apiPath("/api/account/auth/profile")
-                .authConfig("{\"mode\":\"inherit\"}")
                 .requestConfig("{\"method\":\"GET\"}")
                 .build());
 

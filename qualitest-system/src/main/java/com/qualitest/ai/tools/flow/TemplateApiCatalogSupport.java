@@ -84,7 +84,8 @@ final class TemplateApiCatalogSupport {
             item.put("method", resolveMethod(api));
             item.put("path", path.trim());
             item.put("name", api.getString("apiName") != null ? api.getString("apiName") : path.trim());
-            item.put("auth", api.get("authConfig"));
+            JSONObject rv = api.getJSONObject("requestValue");
+            item.put("auth", rv != null ? rv.get("auth") : null);
             matched.add(item);
         }
         return matched;
@@ -137,7 +138,8 @@ final class TemplateApiCatalogSupport {
         result.put("expectedResponseKind",
                 ExpectedResponseKindSupport.fromResponseConfigJson(responseConfigJson));
         result.put("responseConvention", new JSONObject());
-        result.put("auth", api.get("authConfig"));
+        JSONObject rv = api.getJSONObject("requestValue");
+        result.put("auth", rv != null ? rv.get("auth") : null);
         return result;
     }
 

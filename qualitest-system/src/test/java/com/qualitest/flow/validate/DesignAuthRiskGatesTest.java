@@ -56,7 +56,6 @@ class DesignAuthRiskGatesTest {
         return TestProjectApi.builder()
                 .testProjectApiId(id)
                 .apiPath(path)
-                .authConfig("{\"mode\":\"" + mode + "\"}")
                 .build();
     }
 }

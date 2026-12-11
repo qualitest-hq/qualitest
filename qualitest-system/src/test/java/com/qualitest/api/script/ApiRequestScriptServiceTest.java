@@ -43,7 +43,8 @@ class ApiRequestScriptServiceTest {
                 new HashMap<>(),
                 new HashMap<>(),
                 new HashMap<>(),
-                params
+                params,
+                true
         );
         assertTrue(result.isSuccess(), "前置脚本应执行成功");
         assertEquals("1", params.getHeaders().stream()
@@ -71,7 +72,8 @@ class ApiRequestScriptServiceTest {
                 variables,
                 new HashMap<>(),
                 new HashMap<>(),
-                params
+                params,
+                true
         );
         assertTrue(result.isSuccess(), "前置脚本应执行成功");
         assertNull(variables.get("token"), "入口 variables 为副本，executePreIfPresent 不回写调用方 Map");
@@ -102,7 +104,8 @@ class ApiRequestScriptServiceTest {
                 new HashMap<>(),
                 new HashMap<>(),
                 params,
-                response
+                response,
+                true
         );
         assertTrue(result.isSuccess(), "response.code=200 时断言应通过");
         assertFalse(result.getTests().isEmpty(), "应记录一条 api.test 结果");
@@ -129,7 +132,8 @@ class ApiRequestScriptServiceTest {
                 new HashMap<>(),
                 new HashMap<>(),
                 params,
-                response
+                response,
+                true
         );
         assertFalse(result.isSuccess(), "response.code=500 时断言应失败");
         assertEquals(FlowErrorCode.TF_ASSERT_FAILED, result.getErrorCode(), "失败错误码应为 TF_ASSERT_FAILED");
@@ -152,7 +156,8 @@ class ApiRequestScriptServiceTest {
                 new HashMap<>(),
                 new HashMap<>(),
                 new HashMap<>(),
-                params
+                params,
+                true
         );
         assertTrue(result.isSuccess(), "api.log 不应导致脚本失败");
         assertTrue(result.getLogs().contains("hello"), "logs 应含 api.log 写入的行");
@@ -160,6 +165,31 @@ class ApiRequestScriptServiceTest {
         List<String> detailLogs = (List<String>) result.toStepScriptDetails().get("logs");
         assertNotNull(detailLogs);
         assertEquals("hello", detailLogs.get(0));
+    }
+
+    /**
+     * 前提：跑流前置脚本调用 api.sendRequest，且无 flow:external 权限（externalHttpPermitted=false）。
+     * 期望：脚本失败，错误信息指出缺少 flow:external，不发出请求。
+     */
+    @Test
+    @Order(7)
+    @DisplayName("前置脚本：无外联权限时 api.sendRequest 被拒绝")
+    void preScript_sendRequest_deniedWithoutExternalPermission() {
+        DebugHttpForwardParams params = DebugHttpForwardParams.builder()
+                .method("GET")
+                .url("http://localhost/api")
+                .build();
+        ApiScriptExecutionResult result = service.executePreIfPresent(
+                "api.sendRequest({url:'http://example.com'});",
+                new HashMap<>(),
+                new HashMap<>(),
+                new HashMap<>(),
+                params,
+                false
+        );
+        assertFalse(result.isSuccess(), "无外联权限时 sendRequest 应失败");
+        assertTrue(String.valueOf(result.getErrorMessage()).contains("flow:external"),
+                "错误信息应指出缺少 flow:external，实际：" + result.getErrorMessage());
     }
 
     /**

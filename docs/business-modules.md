@@ -99,7 +99,7 @@
 - **职责**：method/path、分组、request/response schema、测值、单接口调试、同步保护、业务码等。
 - **后端**：`TestProjectApiController`、`TestProjectApiGroupController`；`TestProjectApiServiceImpl`、`TestProjectApiEffectiveConfigResolver`
 - **前端**：`detail.vue` + `ApiDesignTab.vue`；`api/project/testProjectApi.js`
-- **拥有的事实**：`test_project_api`、`test_project_api_group`；行内 JSON（`requestConfig`、`responseConfig`、`authConfig`…）。
+- **拥有的事实**：`test_project_api`、`test_project_api_group`；行内 JSON（`requestConfig`、`responseConfig`、`requestValue`…）。
 
 ### G. 接口入库通道（IDEA / MCP / 合并规则）
 

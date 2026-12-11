@@ -113,12 +113,13 @@ public final class ExternalHttpRequestBuilder {
         return headers;
     }
 
+    /** 将 requestValue.query 解析占位符并按标准查询串规则编码后追加到 URL。 */
     private static String appendQuery(String url, JSONObject requestValue, FlowRunContext ctx) {
         Object queryObj = requestValue.get(RequestValueSupport.KEY_QUERY);
         if (!(queryObj instanceof Map<?, ?> queryMap) || queryMap.isEmpty()) {
             return url;
         }
-        StringBuilder qs = new StringBuilder();
+        List<Map<String, Object>> queryRows = new ArrayList<>();
         for (Map.Entry<?, ?> e : queryMap.entrySet()) {
             if (e.getKey() == null) {
                 continue;
@@ -130,13 +131,13 @@ public final class ExternalHttpRequestBuilder {
             String value = e.getValue() != null
                     ? STRICT.resolve(String.valueOf(e.getValue()), ctx)
                     : "";
-            if (!qs.isEmpty()) {
-                qs.append('&');
-            }
-            qs.append(URLEncoder.encode(name, StandardCharsets.UTF_8))
-                    .append('=')
-                    .append(URLEncoder.encode(value, StandardCharsets.UTF_8));
+            Map<String, Object> row = new LinkedHashMap<>();
+            row.put("_enabled", true);
+            row.put("name", name);
+            row.put("value", value);
+            queryRows.add(row);
         }
+        String qs = HttpWirePacker.buildQueryString(queryRows);
         if (qs.isEmpty()) {
             return url;
         }

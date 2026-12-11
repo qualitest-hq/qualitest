@@ -8,6 +8,7 @@ import com.qualitest.ai.tools.FlowDesignToolSupport;
 import com.qualitest.ai.tools.QualitestTool;
 import com.qualitest.ai.tools.ToolResultByteFit;
 import com.qualitest.flow.http.HttpRetryUntilSupport;
+import com.qualitest.flow.http.HttpStepDetailsDesensitizer;
 import com.qualitest.project.params.TestFlowRunStepParams;
 import com.qualitest.project.report.StepDetailsJson;
 import com.qualitest.project.result.TestFlowRunStepResult;
@@ -238,6 +239,8 @@ public class GetRunReportTool implements QualitestTool {
         if (http == null) {
             return;
         }
+        // 项目 HTTP 节点落库为原始明细，输出给 LLM 前统一脱敏
+        http = new JSONObject(HttpStepDetailsDesensitizer.desensitize(http));
         JSONObject out = new JSONObject();
         out.put("method", http.getString("method"));
         out.put("url", http.getString("url"));

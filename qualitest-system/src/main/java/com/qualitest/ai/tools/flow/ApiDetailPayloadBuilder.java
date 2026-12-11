@@ -55,8 +55,11 @@ final class ApiDetailPayloadBuilder {
 
         JSONObject convention = ResponseConventionSupport.toJsonObject(conventionJson);
         result.put("responseConvention", convention);
+        JSONObject auth = com.qualitest.flow.http.RequestValueSupport
+                .fromApiRequestValue(api)
+                .getJSONObject(com.qualitest.flow.http.RequestValueSupport.KEY_AUTH);
         AuthHeaderHintSupport.putAuthFields(
-                result, api.getAuthConfig(), projectAuthJson, api.getApiPath());
+                result, auth != null ? auth.toJSONString() : null, projectAuthJson, api.getApiPath());
         return result;
     }
 }

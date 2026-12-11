@@ -100,7 +100,6 @@ public class TestProjectApiServiceImpl implements ITestProjectApiService {
         if (Objects.isNull(testProjectApi.getTestProjectApiId())) {
             testProjectApi.setTestProjectApiId(IdUtil.getSnowflakeNextId());
         }
-        normalizeAuthConfigIfPresent(testProjectApi);
         peelStructureTestValues(testProjectApi, null);
         testProjectApi.setCreateTime(DateUtils.getNowDate());
         int rows = testProjectApiMapper.insertTestProjectApi(testProjectApi);
@@ -145,7 +144,6 @@ public class TestProjectApiServiceImpl implements ITestProjectApiService {
     @Transactional(rollbackFor = Exception.class)
     @Override
     public int updateTestProjectApi(TestProjectApi testProjectApi) {
-        normalizeAuthConfigIfPresent(testProjectApi);
         TestProjectApi existing = null;
         if (testProjectApi.getTestProjectApiId() != null
                 && (testProjectApi.getRequestConfig() != null || testProjectApi.getResponseConfig() != null)
@@ -187,14 +185,6 @@ public class TestProjectApiServiceImpl implements ITestProjectApiService {
             api.setResponseConfig(peeled.getResponseConfig());
             api.setResponseValue(peeled.getResponseValue());
         }
-    }
-
-    /** 本次提交含 authConfig 时规范化后写入；未提交（null）则不改动。 */
-    private void normalizeAuthConfigIfPresent(TestProjectApi api) {
-        if (api == null || api.getAuthConfig() == null) {
-            return;
-        }
-        api.setAuthConfig(ApiAuthConfigSupport.normalizeToJson(api.getAuthConfig()));
     }
 
     /**
@@ -360,6 +350,6 @@ public class TestProjectApiServiceImpl implements ITestProjectApiService {
                 return auth.toJSONString();
             }
         }
-        return result.getAuthConfig();
+        return null;
     }
 }

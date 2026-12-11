@@ -114,21 +114,8 @@ public class TestProjectApiResult implements Serializable {
     private String responseValue;
 
     /**
-     * 业务响应码白名单 JSON。
-     * 典型字段：successValues（成功 code 列表，整数或字符串）、source、updatedAt。
-     * HTTP 执行时若 successValues 非空，优先于项目响应约定中的成功值。
-     */
-    private String bizCodeConfig;
-
-    /**
-     * 接口鉴权标签 JSON。
-     * 表示该接口是否免登录、是否指定鉴权配置；详情与列表接口原样返回。
-     */
-    private String authConfig;
-
-    /**
      * 调试台展示用的托管鉴权头。
-     * 仅详情接口按鉴权标签与项目配置现算，不入库；免登录或未命中时为 null。
+     * 仅详情接口按 requestValue.auth 与项目配置现算，不入库；免登录或未命中时为 null。
      */
     private ManagedAuthHeader managedAuthHeader;
 

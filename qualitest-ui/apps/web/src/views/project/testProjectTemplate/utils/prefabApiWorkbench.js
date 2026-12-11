@@ -72,7 +72,6 @@ export function prefabToWorkbenchDetail(api) {
     responseConfig: overlaid.responseConfig,
     preRequestScript: api.preRequestScript ?? '',
     postRequestScript: api.postRequestScript ?? '',
-    authConfig: api.authConfig ?? { mode: 'inherit' },
     requestValue: api.requestValue ?? {},
     responseValue: api.responseValue ?? {},
   }

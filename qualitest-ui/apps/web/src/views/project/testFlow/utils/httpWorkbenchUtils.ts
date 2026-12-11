@@ -67,8 +67,46 @@ export interface HttpWorkbenchDraft {
   auth?: RequestValue['auth'];
 }
 
+/** 去掉参数行上的试填值，仅保留声明（名、类型、必填、说明等） */
+function stripValuesFromKvRows(rows: KvRow[] | undefined): KvRow[] {
+  if (!Array.isArray(rows) || !rows.length) return [emptyKVRow()];
+  const out = rows.map((r) => {
+    const row = { ...emptyKVRow(), ...r, _enabled: r._enabled !== false };
+    row.value = '';
+    return row;
+  });
+  ensureTrailingEmptyRow(out);
+  return out;
+}
+
+/** 去掉 body 上的试填值，仅保留 mode 与结构声明 */
+function stripBodyValues(rawBody: Record<string, unknown> | null | undefined) {
+  const body = ensureBodyShape(rawBody) as Record<string, unknown>;
+  if (Array.isArray(body.formData)) {
+    body.formData = stripValuesFromKvRows(body.formData as KvRow[]);
+  }
+  if (Array.isArray(body.urlencoded)) {
+    body.urlencoded = stripValuesFromKvRows(body.urlencoded as KvRow[]);
+  }
+  if (body.json && typeof body.json === 'object') {
+    const json = { ...(body.json as Record<string, unknown>) };
+    delete json.example;
+    body.json = json;
+  }
+  delete body.text;
+  delete body.xml;
+  if (body.binary && typeof body.binary === 'object') {
+    const bin = { ...(body.binary as Record<string, unknown>) };
+    delete bin.value;
+    delete bin.filePath;
+    body.binary = bin;
+  }
+  return body as ReturnType<typeof ensureBodyShape>;
+}
+
 /**
- * 从接口详情构建编辑草稿。详情里的试填值已经填在参数行上。
+ * 从接口详情构建编辑草稿：只取接口传参声明，不带接口调试台的测值（headers/cookies/行 value/body 内容）。
+ * 节点的测值由后续 applyRequestValueToWorkbench 单独叠入。
  * apiPath 只留在草稿里，保存时写回接口，不写入节点。
  */
 export function buildWorkbenchFromApiDetail(apiDetail: Record<string, unknown> | null): HttpWorkbenchDraft {
@@ -90,24 +128,26 @@ export function buildWorkbenchFromApiDetail(apiDetail: Record<string, unknown> |
     };
   }
   const rc = (parseFlexibleJson(apiDetail.requestConfig) as Record<string, unknown>) || {};
+  const headerParams = Array.isArray(rc.headerParams)
+    ? stripValuesFromKvRows(rc.headerParams as KvRow[])
+    : [];
+  const cookieParams = Array.isArray(rc.cookieParams)
+    ? stripValuesFromKvRows(rc.cookieParams as KvRow[])
+    : [];
   return {
     testProjectApiId: String(apiDetail.testProjectApiId ?? ''),
     apiName: String(apiDetail.apiName ?? ''),
     apiPath: String(apiDetail.apiPath ?? ''),
     requestConfig: {
       method: String(rc.method || 'GET').toUpperCase(),
-      queryParams: normalizeKvRows(rc.queryParams as KvRow[]),
-      pathParams: normalizeKvRows(rc.pathParams as KvRow[]),
-      headerParams: Array.isArray(rc.headerParams)
-        ? normalizeKvRows(rc.headerParams as KvRow[])
-        : [],
-      cookieParams: Array.isArray(rc.cookieParams)
-        ? normalizeKvRows(rc.cookieParams as KvRow[])
-        : [],
-      body: ensureBodyShape(rc.body as Record<string, unknown> | null | undefined),
+      queryParams: stripValuesFromKvRows(rc.queryParams as KvRow[]),
+      pathParams: stripValuesFromKvRows(rc.pathParams as KvRow[]),
+      headerParams,
+      cookieParams,
+      body: stripBodyValues(rc.body as Record<string, unknown> | null | undefined),
     },
-    headerRows: headersCookiesToRows(apiDetail.headers as string),
-    cookieRows: headersCookiesToRows(apiDetail.cookies as string),
+    headerRows: headerParams.length ? headerParams.map((r) => ({ ...r })) : [emptyKVRow()],
+    cookieRows: cookieParams.length ? cookieParams.map((r) => ({ ...r })) : [emptyKVRow()],
   };
 }
 
@@ -194,6 +234,10 @@ export function copyApiBindingToNodeData(
 ) {
   const rc = (parseFlexibleJson(apiDetail.requestConfig) as Record<string, unknown>) || {};
   const rv = copyRequestValue(fromApiRequestValue(apiDetail.requestValue, rc));
+  // 严格边界：绑定后节点必须自带 requestValue.auth（缺失时默认 inherit）
+  if (!rv.auth || typeof rv.auth !== 'object' || !Object.keys(rv.auth).length) {
+    rv.auth = { mode: 'inherit' };
+  }
   const persisted = toPersistRequestValue(rv);
   if (persisted) {
     nodeData[NODE_REQUEST_VALUE_KEY] = persisted;
@@ -300,6 +344,16 @@ export function buildRequestValueFromDraft(draft: HttpWorkbenchDraft): RequestVa
   } else if (mode === 'form-data' || mode === 'multipart/form-data') {
     const fields = collectFilledParamDefaults((body.formData as KvRow[]) || []);
     if (Object.keys(fields).length) rv.body = fields;
+  } else if (mode === 'text') {
+    const text = body.text != null ? String(body.text) : '';
+    if (text.trim()) rv.body = text;
+  } else if (mode === 'xml') {
+    const xml = body.xml != null ? String(body.xml) : body.text != null ? String(body.text) : '';
+    if (xml.trim()) rv.body = xml;
+  } else if (mode === 'binary') {
+    const bin = (body.binary as Record<string, unknown> | undefined) || {};
+    const path = bin.value != null ? String(bin.value) : bin.filePath != null ? String(bin.filePath) : body.text != null ? String(body.text) : '';
+    if (path.trim()) rv.body = path;
   } else {
     const example = extractBodyExampleFromDraft(draft);
     if (example !== undefined) rv.body = example;
@@ -365,6 +419,13 @@ export function structureRequestConfigForAsset(requestConfig: HttpWorkbenchDraft
     dropValue(body.urlencoded);
     const json = body.json as Record<string, unknown> | undefined;
     if (json) delete json.example;
+    delete body.text;
+    delete body.xml;
+    const bin = body.binary as Record<string, unknown> | undefined;
+    if (bin) {
+      delete bin.value;
+      delete bin.filePath;
+    }
   }
   return stripped;
 }

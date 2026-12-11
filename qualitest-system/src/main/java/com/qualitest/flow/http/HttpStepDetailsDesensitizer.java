@@ -23,6 +23,11 @@ public final class HttpStepDetailsDesensitizer {
             "(?i)(password|secret|token|api[_-]?key|client[_-]?secret|authorization|access[_-]?token|refresh[_-]?token)"
     );
 
+    /** 仅对请求头/响应头生效：会话与凭证类头（含自定义托管头常用名） */
+    private static final Pattern SENSITIVE_HEADER = Pattern.compile(
+            "(?i)^(cookie|set-cookie|proxy-authorization|x-auth[\\w-]*|x-csrf[\\w-]*|x-xsrf[\\w-]*|[\\w-]*session[\\w-]*)$"
+    );
+
     private static final Pattern SENSITIVE_QUERY = Pattern.compile(
             "(?i)((?:client_secret|api_key|password|secret|token)=)([^&\\s]+)"
     );
@@ -56,6 +61,9 @@ public final class HttpStepDetailsDesensitizer {
         Object response = out.get("response");
         if (response instanceof Map<?, ?> respMap) {
             Map<String, Object> respCopy = new LinkedHashMap<>((Map<String, Object>) respMap);
+            if (respCopy.get("headers") instanceof Map<?, ?> respHeaders) {
+                respCopy.put("headers", desensitizeHeaders((Map<String, Object>) respHeaders));
+            }
             if (respCopy.get("body") != null) {
                 respCopy.put("body", desensitizeBodyValue(respCopy.get("body")));
             }
@@ -88,7 +96,7 @@ public final class HttpStepDetailsDesensitizer {
         Map<String, Object> out = new LinkedHashMap<>();
         for (Map.Entry<String, Object> e : headers.entrySet()) {
             String key = e.getKey();
-            if (key != null && SENSITIVE_KEY.matcher(key).find()) {
+            if (key != null && (SENSITIVE_KEY.matcher(key).find() || SENSITIVE_HEADER.matcher(key).matches())) {
                 out.put(key, MASK);
             } else if ("Authorization".equalsIgnoreCase(key)) {
                 out.put(key, MASK);

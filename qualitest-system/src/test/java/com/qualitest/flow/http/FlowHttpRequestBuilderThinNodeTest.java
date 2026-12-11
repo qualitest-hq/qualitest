@@ -61,6 +61,7 @@ class FlowHttpRequestBuilderThinNodeTest {
 
         Map<String, Object> nodeData = new HashMap<>();        nodeData.put("testProjectApiId", "1");
         nodeData.put("requestValue", Map.of(
+                "auth", Map.of("mode", "none"),
                 "query", Map.of("mobile", "{{flow.mobile}}")
         ));
         // 残留厚配置应被忽略
@@ -133,6 +134,7 @@ class FlowHttpRequestBuilderThinNodeTest {
                         """)
                 .build();
         Map<String, Object> nodeData = new HashMap<>();        nodeData.put("testProjectApiId", "10");
+        nodeData.put("requestValue", Map.of("auth", Map.of("mode", "none")));
 
         FlowRunContext ctx = FlowRunContext.builder()
                 .env(Map.of("baseUrl", "http://localhost:8801"))
@@ -176,6 +178,7 @@ class FlowHttpRequestBuilderThinNodeTest {
 
         Map<String, Object> nodeData = new HashMap<>();        nodeData.put("testProjectApiId", "11");
         nodeData.put("requestValue", Map.of(
+                "auth", Map.of("mode", "none"),
                 "body", Map.of(
                         "addressId", 4001,
                         "cartIds", List.of(5001, 5002)
@@ -208,7 +211,6 @@ class FlowHttpRequestBuilderThinNodeTest {
                 .testProjectApiId(21L)
                 .testProjectId(1L)
                 .apiPath("/api/account/auth/profile")
-                .authConfig("{\"mode\":\"inherit\"}")
                 .requestConfig("""
                         {"method":"GET","queryParams":[],"pathParams":[],"body":{"mode":"none"}}
                         """)
@@ -218,6 +220,7 @@ class FlowHttpRequestBuilderThinNodeTest {
                 com.qualitest.project.auth.AuthProfileTestFixtures.adminThenClient());
 
         Map<String, Object> nodeData = new HashMap<>();        nodeData.put("testProjectApiId", "21");
+        nodeData.put("requestValue", Map.of("auth", Map.of("mode", "inherit")));
 
         FlowRunContext ctx = FlowRunContext.builder()
                 .env(Map.of("baseUrl", "http://localhost:8801"))
@@ -235,6 +238,7 @@ class FlowHttpRequestBuilderThinNodeTest {
                 .getValue());
 
         nodeData.put("requestValue", Map.of(
+                "auth", Map.of("mode", "inherit"),
                 "headers", Map.of("Authorization", "Bearer {{flow.adminToken}}")
         ));
         ctx.getFlow().put("adminToken", "tok-admin");
@@ -249,6 +253,7 @@ class FlowHttpRequestBuilderThinNodeTest {
 
         // 小写头名也应盖掉托管 Authorization，且只保留一条
         nodeData.put("requestValue", Map.of(
+                "auth", Map.of("mode", "inherit"),
                 "headers", Map.of("authorization", "Bearer {{flow.lowerToken}}")
         ));
         ctx.getFlow().put("lowerToken", "tok-lower");
@@ -280,11 +285,11 @@ class FlowHttpRequestBuilderThinNodeTest {
                 .requestConfig("""
                         {"method":"GET","queryParams":[],"pathParams":[],"headerParams":[],"body":{"mode":"none"}}
                         """)
-                .authConfig("{\"mode\":\"none\"}")
                 .build();
         Map<String, Object> nodeData = new HashMap<>();
         nodeData.put("testProjectApiId", "40");
         nodeData.put("requestValue", Map.of(
+                "auth", Map.of("mode", "none"),
                 "headers", Map.of("X-Test", "hdr"),
                 "cookies", Map.of("sid", "abc")
         ));
@@ -333,6 +338,7 @@ class FlowHttpRequestBuilderThinNodeTest {
                 .build();
 
         Map<String, Object> nodeData = new HashMap<>();        nodeData.put("testProjectApiId", "30");
+        nodeData.put("requestValue", Map.of("auth", Map.of("mode", "none")));
 
         FlowRunContext ctx = FlowRunContext.builder()
                 .env(Map.of("baseUrl", "http://localhost:8801"))

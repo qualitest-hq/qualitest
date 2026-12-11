@@ -1,5 +1,8 @@
 package com.qualitest.api.service.impl;
 
+import com.alibaba.fastjson2.JSON;
+import com.alibaba.fastjson2.JSONObject;
+
 import cn.hutool.core.util.IdUtil;
 import cn.hutool.core.util.StrUtil;
 import com.fasterxml.jackson.core.JsonProcessingException;
@@ -457,20 +460,33 @@ public class ApiImportServiceImpl implements IApiImportService {
     }
 
     /**
-     * 把上传包中的鉴权写入接口行：必须带 auth.mode，按上传值落库。
-     * inherit 且未带 authProfileId 时，用当前 path 在项目配置里命中的 Profile id 回填。
+     * 严格边界：把上传包中的鉴权写入接口 requestValue.auth（不再写死 path 命中的 authProfileId）。
+     * 新增必写；更新时（调用方已保证 syncProtected=0）仅当导入 mode 与已有 mode 不同时才覆盖，
+     * mode 相同时保留已有 authProfileId 与 override header。
      */
     private void applyAuthConfig(
             TestProjectApi api,
             ApiImportParams.ApiImportItem item,
             ProjectAuthConfig projectAuth) {
-        String inheritProfileId = ProjectAuthConfigSupport.resolveProfileId(item.getApiPath(), projectAuth);
-        api.setAuthConfig(ApiAuthConfigSupport.applyOnImport(item.getAuth(), inheritProfileId));
+        String incomingJson = ApiAuthConfigSupport.applyOnImport(item.getAuth(), null);
+        JSONObject incomingAuth = JSON.parseObject(incomingJson);
+        String incomingMode = incomingAuth != null ? incomingAuth.getString("mode") : null;
+
+        JSONObject rv = com.qualitest.flow.http.RequestValueSupport.fromApiRequestValue(api);
+        JSONObject existingAuth = rv.getJSONObject(com.qualitest.flow.http.RequestValueSupport.KEY_AUTH);
+        String existingMode = existingAuth != null ? existingAuth.getString("mode") : null;
+
+        if (existingAuth != null && !existingAuth.isEmpty()
+                && existingMode != null && existingMode.equalsIgnoreCase(incomingMode)) {
+            // mode 未变：保留已有 authProfileId 与 override header
+            return;
+        }
+        rv.put(com.qualitest.flow.http.RequestValueSupport.KEY_AUTH, incomingAuth);
+        api.setRequestValue(rv.toJSONString());
     }
 
     /**
      * 更新导入时处理覆盖层：headers、cookies、前后置脚本本地非空则跳过写入。
-     * biz_code_config 本方法不读写。
      */
     private void applyUserLayerFieldsOnUpdate(TestProjectApi api, ApiImportParams.ApiImportItem item) {
         ApiImportUserConfigSupport.applyJsonFieldOnUpdate(

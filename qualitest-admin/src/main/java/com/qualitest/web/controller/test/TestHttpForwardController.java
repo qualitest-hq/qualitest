@@ -51,7 +51,8 @@ public class TestHttpForwardController {
                 toRows(body.getPathParams()),
                 toRows(body.getQueryParams()),
                 body.getHeaders(),
-                toRows(body.getCookieRows()));
+                toRows(body.getCookieRows()),
+                true);
         DebugHttpWirePackResult result = new DebugHttpWirePackResult();
         result.setFullUrl(packed.fullUrl());
         result.setHeaders(packed.headers());

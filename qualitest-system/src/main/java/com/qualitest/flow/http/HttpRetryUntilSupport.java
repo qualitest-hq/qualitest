@@ -46,12 +46,13 @@ public final class HttpRetryUntilSupport {
 
     /**
      * 失败后允许再请求一轮的错误码：
-     * HTTP 状态门禁失败、业务码失败、通过条件未满足、请求超时。
+     * HTTP 状态门禁失败、业务码失败、通过条件未满足、请求超时；
+     * 后置脚本断言失败（TF_ASSERT_FAILED）不在此列，不触发重试。
      */
     private static final Set<String> RETRYABLE_CODES = Set.of(
             FlowErrorCode.TF_HTTP_STATUS.getCode(),
             FlowErrorCode.TF_BIZ_CODE.getCode(),
-            FlowErrorCode.TF_ASSERT_FAILED.getCode(),
+            FlowErrorCode.TF_UNTIL_FAILED.getCode(),
             FlowErrorCode.TF_HTTP_TIMEOUT.getCode()
     );
 

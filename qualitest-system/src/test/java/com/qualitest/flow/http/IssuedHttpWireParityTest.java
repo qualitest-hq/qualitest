@@ -48,7 +48,6 @@ class IssuedHttpWireParityTest {
                         {"method":"GET","queryParams":[],"pathParams":[],
                          "headerParams":[],"body":{"mode":"none"}}
                         """)
-                .authConfig("{\"mode\":\"none\"}")
                 .build();
 
         Map<String, Object> nodeData = new HashMap<>();        nodeData.put("testProjectApiId", "1");
@@ -96,7 +95,6 @@ class IssuedHttpWireParityTest {
                           "body":{"mode":"none"}
                         }
                         """)
-                .authConfig("{\"mode\":\"none\"}")
                 .build();
 
         Map<String, Object> nodeData = new HashMap<>();        nodeData.put("testProjectApiId", "2");
@@ -134,7 +132,6 @@ class IssuedHttpWireParityTest {
                           "body":{"mode":"none"}
                         }
                         """)
-                .authConfig("{\"mode\":\"none\"}")
                 .build();
 
         Map<String, Object> nodeData = new HashMap<>();        nodeData.put("testProjectApiId", "3");
@@ -171,7 +168,6 @@ class IssuedHttpWireParityTest {
                           "body":{"mode":"none"}
                         }
                         """)
-                .authConfig("{\"mode\":\"none\"}")
                 .build();
 
         Map<String, Object> nodeData = new HashMap<>();        nodeData.put("testProjectApiId", "4");
@@ -225,7 +221,6 @@ class IssuedHttpWireParityTest {
                     .testProjectId(1L)
                     .apiPath(apiPath)
                     .requestConfig(requestConfig.toJSONString())
-                    .authConfig("{\"mode\":\"none\"}")
                     .build();
 
             Map<String, Object> nodeData = new HashMap<>();            nodeData.put("testProjectApiId", String.valueOf(100L + i));

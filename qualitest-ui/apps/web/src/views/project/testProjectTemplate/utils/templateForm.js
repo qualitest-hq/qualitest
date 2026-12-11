@@ -66,9 +66,7 @@ export function emptyPrefabricatedApi() {
     responseConfig: {
       responses: [],
     },
-    requestValue: {},
-    bizCodeConfig: {},
-    authConfig: { mode: 'none' },
+    requestValue: { auth: { mode: 'none' } },
     syncProtected: 0,
     preRequestScript: null,
     postRequestScript: null,
