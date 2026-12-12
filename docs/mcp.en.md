@@ -59,7 +59,7 @@ With full-stack Compose (Nginx), set `url` to the API root your browser can reac
 
 Merge into Cursor’s MCP config (user or project). Replace `X-Project-Token` with a real token.
 
-```json
+```jsonc
 {
   "mcpServers": {
     "qualitest": {

@@ -11,7 +11,7 @@
 
 Assets live on the **test project**, not the environment. Unique `key`, optional `remark` (not referenced), and a direct `value`:
 
-```json
+```jsonc
 {
   "key": "clientAuth",
   "value": { "mobile": "13800000001", "password": "Test@123456" }

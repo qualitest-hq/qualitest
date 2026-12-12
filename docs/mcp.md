@@ -60,7 +60,7 @@ Compose 全栈经 Nginx 时，把 `url` 改成浏览器能访问到的 API 根�
 
 把下列内容合并进 Cursor 的 MCP 配置（用户级或项目级均可）。`X-Project-Token` 换成真实 Token。
 
-```json
+```jsonc
 {
   "mcpServers": {
     "qualitest": {

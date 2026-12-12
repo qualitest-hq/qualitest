@@ -17,8 +17,8 @@
 | [SECURITY.md](./SECURITY.md) | 安全披露 |
 | [docs/deploy.md](./docs/deploy.md) | 部署 / Compose / Flyway 运维约定 |
 | [docs/mcp.md](./docs/mcp.md) | MCP 配置与示例；§0 人话：写流=搭编排、跑流=点运行（前后端） |
-| [docs/project-summary.md](./docs/project-summary.md) | 产品概念 / 鉴权 |
-| [docs/business-modules.md](./docs/business-modules.md) | 业务模块地图 / 走读顺序 / 交界（故意分层 vs 共享核心） |
+| [docs/project-summary.md](./docs/project-summary.md) | 产品概念 / 事实分层 / 鉴权 |
+| [docs/business-modules.md](./docs/business-modules.md) | 业务模块地图 / 交界 / 修时必看路径 / 前后端同语义 |
 | [docs/ai-staging.md](./docs/ai-staging.md) | AI Staging / Diff |
 | [docs/flow-variables-and-values.md](./docs/flow-variables-and-values.md) | 跑流变量与 HTTP 测值 |
 | [docs/assets.md](./docs/assets.md) | 素材库 |

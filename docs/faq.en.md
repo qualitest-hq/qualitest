@@ -16,7 +16,7 @@ Common causes:
 2. Graph uses Bearer but has **no** matching source (extract / inSeed / env / persisted asset).
 3. Login API should be anonymous (`mode=none`) but still got a managed Bearer — check API `auth.mode` (required on Web/MCP/IDEA; IDEA derives from anonymous annotations).
 
-→ [project-summary.en.md §4](./project-summary.en.md) · [flow-variables-and-values.en.md](./flow-variables-and-values.en.md)
+→ [project-summary.en.md §5](./project-summary.en.md) · [flow-variables-and-values.en.md](./flow-variables-and-values.en.md)
 
 ### Staging / save: `AUTH_*` codes
 
@@ -50,7 +50,7 @@ Usually the **client Profile’s managed header points at the wrong asset** (`{{
 2. AI: `upsert_auth_profile` on `headerValueTemplate` (semi-auto confirm).
 3. New projects with a correct template Apply once correctly.
 
-→ [project-template.en.md](./project-template.en.md) · [project-summary.en.md §4](./project-summary.en.md)
+→ [project-template.en.md](./project-template.en.md) · [project-summary.en.md §5](./project-summary.en.md)
 
 ### Where to put passwords
 
@@ -126,4 +126,4 @@ Backend up; correct `url` and `X-Project-Token`. [deploy.en.md](./deploy.en.md),
 
 Templates seed Profiles, anonymous login APIs, prefab envs/params/flows. Managed headers come from `authProfiles[0]`, login-flow extracts or `authProfiles[0].credential` (no weak dual `adminAuth` default). **Business APIs** come from the IDEA plugin, MCP `import_apis` (member role has `mcp:api:import`), or the Web API library — **not Java-only**. Dual mall: pick admin Bearer + client Bearer.
 
-→ [project-template.en.md](./project-template.en.md) · [project-summary.en.md §4.1](./project-summary.en.md) · [mcp.en.md](./mcp.en.md)
+→ [project-template.en.md](./project-template.en.md) · [project-summary.en.md §5](./project-summary.en.md) · [mcp.en.md](./mcp.en.md)

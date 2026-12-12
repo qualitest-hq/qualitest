@@ -1,6 +1,6 @@
 # 质衡 · 业务模块地图
 
-> **用途**：按产品职责拆模块，供人逐个走读；交界区区分「故意分层」与「共享核心 + 多入口」，避免把解耦当成多口径。  
+> **用途**：按产品职责拆模块，**按字母 A→U 排列并依此阅读**（字母为稳定代号）；交界区区分「故意分层」与「共享核心 + 多入口」，避免把解耦当成多口径；§3 / §4 供改交界时对齐路径。  
 > **不是**：字段字典、节点契约、部署手册 —— 那些见文末索引与 [project-summary.md](./project-summary.md)。  
 > **边界**：业务主体在 `qualitest-system`；HTTP 入口在 `qualitest-admin`；前端在 `qualitest-ui/apps/web`。Maven 分包仅是部署边界，不等于业务模块。
 
@@ -30,7 +30,7 @@
 
 ## 1. 业务模块一览
 
-按产品能力编号；走读顺序见 §3。
+单模块下沉时拉「表字段 ↔ Service ↔ 页面」三线；碰到多入口先对照 §2。
 
 ### A. 首页仪表盘
 
@@ -44,40 +44,7 @@
 - **职责**：项目 CRUD、跑流并发 / 暂停 / 开放入站外联 / 流检查档位等项目级策略；列表入口。项目 Token 挂在用户偏好（**K**）；MCP 写流/跑流/导接口能力挂在成员角色（**D** / **S**），不在本表。
 - **后端**：`TestProjectController` → `ITestProjectService` / `domain/TestProject`
 - **前端**：`views/project/testProject/index.vue`；详情 `detail.vue` + `ProjectSettingDrawer.vue`
-- **拥有的事实**：表 `test_project`。一行上同时住着 **C 自有策略** 与 **H/J 权威列**（见下表）；勿把「落在项目行」当成「全归 C 改」。
-
-#### C.1 `test_project` 字段归属
-
-| 列 / 字段 | 权威模块 | 说明 |
-|---|---|---|
-| `project_name` / `owner_id` / `del_status` | **C** | 生命周期；仅软删，无归档态 |
-| `run_concurrency_mode` / `allow_pause` / `open_http_allow_external` / `inspection_profile` | **C** | 设置抽屉与 Run / 入站策略 |
-| `api_count` / `last_api_sync_time` | **C** 缓存 | 列表/最近项目用冗余计数；首页仪表盘另有实时 COUNT |
-| `auth_profiles` | **H** | 存本行；解析与补头在 `project/auth/` |
-| `asset_variables` | **J** | 存本行；`updateTestProject` 刻意不写该列 |
-
-#### C.2 三线索引
-
-| 线 | 路径 |
-|---|---|
-| 表 / Domain | `domain/TestProject`；DDL 见 `db/migration/V1__baseline.sql` |
-| Service / HTTP | `TestProjectServiceImpl`；`controller/project/TestProjectController`（`/project/testProject`） |
-| 页面 | `testProject/index.vue`（列表）；`detail.vue`；`components/ProjectSettingDrawer.vue` |
-
-#### C.3 宽交界（挂在本行、权威在外）
-
-| 交界 | 权威与写者 | 修 bug 时 |
-|---|---|---|
-| **H 鉴权** | 列 `auth_profiles`；模板 Apply / remap 见 **I**；运行补头只认 `AuthHeaderResolver` | 改生效头只动 Resolver；改种子/Apply 另看模板 |
-| **J 素材** | 列 `asset_variables`；写者 = Asset CRUD + Run `AssetExtractPersistService`（+ 模板 Apply 合并） | 改合并语义对齐两写者；项目 update 不碰该列 |
-| **S MCP** | Token（**K**）只绑项目身份；能力 = 成员角色 `mcp:read` / `mcp:flow:write` / `mcp:run` / `mcp:api:import`，经 `McpProjectGateResolver` | 改 MCP 能力只动角色 perm / Gate |
-
-#### C.4 修时清单（C 周边）
-
-- 改 MCP 工具是否出现 / 能否调用 → **D** 角色权限 + `McpProjectGateResolver`（协议 `serverInfo.mcp*Enabled` 为当前连接门控快照）。
-- 改鉴权「发出去的头」→ `AuthHeaderResolver` / 共享模型，勿只改调试台或只改节点。
-- 改素材合并 → Asset 管理路径与 extract 落盘对齐。
-- 改列表 API 数 → 分清冗余 `api_count` 与 Dashboard 实时 COUNT。
+- **拥有的事实**：表 `test_project`。一行同时挂 **C 自有策略** 与 **H/J 权威列**；勿把「落在项目行」当成「全归 C 改」。字段形状与权威见 [project-summary.md §2](./project-summary.md)。
 
 ### D. 项目成员与项目内 RBAC
 
@@ -115,7 +82,7 @@
 - **后端**：`project/auth/`（`ProjectAuthConfigSupport`、`ManagedAuthHeaderApplier`、`AuthHeaderResolver`）；`api/model/ProjectAuthConfig`、`ApiAuthConfig`
 - **前端**：`ProjectSettingDrawer.vue`「项目鉴权」；接口级在 `ApiDesignTab.vue`
 - **拥有的事实**：权威存储 **`test_project.auth_profiles`**；单次请求的鉴权选择落在接口/节点各自的 `requestValue.auth`（`none` / `inherit` / `override`）。  
-  概念细则见 [project-summary.md §4](./project-summary.md)。
+  概念细则见 [project-summary.md §5](./project-summary.md)。
 
 ### I. 项目模板（建项种子 / 可导出模板包）
 
@@ -255,34 +222,49 @@
 
 ---
 
-## 3. 建议人工走读顺序
+## 3. 修时必看路径
 
-核心 → 依赖；与 §1 字母编号对应。
+交界主题改行为时，先对齐权威点，再按下列路径双侧（或两写者）核对；字段形状见 [http-config-and-values.md](./http-config-and-values.md)。
 
-1. **C 测试项目** — `domain/TestProject`、`TestProjectController`、设置抽屉  
-2. **D 成员 / 项目角色** — 与平台账号边界  
-3. **E 环境** — baseUrl、并发/队列与插件总闸  
-4. **F 接口资产 + G 导入** — 含 `api/` 包与导入 Controller  
-5. **H 鉴权** — `project/auth/` + [project-summary.md §4](./project-summary.md)  
-6. **J 素材 + U 文件** — `asset_variables` 与上传链路  
-7. **I 项目模板** — Apply 如何复制到 C/F/H/J/L  
-8. **L 测试流设计** — `GraphJson`、校验、`testFlow/` 前端  
-9. **M 流引擎 + T 调试 HTTP** — `flow/` 与调试对齐点  
-10. **N 运行中心 / 套件** — `runhub/`、套件表  
-11. **P 插件** — 全局 / 挂载 / 流节点三角  
-12. **O 开放入站** — 与 M 的 entry 策略  
-13. **Q / R / S AI + MCP** — 工具层与 Staging 门禁  
-14. **A 首页仪表盘** — 聚合是否重复扫描 F/M 健康逻辑  
-
-单模块下沉时建议拉「表字段 ↔ Service ↔ 页面」三线；碰到多入口先对照 §2，分清故意分层还是共享核心。
+| 主题 | 权威 | 后端 | 前端 | 测 |
+|---|---|---|---|---|
+| 鉴权生效头 | `AuthHeaderResolver`；Profile 列 `auth_profiles` | `project/auth/*`；跑流 `FlowHttpRequestBuilder`；调试发送前补头 | `projectAuthProfiles.js`；`nodeAuthScope.ts`；设置抽屉 | 鉴权 / 托管头相关单测 |
+| 接口结构 vs 测值 | 结构在接口资产；调试测值与节点 `requestValue` 分仓 | `TestProjectApiEffectiveConfigResolver`；`api/util/*`；`flow/http/RequestValueSupport` | `requestValue.ts`；`applyRequestValueToStructure.js`；`apiConfigTypes.ts` | overlay / 测值剥离用例 |
+| 成功判定 / 业务码 | 节点 `successCheck`；`inherit` 回落项目 `responseConvention` | `SuccessCheckResolver`；`ResponseConventionSupport` | 节点属性 `successCheck` 相关 section | HTTP 成败 / bizCode 用例 |
+| 素材合并 | 列 `asset_variables` | `TestProjectAssetSupport`；`AssetExtractPersistService` | 素材管理 UI | Asset CRUD + extract 落盘 |
+| 图落盘 | `test_flow.graphJson` | `TestFlowServiceImpl`；`FlowDesignPatchConfirmService`；MCP 写流工具 | `graphAdapter.ts`；`aiStagingStore` / confirm；画布保存 | validate + Staging 确认 |
+| 调试台 ↔ 跑流 HTTP | 共享 Resolver / 出站 forward | `DebugHttpForwardServiceImpl`；`FlowHttpRequestBuilder`；`HttpRequiredParamGate` | `useApiDebugSend.js`；HTTP 节点属性 / 工作台 | 调试与跑流组包对齐测 |
+| 插件启用 / 调用 | `PluginEnableService` + `PluginInvoker` | `plugin/enable`、`plugin/invoke`；`PluginActionNodeHandler` | `plugins.vue`；插件节点属性；`utils/plugin/*` | 启用门禁与 invoke |
+| MCP 能力门控 | 成员角色 `mcp:*` → `McpProjectGateResolver` | `ai/mcp/McpProjectGateResolver`；角色 perm | 成员角色配置；MCP 连接说明 | Gate / `serverInfo.mcp*Enabled` |
 
 ---
 
-## 4. 相关文档
+## 4. 前后端同语义对照
+
+下列可执行语义在 FE / BE 各有一份实现；**运行与落库以后端为准**。改规则时两侧与对应单测一并动。
+
+| 语义 | 后端 | 前端（`apps/web/src`） | 权威 |
+|---|---|---|---|
+| 图业务校验 | `flow/validate/*`；`POST .../testFlow/validate` | `utils/flow/graphValidate.ts`；`useFlowValidation.ts` | 后端 validate；前端仅落盘地板 |
+| 断言比较 | `CompareRuleEvaluator` | `utils/flow/compareRule.ts` | 须同语义 |
+| 赋值字面量 | `AssignNodeHandler` | `utils/flow/assign.ts` | 须同语义 |
+| 变量提取 | `ExtractApplicator` | `utils/flow/extract.ts` | 须同语义 |
+| 请求测值叠结构 | `overlayRequestValue`（`TestProjectApiEffectiveConfigResolver`） | `applyRequestValueToStructure.js` | 须同语义 |
+| 节点默认 data | 契约 / Handler 缺省 | `utils/flow/flowContractDefaults.ts` 及 `*EntryDefaults` | 新建与补写对齐 |
+| 客户端节点 id | `IdUtil` 雪花 | `utils/flow/snowflakeId.ts` | 同构算法 |
+| 快照跑前门禁 | 跑流 / 快照校验 | `utils/flow/snapshotPreRunValidate.ts` | 后端仍须拦截 |
+| 插件 palette 规则 | `PluginPaletteNode` 等 | `utils/plugin/paletteUi.js` | 须同规则 |
+
+流夹具共用：`qualitest-system/src/test/resources/flow/`（前端 `@flow-fixtures`）。
+
+---
+
+## 5. 相关文档
 
 | 文档 | 何时看 |
 |---|---|
 | [project-summary.md](./project-summary.md) | 核心对象、主链路、鉴权概念 |
+| [http-config-and-values.md](./http-config-and-values.md) | 接口结构 / 测值 JSON 边界 |
 | [project-template.md](./project-template.md) | 模板勾选 / 导入导出 / 另存 |
 | [assets.md](./assets.md) | 素材库与测参文件 |
 | [flow-variables-and-values.md](./flow-variables-and-values.md) | 跑流变量与 HTTP 测值 |

@@ -1,7 +1,7 @@
 # Qualitest · Product concept map
 
-> **Purpose:** One-screen map of objects, main path, and where docs live.  
-> **Not:** deploy guide, node field dictionary, or test checklists — see the index below.  
+> **Purpose:** Core objects, fact layering, main path, auth — build the mental model, then drill into specialist docs.  
+> **Not:** module walkthrough / fix-time code paths ([business-modules.md](./business-modules.md)), node field dictionaries, deploy/checklists — see the index.  
 > Chinese: [project-summary.md](./project-summary.md)
 
 ---
@@ -11,9 +11,10 @@
 | Path | Role |
 | ---- | ---- |
 | `qualitest/` | Platform backend (Spring Boot) + `qualitest-ui/` SPA |
-| `qualitest-demo-mall/` | Optional shop API target (separate Compose; snapshots/restore via the archive-point plugin) |
-| `qualitest-intellij-plugin/` | IDEA plugin: scan Java Controllers → upload (optional; other stacks use MCP `import_apis`) |
-| `qualitest-all/` | Local aggregate workspace (no own Git) |
+| `qualitest-demo-mall/` | Optional shop API target (separate Compose; snapshots/restore via archive-point plugin) |
+| `qualitest-demo-host/` | Private ops Compose / seeds / golden SQL |
+| `qualitest-intellij-plugin/` | IDEA: scan Java Controllers → upload (other stacks: MCP `import_apis`) |
+| `qualitest-plugin-*` | Official platform plugins (one repo each; [platform-plugins.md](./platform-plugins.md)) |
 
 REST/JSON between UI and API; Run/debug hit the project env `baseUrl` (Demo often `http://localhost:8801`).
 
@@ -30,11 +31,64 @@ REST/JSON between UI and API; Run/debug hit the project env `baseUrl` (Demo ofte
 | **Asset library** | Reusable values; login secrets prefer `{{asset.*}}`; files use `storagePath` → multipart |
 | **Run** | One execution; details include timeline, HTTP, audit steps (`run_config` / `snapshot`) |
 
+`test_project` row shape (stored on the row ≠ owned entirely by the project module; letters in [business-modules.md](./business-modules.md)):
+
+```jsonc
+{
+  "testProjectId": "1",
+  "projectName": "mall-demo",                // C lifecycle
+  "ownerId": "1",                            // C
+  "delStatus": 0,                            // C soft-delete only
+  "runConcurrencyMode": "serial_by_env",     // C
+  "allowPause": true,                        // C
+  "openHttpAllowExternal": false,            // C open-http ingress only
+  "inspectionProfile": {},                   // C
+  "apiCount": 12,                            // C cache; dashboard has live COUNT
+  "lastApiSyncTime": "2026-03-26T00:00:00Z", // C cache
+  "authProfiles": [],                        // H authority; column auth_profiles; see §5
+  "assetVariables": []                       // J authority; writers = Asset CRUD + Run extract (+ template Apply); updateTestProject does not write
+}
+```
+
+API / value JSON: [http-config-and-values.md](./http-config-and-values.md). Asset entries: [assets.en.md](./assets.en.md).
+
 Run variables: `{{flow.*}}` · `{{env.*}}` · `{{asset.*}}` — [flow-variables-and-values.en.md](./flow-variables-and-values.en.md). Assert paths: [test-flow-nodes.en.md](./test-flow-nodes.en.md).
 
 ---
 
-## 3. Main path (human-reproducible)
+## 3. Fact layering (avoid dual SSOT)
+
+Decoupling ≠ multiple authorities:
+
+| Kind | Meaning | Examples |
+| ---- | ------- | -------- |
+| **Intentional split** | Different lifecycles; keep separate truths | Template seed vs applied project APIs/flows; Profile ≠ `requestValue.auth` ≠ runtime managed headers |
+| **Shared core + many entries** | Many entry points; one authority / resolver | Debug and Run share auth resolution; Web / Staging / MCP all write the same `graphJson` |
+
+**API side** (full shape: [http-config-and-values.md](./http-config-and-values.md)):
+
+```jsonc
+{
+  // Shared config — declarations; node dialog may write back to the API
+  "requestConfig": { /* method, params, body schema */ },
+  "responseConfig": { /* expectedResponseKind, responses */ },
+
+  // Debug-only test values — Run does not read or fall back
+  "requestValue": { /* headers / query / path / body / auth */ }
+
+  // Nodes keep their own data.requestValue (same shape); Run uses the node copy only
+}
+```
+
+**Auth layers** (details §5): project `authProfiles` → API/node `requestValue.auth` → runtime `AuthHeaderResolver`.
+
+**Graph truth**: only `test_flow.graphJson`; Staging is a proposal until ✓ then the same persist path as manual Save.
+
+When changing boundary behavior: authority first, then both sides — [business-modules.md §3](./business-modules.md); FE/BE dual semantics — [§4](./business-modules.md).
+
+---
+
+## 4. Main path (human-reproducible)
 
 ```text
 API ingest (IDEA plugin / MCP import_apis / Web)
@@ -50,12 +104,12 @@ API ingest (IDEA plugin / MCP import_apis / Web)
 | ---- | ----- |
 | **Edit graph** | Web AI → Staging → save; [ai-staging.en.md](./ai-staging.en.md); MCP **read-only by default**; enable write (build the flow) / run (hit Run); scenarios in [mcp.en.md §0](./mcp.en.md) |
 | **Staging** | ✓ commits; delete ✓ is the only confirm; empty `nodes` ≠ success |
-| **Auth** | On the **project**, not the environment — §4 |
+| **Auth** | On the **project**, not the environment — §5 |
 | **Mutating scenarios** | Load demo scenario first; optional `snapshotBefore`; enable archive-point plugin + `allowDestructiveReset` |
 
 ---
 
-## 4. Project auth
+## 5. Project auth
 
 Configured in project settings → auth. Shared by Normalizer, Run, and debug.
 
@@ -98,7 +152,7 @@ HTTP `retryUntil`: max N attempts (default 1), interval M ms, optional `until` r
 
 ---
 
-## 5. AI & Staging (short)
+## 6. AI & Staging (short)
 
 Details: [ai-staging.en.md](./ai-staging.en.md) · [flow-variables-and-values.en.md](./flow-variables-and-values.en.md) · [assets.en.md](./assets.en.md) · [faq.en.md](./faq.en.md)
 
@@ -106,12 +160,14 @@ New chat + short prompt + real api ids for long flows. Staging must clear before
 
 ---
 
-## 6. Doc index
+## 7. Doc index
 
 | Doc | When |
 | --- | ---- |
-| **This file** | Concepts, auth, main path |
-| [test-flow-nodes.en.md](./test-flow-nodes.en.md) | Seven node types + assert dialects |
+| **This file** | Objects, fact layering, auth, main path |
+| [business-modules.md](./business-modules.md) | Module map, boundaries, fix-time paths, FE/BE dual semantics |
+| [http-config-and-values.md](./http-config-and-values.md) | API structure / value JSONC |
+| [test-flow-nodes.en.md](./test-flow-nodes.en.md) | Node types + assert dialects |
 | [ai-staging.en.md](./ai-staging.en.md) | AI Diff / Staging |
 | [flow-variables-and-values.en.md](./flow-variables-and-values.en.md) | `{{…}}` & HTTP test values |
 | [assets.en.md](./assets.en.md) | Asset library / fixture files |

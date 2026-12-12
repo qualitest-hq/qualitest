@@ -3,7 +3,7 @@
 > **Purpose:** How to apply auth / prefab asset packs into a project, AI cold-start, import / export, and save-as.  
 > Chinese (canonical **JSONC shapes**): [project-template.md §1](./project-template.md)  
 > Schema & samples: [project-template/](./project-template/) · AI prompt: `qualitest-system/.../project-template/AI_PROMPT.md` (same as admin **Copy prompt**).  
-> Concepts & Apply details: [project-summary.en.md §4.1](./project-summary.en.md) · API/auth JSONC: [http-config-and-values.md](./http-config-and-values.md).
+> Concepts & Apply details: [project-summary.en.md §5](./project-summary.en.md) · API/auth JSONC: [http-config-and-values.md](./http-config-and-values.md).
 
 Project templates hold **auth-related APIs only** (login / probe / captcha, etc.). **Do not** stuff full business APIs into a template — ingest those via the IntelliJ plugin, MCP `import_apis`, or the Web API library ([mcp.en.md §3.5](./mcp.en.md)).
 

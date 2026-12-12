@@ -260,7 +260,7 @@ IF
 
 画布与 `graph_json` 中每个节点统一为：
 
-```json
+```jsonc
 {
   "id": "<唯一 id>",
   "type": "<FlowNodeType>",
@@ -355,7 +355,7 @@ IF
 
 `http-return` 示意（注意顶层 `name` 与 `data.from` / `data.status`）：
 
-```json
+```jsonc
 {
   "id": "n-ret",
   "type": "http-return",
@@ -370,7 +370,7 @@ IF
 
 `subflow-return` 示意：
 
-```json
+```jsonc
 {
   "id": "n-ret",
   "type": "subflow-return",
@@ -425,7 +425,7 @@ HTTP `inputShape` 怎么拆（**仅** HTTP）：
 
 创建 HTTP 入口时，平台可预填完整 out 模板（用户可改），示意：
 
-```json
+```jsonc
 {
   "status": 500,
   "headers": {
@@ -440,7 +440,7 @@ HTTP `inputShape` 怎么拆（**仅** HTTP）：
 
 创建子流入口时，预填**业务对象**（无 status/headers），示意：
 
-```json
+```jsonc
 {
   "code": "NO_RETURN",
   "message": "未执行到返回节点"
@@ -741,7 +741,7 @@ HTTP `inputShape` 怎么拆（**仅** HTTP）：
 
 `scenario-entry` → HTTP 业务一步 → 尽头。无 return 合法。
 
-```json
+```jsonc
 {
   "nodes": [
     {
@@ -786,7 +786,7 @@ HTTP `inputShape` 怎么拆（**仅** HTTP）：
 `http-entry`（含 `fallbackOut`）→ Assign 写入 `flow.out` → `http-return`（`from` 晋升 + 立刻写出）→ 可选断言 → 尽头。  
 若整次未碰到 return → 收束写出 `fallbackOut`。
 
-```json
+```jsonc
 {
   "nodes": [
     {

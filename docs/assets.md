@@ -11,10 +11,10 @@
 
 素材挂在 **测试项目**（`asset_variables` JSON），不挂环境。每条有项目内唯一 `key`、可选 `remark`（不参与引用）、以及直接存放业务值的 `value`：
 
-```json
+```jsonc
 {
   "key": "clientAuth",
-  "remark": "主测号",
+  "remark": "主测号",          // 不参与引用
   "value": {
     "mobile": "13800000001",
     "password": "Test@123456"

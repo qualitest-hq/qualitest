@@ -1,7 +1,7 @@
 # 质衡 · 产品概念地图
 
-> **用途**：一屏看清「系统里有什么、主链路怎么走、文档去哪找」。  
-> **不是**：部署手册、节点字段字典、测试勾选表 —— 那些见文末索引。  
+> **用途**：核心对象、事实分层、主链路、鉴权；一屏建立心智，再按索引下钻专文。  
+> **不是**：模块走读与修时代码路径（见 [business-modules.md](./business-modules.md)）、节点字段字典、部署/勾选表 —— 那些见文末索引。  
 > 英文：[project-summary.en.md](./project-summary.en.md)
 
 ---
@@ -9,11 +9,13 @@
 ## 1. 工作区地图
 
 
-| 目录                           | 角色                                         |
-| ---------------------------- | ------------------------------------------ |
-| `qualitest/`                 | 主平台后端（Spring Boot）+ `qualitest-ui/` 前端 SPA |
-| `qualitest-demo-mall/`            | 可选商城接口靶场（独立 Compose；快照/还原经存档点插件）  |
-| `qualitest-intellij-plugin/` | IDEA 插件：扫描 Java Controller → 上传（可选；其它栈用 MCP `import_apis`） |
+| 目录 | 角色 |
+| ---- | ---- |
+| `qualitest/` | 主平台后端（Spring Boot）+ `qualitest-ui/` 前端 SPA |
+| `qualitest-demo-mall/` | 可选商城接口靶场（独立 Compose；快照/还原经存档点插件） |
+| `qualitest-demo-host/` | 私有运维 Compose / 种子 / golden SQL |
+| `qualitest-intellij-plugin/` | IDEA：扫描 Java Controller → 上传（其它栈用 MCP `import_apis`） |
+| `qualitest-plugin-*` | 官方平台插件（一插件一仓；契约 [platform-plugins.md](./platform-plugins.md)） |
 
 
 前后端经 REST/JSON 通信；跑流与调试默认打项目环境的 `baseUrl`（Demo 常见 `http://localhost:8801`）。
@@ -45,14 +47,64 @@ flowchart TB
 | **素材库**  | 可复用测值；登录口令优先 `{{asset.*}}`；文件走 `storagePath` → multipart    |
 | **Run**  | 一次执行；trigger 先返 `runId`、按节点落库，详情可边跑边看；含时间线、HTTP、审计步（`run_config` / `snapshot`） |
 
+`test_project` 行级形状（存本行 ≠ 全归项目模块改；模块字母见 [business-modules.md](./business-modules.md)）：
+
+```jsonc
+{
+  "testProjectId": "1",
+  "projectName": "商城联调",                 // C 生命周期
+  "ownerId": "1",                            // C
+  "delStatus": 0,                            // C；仅软删，无归档态
+  "runConcurrencyMode": "serial_by_env",     // C；parallel | serial_by_env
+  "allowPause": true,                        // C
+  "openHttpAllowExternal": false,            // C；仅开放入站开跑
+  "inspectionProfile": {},                   // C；诊断码 → ERROR|WARNING|OFF
+  "apiCount": 12,                            // C 缓存；Dashboard 另有实时 COUNT
+  "lastApiSyncTime": "2026-03-26T00:00:00Z", // C 缓存
+  "authProfiles": [],                        // H 权威；列 auth_profiles；解析/补头见 §5
+  "assetVariables": []                       // J 权威；列 asset_variables；写者 = Asset CRUD + Run extract（+ 模板 Apply）；updateTestProject 不写本列
+}
+```
+
+接口资产 / 测值 JSON 见 [http-config-and-values.md](./http-config-and-values.md)；素材条目见 [assets.md](./assets.md)。
 
 跑流变量：`{{flow.*}}` · `{{env.*}}` · `{{asset.*}}`（详见 [flow-variables-and-values.md](./flow-variables-and-values.md)）。断言左值见 [test-flow-nodes.md](./test-flow-nodes.md)。
 
 ---
 
+## 3. 事实分层（防多口径）
 
+解耦 ≠ 多套权威。读法：
 
-## 3. 主链路（人可复现）
+| 类型 | 含义 | 例子 |
+| ---- | ---- | ---- |
+| **故意分层** | 生命周期不同，各有真相，勿合并成一套 | 模板种子 vs 已 Apply 的项目接口/流；鉴权 Profile ≠ 请求 `requestValue.auth` ≠ 运行期补头 |
+| **共享核心 + 多入口** | 入口可多，权威列 / 解析器只一套 | 调试台与跑流共用鉴权解析；Web / Staging / MCP 都写同一 `graphJson` |
+
+**接口侧**（形状全文 [http-config-and-values.md](./http-config-and-values.md)）：
+
+```jsonc
+{
+  // 【共享配置】传参/响应声明；节点弹窗可写回接口
+  "requestConfig": { /* method、params、body schema */ },
+  "responseConfig": { /* expectedResponseKind、responses */ },
+
+  // 【调试台测值】仅调试台读写；跑流不读、不回落
+  "requestValue": { /* headers / query / path / body / auth */ }
+
+  // 节点另有 data.requestValue（同形分仓）；跑流只认节点自己的
+}
+```
+
+**鉴权三层**（细则 §5）：项目 `authProfiles` → 接口/节点各自 `requestValue.auth` → 运行期 `AuthHeaderResolver` 补托管头。
+
+**流图真相**：只在 `test_flow.graphJson`；AI Staging 是提案，✓ 确认后才与人手保存同一落盘路径。
+
+改交界行为时：先对权威，再双侧核对 → [business-modules.md §3](./business-modules.md) 修时必看路径；前后端同语义实现 → [§4](./business-modules.md)。
+
+---
+
+## 4. 主链路（人可复现）
 
 ```text
 接口入库（IDEA 插件 / MCP import_apis / Web；**旧导入字段整批拒收，须升级插件或按新契约重导**）
@@ -69,7 +121,7 @@ flowchart TB
 | ----------- | ----------------------------------------- |
 | **改图画布**    | Web AI → Staging → 保存；规则见 [ai-staging.md](./ai-staging.md)；MCP **默认只能看**，成员角色可赋写流 / 跑流 / 导接口，场景见 [mcp.md §0](./mcp.md) |
 | **Staging** | ✓ = 确认提案；删除类 ✓ = 唯一确认；空 `nodes` 不算成功 |
-| **鉴权**      | 挂**项目**，不挂环境；见 §4                         |
+| **鉴权**      | 挂**项目**，不挂环境；见 §5                         |
 | **写库场景**    | 靶场先加载场景；节点可勾「执行前快照」；存档走库存档点插件（`sdap`） |
 
 
@@ -77,13 +129,11 @@ flowchart TB
 
 ---
 
-
-
-## 4. 项目鉴权
+## 5. 项目鉴权
 
 配置在测试项目设置抽屉「项目鉴权」。造流 Normalizer、Run、调试台共用同一解析器。调试台在 Headers 顶部展示算出的托管头，发送前替换 `{{asset.*}}`；取消勾选即不发送，跑流时节点上取消勾选的托管头同样不再要求凭证来源。
 
-### 4.1 模板与 Profile
+### 5.1 模板与 Profile
 
 
 | 概念                      | 要点                                                                          |
@@ -97,7 +147,7 @@ flowchart TB
 
 
 
-### 4.2 三层叠加
+### 5.2 三层叠加
 
 
 | 层级                | 要点                                                                            |
@@ -111,7 +161,7 @@ flowchart TB
 
 **登录抽凭证**：登录流 HTTP `extracts` 的 `name` 写完整路径（如 `asset.adminAuth.token`）进素材库；Profile 托管头引用 `{{asset.adminAuth.token}}` 等。**补头只认接口 `auth.mode`**（`none` 不加；`inherit`→Profile；`override`→接口头），不按预制口 / extracts 跳过。缺凭证来源不硬拦补头，真跑占位失败；由人/AI 后补来源。上传改接口行须带 mode；接口可选 **上传保护**（`sync_protected` / `syncProtected` 为 `0/1`），`1` 则导入整条跳过（**内置模板预制口默认 `1`**），`0` 后可覆盖。
 
-### 4.3 双端与门禁
+### 5.3 双端与门禁
 
 
 | 端   | 典型 path                   | extract                       |
@@ -129,7 +179,7 @@ flowchart TB
 
 验收步骤见手册 **T1.2**（项目模板）、**T1.8**（登录子流）、§F #21/#24。用法（导入导出 / 另存）见 [project-template.md](./project-template.md)。
 
-### 4.4 写操作与快照
+### 5.4 写操作与快照
 
 HTTP 节点可勾 **执行前快照**（`snapshotBefore`，测试流节点配置）。打档失败策略由环境存档点插件 config 的 `onSnapshotFailure` 决定：`abort` 中止 Run，`continue` 记失败后继续节点（不再策略级暂停）。执行经平台插件 `qualitest.sut-db-archive-point`（被测机 `sdap` + 项目 `bindAlias`）；环境须启用该插件并开启 `allowDestructiveReset`；未开总闸时 checkpoint 静默跳过。每次打点使用新 saveId，不覆盖同节点旧档。存档范围为挂载 store 整包（非按表）。**开启破坏性还原总闸时同一环境串行跑。** 插件 zip 在侧栏 **测试管理 → 插件管理**上传到质衡本机（`POST /project/pluginHost/install`，包登记全站共享）；被测机 CLI 仍须单独安装。
 
@@ -139,7 +189,7 @@ HTTP 节点可配 **重试直到通过**（`retryUntil`）：最多请求 N 次�
 
 
 
-## 5. AI、Staging 与常见门禁
+## 6. AI、Staging 与常见门禁
 
 细则：[ai-staging.md](./ai-staging.md) · [flow-variables-and-values.md](./flow-variables-and-values.md) · [assets.md](./assets.md) · [faq.md](./faq.md)
 
@@ -157,20 +207,23 @@ HTTP 节点可配 **重试直到通过**（`retryUntil`）：最多请求 N 次�
 
 
 
-## 6. 文档索引
+## 7. 文档索引
 
-
-| 文档                                                               | 何时看             |
-| ---------------------------------------------------------------- | --------------- |
-| **本文** | 概念、鉴权、主链路 |
-| [business-modules.md](./business-modules.md) | 业务模块地图、走读顺序、交界（故意分层 vs 共享核心） |
-| [test-flow-nodes.md](./test-flow-nodes.md) | 8 种节点与断言方言 |
-| [ai-staging.md](./ai-staging.md) | AI Diff / Staging 确认；含 `toolTrace` 排障口径 |
+| 文档 | 何时看 |
+| ---- | ------ |
+| **本文** | 对象、事实分层、主链路、鉴权 |
+| [business-modules.md](./business-modules.md) | 模块地图、交界、修时必看路径、前后端同语义 |
+| [http-config-and-values.md](./http-config-and-values.md) | 接口结构 / 测值 JSONC |
+| [test-flow-nodes.md](./test-flow-nodes.md) | 节点与断言方言 |
+| [flow-contract-2.0.md](./flow-contract-2.0.md) | 流契约 2.0 / Stage × CODE |
+| [ai-staging.md](./ai-staging.md) | AI Diff / Staging；`toolTrace` 排障 |
 | [flow-variables-and-values.md](./flow-variables-and-values.md) | 跑流变量与 HTTP 测值 |
 | [assets.md](./assets.md) | 素材库与测参文件 |
-| [faq.md](./faq.md) | 日常使用疑问（非冒烟专项） |
+| [project-template.md](./project-template.md) | 模板勾选 / 导入导出 / 另存 |
+| [platform-plugins.md](./platform-plugins.md) | 平台插件契约 |
+| [mcp.md](./mcp.md) | MCP；写流/跑流/导接口看成员角色；§0 人话场景 |
+| [faq.md](./faq.md) | 日常使用疑问 |
 | [全面测试手册.md](./全面测试手册.md) | T1→T3 验收与 §F/§G |
-| [mcp.md](./mcp.md) | MCP Token；默认可只读；写流 / 跑流 / 导接口看成员角色；§0 人话场景（前后端）；顶栏规程含单功能/整项目提示词 |
 | [deploy.md](./deploy.md) | 部署 / Compose |
 | [testing-conventions.md](./testing-conventions.md) | 工程测试约定 |
 | [ROADMAP.md](../ROADMAP.md) | 排期与待办 |

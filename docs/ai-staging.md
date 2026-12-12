@@ -105,7 +105,7 @@ issue.code 统一为 `RUN_READINESS_AUTH`；下表前缀仅出现在 **message**
 
 灌入 Staging 前前端另做轻量 schema：缺 id / 未知 type / update·delete 目标不存在的项、以及 addEdge 端点不在「画布 ∪ 本批新增节点」的项**不建 unit**（toast 提示）。
 
-鉴权产品口径见 [project-summary.md §4](./project-summary.md)。跑流变量 / inSeed 见 [flow-variables-and-values.md](./flow-variables-and-values.md)。
+鉴权产品口径见 [project-summary.md §5](./project-summary.md)。跑流变量 / inSeed 见 [flow-variables-and-values.md](./flow-variables-and-values.md)。
 
 ---
 

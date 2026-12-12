@@ -40,7 +40,7 @@ Common features (`http` + `http-external`, forward + `extracts`):
   - **XML auto-parse**: when Content-Type is `text/xml`, `application/xml` or `*+xml`, or is missing / `text/plain` and the body starts with `<?xml` or `<xml>`, the body becomes an object (root element dropped; repeated elements become arrays; leaves take text incl. CDATA; attributes ignored; DOCTYPE rejected). `http.body.return_code`, asserts, conditions and extracts (`$.return_code`) then read fields directly; the raw text stays in `http.bodyText` and in the step report `response.bodyText`. On parse failure the raw string is kept and the step result is unaffected
   - **Business code** `successCheck`: optional body-code allowlist after **2xx** only; `mode=off` disables
 - Placeholder resolution on params / body (`flow` / `env` / `asset`, …)
-- **Project auth headers** (Profiles / managed `{{asset.*}}` / `{{flow.*}}` → [project-summary.en.md §4](./project-summary.en.md))
+- **Project auth headers** (Profiles / managed `{{asset.*}}` / `{{flow.*}}` → [project-summary.en.md §5](./project-summary.en.md))
 - Then run `extracts`; asset persistence still only on 2xx. Indefinite paths (filters / `[*]`) that hit **exactly one** value are auto-unboxed to a scalar (same as asserts) so `{{flow.x}}` works in path params; **zero** hits stay `[]`, **multiple** stay a list. Do not append `[n]` after a filter — JsonPath applies the index to each match and often yields `[]`
 - Optional **snapshot before** (`snapshotBefore`, JSON boolean only; `http` / `script` / `assign`) for mutating calls (see concept map §4)
 - Optional **always run** (`alwaysRun`, JSON boolean only; `http` / `script` / `assign` / `subflow`): still executes in the post-failure continue phase
