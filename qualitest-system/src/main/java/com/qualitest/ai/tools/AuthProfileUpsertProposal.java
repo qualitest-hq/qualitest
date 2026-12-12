@@ -9,7 +9,7 @@ import java.util.Map;
 /**
  * 项目鉴权 Profile 的一次写入提案。
  * <p>
- * 半自动：upsert 工具只生成提案，用户确认后才改项目 auth_config；
+ * 半自动：upsert 工具只生成待确认提案，用户点确认后才把 patch 写入项目 auth_profiles；
  * 全自动：工具内已写库，status 为 confirmed。
  */
 @Getter

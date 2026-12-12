@@ -14,6 +14,9 @@ import java.util.Map;
  */
 public final class TestProjectApiGroupResolveSupport {
 
+    /** 空 apiGroup 落点文案；与前端 DEFAULT_API_GROUP / 模板 catalog 一致。 */
+    public static final String DEFAULT_API_GROUP = "默认分组";
+
     private TestProjectApiGroupResolveSupport() {}
 
     /**
@@ -25,7 +28,7 @@ public final class TestProjectApiGroupResolveSupport {
             String apiGroup,
             Map<String, Long> cache) {
         if (StrUtil.isBlank(apiGroup)) {
-            return findOrCreate(groupService, projectId, "默认分组", 0L, cache);
+            return findOrCreate(groupService, projectId, DEFAULT_API_GROUP, 0L, cache);
         }
         if (!apiGroup.contains(".")) {
             return findOrCreate(groupService, projectId, apiGroup.trim(), 0L, cache);

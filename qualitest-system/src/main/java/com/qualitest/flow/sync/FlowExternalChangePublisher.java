@@ -58,13 +58,13 @@ public class FlowExternalChangePublisher {
                 .build());
     }
 
-    /** 项目鉴权配置已写入 */
-    public void publishAuthConfigChanged(Long testProjectId, String source) {
+    /** 通知订阅方：该项目的多端鉴权 Profile 已落库，可刷新画布鉴权展示 */
+    public void publishAuthProfilesChanged(Long testProjectId, String source) {
         if (testProjectId == null) {
             return;
         }
         publish(FlowExternalChangeEvent.builder()
-                .type(FlowExternalChangeEvent.TYPE_AUTH_CONFIG_CHANGED)
+                .type(FlowExternalChangeEvent.TYPE_AUTH_PROFILES_CHANGED)
                 .testProjectId(testProjectId)
                 .source(source != null ? source : FlowExternalChangeSourceHolder.getOrDefault())
                 .build());

@@ -61,7 +61,7 @@ public class GetApiDetailsTool implements QualitestTool {
         if (ctx.getTestProjectId() != null) {
             TestProject project = testProjectMapper.selectTestProjectById(ctx.getTestProjectId());
             if (project != null) {
-                projectAuthJson = project.getAuthConfig();
+                projectAuthJson = project.getAuthProfiles();
             }
         }
 

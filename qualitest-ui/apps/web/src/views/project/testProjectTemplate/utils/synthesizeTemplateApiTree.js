@@ -1,10 +1,10 @@
 /**
  * 将模板 templateApis 合成 HttpConfigModal / AI 可用的 API 树与目录。
- * 行上 testProjectApiId 为作者期雪花字符串；缺则 ensure 后生成。
+ * 行上 testProjectApiId 为作者期雪花字符串；只读不发号，缺 id 的行不进目录。
  * 目录由 apiGroup 点号路径嵌套展开（与 Apply 侧 resolve 一致；空 → 默认分组）。
  */
 import { resolveApiMethod } from './templateForm'
-import { ensureTemplateApiIds, resolveTemplateApiId } from './templateApiId'
+import { resolveTemplateApiId } from './templateApiId'
 
 /** 与 Apply / TestProjectApiGroupResolveSupport 空路径落点一致 */
 export const DEFAULT_API_GROUP = '默认分组'
@@ -48,7 +48,7 @@ export function collectApiGroupPaths(templateApis) {
  * @returns {{ tree: object[], catalog: Array<{ syntheticId: string, api: object }> }}
  */
 export function synthesizeTemplateApiCatalog(templateApis) {
-  const { apis: list } = ensureTemplateApiIds(Array.isArray(templateApis) ? templateApis : [])
+  const list = Array.isArray(templateApis) ? templateApis : []
   const catalog = []
   list.forEach((api, sourceIndex) => {
     if (!api || typeof api !== 'object') return

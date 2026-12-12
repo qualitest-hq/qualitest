@@ -26,7 +26,7 @@ import java.util.Map;
  * AI 造流写工具：按 profileId 浅合并更新多端 Profile，或 create=true 时新建。
  * <p>
  * patch 可改：name、pathPrefix、鉴权托管头、responseConvention（响应约定四字段）。
- * 半自动：须有提案捕获器；只记 pending 提案，用户确认后才写 auth_config。<br>
+ * 半自动：须有提案捕获器；只记 pending 提案，用户确认后才写 auth_profiles。<br>
  * 全自动：工具内直接写库，提案 status 为 confirmed；捕获器可为空。
  * 模板画布模式禁止写入。
  */
@@ -80,7 +80,7 @@ public class UpsertAuthProfileTool implements QualitestTool {
         if (project == null) {
             return FlowDesignToolSupport.errorJson("项目不存在");
         }
-        ProjectAuthConfig config = ProjectAuthConfigSupport.parse(project.getAuthConfig());
+        ProjectAuthConfig config = ProjectAuthConfigSupport.parse(project.getAuthProfiles());
         ProjectAuthProfile existing = ProjectAuthConfigSupport.findProfile(config, profileId);
         if (existing == null && !create) {
             return FlowDesignToolSupport.errorJson("未找到 Profile id=" + profileId);
@@ -94,7 +94,6 @@ public class UpsertAuthProfileTool implements QualitestTool {
                 ? existing
                 : ProjectAuthProfile.builder()
                 .id(profileId.isEmpty() ? "new" : profileId)
-                .apis(List.of())
                 .build();
         ProjectAuthProfile preview = AuthProfileUpsertSupport.applyPatch(previewBase, patch);
         Map<String, Object> after = AuthProfileUpsertSupport.snapshot(preview);

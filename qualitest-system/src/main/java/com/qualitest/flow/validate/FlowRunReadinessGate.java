@@ -99,6 +99,6 @@ public class FlowRunReadinessGate {
             return null;
         }
         TestProject project = testProjectMapper.selectTestProjectById(testProjectId);
-        return project != null ? project.getAuthConfig() : null;
+        return project != null ? project.getAuthProfiles() : null;
     }
 }

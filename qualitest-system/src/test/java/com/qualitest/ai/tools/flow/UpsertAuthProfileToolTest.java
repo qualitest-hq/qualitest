@@ -85,7 +85,7 @@ class UpsertAuthProfileToolTest {
     void upsert_recordsPendingWhenSemiAuto() {
         when(testProjectMapper.selectTestProjectById(PROJECT_ID)).thenReturn(TestProject.builder()
                 .testProjectId(PROJECT_ID)
-                .authConfig("{}")
+                .authProfiles("[]")
                 .build());
         FlowDesignToolContext ctx = FlowDesignToolContext.builder()
                 .testProjectId(PROJECT_ID)
@@ -114,7 +114,7 @@ class UpsertAuthProfileToolTest {
     void upsert_autopilot_withoutCapture_persists() {
         when(testProjectMapper.selectTestProjectById(PROJECT_ID)).thenReturn(TestProject.builder()
                 .testProjectId(PROJECT_ID)
-                .authConfig("{}")
+                .authProfiles("[]")
                 .build());
         when(testProjectMapper.updateTestProject(any())).thenReturn(1);
         FlowDesignToolContext autoNoCapture = FlowDesignToolContext.builder()

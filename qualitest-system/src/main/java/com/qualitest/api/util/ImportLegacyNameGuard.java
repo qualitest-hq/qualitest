@@ -15,28 +15,76 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * 导入链路废弃字段检测：发现旧键名则整批拒绝。
+ * 导入契约校验：接口导入与项目模板包只认当前字段名，出现不支持的键则整批拒绝。
  */
 public final class ImportLegacyNameGuard {
 
-    /** 接口导入项顶层废弃键 */
-    private static final Set<String> API_ITEM_TOP_LEGACY = Set.of(
+    /** 接口导入项顶层不支持的键 */
+    private static final Set<String> API_ITEM_UNSUPPORTED = Set.of(
             "testValueConfig",
             "designHints");
 
-    /** requestConfig / responseConfig 子树内废弃键 */
-    private static final Set<String> CONFIG_SUBTREE_LEGACY = Set.of(
+    /** requestConfig / responseConfig 子树内不支持的键 */
+    private static final Set<String> CONFIG_SUBTREE_UNSUPPORTED = Set.of(
             "declaredHeaders",
             "configVersion",
             "examplesById",
             "removedParams",
             "archivedExamples");
 
-    /** 导入包 JSON 顶层废弃键（与 formatVersion 无关） */
-    private static final Set<String> PACK_ROOT_LEGACY = Set.of("configVersion");
+    /** 导入包 JSON 顶层不支持的键 */
+    private static final Set<String> PACK_ROOT_UNSUPPORTED = Set.of("configVersion");
 
-    /** 流程图节点 data 上废弃键 */
-    private static final Set<String> FLOW_NODE_DATA_LEGACY = Set.of(
+    /** 项目模板包根级允许的键 */
+    private static final Set<String> TEMPLATE_PACK_ALLOWED_ROOT = Set.of(
+            "formatVersion",
+            "templateName",
+            "remark",
+            "enableStatus",
+            "sortNum",
+            "authProfiles",
+            "templateApis",
+            "templateAssets",
+            "templateEnvs",
+            "templateFlows",
+            "templatePrompts");
+
+    /** 预制接口条目允许的键 */
+    private static final Set<String> TEMPLATE_API_ALLOWED = Set.of(
+            "testProjectApiId",
+            "apiName",
+            "apiPath",
+            "apiGroup",
+            "protocolType",
+            "apiStatus",
+            "apiDescription",
+            "requestConfig",
+            "headers",
+            "cookies",
+            "responseConfig",
+            "requestValue",
+            "responseValue",
+            "syncProtected",
+            "preRequestScript",
+            "postRequestScript");
+
+    /** 预制素材条目允许的键 */
+    private static final Set<String> TEMPLATE_ASSET_ALLOWED = Set.of(
+            "key",
+            "value",
+            "remark");
+
+    /** 预制提示词条目允许的键 */
+    private static final Set<String> TEMPLATE_PROMPT_ALLOWED = Set.of(
+            "templateTitle",
+            "templateDescription",
+            "templateContent",
+            "sessionScene",
+            "sortNum",
+            "remark");
+
+    /** 流程图节点 data 上不支持的键 */
+    private static final Set<String> FLOW_NODE_DATA_UNSUPPORTED = Set.of(
             "callMode",
             "statusCheck",
             "apiAuthMode",
@@ -47,16 +95,16 @@ public final class ImportLegacyNameGuard {
     }
 
     /**
-     * 校验 API 批量导入包，含任意旧字段则抛业务异常。
+     * 校验 API 批量导入包，含不支持字段则抛业务异常。
      */
     public static void assertNoLegacyApiImport(ApiImportParams params) {
         if (params == null) {
             return;
         }
         if (params.getUnknownFields() != null) {
-            for (String key : PACK_ROOT_LEGACY) {
+            for (String key : PACK_ROOT_UNSUPPORTED) {
                 if (params.getUnknownFields().containsKey(key)) {
-                    throw legacyField(key);
+                    throw unsupportedField(key);
                 }
             }
         }
@@ -76,90 +124,68 @@ public final class ImportLegacyNameGuard {
         if (item == null || item.isEmpty()) {
             return;
         }
-        for (String key : API_ITEM_TOP_LEGACY) {
+        for (String key : API_ITEM_UNSUPPORTED) {
             if (item.containsKey(key)) {
-                throw legacyField(key);
+                throw unsupportedField(key);
             }
         }
-        for (String key : PACK_ROOT_LEGACY) {
+        for (String key : PACK_ROOT_UNSUPPORTED) {
             if (item.containsKey(key)) {
-                throw legacyField(key);
+                throw unsupportedField(key);
             }
         }
-        for (String key : CONFIG_SUBTREE_LEGACY) {
+        for (String key : CONFIG_SUBTREE_UNSUPPORTED) {
             if (item.containsKey(key)) {
-                throw legacyField(key);
+                throw unsupportedField(key);
             }
         }
         Object requestConfig = item.get("requestConfig");
         if (requestConfig != null) {
-            String found = findLegacyInConfigSubtree(toJsonNode(requestConfig));
+            String found = findUnsupportedInConfigSubtree(toJsonNode(requestConfig));
             if (found != null) {
-                throw legacyField(found);
+                throw unsupportedField(found);
             }
         }
         Object responseConfig = item.get("responseConfig");
         if (responseConfig != null) {
-            String found = findLegacyInConfigSubtree(toJsonNode(responseConfig));
+            String found = findUnsupportedInConfigSubtree(toJsonNode(responseConfig));
             if (found != null) {
-                throw legacyField(found);
+                throw unsupportedField(found);
             }
         }
     }
 
     /**
-     * 校验项目模板完整包 / 精简包 JSON 根节点。
+     * 校验项目模板包 JSON 根节点：只认当前契约字段。
      */
     public static void assertNoLegacyTemplatePack(JsonNode root) {
         if (root == null || !root.isObject()) {
             return;
         }
-        String packRoot = firstLegacyObjectKey(root, PACK_ROOT_LEGACY);
-        if (packRoot != null) {
-            throw legacyField(packRoot);
+        String unknownRoot = firstDisallowedObjectKey(root, TEMPLATE_PACK_ALLOWED_ROOT);
+        if (unknownRoot != null) {
+            throw unsupportedField(unknownRoot);
         }
         JsonNode templateApis = root.get("templateApis");
         if (templateApis != null && templateApis.isArray()) {
             scanPrefabApiArray(templateApis);
         }
-        JsonNode slimApis = root.get("apis");
-        if (slimApis != null && slimApis.isArray()) {
-            scanPrefabApiArray(slimApis);
+        JsonNode templateAssets = root.get("templateAssets");
+        if (templateAssets != null && templateAssets.isArray()) {
+            scanPrefabAssetArray(templateAssets);
         }
         JsonNode templateFlows = root.get("templateFlows");
         if (templateFlows != null && templateFlows.isArray()) {
             scanTemplateFlows(templateFlows);
         }
-    }
-
-    /**
-     * 校验项目鉴权配置原始 JSON：每个 Profile 的预制接口 apis[] 含旧字段则拒绝。
-     * 非法 JSON 或结构不符时不在此处报错，交给后续解析。
-     */
-    public static void assertNoLegacyAuthConfigJson(String raw) {
-        if (StrUtil.isBlank(raw)) {
-            return;
-        }
-        JsonNode root;
-        try {
-            root = ApiConfigJsonSupport.readTree(raw.trim());
-        } catch (JsonProcessingException e) {
-            return;
-        }
-        JsonNode profiles = root == null ? null : root.get("authProfiles");
-        if (profiles == null || !profiles.isArray()) {
-            return;
-        }
-        for (JsonNode profile : profiles) {
-            JsonNode apis = profile == null ? null : profile.get("apis");
-            if (apis != null && apis.isArray()) {
-                scanPrefabApiArray(apis);
-            }
+        JsonNode templatePrompts = root.get("templatePrompts");
+        if (templatePrompts != null && templatePrompts.isArray()) {
+            scanPrefabPromptArray(templatePrompts);
         }
     }
 
     /**
-     * 校验库内模板实体上的预制接口与预制流 JSON。
+     * 校验库内模板实体上的预制接口 / 素材 / 流 / 提示词 JSON。
      */
     public static void assertNoLegacyTemplateEntity(TestProjectTemplate template) {
         if (template == null) {
@@ -169,9 +195,17 @@ public final class ImportLegacyNameGuard {
             JsonNode apis = parseJsonArrayOrThrow(template.getTemplateApis(), "templateApis");
             scanPrefabApiArray(apis);
         }
+        if (StrUtil.isNotBlank(template.getTemplateAssets())) {
+            JsonNode assets = parseJsonArrayOrThrow(template.getTemplateAssets(), "templateAssets");
+            scanPrefabAssetArray(assets);
+        }
         if (StrUtil.isNotBlank(template.getTemplateFlows())) {
             JsonNode flows = parseJsonArrayOrThrow(template.getTemplateFlows(), "templateFlows");
             scanTemplateFlows(flows);
+        }
+        if (StrUtil.isNotBlank(template.getTemplatePrompts())) {
+            JsonNode prompts = parseJsonArrayOrThrow(template.getTemplatePrompts(), "templatePrompts");
+            scanPrefabPromptArray(prompts);
         }
     }
 
@@ -180,19 +214,19 @@ public final class ImportLegacyNameGuard {
             return;
         }
         if (item.getUnknownFields() != null) {
-            for (String key : API_ITEM_TOP_LEGACY) {
+            for (String key : API_ITEM_UNSUPPORTED) {
                 if (item.getUnknownFields().containsKey(key)) {
-                    throw legacyField(key);
+                    throw unsupportedField(key);
                 }
             }
         }
-        String inRequest = findLegacyInConfigJsonString(item.getRequestConfig());
+        String inRequest = findUnsupportedInConfigJsonString(item.getRequestConfig());
         if (inRequest != null) {
-            throw legacyField(inRequest);
+            throw unsupportedField(inRequest);
         }
-        String inResponse = findLegacyInConfigJsonString(item.getResponseConfig());
+        String inResponse = findUnsupportedInConfigJsonString(item.getResponseConfig());
         if (inResponse != null) {
-            throw legacyField(inResponse);
+            throw unsupportedField(inResponse);
         }
     }
 
@@ -209,22 +243,52 @@ public final class ImportLegacyNameGuard {
         if (api == null || !api.isObject()) {
             return;
         }
-        String top = firstLegacyObjectKey(api, API_ITEM_TOP_LEGACY);
-        if (top != null) {
-            throw legacyField(top);
+        String unknown = firstDisallowedObjectKey(api, TEMPLATE_API_ALLOWED);
+        if (unknown != null) {
+            throw unsupportedField(unknown);
         }
         JsonNode requestConfig = api.get("requestConfig");
         if (requestConfig != null) {
-            String found = findLegacyInConfigSubtree(requestConfig);
+            String found = findUnsupportedInConfigSubtree(requestConfig);
             if (found != null) {
-                throw legacyField(found);
+                throw unsupportedField(found);
             }
         }
         JsonNode responseConfig = api.get("responseConfig");
         if (responseConfig != null) {
-            String found = findLegacyInConfigSubtree(responseConfig);
+            String found = findUnsupportedInConfigSubtree(responseConfig);
             if (found != null) {
-                throw legacyField(found);
+                throw unsupportedField(found);
+            }
+        }
+    }
+
+    private static void scanPrefabAssetArray(JsonNode array) {
+        if (array == null || !array.isArray()) {
+            return;
+        }
+        for (JsonNode row : array) {
+            if (row == null || !row.isObject()) {
+                continue;
+            }
+            String unknown = firstDisallowedObjectKey(row, TEMPLATE_ASSET_ALLOWED);
+            if (unknown != null) {
+                throw unsupportedField(unknown);
+            }
+        }
+    }
+
+    private static void scanPrefabPromptArray(JsonNode array) {
+        if (array == null || !array.isArray()) {
+            return;
+        }
+        for (JsonNode row : array) {
+            if (row == null || !row.isObject()) {
+                continue;
+            }
+            String unknown = firstDisallowedObjectKey(row, TEMPLATE_PROMPT_ALLOWED);
+            if (unknown != null) {
+                throw unsupportedField(unknown);
             }
         }
     }
@@ -251,27 +315,27 @@ public final class ImportLegacyNameGuard {
                 }
                 JsonNode data = node.get("data");
                 if (data != null && data.isObject()) {
-                    String legacy = firstLegacyObjectKey(data, FLOW_NODE_DATA_LEGACY);
-                    if (legacy != null) {
-                        throw legacyField(legacy);
+                    String unsupported = firstObjectKeyInSet(data, FLOW_NODE_DATA_UNSUPPORTED);
+                    if (unsupported != null) {
+                        throw unsupportedField(unsupported);
                     }
                 }
             }
         }
     }
 
-    private static String findLegacyInConfigJsonString(String raw) {
+    private static String findUnsupportedInConfigJsonString(String raw) {
         if (StrUtil.isBlank(raw)) {
             return null;
         }
         try {
-            return findLegacyInConfigSubtree(ApiConfigJsonSupport.readTree(raw));
+            return findUnsupportedInConfigSubtree(ApiConfigJsonSupport.readTree(raw));
         } catch (JsonProcessingException e) {
             return null;
         }
     }
 
-    private static String findLegacyInConfigSubtree(JsonNode node) {
+    private static String findUnsupportedInConfigSubtree(JsonNode node) {
         if (node == null || node.isNull()) {
             return null;
         }
@@ -279,17 +343,17 @@ public final class ImportLegacyNameGuard {
             Iterator<Map.Entry<String, JsonNode>> it = node.fields();
             while (it.hasNext()) {
                 Map.Entry<String, JsonNode> entry = it.next();
-                if (CONFIG_SUBTREE_LEGACY.contains(entry.getKey())) {
+                if (CONFIG_SUBTREE_UNSUPPORTED.contains(entry.getKey())) {
                     return entry.getKey();
                 }
-                String nested = findLegacyInConfigSubtree(entry.getValue());
+                String nested = findUnsupportedInConfigSubtree(entry.getValue());
                 if (nested != null) {
                     return nested;
                 }
             }
         } else if (node.isArray()) {
             for (JsonNode child : node) {
-                String nested = findLegacyInConfigSubtree(child);
+                String nested = findUnsupportedInConfigSubtree(child);
                 if (nested != null) {
                     return nested;
                 }
@@ -298,14 +362,30 @@ public final class ImportLegacyNameGuard {
         return null;
     }
 
-    private static String firstLegacyObjectKey(JsonNode object, Set<String> legacyKeys) {
+    /** 对象上出现不在 allow 集合中的键时返回该键名。 */
+    private static String firstDisallowedObjectKey(JsonNode object, Set<String> allowed) {
         if (object == null || !object.isObject()) {
             return null;
         }
         Iterator<String> names = object.fieldNames();
         while (names.hasNext()) {
             String name = names.next();
-            if (legacyKeys.contains(name)) {
+            if (!allowed.contains(name)) {
+                return name;
+            }
+        }
+        return null;
+    }
+
+    /** 对象上出现 forbidden 集合中的键时返回该键名。 */
+    private static String firstObjectKeyInSet(JsonNode object, Set<String> keys) {
+        if (object == null || !object.isObject()) {
+            return null;
+        }
+        Iterator<String> names = object.fieldNames();
+        while (names.hasNext()) {
+            String name = names.next();
+            if (keys.contains(name)) {
                 return name;
             }
         }
@@ -344,8 +424,7 @@ public final class ImportLegacyNameGuard {
         }
     }
 
-    private static ServiceException legacyField(String field) {
-        return new ServiceException(
-                "导入包包含已废弃字段「" + field + "」，请升级 IDEA 插件或按新版契约重导");
+    private static ServiceException unsupportedField(String field) {
+        return new ServiceException("不支持字段「" + field + "」");
     }
 }

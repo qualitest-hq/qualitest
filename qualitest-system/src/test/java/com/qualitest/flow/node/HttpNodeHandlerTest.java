@@ -639,10 +639,10 @@ class HttpNodeHandlerTest {
                 DebugHttpForwardResult.success(200, "OK", Map.of(),
                         "{\"code\":0,\"msg\":\"手机号码不正确！\"}")
         );
-        ctx.setProjectAuthConfig("""
-                {"authProfiles":[{"id":"client","name":"客户端","match":{"pathPrefix":["/api"]},
+        ctx.setProjectAuthProfiles("""
+                [{"id":"client","name":"客户端","match":{"pathPrefix":["/api"]},
                 "headerName":"token","headerValueTemplate":"{{asset.clientAuth.token}}",
-                "responseConvention":{"codePath":"$.code","successValues":[1],"messagePath":"$.msg","dataPath":"$.data"}}]}
+                "responseConvention":{"codePath":"$.code","successValues":[1],"messagePath":"$.msg","dataPath":"$.data"}}]
                 """);
         ctx.getAsset().put("clientAuth", new HashMap<>(Map.of("token", "dummy")));
 
@@ -774,11 +774,11 @@ class HttpNodeHandlerTest {
     @Order(21)
     @DisplayName("业务码：字符串 SUCCESS 可作白名单")
     void execute_stringBizCode_successAndFail() {
-        ctx.setProjectAuthConfig("""
-                {"authProfiles":[{"id":"wx","name":"微信","match":{"pathPrefix":["/pay"]},
+        ctx.setProjectAuthProfiles("""
+                [{"id":"wx","name":"微信","match":{"pathPrefix":["/pay"]},
                 "headerName":"X-Unused","headerValueTemplate":"1",
                 "responseConvention":{"codePath":"return_code","successValues":["SUCCESS"],
-                "messagePath":"return_msg","dataPath":"data"}}]}
+                "messagePath":"return_msg","dataPath":"data"}}]
                 """);
 
         Map<String, Object> data = new HashMap<>();

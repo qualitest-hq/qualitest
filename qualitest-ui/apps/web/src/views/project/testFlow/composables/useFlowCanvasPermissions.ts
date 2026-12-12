@@ -14,7 +14,7 @@ import { useFlowCanvasStore } from '../stores/flowCanvasStore';
 
 export function useFlowCanvasPermissions() {
   const store = useFlowCanvasStore();
-  /** 是否处于模板预制流画布（只读） */
+  /** 是否处于模板预制流画布（流图只读；接口共享结构可经弹窗写回草稿） */
   const isTemplateCanvas = computed(() => store.canvasMode === 'template');
 
   /** 项目能力集合 */
@@ -55,7 +55,7 @@ export function useFlowCanvasPermissions() {
 
   /** 无法编辑时的原因文案；可编辑时为空串 */
   const editDeniedReason = computed(() => {
-    if (isTemplateCanvas.value) return '模板画布只读，无法编辑';
+    if (isTemplateCanvas.value) return '模板画布流图只读；接口结构可经节点弹窗写回草稿';
     if (!checkPermi(['project:testProject:edit'])) return '当前账号无编辑权限';
     if (!store.capabilitiesLoaded) return '项目权限加载中…';
     if (!caps.value.has('flow:edit')) return '当前账号无编辑权限';

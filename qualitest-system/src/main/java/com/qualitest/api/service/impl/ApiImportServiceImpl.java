@@ -426,18 +426,19 @@ public class ApiImportServiceImpl implements IApiImportService {
     }
 
     /**
-     * 项目级上传且当前为空时写入 RuoYi Bearer 三口；已有配置不覆盖。
+     * 项目级上传且当前为空时写入 RuoYi Bearer Profile，并把 RuoYi 鉴权三口种子进项目接口表；已有配置不覆盖。
      */
     private ProjectAuthConfig resolveProjectAuthForImport(Long projectId, ApiImportParams params) {
         TestProject project = testProjectService.selectTestProjectById(projectId);
         ProjectAuthConfig existing = ProjectAuthConfigSupport.parse(
-                project != null ? project.getAuthConfig() : null);
+                project != null ? project.getAuthProfiles() : null);
         boolean seedIfEmpty = params.getUploadType() != null
                 && params.getUploadType().seedProjectAuthIfEmpty();
         if (seedIfEmpty && ProjectAuthConfigSupport.isEmpty(existing)) {
             ProjectAuthConfig seeded = ProjectAuthConfigSupport.ruoyiBearerTemplate();
             persistProjectAuthConfig(projectId, seeded);
-            projectAuthTemplateApplyService.seedPrefabricatedApis(projectId, seeded);
+            projectAuthTemplateApplyService.seedPrefabricatedApis(
+                    projectId, ProjectAuthConfigSupport.ruoyiBearerApis());
             log.info("项目鉴权配置已写入 RuoYi Bearer 种子: projectId={}, uploadType={}",
                     projectId, params.getUploadType().getCode());
             return seeded;
@@ -453,7 +454,7 @@ public class ApiImportServiceImpl implements IApiImportService {
     private void persistProjectAuthConfig(Long projectId, ProjectAuthConfig config) {
         TestProject update = new TestProject();
         update.setTestProjectId(projectId);
-        update.setAuthConfig(ProjectAuthConfigSupport.toJson(
+        update.setAuthProfiles(ProjectAuthConfigSupport.toJson(
                 ProjectAuthConfigSupport.normalize(config)));
         update.setUpdateTime(DateUtils.getNowDate());
         testProjectService.updateTestProject(update);
@@ -539,7 +540,7 @@ public class ApiImportServiceImpl implements IApiImportService {
         }
         if (StrUtil.isBlank(item.getApiGroup())) {
             // 允许为空，会使用默认分组
-            item.setApiGroup("默认分组");
+            item.setApiGroup(TestProjectApiGroupResolveSupport.DEFAULT_API_GROUP);
         }
     }
 }

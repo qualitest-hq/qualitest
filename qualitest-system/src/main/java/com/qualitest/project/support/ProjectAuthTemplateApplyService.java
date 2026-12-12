@@ -7,12 +7,9 @@ import com.qualitest.ai.domain.AiPromptTemplate;
 import com.qualitest.ai.params.AiPromptTemplateParams;
 import com.qualitest.ai.result.AiPromptTemplateResult;
 import com.qualitest.ai.service.IAiPromptTemplateService;
-import com.qualitest.api.model.ApiAuthConfig;
 import com.qualitest.api.model.ProjectAuthConfig;
-import com.qualitest.api.model.ProjectAuthConfig.Match;
 import com.qualitest.api.model.ProjectAuthConfig.PrefabricatedApi;
 import com.qualitest.api.model.ProjectAuthConfig.ProjectAuthProfile;
-import com.qualitest.project.auth.ApiAuthConfigSupport;
 import com.qualitest.api.util.ApiImportMatchSupport;
 import com.qualitest.project.auth.ProjectAuthConfigSupport;
 import com.qualitest.api.util.ImportLegacyNameGuard;
@@ -37,6 +34,7 @@ import com.qualitest.project.support.PrefabricatedTemplateExtrasSupport.PrefabEn
 import com.qualitest.project.support.PrefabricatedTemplateExtrasSupport.PrefabFlow;
 import com.qualitest.project.support.PrefabricatedTemplateExtrasSupport.PrefabParam;
 import com.qualitest.project.support.PrefabricatedTemplateExtrasSupport.PrefabPrompt;
+import com.qualitest.project.support.PrefabricatedTemplateExtrasSupport.TemplateAuthProfile;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.context.annotation.Lazy;
@@ -48,7 +46,6 @@ import java.util.Date;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -59,9 +56,10 @@ import java.util.Set;
  * 规则简述：
  * <ul>
  *   <li>同名 Profile 整份跳过；</li>
- *   <li>预制接口按 method+path 去重，已有则不插入、不改已有行；</li>
- *   <li>托管头优先由预制测试流 extracts 派生；无流时读 match_config.credential；仍无法得到完整托管头则拒绝该条；</li>
- *   <li>预制参数：仅 kind=asset → 项目素材库（Profile 同名跳过仍补种子）；环境变量只取预制环境的 envVariables；</li>
+ *   <li>Profile 只含 match / 托管头 / 响应约定，取自模板 authProfiles[0]；预制接口只种子到接口表；</li>
+ *   <li>预制接口按 method+path 去重，已有则不插入、不改已有行；鉴权只认 requestValue.auth；</li>
+ *   <li>托管头：authProfiles[0] 写全则直接用；否则由预制测试流 extracts 派生，再读 authProfiles[0].credential；仍不全则拒绝该条；</li>
+ *   <li>预制素材 → 项目素材库（Profile 同名跳过仍补种子）；环境变量只取预制环境的 envVariables；</li>
  *   <li>预制测试流按 flowName 去重后写入项目测试流，并尽量绑定项目接口 id；</li>
  *   <li>预制提示词写入项目级 ai_prompt_template（同 sessionScene+title 跳过；Profile 已存在仍会补种子）。</li>
  * </ul>
@@ -104,7 +102,7 @@ public class ProjectAuthTemplateApplyService {
 
     /**
      * 按勾选顺序把模板写入项目。
-     * 步骤：组装鉴权 Profile → 写项目 auth_config → 种子接口 → 种子测试流（含 inSeed）
+     * 步骤：组装鉴权 Profile → 写项目 auth_profiles → 种子接口 → 种子测试流（含 inSeed）
      * → 种子预制环境 / 素材口令 / AI 提示词（后四项 Profile 已存在仍补）。
      */
     @Transactional(rollbackFor = Exception.class)
@@ -120,21 +118,16 @@ public class ProjectAuthTemplateApplyService {
         if (project == null) {
             throw new ServiceException("项目不存在");
         }
-        ProjectAuthConfig current = ProjectAuthConfigSupport.parse(project.getAuthConfig());
+        ProjectAuthConfig current = ProjectAuthConfigSupport.parse(project.getAuthProfiles());
         current.setAuthProfiles(current.getAuthProfiles() == null
                 ? new ArrayList<>()
                 : new ArrayList<>(current.getAuthProfiles()));
 
         Set<String> existingNames = new HashSet<>();
-        Set<String> apiIdentities = new LinkedHashSet<>();
         for (ProjectAuthProfile profile : current.getAuthProfiles()) {
-            if (profile == null) {
-                continue;
-            }
-            if (StrUtil.isNotBlank(profile.getName())) {
+            if (profile != null && StrUtil.isNotBlank(profile.getName())) {
                 existingNames.add(profile.getName().trim());
             }
-            collectApiIdentities(profile, apiIdentities);
         }
 
         List<PrefabricatedApi> toSeed = new ArrayList<>();
@@ -157,7 +150,8 @@ public class ProjectAuthTemplateApplyService {
             if (existingNames.contains(name)) {
                 continue;
             }
-            ProjectAuthProfile profile = toProfile(template, apiIdentities, toSeed);
+            ProjectAuthProfile profile = toProfile(template);
+            toSeed.addAll(parseApis(template));
             current.getAuthProfiles().add(profile);
             existingNames.add(name);
             appliedTemplates.add(template);
@@ -169,7 +163,7 @@ public class ProjectAuthTemplateApplyService {
         }
         TestProject update = new TestProject();
         update.setTestProjectId(testProjectId);
-        update.setAuthConfig(ProjectAuthConfigSupport.toJson(normalized));
+        update.setAuthProfiles(ProjectAuthConfigSupport.toJson(normalized));
         update.setUpdateTime(DateUtils.getNowDate());
         testProjectMapper.updateTestProject(update);
 
@@ -186,87 +180,70 @@ public class ProjectAuthTemplateApplyService {
     }
 
     /**
-     * 仅按鉴权配置里的预制接口插入项目接口（已有 method+path 跳过）。
-     * 不处理预制参数、不处理预制测试流。
+     * 仅把给定预制接口插入项目接口表（已有 method+path 跳过）。
+     * 不处理素材、不处理预制测试流。
+     *
+     * @param testProjectId 项目 id
+     * @param apis          预制接口；每条须含 requestValue.auth.mode
      */
     @Transactional(rollbackFor = Exception.class)
-    public void seedPrefabricatedApis(Long testProjectId, ProjectAuthConfig config) {
-        List<PrefabricatedApi> toSeed = new ArrayList<>();
-        if (config != null && config.getAuthProfiles() != null) {
-            for (ProjectAuthProfile profile : config.getAuthProfiles()) {
-                if (profile != null && profile.getApis() != null) {
-                    toSeed.addAll(profile.getApis());
-                }
-            }
-        }
-        seedApis(testProjectId, toSeed);
+    public void seedPrefabricatedApis(Long testProjectId, List<PrefabricatedApi> apis) {
+        seedApis(testProjectId, ProjectAuthConfigSupport.normalizeTemplateApis(apis, "预制接口"));
     }
 
     /**
      * 把一条模板转成项目鉴权 Profile。
-     * 生成新 Profile id；名称用模板名；path 已存在的预制接口不放入 Profile、也不再种子；
-     * 托管头优先由预制测试流 extracts 得到，其次由 match_config.credential 得到。
+     * 生成新 Profile id；名称用模板名；match / 响应约定原样取自 authProfiles[0]；
+     * 托管头：authProfiles[0] 写全直接用，否则由登录流 extracts 派生，再由 authProfiles[0].credential 派生。
      */
-    private ProjectAuthProfile toProfile(
-            TestProjectTemplate template, Set<String> apiIdentities, List<PrefabricatedApi> toSeed) {
-        Match match = null;
-        if (StrUtil.isNotBlank(template.getMatchConfig()) && !"null".equals(template.getMatchConfig().trim())) {
-            try {
-                match = JSONUtil.toBean(template.getMatchConfig().trim(), Match.class);
-            } catch (Exception e) {
-                throw new ServiceException("模板 match_config 不是合法 JSON: " + template.getTemplateName());
+    private ProjectAuthProfile toProfile(TestProjectTemplate template) {
+        TemplateAuthProfile source = PrefabricatedTemplateExtrasSupport.parseTemplateAuthProfile(
+                template.getAuthProfiles(), template.getTemplateName());
+        String headerName;
+        String headerValueTemplate;
+        if (source != null && source.hasCompleteHeader()) {
+            headerName = source.getHeaderName();
+            headerValueTemplate = source.getHeaderValueTemplate();
+        } else {
+            DerivedCredential derived = PrefabricatedTemplateExtrasSupport.deriveCredential(
+                    template.getTemplateFlows());
+            if (derived == null && source != null) {
+                derived = PrefabricatedTemplateExtrasSupport.deriveCredentialFromShortcut(source.getCredential());
             }
-        }
-        List<PrefabricatedApi> apis = parseApis(template);
-        List<PrefabricatedApi> kept = new ArrayList<>();
-        for (PrefabricatedApi api : apis) {
-            if (api == null || StrUtil.isBlank(api.getApiPath())) {
-                continue;
+            if (derived == null
+                    || StrUtil.isBlank(derived.getHeaderName())
+                    || StrUtil.isBlank(derived.getHeaderValueTemplate())) {
+                throw new ServiceException(
+                        "模板「" + template.getTemplateName()
+                                + "」authProfiles[0] 未写全托管头，且缺登录流 extracts 与 credential，无法派生托管头；"
+                                + "请在 authProfiles[0] 写 headerName/headerValueTemplate，或补 template_flows 登录 extracts");
             }
-            String identity = prefabricatedIdentity(api);
-            if (!apiIdentities.add(identity)) {
-                continue;
-            }
-            kept.add(api);
-            toSeed.add(api);
-        }
-
-        DerivedCredential derived = PrefabricatedTemplateExtrasSupport.deriveCredential(
-                template.getTemplateFlows());
-        if (derived == null) {
-            derived = PrefabricatedTemplateExtrasSupport.deriveCredentialFromMatchConfig(
-                    template.getMatchConfig());
-        }
-        if (derived == null
-                || StrUtil.isBlank(derived.getHeaderName())
-                || StrUtil.isBlank(derived.getHeaderValueTemplate())) {
-            throw new ServiceException(
-                    "模板「" + template.getTemplateName()
-                            + "」缺登录流且 match_config.credential 不完整，无法派生托管头；"
-                            + "请补 template_flows 登录 extracts，或在 match_config.credential 写明 asset/header");
+            headerName = derived.getHeaderName();
+            headerValueTemplate = derived.getHeaderValueTemplate();
         }
 
         return ProjectAuthProfile.builder()
                 .id(String.valueOf(IdUtil.getSnowflakeNextId()))
                 .name(template.getTemplateName().trim())
-                .match(match)
-                .headerName(derived.getHeaderName())
-                .headerValueTemplate(derived.getHeaderValueTemplate())
-                .responseConvention(ResponseConventionSupport.toMap((String) null))
-                .apis(kept)
+                .match(source != null ? source.getMatch() : null)
+                .headerName(headerName)
+                .headerValueTemplate(headerValueTemplate)
+                .responseConvention(source != null ? source.getResponseConvention() : null)
                 .build();
     }
 
-    /** 解析模板上的预制接口 JSON；非法则抛业务异常。 */
+    /** 解析并规范化模板预制接口；非法 JSON 或缺 requestValue.auth.mode 抛业务异常。 */
     private List<PrefabricatedApi> parseApis(TestProjectTemplate template) {
         if (StrUtil.isBlank(template.getTemplateApis())) {
             return List.of();
         }
+        List<PrefabricatedApi> raw;
         try {
-            return JSONUtil.toList(JSONUtil.parseArray(template.getTemplateApis()), PrefabricatedApi.class);
+            raw = JSONUtil.toList(JSONUtil.parseArray(template.getTemplateApis()), PrefabricatedApi.class);
         } catch (Exception e) {
             throw new ServiceException("模板预制接口不是合法 JSON: " + template.getTemplateName());
         }
+        return ProjectAuthConfigSupport.normalizeTemplateApis(raw, "模板「" + template.getTemplateName() + "」");
     }
 
     /** 把预制接口插入项目接口表；已有相同 method+path 则整条跳过。 */
@@ -300,7 +277,8 @@ public class ProjectAuthTemplateApplyService {
                     .apiGroupId(TestProjectApiGroupResolveSupport.resolve(
                             testProjectApiGroupService, testProjectId, prefab.getApiGroup(), groupCache))
                     .apiStatus(StrUtil.blankToDefault(prefab.getApiStatus(), "normal"))
-                    .apiGroup(StrUtil.blankToDefault(prefab.getApiGroup(), "默认分组"))
+                    .apiGroup(StrUtil.blankToDefault(prefab.getApiGroup(),
+                            TestProjectApiGroupResolveSupport.DEFAULT_API_GROUP))
                     .apiName(StrUtil.blankToDefault(prefab.getApiName(), prefab.getApiPath()))
                     .apiDescription(StrUtil.trimToNull(prefab.getApiDescription()))
                     .apiPath(ProjectAuthConfigSupport.normalizeApiPath(prefab.getApiPath()))
@@ -460,11 +438,11 @@ public class ProjectAuthTemplateApplyService {
     }
 
     /**
-     * 把预制参数 kind=asset 合并进项目 asset_variables（同 key 不覆盖）。
+     * 把预制素材合并进项目 asset_variables（同 key 不覆盖）。
      * Profile 同名跳过仍会调用，便于存量项目补口令。
      */
     private void seedAssetParams(Long testProjectId, TestProjectTemplate template) {
-        List<PrefabParam> assetParams = PrefabricatedTemplateExtrasSupport.parseParams(template.getTemplateParams());
+        List<PrefabParam> assetParams = PrefabricatedTemplateExtrasSupport.parseParams(template.getTemplateAssets());
         if (assetParams.isEmpty()) {
             return;
         }
@@ -491,7 +469,7 @@ public class ProjectAuthTemplateApplyService {
         }
         Date now = DateUtils.getNowDate();
         for (PrefabPrompt prompt : prompts) {
-            String key = promptKey(prompt.getSessionScene(), prompt.getTitle());
+            String key = promptKey(prompt.getSessionScene(), prompt.getTemplateTitle());
             if (!existingKeys.add(key)) {
                 continue;
             }
@@ -500,9 +478,9 @@ public class ProjectAuthTemplateApplyService {
                     .templateScope("project")
                     .testProjectId(testProjectId)
                     .sessionScene(prompt.getSessionScene())
-                    .templateTitle(prompt.getTitle())
-                    .templateDescription(prompt.getDescription())
-                    .templateContent(prompt.getContent())
+                    .templateTitle(prompt.getTemplateTitle())
+                    .templateDescription(prompt.getTemplateDescription())
+                    .templateContent(prompt.getTemplateContent())
                     .builtinStatus(0)
                     .enableStatus(1)
                     .sortNum(prompt.getSortNum() != null ? prompt.getSortNum() : 0)
@@ -570,19 +548,6 @@ public class ProjectAuthTemplateApplyService {
         return RequestConfigImportNormalizer.normalize(raw);
     }
 
-    /** 预制接口鉴权落库：须含 mode；只保留 mode / profileId / 自定义头。 */
-    private String serializeAuthConfig(PrefabricatedApi prefab) {
-        if (prefab.getAuthConfig() == null || StrUtil.isBlank(prefab.getAuthConfig().getMode())) {
-            throw new ServiceException("预制接口须含 authConfig.mode（none/inherit/override）");
-        }
-        ApiAuthConfig auth = prefab.getAuthConfig();
-        return ApiAuthConfigSupport.toStorageJson(ApiAuthConfig.builder()
-                .mode(auth.getMode())
-                .authProfileId(auth.getAuthProfileId())
-                .header(auth.getHeader())
-                .build());
-    }
-
     /** 对象或 JSON 字符串转成可写库 JSON；空则用缺省值。 */
     private String serializeJsonColumn(Object value, String defaultJson) {
         String json = serializeJsonObject(value);
@@ -598,18 +563,6 @@ public class ProjectAuthTemplateApplyService {
             return StrUtil.isBlank(s) ? null : s;
         }
         return JSONUtil.toJsonStr(value);
-    }
-
-    /** 收集某 Profile 下已有预制接口的 method+path，用于去重。 */
-    private void collectApiIdentities(ProjectAuthProfile profile, Set<String> identities) {
-        if (profile == null || profile.getApis() == null) {
-            return;
-        }
-        for (PrefabricatedApi api : profile.getApis()) {
-            if (api != null && StrUtil.isNotBlank(api.getApiPath())) {
-                identities.add(prefabricatedIdentity(api));
-            }
-        }
     }
 
     /** 预制接口去重键：METHOD + 规范化路径；缺 method 按 GET。 */

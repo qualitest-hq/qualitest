@@ -1,12 +1,23 @@
 {
   "formatVersion": 1,
   "templateName": "Demo Full Pack",
-  "remark": "完整包示例：字段与库内一致；可含 templateFlows",
+  "remark": "模板包示例：字段与库内一致；冷启动可把 templateFlows / templatePrompts 留空数组",
   "enableStatus": 1,
   "sortNum": 100,
-  "matchConfig": {
-    "pathPrefix": ["/api/"]
-  },
+  "authProfiles": [
+    {
+      "name": "Demo Full Pack",
+      "match": { "pathPrefix": ["/api/"] },
+      "headerName": "Authorization",
+      "headerValueTemplate": "Bearer {{asset.adminAuth.token}}",
+      "responseConvention": {
+        "codePath": "code",
+        "successValues": [200],
+        "messagePath": "msg",
+        "dataPath": "data"
+      }
+    }
+  ],
   "templateApis": [
     {
       "apiName": "登录",
@@ -21,14 +32,26 @@
         "headerParams": [],
         "body": { "mode": "json", "json": { "schema": { "type": "object", "properties": {} } } }
       },
-      "authConfig": { "mode": "none" },
+      "requestValue": {
+        "body": {
+          "username": "{{asset.adminAuth.username}}",
+          "password": "{{asset.adminAuth.password}}"
+        },
+        "auth": { "mode": "none" }
+      },
+      "syncProtected": 1
+    },
+    {
+      "apiName": "获取用户信息",
+      "apiPath": "/getInfo",
+      "requestConfig": { "method": "GET" },
+      "requestValue": { "auth": { "mode": "inherit" } },
       "syncProtected": 1
     }
   ],
-  "templateParams": [
+  "templateAssets": [
     {
-      "kind": "asset",
-      "name": "adminAuth",
+      "key": "adminAuth",
       "value": { "username": "admin", "password": "admin123" },
       "remark": ""
     }

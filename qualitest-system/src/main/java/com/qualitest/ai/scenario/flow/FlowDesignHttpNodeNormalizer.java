@@ -110,7 +110,7 @@ public final class FlowDesignHttpNodeNormalizer {
     }
 
     /**
-     * 为缺失的 successCheck.bizCode.mode 写入默认值（不处理已废弃的顶层 statusCheck）。
+     * 为缺失的 successCheck.bizCode.mode 写入默认值（不处理顶层 statusCheck）。
      */
     static void ensureSuccessCheckDefault(Map<String, Object> data, String defaultBizMode) {
         if (data == null) {

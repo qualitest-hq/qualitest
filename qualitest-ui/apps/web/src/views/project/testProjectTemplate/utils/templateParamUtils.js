@@ -1,24 +1,27 @@
 /**
- * 模板预制参数：按 kind 分组、参数库 / mention 共用展平，
- * 以及与变量条目扁平行（素材库同形）的互转。
+ * 模板预制素材 templateAssets（{ key, value, remark }，与项目素材库同形）：
+ * 规范化、与变量条目扁平行互转、参数库 / mention 共用展平；以及预制环境变量条目工具。
  */
 import {
   parseVariableEntries,
 } from '@/views/project/testProject/utils/variableEntryUtils'
-/** @typedef {{ name: string, value?: unknown, remark?: string }} TemplateParamRow */
+/** @typedef {{ key: string, value?: unknown, remark?: string }} TemplateAssetRow */
 /** @typedef {{ id?: number|null, key: string, remark?: string, value: unknown }} VariableEntry */
 
-/** 将 templateParams 拆成 asset 一组（只认 kind=asset）。 */
-export function partitionTemplateParams(params) {
-  /** @type {{ asset: TemplateParamRow[] }} */
-  const out = { asset: [] }
-  ;(Array.isArray(params) ? params : []).forEach((row) => {
+/**
+ * 规范化 templateAssets：丢掉非对象与无 key 的行。
+ * @param {unknown} assets
+ * @returns {TemplateAssetRow[]}
+ */
+export function normalizeTemplateAssets(assets) {
+  /** @type {TemplateAssetRow[]} */
+  const out = []
+  ;(Array.isArray(assets) ? assets : []).forEach((row) => {
     if (!row || typeof row !== 'object') return
-    const kind = String(row.kind || '').trim()
-    const name = String(row.name || '').trim()
-    if (!name || kind !== 'asset') return
-    out.asset.push({
-      name,
+    const key = String(row.key || '').trim()
+    if (!key) return
+    out.push({
+      key,
       value: row.value,
       remark: row.remark != null ? String(row.remark) : '',
     })
@@ -27,64 +30,32 @@ export function partitionTemplateParams(params) {
 }
 
 /**
- * 单条 templateParam（asset）→ 变量条目（与项目素材库同形）。
- * @param {TemplateParamRow} row
- * @returns {VariableEntry | null}
+ * templateAssets → 变量条目列表（供 entriesToSheetRows）。
+ * @param {unknown[]} assets
+ * @returns {VariableEntry[]}
  */
-export function templateParamRowToVariableEntry(row) {
-  const key = String(row?.name || '').trim()
-  if (!key) return null
-  return {
+export function templateAssetsToVariableEntries(assets) {
+  return normalizeTemplateAssets(assets).map((row) => ({
     id: null,
-    key,
-    remark: row.remark != null ? String(row.remark) : '',
+    key: row.key,
+    remark: row.remark || '',
     value: row.value != null ? row.value : '',
-  }
+  }))
 }
 
 /**
- * templateParams 中指定 kind → 变量条目列表（供 entriesToSheetRows）。
- * @param {unknown[]} params
- * @param {'asset'} kind
- */
-export function templateParamsToVariableEntries(params, kind) {
-  const bucket = partitionTemplateParams(params)[kind] || []
-  return bucket.map(templateParamRowToVariableEntry).filter(Boolean)
-}
-
-/**
- * 变量条目 → templateParam 行。
- * @param {VariableEntry} entry
- * @param {'asset'} kind
- */
-export function variableEntryToTemplateParamRow(entry, kind) {
-  const name = String(entry?.key || '').trim()
-  return {
-    kind,
-    name,
-    value: entry?.value ?? '',
-    remark: entry?.remark != null ? String(entry.remark) : '',
-  }
-}
-
-/**
- * 变量条目列表 → templateParam 行列表（丢掉无 key）。
+ * 变量条目列表 → templateAssets（丢掉无 key）。
  * @param {VariableEntry[]} entries
- * @param {'asset'} kind
+ * @returns {TemplateAssetRow[]}
  */
-export function variableEntriesToTemplateParamRows(entries, kind) {
+export function variableEntriesToTemplateAssets(entries) {
   return (entries || [])
-    .map((e) => variableEntryToTemplateParamRow(e, kind))
-    .filter((row) => row.name)
-}
-
-/**
- * 用编辑后的 asset 条目重建 templateParams（只保留 asset）。
- * @param {unknown[]} existingParams
- * @param {{ assetEntries?: VariableEntry[] }} parts
- */
-export function rebuildTemplateParamsFromVariableEntries(existingParams, parts = {}) {
-  return variableEntriesToTemplateParamRows(parts.assetEntries || [], 'asset')
+    .map((entry) => ({
+      key: String(entry?.key || '').trim(),
+      value: entry?.value ?? '',
+      remark: entry?.remark != null ? String(entry.remark) : '',
+    }))
+    .filter((row) => row.key)
 }
 
 /**
@@ -110,7 +81,7 @@ export function normalizeEnvVariableEntries(raw) {
 }
 
 /**
- * 提交/落库用的 envVariables：去掉 id，只留 key/remark/assets。
+ * 提交/落库用的 envVariables：去掉 id，只留 key/remark/value。
  * @param {unknown} raw
  */
 export function persistEnvVariableEntries(raw) {
@@ -163,34 +134,30 @@ export function mergeEnvPreviewRows(fromEnvs) {
   return [...byKey.values()]
 }
 
-/** 参数库：asset 行 → { key, remark, assets } 列表 */
+/** 参数库：素材行 → { key, remark, value } 列表 */
 export function templateAssetParamEntries(assetRows) {
-  return (assetRows || []).map((row) => {
-    const key = String(row.name || '').trim()
-    const v = row.value
-    return {
-      key,
-      remark: row.remark || key,
-      value: v != null ? v : '',
-    }
-  })
+  return normalizeTemplateAssets(assetRows).map((row) => ({
+    key: row.key,
+    remark: row.remark || row.key,
+    value: row.value != null ? row.value : '',
+  }))
 }
 
-/** @mention：asset 候选项 */
+/** @mention：素材候选项 */
 export function templateAssetMentionItems(assetRows) {
-  return (assetRows || []).flatMap((row) => {
+  return normalizeTemplateAssets(assetRows).flatMap((row) => {
     const v = row.value
     if (v && typeof v === 'object' && !Array.isArray(v)) {
-      return Object.keys(v).map((key) => ({
-        id: `${row.name}.${key}`,
-        label: `asset.${row.name}.${key}`,
-        detail: row.remark || '模板 asset',
+      return Object.keys(v).map((field) => ({
+        id: `${row.key}.${field}`,
+        label: `asset.${row.key}.${field}`,
+        detail: row.remark || '模板素材',
       }))
     }
     return [{
-      id: row.name,
-      label: `asset.${row.name}`,
-      detail: row.remark || '模板 asset',
+      id: row.key,
+      label: `asset.${row.key}`,
+      detail: row.remark || '模板素材',
     }]
   })
 }

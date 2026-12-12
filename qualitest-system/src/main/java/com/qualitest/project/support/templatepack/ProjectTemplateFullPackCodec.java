@@ -6,6 +6,7 @@ import cn.hutool.json.JSONUtil;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.qualitest.common.exception.ServiceException;
 import com.qualitest.project.domain.TestProjectTemplate;
+import com.qualitest.project.support.PrefabricatedTemplateExtrasSupport;
 import org.springframework.stereotype.Component;
 
 import java.util.ArrayList;
@@ -14,40 +15,15 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * 项目模板完整包编解码。
- * 完整包字段对应库表各 JSON 列：matchConfig、templateApis、templateParams、
- * templateEnvs、templateFlows、templatePrompts；导出时数组已解析为对象，导入时再写成 JSON 字符串。
+ * 项目模板包与模板表实体之间的编解码。
+ * 导出：把各 JSON 列解析成包内数组对象（authProfiles 仅 1 条，另有 templateApis / Assets / Envs / Flows / Prompts）。
+ * 导入：把包内数组再写成可入库的 JSON 字符串，并校验 authProfiles 条数与素材条目结构。
  */
 @Component
 public class ProjectTemplateFullPackCodec {
 
-    /** 本服务支持的最高完整包版本号；更大则拒绝导入。 */
+    /** 本服务支持的最高包版本号；更大则拒绝导入。 */
     public static final int CURRENT_FORMAT_VERSION = 1;
-
-    /** 导入 JSON 形态。 */
-    public enum PackKind {
-        /** 含 templateApis 的完整包 */
-        FULL,
-        /** 含 apis 的精简冷启动包 */
-        SLIM
-    }
-
-    /**
-     * 判断 JSON 是完整包还是精简包。
-     * 同时带 templateApis 时优先按完整包处理。
-     */
-    public PackKind detectKind(JsonNode node) {
-        if (node == null || node.isNull() || !node.isObject()) {
-            throw new ServiceException("template 必须是 JSON 对象");
-        }
-        if (node.has("templateApis") && !node.get("templateApis").isNull()) {
-            return PackKind.FULL;
-        }
-        if (node.has("apis") && node.get("apis").isArray()) {
-            return PackKind.SLIM;
-        }
-        throw new ServiceException("无法识别模板格式：完整包需 templateApis，精简包需 apis");
-    }
 
     /**
      * 校验 formatVersion：必填，须为 1 到当前最高版本之间的整数。
@@ -70,7 +46,7 @@ public class ProjectTemplateFullPackCodec {
     }
 
     /**
-     * 实体 → 完整包 Map，供导出下载。
+     * 实体 → 模板包 Map，供导出下载。
      * templateFlows 等列从 JSON 字符串解析成数组；空列给出空数组。
      */
     public Map<String, Object> toPack(TestProjectTemplate entity) {
@@ -89,9 +65,9 @@ public class ProjectTemplateFullPackCodec {
         if (entity.getSortNum() != null) {
             pack.put("sortNum", entity.getSortNum());
         }
-        pack.put("matchConfig", parseMatchConfig(entity.getMatchConfig()));
+        pack.put("authProfiles", parseArrayOrEmpty(entity.getAuthProfiles()));
         pack.put("templateApis", parseArrayOrEmpty(entity.getTemplateApis()));
-        pack.put("templateParams", parseArrayOrEmpty(entity.getTemplateParams()));
+        pack.put("templateAssets", parseArrayOrEmpty(entity.getTemplateAssets()));
         pack.put("templateEnvs", parseArrayOrEmpty(entity.getTemplateEnvs()));
         pack.put("templateFlows", parseArrayOrEmpty(entity.getTemplateFlows()));
         pack.put("templatePrompts", parseArrayOrEmpty(entity.getTemplatePrompts()));
@@ -99,10 +75,14 @@ public class ProjectTemplateFullPackCodec {
     }
 
     /**
-     * 完整包 JSON → 待入库实体。
-     * 固定写成自定义模板；templateFlows 允许空数组；templateApis 不能缺或空。
+     * 包 JSON → 待入库实体。
+     * 固定写成自定义模板；templateFlows 允许空数组；templateApis 不能缺或空；
+     * authProfiles 须为恰好 1 条对象的数组；templateAssets 条目须为 {key, value, remark}。
      */
     public TestProjectTemplate fromPack(JsonNode node) {
+        if (node == null || node.isNull() || !node.isObject()) {
+            throw new ServiceException("template 必须是 JSON 对象");
+        }
         assertFormatVersion(node);
         String templateName = textOrNull(node.get("templateName"));
         if (templateName == null) {
@@ -116,12 +96,15 @@ public class ProjectTemplateFullPackCodec {
         if ("[]".equals(templateApis.trim())) {
             throw new ServiceException("templateApis 不能为空数组");
         }
+        String authProfiles = requireSingleAuthProfile(node.get("authProfiles"));
+        String templateAssets = toJsonArrayString(node.get("templateAssets"), "templateAssets");
+        PrefabricatedTemplateExtrasSupport.parseParams(templateAssets);
 
         TestProjectTemplate entity = TestProjectTemplate.builder()
                 .templateName(templateName)
-                .matchConfig(normalizeMatchConfig(node.get("matchConfig")))
+                .authProfiles(authProfiles)
                 .templateApis(templateApis)
-                .templateParams(toJsonArrayString(node.get("templateParams"), "templateParams"))
+                .templateAssets(templateAssets)
                 .templateEnvs(toJsonArrayString(node.get("templateEnvs"), "templateEnvs"))
                 .templateFlows(toJsonArrayString(node.get("templateFlows"), "templateFlows"))
                 .templatePrompts(toJsonArrayString(node.get("templatePrompts"), "templatePrompts"))
@@ -134,12 +117,11 @@ public class ProjectTemplateFullPackCodec {
         return entity;
     }
 
-    /** 统计接口 / 素材 / 环境 / 流 / 提示词数量，并标记 kind=full。 */
+    /** 统计接口 / 素材 / 环境 / 流 / 提示词数量。 */
     public Map<String, Object> summaryOf(TestProjectTemplate entity) {
         Map<String, Object> summary = new LinkedHashMap<>();
-        summary.put("kind", "full");
         summary.put("apiCount", arraySize(entity.getTemplateApis()));
-        summary.put("assetCount", countAssetParams(entity.getTemplateParams()));
+        summary.put("assetCount", arraySize(entity.getTemplateAssets()));
         summary.put("envCount", arraySize(entity.getTemplateEnvs()));
         summary.put("flowCount", arraySize(entity.getTemplateFlows()));
         summary.put("promptCount", arraySize(entity.getTemplatePrompts()));
@@ -147,7 +129,7 @@ public class ProjectTemplateFullPackCodec {
     }
 
     /**
-     * 导入预览用字段快照：完整包内容去掉 formatVersion。
+     * 导入预览用字段快照：去掉 formatVersion。
      */
     public Map<String, Object> previewOf(TestProjectTemplate entity) {
         Map<String, Object> preview = toPack(entity);
@@ -155,35 +137,24 @@ public class ProjectTemplateFullPackCodec {
         return preview;
     }
 
-    /** 库内 matchConfig 字符串 → 导出用对象；解析失败则原样返回字符串。 */
-    private static Object parseMatchConfig(String raw) {
-        if (StrUtil.isBlank(raw) || "null".equalsIgnoreCase(raw.trim())) {
-            return null;
-        }
-        try {
-            return JSONUtil.parse(raw.trim());
-        } catch (Exception e) {
-            return raw;
-        }
-    }
-
-    /** 导入 matchConfig：对象/数组转 JSON 字符串，空对象当 null。 */
-    private static String normalizeMatchConfig(JsonNode node) {
+    /**
+     * 导入 authProfiles：须为数组且恰好 1 条对象，返回入库 JSON 字符串。
+     * 条目字段为 name、match、headerName、headerValueTemplate、responseConvention。
+     */
+    private static String requireSingleAuthProfile(JsonNode node) {
         if (node == null || node.isNull()) {
-            return null;
+            throw new ServiceException("authProfiles 必填，且须恰好 1 条");
         }
-        if (node.isTextual()) {
-            String s = StrUtil.trimToNull(node.asText());
-            if (s == null || "null".equalsIgnoreCase(s)) {
-                return null;
-            }
-            return s;
+        if (!node.isArray()) {
+            throw new ServiceException("authProfiles 必须是 JSON 数组");
         }
-        if (node.isObject() || node.isArray()) {
-            String s = node.toString();
-            return "{}".equals(s) ? null : s;
+        if (node.size() != 1) {
+            throw new ServiceException("authProfiles 须恰好 1 条，当前 " + node.size() + " 条");
         }
-        return null;
+        if (!node.get(0).isObject()) {
+            throw new ServiceException("authProfiles[0] 须为对象");
+        }
+        return node.toString();
     }
 
     /** 库内 JSON 数组字符串 → List；坏数据当空列表。 */
@@ -245,23 +216,5 @@ public class ProjectTemplateFullPackCodec {
 
     private static int arraySize(String raw) {
         return parseArrayOrEmpty(raw).size();
-    }
-
-    /** 统计 templateParams 里 kind=asset 的条数。 */
-    private static int countAssetParams(String templateParams) {
-        int n = 0;
-        for (Object row : parseArrayOrEmpty(templateParams)) {
-            if (row == null) {
-                continue;
-            }
-            try {
-                if ("asset".equals(JSONUtil.parseObj(row).getStr("kind"))) {
-                    n++;
-                }
-            } catch (Exception ignored) {
-                // 单行解析失败则跳过
-            }
-        }
-        return n;
     }
 }

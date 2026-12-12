@@ -156,7 +156,7 @@ class FlowDesignToolExecutorTest {
         when(projectMapper.selectTestProjectById(PROJECT_ID)).thenReturn(
                 com.qualitest.project.domain.TestProject.builder()
                         .testProjectId(PROJECT_ID)
-                        .authConfig(com.qualitest.project.auth.ProjectAuthConfigSupport.toJson(
+                        .authProfiles(com.qualitest.project.auth.ProjectAuthConfigSupport.toJson(
                                 com.qualitest.project.auth.AuthProfileTestFixtures.adminThenClient()))
                         .build());
 

@@ -76,9 +76,9 @@ public class TestProjectServiceImpl implements ITestProjectService {
     public TestProjectResult selectTestProjectResult(Long testProjectId) {
         TestProjectResult result = testProjectMapper.selectTestProjectResult(testProjectId);
         if (result != null) {
-            // 有 Profile 但预制接口全空时，提示去勾选模板
+            // 有 Profile 但项目还没有接口时，提示去勾选模板
             result.setNeedsAuthTemplateHint(ProjectAuthConfigSupport.needsAuthTemplateHint(
-                    ProjectAuthConfigSupport.parse(result.getAuthConfig())));
+                    ProjectAuthConfigSupport.parse(result.getAuthProfiles()), result.getApiCount()));
         }
         return result;
     }
@@ -98,15 +98,15 @@ public class TestProjectServiceImpl implements ITestProjectService {
         if (StrUtil.isBlank(testProject.getAssetVariables())) {
             testProject.setAssetVariables(TestProjectConstants.EMPTY_ASSET_VARIABLES_JSON);
         }
-        // 勾了模板：auth_config 先空着；Apply 须在默认环境建好后由 Controller 调用（seedEnvs 依赖已有环境行）
+        // 勾了模板：先插入空 auth_profiles；默认环境建好后再由调用方执行 Apply 写入端与种子数据
         // 没勾模板：可带非空 Profile，也可建空项目（之后在设置里从模板追加）
         List<Long> templateIds = testProject.getTemplateIds();
         boolean hasTemplates = templateIds != null && templateIds.stream().anyMatch(Objects::nonNull);
         if (hasTemplates) {
-            testProject.setAuthConfig(null);
-        } else if (testProject.getAuthConfig() != null) {
-            String normalized = ProjectAuthConfigSupport.normalizeToJson(testProject.getAuthConfig());
-            testProject.setAuthConfig(ProjectAuthConfigSupport.isEmpty(ProjectAuthConfigSupport.parse(normalized))
+            testProject.setAuthProfiles(null);
+        } else if (testProject.getAuthProfiles() != null) {
+            String normalized = ProjectAuthConfigSupport.normalizeToJson(testProject.getAuthProfiles());
+            testProject.setAuthProfiles(ProjectAuthConfigSupport.isEmpty(ProjectAuthConfigSupport.parse(normalized))
                     ? null
                     : normalized);
         }
@@ -126,8 +126,8 @@ public class TestProjectServiceImpl implements ITestProjectService {
         // 素材库另有接口维护，此处不更新 asset_variables
         testProject.setAssetVariables(null);
         // 本次提交含 authConfig（含空串清空）时规范化后写入；未提交（null）则不改动该列
-        if (testProject.getAuthConfig() != null) {
-            testProject.setAuthConfig(ProjectAuthConfigSupport.normalizeToJson(testProject.getAuthConfig()));
+        if (testProject.getAuthProfiles() != null) {
+            testProject.setAuthProfiles(ProjectAuthConfigSupport.normalizeToJson(testProject.getAuthProfiles()));
         }
         testProject.setUpdateTime(DateUtils.getNowDate());
         return testProjectMapper.updateTestProject(testProject);

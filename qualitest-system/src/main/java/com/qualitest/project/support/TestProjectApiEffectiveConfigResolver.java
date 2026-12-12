@@ -69,7 +69,7 @@ public final class TestProjectApiEffectiveConfigResolver {
 
     /**
      * Web 详情读路径：就地替换 Result 的 requestConfig、responseConfig 为叠加后的有效 JSON。
-     * requestValue、bizCodeConfig 等其它列保持库中原值。
+     * requestValue / responseValue 等其它列保持库中原值。
      */
     public static void overlayResultConfigs(TestProjectApiResult result) {
         if (result == null) {
@@ -428,16 +428,14 @@ public final class TestProjectApiEffectiveConfigResolver {
         private final String preRequestScript;
         /** 后置脚本，原样传递 */
         private final String postRequestScript;
-        /** 业务 code 白名单 JSON，原样传递 */
-        private final String bizCodeConfig;
         /** 请求测值原始 JSON */
         private final String requestValue;
         /** 响应测值原始 JSON */
         private final String responseValue;
 
         /**
-         * 复制源 API 的 id、项目 id、路径与鉴权标签，其余请求/响应/覆盖层字段使用本快照中的有效值。
-         * authConfig 必须原样带回：跑流 mergeHeaders 依此判断 none/inherit，丢失会把免登录接口当成 inherit。
+         * 复制源 API 的 id、项目 id、路径，其余请求/响应字段使用本快照中的有效值。
+         * requestValue 原样带回，供跑流按 requestValue.auth 解析托管头。
          */
         public TestProjectApi toApiView(TestProjectApi source) {
             TestProjectApi view = new TestProjectApi();

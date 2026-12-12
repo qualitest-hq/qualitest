@@ -129,7 +129,7 @@ public final class FlowHttpRequestBuilder {
         if (api != null && ctx != null && authJson != null && !authJson.isBlank()) {
             AuthHeaderResolver.ResolvedAuthHeader resolved = AuthHeaderResolver.resolve(
                     authJson,
-                    ctx.getProjectAuthConfig(),
+                    ctx.getProjectAuthProfiles(),
                     resolveApiPath(api));
             AuthHeaderResolver.putResolvedHeader(headers, resolved, template ->
                     STRICT.resolve(template == null ? "" : template, ctx));

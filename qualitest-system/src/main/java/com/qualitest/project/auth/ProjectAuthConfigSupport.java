@@ -7,7 +7,6 @@ import com.alibaba.fastjson2.JSONObject;
 import com.qualitest.api.model.ApiAuthConfig;
 import com.qualitest.api.model.ProjectAuthConfig;
 import com.qualitest.api.util.ApiTestValuePeelSupport;
-import com.qualitest.api.util.ImportLegacyNameGuard;
 import com.qualitest.api.model.ProjectAuthConfig.Match;
 import com.qualitest.api.model.ProjectAuthConfig.PrefabricatedApi;
 import com.qualitest.api.model.ProjectAuthConfig.ProjectAuthProfile;
@@ -24,45 +23,50 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * 项目多端配置（存于 test_project.auth_config）的解析、校验、写出和查询。
+ * 项目多端鉴权的解析、校验、写出与按路径选端。
  * <p>
- * 根结构为 authProfiles 数组；每条 Profile 含：路径前缀匹配、鉴权托管头、响应约定、预制接口列表。
+ * 持久化形态是 Profile 对象的 JSON 数组（库列 auth_profiles）。
+ * 每条含路径前缀、托管头名称与值模板、业务响应约定；不含接口清单。
  * <ul>
- *   <li>选端：按接口 path 命中最长 pathPrefix；都未命中则不加托管头</li>
- *   <li>开跑补头是否免登：只看接口资产上的 auth.mode；预制 apis 里的 mode 只在建项/模板种子时写入接口库，不在开跑时二次裁决</li>
- *   <li>抽凭证：登录节点 extracts 写出的占位应对齐托管头模板里的占位</li>
- *   <li>响应约定：取命中 Profile 上的字段；未写或残缺时用代码缺省（code / [200] / msg / data）</li>
+ *   <li>选端：接口 path 命中最长 pathPrefix；都未命中则不加托管头</li>
+ *   <li>是否免登：只看该次请求的 requestValue.auth.mode；模板预制口的 auth 在种子时写入接口库</li>
+ *   <li>抽凭证：登录节点 extracts 的写出名应对齐托管头值模板中的占位</li>
+ *   <li>响应约定：取命中 Profile 上的四字段；缺省用 code / [200] / msg / data</li>
  * </ul>
  */
 public final class ProjectAuthConfigSupport {
 
-    /** RuoYi Bearer 种子的 Profile id。 */
+    /** 内置 RuoYi 管理端 Bearer 的 Profile id。 */
     public static final String PROFILE_RUOYI = "ruoyiBearer";
 
-    /** 客户端 Bearer 的 Profile id。 */
+    /** 内置客户端 Bearer 的 Profile id。 */
     public static final String PROFILE_CLIENT = "clientBearer";
 
-    /** 管理端 Bearer 的 Profile id。 */
+    /** 内置管理端 Bearer 的 Profile id。 */
     public static final String PROFILE_ADMIN = "adminBearer";
 
-    /** 无 Profile 时落库的空 JSON。 */
-    public static final String EMPTY_JSON = "{}";
+    /** 无端时落库的空 JSON 数组。 */
+    public static final String EMPTY_JSON = "[]";
 
     private ProjectAuthConfigSupport() {}
 
     /**
-     * 解析库中 JSON。空白返回空配置；非法 JSON 抛业务异常。
+     * 把库列字符串解析为内存配置。
+     * 空白视为无端；须以 [ 开头的 JSON 数组，否则抛业务异常。
      */
     public static ProjectAuthConfig parse(String json) {
         if (StrUtil.isBlank(json)) {
             return empty();
         }
         try {
-            ProjectAuthConfig cfg = JSONUtil.toBean(json, ProjectAuthConfig.class);
-            if (cfg == null) {
-                throw new ServiceException("项目鉴权配置不是合法 JSON");
+            String trimmed = json.trim();
+            if (!trimmed.startsWith("[")) {
+                throw new ServiceException("项目鉴权须为 Profile JSON 数组");
             }
-            return cfg;
+            List<ProjectAuthProfile> profiles = JSON.parseArray(trimmed, ProjectAuthProfile.class);
+            return ProjectAuthConfig.builder()
+                    .authProfiles(profiles != null ? profiles : new ArrayList<>())
+                    .build();
         } catch (ServiceException e) {
             throw e;
         } catch (Exception e) {
@@ -71,8 +75,9 @@ public final class ProjectAuthConfigSupport {
     }
 
     /**
-     * 序列化成当前结构 JSON：根只有 authProfiles。
-     * Profile 头为扁平字段；apis 的 auth 只含 mode / profileId / override 头。
+     * 把内存配置序列化为可落库的 Profile JSON 数组字符串。
+     * 每条写出 id、name、match、扁平托管头字段与 responseConvention；不写接口列表。
+     * 无端时返回 []。
      */
     public static String toJson(ProjectAuthConfig config) {
         if (isEmpty(config)) {
@@ -84,12 +89,10 @@ public final class ProjectAuthConfigSupport {
                 profiles.add(writeProfile(profile));
             }
         }
-        Map<String, Object> root = new LinkedHashMap<>();
-        root.put("authProfiles", profiles);
-        return JSONUtil.toJsonStr(root);
+        return JSONUtil.toJsonStr(profiles);
     }
 
-    /** 写出一条 Profile：id、name、match、扁平头、响应约定、apis。 */
+    /** 写出一条 Profile：id、name、match、扁平头、响应约定。 */
     private static Map<String, Object> writeProfile(ProjectAuthProfile profile) {
         Map<String, Object> map = new LinkedHashMap<>();
         map.put("id", profile.getId());
@@ -104,101 +107,20 @@ public final class ProjectAuthConfigSupport {
         }
         map.put("headerName", profile.getHeaderName());
         map.put("headerValueTemplate", profile.getHeaderValueTemplate());
-        map.put("responseConvention", writeResponseConvention(profile.getResponseConvention()));
-        map.put("apis", writeApis(profile.getApis()));
-        return map;
-    }
-
-    /** 写出响应约定四字段；空或残缺时补齐为代码缺省值。 */
-    private static Map<String, Object> writeResponseConvention(Map<String, Object> raw) {
-        return ResponseConventionSupport.toMap(raw);
-    }
-
-    /** 写出预制接口列表，跳过没有 path 的项。 */
-    private static List<Map<String, Object>> writeApis(List<PrefabricatedApi> apis) {
-        List<Map<String, Object>> out = new ArrayList<>();
-        if (apis == null) {
-            return out;
-        }
-        for (PrefabricatedApi api : apis) {
-            if (api == null || StrUtil.isBlank(api.getApiPath())) {
-                continue;
-            }
-            Map<String, Object> row = new LinkedHashMap<>();
-            putIfNotBlank(row, "testProjectApiId", api.getTestProjectApiId());
-            putIfNotBlank(row, "apiName", api.getApiName());
-            row.put("apiPath", api.getApiPath());
-            putIfNotBlank(row, "apiGroup", api.getApiGroup());
-            putIfNotBlank(row, "protocolType", api.getProtocolType());
-            putIfNotBlank(row, "apiStatus", api.getApiStatus());
-            putIfNotBlank(row, "apiDescription", api.getApiDescription());
-            putIfNotNull(row, "requestConfig", api.getRequestConfig());
-            putIfNotNull(row, "headers", api.getHeaders());
-            putIfNotNull(row, "cookies", api.getCookies());
-            putIfNotNull(row, "responseConfig", api.getResponseConfig());
-            putIfNotNull(row, "requestValue", api.getRequestValue());
-            putIfNotNull(row, "responseValue", api.getResponseValue());
-            putIfNotNull(row, "bizCodeConfig", api.getBizCodeConfig());
-            if (api.getAuthConfig() != null) {
-                row.put("authConfig", writeAuthConfig(api.getAuthConfig()));
-            }
-            if (Integer.valueOf(1).equals(api.getSyncProtected())) {
-                row.put("syncProtected", 1);
-            }
-            putIfNotBlank(row, "preRequestScript", api.getPreRequestScript());
-            putIfNotBlank(row, "postRequestScript", api.getPostRequestScript());
-            out.add(row);
-        }
-        return out;
-    }
-
-    /** 非空字符串才写入。 */
-    private static void putIfNotBlank(Map<String, Object> row, String key, String value) {
-        if (StrUtil.isNotBlank(value)) {
-            row.put(key, value);
-        }
-    }
-
-    /** 非 null 才写入。 */
-    private static void putIfNotNull(Map<String, Object> row, String key, Object value) {
-        if (value != null) {
-            row.put(key, value);
-        }
-    }
-
-    /** 写出接口鉴权：预制口只带 mode / profileId / override 头。 */
-    private static Map<String, Object> writeAuthConfig(ApiAuthConfig auth) {
-        Map<String, Object> map = new LinkedHashMap<>();
-        if (StrUtil.isNotBlank(auth.getMode())) {
-            map.put("mode", auth.getMode());
-        }
-        if (StrUtil.isNotBlank(auth.getAuthProfileId())) {
-            map.put("authProfileId", auth.getAuthProfileId());
-        }
-        if (auth.getHeader() != null) {
-            map.put("header", auth.getHeader());
-        }
+        map.put("responseConvention", ResponseConventionSupport.toMap(profile.getResponseConvention()));
         return map;
     }
 
     /**
-     * 校验并序列化用户提交的 JSON，用于写库。
-     * 空白或没有 Profile 写成 {}；非法 JSON 或规则失败抛业务异常。
+     * 校验用户提交的 JSON 数组并写成可落库字符串。
+     * 空白或校验后无端写成 []；非法 JSON 或规则失败抛业务异常。
+     * Profile 上若残留接口列表字段，写出时丢弃。
      */
     public static String normalizeToJson(String raw) {
         if (StrUtil.isBlank(raw)) {
             return EMPTY_JSON;
         }
-        ImportLegacyNameGuard.assertNoLegacyAuthConfigJson(raw);
-        ProjectAuthConfig parsed;
-        try {
-            parsed = JSONUtil.toBean(raw.trim(), ProjectAuthConfig.class);
-        } catch (Exception e) {
-            throw new ServiceException("项目鉴权配置不是合法 JSON");
-        }
-        if (parsed == null) {
-            return EMPTY_JSON;
-        }
+        ProjectAuthConfig parsed = parse(raw);
         ProjectAuthConfig normalized = normalize(parsed);
         if (isEmpty(normalized)) {
             return EMPTY_JSON;
@@ -257,23 +179,22 @@ public final class ProjectAuthConfigSupport {
                     .match(match)
                     .headerName(headerName)
                     .headerValueTemplate(valueTemplate)
-                    .responseConvention(normalizeResponseConventionMap(profile.getResponseConvention()))
-                    .apis(normalizePrefabricatedApis(profile.getApis(), id))
+                    .responseConvention(ResponseConventionSupport.toMap(profile.getResponseConvention()))
                     .build());
         }
         return out;
     }
 
-    /** 规范化响应约定为四字段 Map；空或残缺时补齐缺省值。 */
-    private static Map<String, Object> normalizeResponseConventionMap(Map<String, Object> raw) {
-        return writeResponseConvention(raw);
-    }
-
     /**
-     * 校验并规范化预制接口列表：按 method+path 去重，补默认 protocol/status。
-     * 每条必须带 authConfig.mode（none/inherit/override），缺省或非法直接抛错，不会默认写成 inherit。
+     * 校验并规范化模板预制接口列表：按 method+path 去重，补默认 protocol/status。
+     * 每条必须带 requestValue.auth.mode（none/inherit/override），缺省或非法直接抛错，不会默认写成 inherit；
+     * mode 统一写成规范小写。
+     *
+     * @param raw   模板预制接口
+     * @param label 报错前缀，如模板名
+     * @return 规范化后的列表
      */
-    private static List<PrefabricatedApi> normalizePrefabricatedApis(List<PrefabricatedApi> raw, String profileId) {
+    public static List<PrefabricatedApi> normalizeTemplateApis(List<PrefabricatedApi> raw, String label) {
         List<PrefabricatedApi> out = new ArrayList<>();
         if (raw == null) {
             return out;
@@ -290,21 +211,7 @@ public final class ProjectAuthConfigSupport {
             if (!seen.add(identity)) {
                 continue;
             }
-            ApiAuthConfig auth = api.getAuthConfig();
-            if (auth == null || StrUtil.isBlank(auth.getMode())) {
-                throw new ServiceException(
-                        "Profile「" + profileId + "」.apis[" + i + "] 须含 authConfig.mode（none/inherit/override）");
-            }
-            String mode = ApiAuthConfigSupport.canonicalizeMode(auth.getMode());
-            if (mode == null) {
-                throw new ServiceException(
-                        "Profile「" + profileId + "」.apis[" + i + "].authConfig.mode 不支持: " + auth.getMode());
-            }
-            auth = ApiAuthConfig.builder()
-                    .mode(mode)
-                    .authProfileId(StrUtil.trimToNull(auth.getAuthProfileId()))
-                    .header(auth.getHeader())
-                    .build();
+            Map<String, Object> requestValue = requestValueWithCanonicalAuth(api.getRequestValue(), label, i);
             out.add(PrefabricatedApi.builder()
                     .testProjectApiId(StrUtil.trimToNull(api.getTestProjectApiId()))
                     .apiName(StrUtil.blankToDefault(StrUtil.trimToNull(api.getApiName()), path))
@@ -317,16 +224,77 @@ public final class ProjectAuthConfigSupport {
                     .headers(api.getHeaders())
                     .cookies(api.getCookies())
                     .responseConfig(api.getResponseConfig())
-                    .requestValue(api.getRequestValue())
+                    .requestValue(requestValue)
                     .responseValue(api.getResponseValue())
-                    .bizCodeConfig(api.getBizCodeConfig())
-                    .authConfig(auth)
                     .syncProtected(normalizeSyncProtected(api.getSyncProtected()))
                     .preRequestScript(StrUtil.trimToNull(api.getPreRequestScript()))
                     .postRequestScript(StrUtil.trimToNull(api.getPostRequestScript()))
                     .build());
         }
         return out;
+    }
+
+    /**
+     * 复制预制口 requestValue，并把 auth.mode 规范化；缺 auth.mode 或取值非法时抛业务异常。
+     *
+     * @param raw   requestValue（Map 或 JSON 字符串）
+     * @param label 报错前缀
+     * @param index 条目下标
+     * @return 可直接落库的 requestValue
+     */
+    private static Map<String, Object> requestValueWithCanonicalAuth(Object raw, String label, int index) {
+        String where = StrUtil.blankToDefault(label, "模板") + ".templateApis[" + index + "]";
+        Map<String, Object> rv = toObjectMap(raw);
+        if (rv == null) {
+            throw new ServiceException(where + " 须含 requestValue.auth.mode（none/inherit/override）");
+        }
+        Map<String, Object> auth = toObjectMap(rv.get("auth"));
+        Object modeRaw = auth == null ? null : auth.get("mode");
+        if (modeRaw == null || StrUtil.isBlank(String.valueOf(modeRaw))) {
+            throw new ServiceException(where + " 须含 requestValue.auth.mode（none/inherit/override）");
+        }
+        String mode = ApiAuthConfigSupport.canonicalizeMode(String.valueOf(modeRaw));
+        if (mode == null) {
+            throw new ServiceException(where + ".requestValue.auth.mode 不支持: " + modeRaw);
+        }
+        Map<String, Object> nextAuth = new LinkedHashMap<>(auth);
+        nextAuth.put("mode", mode);
+        Map<String, Object> next = new LinkedHashMap<>(rv);
+        next.put("auth", nextAuth);
+        return next;
+    }
+
+    /** Map 或 JSON 对象字符串转可变 Map；其它返回 null。 */
+    @SuppressWarnings("unchecked")
+    private static Map<String, Object> toObjectMap(Object raw) {
+        if (raw instanceof Map<?, ?> map) {
+            return new LinkedHashMap<>((Map<String, Object>) map);
+        }
+        if (raw instanceof String s && StrUtil.isNotBlank(s)) {
+            try {
+                Map<String, Object> parsed = JSONUtil.toBean(s.trim(), Map.class);
+                return parsed != null ? new LinkedHashMap<>(parsed) : null;
+            } catch (Exception e) {
+                return null;
+            }
+        }
+        return null;
+    }
+
+    /**
+     * 预制口 requestValue.auth.mode；缺失返回 null。
+     *
+     * @param api 模板预制接口
+     * @return 鉴权 mode
+     */
+    public static String prefabricatedAuthMode(PrefabricatedApi api) {
+        if (api == null) {
+            return null;
+        }
+        Map<String, Object> rv = toObjectMap(api.getRequestValue());
+        Map<String, Object> auth = rv == null ? null : toObjectMap(rv.get("auth"));
+        Object mode = auth == null ? null : auth.get("mode");
+        return mode == null ? null : StrUtil.trimToNull(String.valueOf(mode));
     }
 
     /** 仅保留 1；其它（含 0/null）视为未开，不落盘。 */
@@ -369,23 +337,22 @@ public final class ProjectAuthConfigSupport {
     }
 
     /**
-     * 已有 Profile 但预制接口全空时为 true，需要提示去勾选模板。
+     * 已有 Profile 但项目接口数为 0 时为 true，需要提示去勾选模板补登录口。
+     *
+     * @param config   项目多端配置
+     * @param apiCount 项目接口数；null 视为 0
+     * @return 是否提示
      */
-    public static boolean needsAuthTemplateHint(ProjectAuthConfig config) {
+    public static boolean needsAuthTemplateHint(ProjectAuthConfig config, Integer apiCount) {
         if (isEmpty(config)) {
             return false;
         }
-        for (ProjectAuthProfile profile : config.getAuthProfiles()) {
-            if (profile != null && profile.getApis() != null && !profile.getApis().isEmpty()) {
-                return false;
-            }
-        }
-        return true;
+        return apiCount == null || apiCount <= 0;
     }
 
     /**
-     * RuoYi Bearer 种子：含登录/注册/验证码三口，均为免登。
-     * 登录抽凭证写 asset.adminAuth.token（见内置登录流）。不含客户端 /api/account/auth 路径。
+     * RuoYi Bearer 种子 Profile：只含托管头，接口另由 {@link #ruoyiBearerApis()} 种子到接口表。
+     * 登录抽凭证写 asset.adminAuth.token（见内置登录流）。
      */
     public static ProjectAuthConfig ruoyiBearerTemplate() {
         return ProjectAuthConfig.builder()
@@ -395,15 +362,14 @@ public final class ProjectAuthConfigSupport {
                                 .name("RuoYi Bearer")
                                 .headerName("Authorization")
                                 .headerValueTemplate("Bearer {{asset.adminAuth.token}}")
-                                .apis(ruoyiBearerApis())
                                 .build()
                 ))
                 .build();
     }
 
     /**
-     * RuoYi Bearer 与管理端共用：登录/注册/验证码（none）+ 探活 /getInfo（inherit）。
-     * 抽凭证规则在 Profile 上，不写在 apis 里。
+     * RuoYi Bearer 与管理端共用预制口：登录/注册/验证码（none）+ 探活 /getInfo（inherit）。
+     * 鉴权写在 requestValue.auth。
      */
     public static List<PrefabricatedApi> ruoyiBearerApis() {
         List<PrefabricatedApi> apis = new ArrayList<>();
@@ -451,7 +417,7 @@ public final class ProjectAuthConfigSupport {
     }
 
     /**
-     * 组装一条预制接口：请求结构只有 schema；响应 example 拆进测值配置；须显式 mode。
+     * 组装一条预制接口：请求结构只有 schema；响应 example 拆进测值配置；鉴权 mode 写进 requestValue.auth。
      */
     private static PrefabricatedApi prefabricated(
             String apiName,
@@ -471,6 +437,9 @@ public final class ProjectAuthConfigSupport {
         }
         Map<String, Object> respV = new LinkedHashMap<>();
         Object responseOut = peelPrefabResponseIntoTestValue(responseConfig, rv, respV);
+        Map<String, Object> auth = new LinkedHashMap<>();
+        auth.put("mode", authMode);
+        rv.put("auth", auth);
         return PrefabricatedApi.builder()
                 .apiName(apiName)
                 .apiPath(apiPath)
@@ -478,10 +447,9 @@ public final class ProjectAuthConfigSupport {
                 .protocolType("http")
                 .apiStatus("normal")
                 .requestConfig(minimalRequestConfigStructure(method, bodySkeleton))
-                .requestValue(rv.isEmpty() ? null : rv)
+                .requestValue(rv)
                 .responseValue(respV.isEmpty() ? null : respV)
                 .responseConfig(responseOut)
-                .authConfig(ApiAuthConfig.builder().mode(authMode).build())
                 .apiDescription(StrUtil.trimToNull(apiDescription))
                 .build();
     }
@@ -625,44 +593,6 @@ public final class ProjectAuthConfigSupport {
     }
 
     /**
-     * 按 HTTP method + apiPath 在项目预制接口列表中查找一条。
-     * 用于种子/模板侧按标识取预制口；开跑补头不调用本方法。
-     * method 或预制口 requestConfig.method 任一缺失则不命中；双方都有时须大小写规范化后相等。
-     */
-    public static PrefabricatedApi findPrefabricatedApi(ProjectAuthConfig config, String method, String apiPath) {
-        if (config == null || config.getAuthProfiles() == null || StrUtil.isBlank(apiPath)) {
-            return null;
-        }
-        String wantMethod = StrUtil.trimToNull(method);
-        if (wantMethod == null) {
-            return null;
-        }
-        wantMethod = wantMethod.toUpperCase(Locale.ROOT);
-        String path = normalizeApiPath(apiPath);
-        for (ProjectAuthProfile profile : config.getAuthProfiles()) {
-            if (profile == null || profile.getApis() == null) {
-                continue;
-            }
-            for (PrefabricatedApi api : profile.getApis()) {
-                if (api == null || StrUtil.isBlank(api.getApiPath())) {
-                    continue;
-                }
-                if (!path.equals(normalizeApiPath(api.getApiPath()))) {
-                    continue;
-                }
-                String apiMethod = prefabricatedHttpMethod(api);
-                if (apiMethod == null) {
-                    continue;
-                }
-                if (apiMethod.equals(wantMethod)) {
-                    return api;
-                }
-            }
-        }
-        return null;
-    }
-
-    /**
      * 预制口 HTTP 方法；requestConfig.method 缺失则返回 null。
      */
     public static String prefabricatedHttpMethod(PrefabricatedApi api) {
@@ -791,7 +721,7 @@ public final class ProjectAuthConfigSupport {
      * Profile 未配置约定或配置为空时返回代码缺省约定。
      *
      * @param apiPath         接口路径
-     * @param authConfigJson  项目 auth_config JSON
+     * @param authConfigJson  项目 auth_profiles JSON 数组
      * @return 约定 JSON 字符串
      */
     public static String resolveResponseConventionJson(String apiPath, String authConfigJson) {

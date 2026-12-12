@@ -327,26 +327,27 @@ public class FlowDesignPatchNormalizer {
     }
 
     /**
-     * 剔除键分流：2.0 废弃键进 idErrors（硬拒）；其余臆造键仅 warning。
+     * 剔除键分流：2.0 不支持键进 idErrors（硬拒）；其余臆造键仅 warning。
      */
     private static void noteStrippedKeys(
             List<String> warnings, List<String> idErrors, String nodeId, List<String> removed) {
         if (removed == null || removed.isEmpty()) {
             return;
         }
-        List<String> legacy = new ArrayList<>();
+        List<String> unsupported = new ArrayList<>();
         List<String> unknown = new ArrayList<>();
         for (String key : removed) {
-            if (FlowDesignNodeDataKeys.isLegacyForbidden(key)) {
-                legacy.add(key);
+            if (FlowDesignNodeDataKeys.isUnsupportedKey(key)) {
+                unsupported.add(key);
             } else {
                 unknown.add(key);
             }
         }
         String label = nodeId != null ? nodeId : "?";
-        if (!legacy.isEmpty() && idErrors != null) {
-            idErrors.add("节点 " + label + " 含已废弃字段（请按 2.0 契约重配，不兼容旧版）："
-                    + String.join(", ", legacy));
+        if (!unsupported.isEmpty() && idErrors != null) {
+            for (String key : unsupported) {
+                idErrors.add("节点 " + label + " 含不支持字段「" + key + "」");
+            }
         }
         if (!unknown.isEmpty() && warnings != null) {
             warnings.add("节点 " + label + " 已忽略未知 data 字段：" + String.join(", ", unknown));
@@ -931,7 +932,7 @@ public class FlowDesignPatchNormalizer {
             return null;
         }
         TestProject project = testProjectMapper.selectTestProjectById(testProjectId);
-        return project != null ? project.getAuthConfig() : null;
+        return project != null ? project.getAuthProfiles() : null;
     }
 
     /** 校验 patch 中 HTTP 节点（新增或更新）绑定的 API 是否属于当前项目 */

@@ -1,27 +1,32 @@
 /**
- * 项目模板表单工具单测：解析、method 同步、提交校验。
- * 纯函数，无 UI / 持久化。
+ * 测谁：项目模板表单工具（templateForm.js）——解析、端鉴权块、预制接口 / 素材 / 提示词校验、登录骨架、提交组装。
+ * 边界：纯函数，无 UI / HTTP；契约以「authProfiles 单项 + requestValue.auth + templateAssets{key}」为准。
+ * 单跑：pnpm test templateForm
  */
 import { describe, expect, it } from 'vitest'
 
 import { buildLoginApi, buildTemplateRow } from '@/test/project/helpers/buildTemplateRow'
 import {
+  apisToPreviewRows,
+  authProfilesToForm,
   buildLoginGraphJson,
   emptyPrefabricatedApi,
   emptyPrefabFlow,
   emptyPrefabPrompt,
   emptyTemplateForm,
+  formatPathPrefixHint,
+  formatPathPrefixSummary,
+  formToAuthProfiles,
   formToPayload,
   parseApis,
-  pathPrefixTextToMatchConfig,
   replaceApiAtIndex,
   resolveApiMethod,
   setApiMethod,
   syncMethodFromRequestConfig,
   templateToForm,
   validateApis,
+  validateAssets,
   validateEnvs,
-  validateParams,
   validatePrompts,
   validateTemplateGraphApiBindings,
 } from '@/views/project/testProjectTemplate/utils/templateForm'
@@ -42,13 +47,13 @@ describe('parseApis', () => {
 })
 
 describe('emptyPrefabricatedApi', () => {
-  it('默认 POST 且 authConfig.mode=none，并带合成 id', () => {
+  it('默认 POST 且 requestValue.auth.mode=none，带合成 id', () => {
     // 前提：新建预制接口
     const api = emptyPrefabricatedApi()
 
-    // 期望：登录口常用默认值 + 雪花 id；上传保护默认关
+    // 期望：登录口常用默认值 + 雪花 id；鉴权在 requestValue.auth；导入保护默认关
     expect(resolveApiMethod(api)).toBe('POST')
-    expect(api.authConfig.mode).toBe('none')
+    expect(api.requestValue.auth).toEqual({ mode: 'none' })
     expect(api.requestConfig.body.mode).toBe('json')
     expect(api.testProjectApiId).toMatch(/^\d+$/)
     expect(api.syncProtected).toBe(0)
@@ -102,167 +107,261 @@ describe('replaceApiAtIndex', () => {
   })
 })
 
-describe('pathPrefixTextToMatchConfig', () => {
-  it('禁止单独 /', () => {
-    // 前提：pathPrefix 写了根路径
-    expect(() => pathPrefixTextToMatchConfig('/')).toThrow('pathPrefix 禁止使用 "/"')
+describe('端鉴权块 authProfiles ↔ 表单', () => {
+  it('库列单项解析为表单：路径前缀多行、托管头、业务响应约定四字段', () => {
+    // 前提：模板 authProfiles 含完整一条端配置
+    const raw = JSON.stringify([
+      {
+        name: '管理端',
+        match: { pathPrefix: ['/system/', '/monitor/'] },
+        headerName: 'Authorization',
+        headerValueTemplate: 'Bearer {{asset.adminAuth.token}}',
+        responseConvention: { codePath: 'code', successValues: [200, 'SUCCESS'], messagePath: 'msg', dataPath: 'data' },
+      },
+    ])
+
+    const block = authProfilesToForm(raw)
+
+    // 期望：字段一一落到表单块
+    expect(block).toMatchObject({
+      name: '管理端',
+      pathPrefixText: '/system/\n/monitor/',
+      headerName: 'Authorization',
+      headerValueTemplate: 'Bearer {{asset.adminAuth.token}}',
+      codePath: 'code',
+      successValuesText: '200,SUCCESS',
+      messagePath: 'msg',
+      dataPath: 'data',
+    })
+  })
+
+  it('空列（null / []）给缺省表单块', () => {
+    // 前提：老模板 authProfiles 为空
+    const block = authProfilesToForm('[]')
+
+    // 期望：路径前缀与托管头为空，业务响应约定带缺省 code/200/msg/data
+    expect(block.pathPrefixText).toBe('')
+    expect(block.headerName).toBe('')
+    expect(block.codePath).toBe('code')
+    expect(block.successValuesText).toBe('200')
+  })
+
+  it('表单块写出恰好 1 条，端名称缺省取模板名，托管头留空时不写', () => {
+    // 前提：端名称留空、托管头留空，只填了路径前缀
+    const block = { ...authProfilesToForm(null), pathPrefixText: '/api/' }
+
+    const list = formToAuthProfiles(block, '商城客户端')
+
+    // 期望：一条；name 取模板名；无 headerName；responseConvention 始终写出
+    expect(list).toHaveLength(1)
+    expect(list[0]).toEqual({
+      name: '商城客户端',
+      match: { pathPrefix: ['/api/'] },
+      responseConvention: { codePath: 'code', successValues: [200], messagePath: 'msg', dataPath: 'data' },
+    })
+  })
+
+  it('凭证捷径 credential 原样往返', () => {
+    // 前提：库里端配置带 credential（表单不编辑）
+    const raw = [{ name: 'x', credential: { assetKey: 'adminAuth', field: 'token' } }]
+
+    const list = formToAuthProfiles(authProfilesToForm(raw), 'x')
+
+    // 期望：提交时 credential 原样带回
+    expect(list[0].credential).toEqual({ assetKey: 'adminAuth', field: 'token' })
+  })
+
+  it.each([
+    { title: '路径前缀单独 / 报错', patch: { pathPrefixText: '/' }, error: '路径前缀禁止使用 "/"' },
+    {
+      title: '只填托管头名称不填值模板报错',
+      patch: { headerName: 'Authorization' },
+      error: '托管头名称与托管头值模板须同时填写或同时留空',
+    },
+  ])('$title', ({ patch, error }) => {
+    // 前提：见 title
+    const block = { ...authProfilesToForm(null), ...patch }
+
+    // 期望：提交前抛可读错误
+    expect(() => formToAuthProfiles(block, 't')).toThrow(error)
+  })
+
+  it('列表摘要与勾选副标题读 authProfiles[0].match', () => {
+    // 前提：模板行 authProfiles 为 JSON 字符串
+    const raw = '[{"match":{"pathPrefix":["/api/","/app/"]}}]'
+
+    // 期望：摘要用顿号拼接；副标题加「匹配」；空列给占位
+    expect(formatPathPrefixSummary(raw)).toBe('/api/、/app/')
+    expect(formatPathPrefixHint(raw)).toBe('匹配 /api/、/app/')
+    expect(formatPathPrefixSummary(null)).toBe('—')
+    expect(formatPathPrefixHint('[]')).toBe('')
   })
 })
 
 describe('validateApis', () => {
   it('空数组拒绝提交', () => {
     // 前提：未配置任何预制口
+    // 期望：可读错误
     expect(() => validateApis([])).toThrow('预制接口须为非空数组')
+  })
+
+  it('缺 requestValue.auth.mode 报错', () => {
+    // 前提：预制口没选请求鉴权
+    const api = { ...buildLoginApi(), requestValue: {} }
+
+    // 期望：要求选择免登 / 跟随端鉴权 / 自定义鉴权头
+    expect(() => validateApis([api])).toThrow('须选择请求鉴权')
+  })
+
+  it('只读不发号：缺 id 的行原样带出', () => {
+    // 前提：一条无 testProjectApiId 的合法预制口
+    const api = { apiName: '登录', apiPath: '/login', requestValue: { auth: { mode: 'none' } } }
+
+    const list = validateApis([api])
+
+    // 期望：校验不补合成 id（id 只在打开表单时补发）
+    expect(list[0].testProjectApiId).toBeUndefined()
   })
 })
 
-describe('validateParams', () => {
-  it('只保留 asset；空 kind 的残行丢弃', () => {
-    // 前提：一条 asset 与一条尚未填空 kind 的残行
-    const rows = [
-      { kind: 'asset', name: 'clientAuth', value: { mobile: '13800000001' } },
-      { name: '残行', value: '' },
-    ]
+describe('apisToPreviewRows', () => {
+  it('鉴权标签读 requestValue.auth.mode，缺省显示「未设置」', () => {
+    // 前提：三条预制口分别为 inherit / override / 未设置
+    const rows = apisToPreviewRows([
+      { apiPath: '/a', requestValue: { auth: { mode: 'inherit' } } },
+      { apiPath: '/b', requestValue: '{"auth":{"mode":"override"}}' },
+      { apiPath: '/c' },
+    ])
 
-    const next = validateParams(rows)
+    // 期望：中文短标签
+    expect(rows.map((r) => r.authModeLabel)).toEqual(['跟随端鉴权', '自定义鉴权头', '未设置'])
+  })
+})
 
-    // 期望：仅 asset
-    expect(next).toHaveLength(1)
-    expect(next.map((r) => r.kind)).toEqual(['asset'])
+describe('validateAssets', () => {
+  it('按 key 规范化，JSON 文本 value 解析为对象，丢掉无 key 残行', () => {
+    // 前提：一条对象素材（JSON 文本）、一条残行
+    const list = validateAssets([
+      { key: 'adminAuth', value: '{"username":"admin"}', remark: '管理员' },
+      { key: '', value: 'x' },
+    ])
+
+    // 期望：只剩一条 { key, value, remark }
+    expect(list).toEqual([{ key: 'adminAuth', value: { username: 'admin' }, remark: '管理员' }])
   })
 
-  it('旧 kind（env/flow/extract/assert）直接报错', () => {
-    // 前提：历史模板里的 kind=env 行
-    const rows = [{ kind: 'env', name: 'timeout', value: '5000' }]
+  it('多余字段只输出 key / value / remark', () => {
+    // 前提：行上带非契约字段
+    const list = validateAssets([{ key: 'adminAuth', value: 'x', name: 'n', kind: 'asset' }])
 
-    // 期望：可读错误，不再静默丢弃
-    expect(() => validateParams(rows)).toThrow('kind=asset')
+    // 期望：规范化后仅保留三键
+    expect(list).toEqual([{ key: 'adminAuth', value: 'x', remark: '' }])
   })
 })
 
 describe('buildLoginGraphJson', () => {
-  it('组装探活再登录图，默认抽到 asset', () => {
-    // 前提：组装登录骨架（默认 asset 口径）
+  it('组装探活再登录图：HTTP 节点与正式节点同形', () => {
+    // 前提：传入登录 / 探活合成 id，默认抽到 asset.adminAuth.token
     const graph = buildLoginGraphJson({
-      method: 'POST',
-      apiPath: '/login',
       from: 'body',
       expr: '$.token',
+      loginApiId: '2100000000000004101',
+      probeApiId: '2100000000000004104',
     })
 
-    // 期望：Condition → 探活(whitelist) → Condition → 登录；抽取写 asset.adminAuth.token
+    // 期望：探活跟随端鉴权 + 白名单 + 业务码关；登录免登 + 2xx + 业务码跟端约定；完整测值桶与执行字段
+    const byId = Object.fromEntries(graph.nodes.map((n) => [n.id, n]))
+    expect(byId.probe_http.data).toEqual({
+      testProjectApiId: '2100000000000004104',
+      requestValue: { headers: {}, cookies: {}, query: {}, path: {}, auth: { mode: 'inherit' } },
+      preRequestScript: '',
+      postRequestScript: '',
+      timeoutMs: 30000,
+      successCheck: {
+        status: { mode: 'whitelist', successValues: [200, 401, 403] },
+        bizCode: { mode: 'off' },
+      },
+      extracts: [],
+      extractsOnFailure: 'skip',
+      retryUntil: { maxAttempts: 1, intervalMs: 1000 },
+    })
+    const login = byId.login_http.data
+    expect(login.testProjectApiId).toBe('2100000000000004101')
+    expect(login.requestValue.auth).toEqual({ mode: 'none' })
+    expect(login.requestValue.body).toEqual({
+      username: '{{asset.adminAuth.username}}',
+      password: '{{asset.adminAuth.password}}',
+    })
+    expect(login.successCheck).toEqual({ status: { mode: '2xx' }, bizCode: { mode: 'inherit' } })
+    expect(login.extracts).toEqual([{ from: 'body', expr: '$.token', name: 'asset.adminAuth.token' }])
+    expect(login.apiPath).toBeUndefined()
+    expect(login.httpMethod).toBeUndefined()
+  })
+
+  it('骨架拓扑与入口不变', () => {
+    // 前提：默认参数组装
+    const graph = buildLoginGraphJson({ from: 'body', expr: '$.token' })
+
+    // 期望：入口 + 4 条骨架边；有效性 IF 无出边；默认排版
     const byId = Object.fromEntries(graph.nodes.map((n) => [n.id, n]))
     expect(byId.cond_token.type).toBe('condition')
-    expect(byId.probe_http.data.successCheck).toEqual({
-      status: { mode: 'whitelist', successValues: [200, 401, 403] },
-      bizCode: { mode: 'off' },
-    })
-    expect(byId.probe_http.data.apiPath).toBeUndefined()
-    expect(byId.probe_http.data.httpMethod).toBeUndefined()
-    expect(byId.login_http.data.apiPath).toBeUndefined()
-    expect(byId.login_http.data.httpMethod).toBeUndefined()
-    expect(byId.login_http.data.timeoutMs).toBe(30000)
-    expect(byId.login_http.data.successCheck).toEqual({ bizCode: { mode: 'inherit' } })
-    expect(byId.login_http.data.extracts[0]).toEqual({
-      from: 'body',
-      name: 'asset.adminAuth.token',
-      expr: '$.token',
-    })
-    expect(byId.reuse_end).toBeUndefined()
     const aliveIf = byId.cond_alive.data.branches.find((b) => b.id === 'b_alive_if')
     expect(aliveIf?.target).toBeUndefined()
     expect(aliveIf?.conditions).toEqual(
       expect.arrayContaining([
         { left: 'http.status', operator: 'eq', right: '200' },
         { left: 'http.expectedMatch', operator: 'eq', right: 'true' },
-      ])
+      ]),
     )
     expect(graph.edges.length).toBe(5)
     expect(graph.meta.layout).toBe('default')
     const entry = graph.nodes.find((n) => n.type === 'scenario-entry')
-    expect(entry?.data?.scenarios).toHaveLength(1)
     expect(entry?.data?.scenarios?.[0]?.envId).toBe('')
-    expect(entry?.data?.scenarios?.[0]?.inSeed).toEqual({})
   })
 
-  it('写入合成 testProjectApiId', () => {
-    // 前提：传入登录/探活合成 id
-    const graph = buildLoginGraphJson({
-      method: 'POST',
-      apiPath: '/login',
-      from: 'body',
-      expr: '$.token',
-      loginApiId: '2100000000000004101',
-      probeApiId: '2100000000000004104',
-      loginApiName: '登录',
-      probeApiName: '获取用户信息',
-    })
+  it('emptyPrefabFlow 不按方法和路径猜绑定，只认显式 id', () => {
+    // 前提：未传 loginApiId / probeApiId
+    const flow = emptyPrefabFlow()
 
-    // 期望：探活/登录节点绑定合成 id
-    const byId = Object.fromEntries(graph.nodes.map((n) => [n.id, n]))
-    expect(byId.probe_http.data.testProjectApiId).toBe('2100000000000004104')
-    expect(byId.login_http.data.testProjectApiId).toBe('2100000000000004101')
-    expect(byId.probe_http.data.apiName).toBeUndefined()
-  })
+    // 期望：HTTP 节点不带 testProjectApiId，也不返回 ensuredApis
+    const byId = Object.fromEntries(flow.graphJson.nodes.map((n) => [n.id, n]))
+    expect(byId.login_http.data.testProjectApiId).toBeUndefined()
+    expect(byId.probe_http.data.testProjectApiId).toBeUndefined()
+    expect(flow).not.toHaveProperty('ensuredApis')
 
-  it('emptyPrefabFlow 按 templateApis 自动绑登录/探活', () => {
-    const apis = [
-      {
-        testProjectApiId: '2100000000000004101',
-        apiName: '登录',
-        apiPath: '/login',
-        requestConfig: { method: 'POST' },
-      },
-      {
-        testProjectApiId: '2100000000000004104',
-        apiName: '获取用户信息',
-        apiPath: '/getInfo',
-        requestConfig: { method: 'GET' },
-      },
-    ]
-    const { graphJson, ensuredApis } = emptyPrefabFlow(apis)
-    const byId = Object.fromEntries(graphJson.nodes.map((n) => [n.id, n]))
-    expect(byId.login_http.data.testProjectApiId).toBe('2100000000000004101')
-    expect(byId.probe_http.data.testProjectApiId).toBe('2100000000000004104')
-    expect(ensuredApis).toHaveLength(2)
+    // 前提：显式传入 id
+    const bound = emptyPrefabFlow({ loginApiId: '2100000000000004101', probeApiId: '2100000000000004104' })
+    const boundById = Object.fromEntries(bound.graphJson.nodes.map((n) => [n.id, n]))
+
+    // 期望：按传入 id 绑定
+    expect(boundById.login_http.data.testProjectApiId).toBe('2100000000000004101')
+    expect(boundById.probe_http.data.testProjectApiId).toBe('2100000000000004104')
   })
 })
 
-describe('validateApis / synthesize', () => {
-  it('validateApis 为缺 id 行补合成 id', () => {
-    // 前提：无 testProjectApiId 的预制口
-    const list = validateApis([{ apiName: '登录', apiPath: '/login', requestConfig: { method: 'POST' } }])
-
-    // 期望：落库前已有稳定 id
-    expect(list[0].testProjectApiId).toMatch(/^\d+$/)
-  })
-
-  it('合成 catalog 读行上 id，不因下标漂移', () => {
+describe('synthesize / 画布绑定校验', () => {
+  it('合成 catalog 读行上 id，缺 id 的行跳过不发号', () => {
+    // 前提：两条带 id、一条缺 id
     const { tree, catalog } = synthesizeTemplateApiCatalog([
       { testProjectApiId: '2100000000000004101', apiName: '登录', apiPath: '/login', requestConfig: { method: 'POST' } },
       { testProjectApiId: '2100000000000004104', apiName: '获取用户信息', apiPath: '/getInfo', requestConfig: { method: 'GET' } },
+      { apiName: '无 id', apiPath: '/x' },
     ])
 
+    // 期望：catalog 只含两条已有 id；空分组落入「默认分组」
     expect(catalog.map((c) => c.syntheticId)).toEqual(['2100000000000004101', '2100000000000004104'])
-    // 空分组落入「默认分组」
     expect(tree[0].groupName).toBe('默认分组')
     expect(tree[0].children[0].testProjectApiId).toBe('2100000000000004101')
   })
-})
 
-describe('validateTemplateGraphApiBindings', () => {
   it('硬拦未绑定或 catalog 外合成 id', () => {
+    // 前提：未绑定、绑到 catalog 外、正常绑定三种图
     const catalog = [{ syntheticId: '2100000000000004101', api: {} }]
-    const unbound = {
-      nodes: [{ id: 'n1', type: 'http', data: { name: '登录' } }],
-    }
-    const foreign = {
-      nodes: [{ id: 'n1', type: 'http', data: { name: '登录', testProjectApiId: '2100000000000004999' } }],
-    }
-    const ok = {
-      nodes: [{ id: 'n1', type: 'http', data: { name: '登录', testProjectApiId: '2100000000000004101' } }],
-    }
+    const unbound = { nodes: [{ id: 'n1', type: 'http', data: {} }] }
+    const foreign = { nodes: [{ id: 'n1', type: 'http', data: { testProjectApiId: '2100000000000004999' } }] }
+    const ok = { nodes: [{ id: 'n1', type: 'http', data: { testProjectApiId: '2100000000000004101' } }] }
 
+    // 期望：只有正常绑定通过
     expect(validateTemplateGraphApiBindings(unbound, catalog).ok).toBe(false)
     expect(validateTemplateGraphApiBindings(foreign, catalog).ok).toBe(false)
     expect(validateTemplateGraphApiBindings(ok, catalog).ok).toBe(true)
@@ -270,13 +369,14 @@ describe('validateTemplateGraphApiBindings', () => {
 })
 
 describe('emptyTemplateForm', () => {
-  it('默认 templateApis/templateParams/templateEnvs/templateFlows/templatePrompts 为空数组', () => {
+  it('默认端鉴权块 + 各预制数组为空', () => {
     // 前提：新增模板
     const form = emptyTemplateForm()
 
-    // 期望：由面板引导用户新增预制口；参数、环境、流、提示词可空
+    // 期望：由面板引导新增
+    expect(form.authProfile.pathPrefixText).toBe('')
     expect(form.templateApis).toEqual([])
-    expect(form.templateParams).toEqual([])
+    expect(form.templateAssets).toEqual([])
     expect(form.templateEnvs).toEqual([])
     expect(form.templateFlows).toEqual([])
     expect(form.templatePrompts).toEqual([])
@@ -284,53 +384,80 @@ describe('emptyTemplateForm', () => {
 })
 
 describe('validatePrompts', () => {
-  it('丢掉缺 title/content 的行并补默认 sessionScene', () => {
+  it('丢掉缺 templateTitle / templateContent 的行并补默认 sessionScene', () => {
+    // 前提：一条完整、一条正文为空白、一条空白新行
     const list = validatePrompts([
-      { title: 'S01', content: '查车', sortNum: 1 },
-      { title: '空正文', content: '  ' },
+      { templateTitle: 'S01', templateContent: '查车', sortNum: 1 },
+      { templateTitle: '空正文', templateContent: '  ' },
       emptyPrefabPrompt(),
     ])
 
+    // 期望：只剩完整行，sessionScene 缺省 test_flow_design
     expect(list).toHaveLength(1)
     expect(list[0]).toMatchObject({
-      title: 'S01',
-      content: '查车',
+      templateTitle: 'S01',
+      templateContent: '查车',
       sessionScene: 'test_flow_design',
       sortNum: 1,
     })
   })
+
+  it('缺 templateTitle / templateContent 的行被过滤', () => {
+    // 前提：只有旧形短键、无新键
+    const list = validatePrompts([{ title: 'S01', content: '查车' }])
+
+    // 期望：不构成有效提示词行
+    expect(list).toEqual([])
+  })
 })
 
 describe('templateToForm / formToPayload', () => {
-  it('round-trip 保留 templateApis 数组且不强制 header', () => {
-    // 前提：详情含一条登录口
+  it('round-trip：authProfiles 单项、templateApis、templateAssets 写成 JSON 字符串', () => {
+    // 前提：详情含一条登录口与路径前缀 /api/
     const row = buildTemplateRow()
 
     const form = templateToForm(row)
     const payload = formToPayload(form)
 
-    // 期望：提交体 templateApis 仍为合法 JSON 字符串；params/flows/prompts 为数组 JSON
+    // 期望：表单块读出路径前缀；提交体含 authProfiles 与 templateAssets
+    expect(form.authProfile.pathPrefixText).toBe('/api/')
     expect(form.templateApis).toHaveLength(1)
-    expect(form.pathPrefixText).toBe('/api/')
-    const parsed = JSON.parse(payload.templateApis)
-    expect(parsed[0].apiPath).toBe('/login')
-    expect(payload.templateName).toBe('测试模板')
-    expect(JSON.parse(payload.templateParams)).toEqual([])
+    expect(payload).toHaveProperty('authProfiles')
+    expect(payload).toHaveProperty('templateAssets')
+    expect(JSON.parse(payload.authProfiles)).toEqual([
+      {
+        name: '测试模板',
+        match: { pathPrefix: ['/api/'] },
+        responseConvention: { codePath: 'code', successValues: [200], messagePath: 'msg', dataPath: 'data' },
+      },
+    ])
+    expect(JSON.parse(payload.templateApis)[0].apiPath).toBe('/login')
+    expect(JSON.parse(payload.templateAssets)).toEqual([])
     expect(JSON.parse(payload.templateEnvs)).toEqual([])
     expect(JSON.parse(payload.templateFlows)).toEqual([])
     expect(JSON.parse(payload.templatePrompts)).toEqual([])
-    expect(payload.headerName).toBeUndefined()
     // 雪花 ID 保持字符串，避免 Number 精度丢失
     expect(payload.testProjectTemplateId).toBe('1')
   })
 
-  it('round-trip 保留预制提示词', () => {
+  it('打开表单时为缺 id 的预制口补合成 id（唯一发号处）', () => {
+    // 前提：库里预制口缺 testProjectApiId
+    const row = buildTemplateRow({ templateApis: [buildLoginApi({ testProjectApiId: undefined })] })
+
+    const form = templateToForm(row)
+
+    // 期望：表单内已有稳定雪花 id
+    expect(form.templateApis[0].testProjectApiId).toMatch(/^\d+$/)
+  })
+
+  it('round-trip 保留预制提示词新键', () => {
+    // 前提：模板含一条完整提示词
     const row = buildTemplateRow({
       templatePrompts: [
         {
-          title: 'S01 购物车',
-          description: '场景 S01',
-          content: '已挂子流。查车下单。',
+          templateTitle: 'S01 购物车',
+          templateDescription: '场景 S01',
+          templateContent: '已挂子流。查车下单。',
           sessionScene: 'test_flow_design',
           sortNum: 501,
           remark: 'S01',
@@ -338,11 +465,14 @@ describe('templateToForm / formToPayload', () => {
       ],
     })
 
-    const form = templateToForm(row)
-    const payload = formToPayload(form)
+    const payload = formToPayload(templateToForm(row))
 
-    expect(form.templatePrompts).toHaveLength(1)
-    expect(JSON.parse(payload.templatePrompts)[0].title).toBe('S01 购物车')
+    // 期望：提交体按 templateTitle / templateDescription / templateContent 写出
+    expect(JSON.parse(payload.templatePrompts)[0]).toMatchObject({
+      templateTitle: 'S01 购物车',
+      templateDescription: '场景 S01',
+      templateContent: '已挂子流。查车下单。',
+    })
   })
 
   it('雪花 ID 不以 Number 提交', () => {
@@ -357,22 +487,8 @@ describe('templateToForm / formToPayload', () => {
     expect(payload.testProjectTemplateId).not.toBe(String(Number(snowflake)))
   })
 
-  it('formToPayload 对 params 中的 kind=env/flow 报错', () => {
-    // 前提：表单 params 带了历史 env 行；环境应写在 templateEnvs
-    const row = buildTemplateRow({
-      templateParams: [
-        { kind: 'asset', name: 'adminAuth', value: { username: 'admin' } },
-        { kind: 'env', name: 'timeout', value: '5000', remark: '毫秒' },
-      ],
-    })
-
-    const form = templateToForm(row)
-
-    // 期望：不再静默丢弃，直接报可读错误
-    expect(() => formToPayload(form)).toThrow('kind=asset')
-  })
-
   it('round-trip 保留 templateEnvs 名称与 URL', () => {
+    // 前提：模板含一个环境
     const row = buildTemplateRow({
       templateEnvs: [
         {
@@ -386,6 +502,7 @@ describe('templateToForm / formToPayload', () => {
     const form = templateToForm(row)
     const payload = formToPayload(form)
 
+    // 期望：名称、URL、变量 key 原样
     expect(form.templateEnvs[0].envUrl).toBe('http://localhost:8801')
     expect(JSON.parse(payload.templateEnvs)[0]).toMatchObject({
       envName: '默认环境',
@@ -395,15 +512,17 @@ describe('templateToForm / formToPayload', () => {
   })
 
   it('validateEnvs 丢掉全空行', () => {
+    // 前提：名称、URL、变量都空
+    // 期望：被丢弃
     expect(validateEnvs([{ envName: '', envUrl: '', envVariables: [] }])).toEqual([])
   })
 
-  it('pathPrefix 非法时 formToPayload 失败', () => {
-    // 前提：apis 合法但 pathPrefix 为 /
+  it('路径前缀为 / 时 formToPayload 失败', () => {
+    // 前提：预制口合法但端鉴权路径前缀写了 /
     const form = templateToForm(buildTemplateRow())
-    form.pathPrefixText = '/'
+    form.authProfile.pathPrefixText = '/'
 
     // 期望：提交前抛错
-    expect(() => formToPayload(form)).toThrow('pathPrefix 禁止使用 "/"')
+    expect(() => formToPayload(form)).toThrow('路径前缀禁止使用 "/"')
   })
 })

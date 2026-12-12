@@ -10,7 +10,8 @@ import java.util.Map;
  * 写入可恢复字段：env / flow / in / out / asset、
  * entryKind / entryNodeId / trigger / returnCount / delivered / parentSubflowNodeId / nodeOuts、
  * externalHttpPermitted、pausePermitted、
- * testProjectId / testProjectEnvId / testFlowRunId、subflowDepth、projectAuthConfig、
+ * testProjectId / testProjectEnvId / testFlowRunId、subflowDepth、
+ * projectAuthProfiles（多端鉴权 JSON 数组，续跑后仍按原端补头）、
  * lastResponse / nodeResponses（HTTP 响应快照；续跑后仍要能读上次响应）。
  * 不写入：deliverySink、parentContext（写出端与父指针由调用方在恢复后重新挂上）。
  */
@@ -37,7 +38,7 @@ public final class FlowRunContextPersistence {
         map.put("testProjectId", ctx.getTestProjectId());
         map.put("testProjectEnvId", ctx.getTestProjectEnvId());
         map.put("testFlowRunId", ctx.getTestFlowRunId());
-        map.put("projectAuthConfig", ctx.getProjectAuthConfig());
+        map.put("projectAuthProfiles", ctx.getProjectAuthProfiles());
         map.put("subflowDepth", ctx.getSubflowDepth());
         map.put("entryKind", ctx.getEntryKind());
         map.put("entryNodeId", ctx.getEntryNodeId());
@@ -114,9 +115,9 @@ public final class FlowRunContextPersistence {
         if (runId instanceof Number n) {
             builder.testFlowRunId(n.longValue());
         }
-        Object projectAuthConfig = map.get("projectAuthConfig");
-        if (projectAuthConfig != null) {
-            builder.projectAuthConfig(String.valueOf(projectAuthConfig));
+        Object projectAuthProfiles = map.get("projectAuthProfiles");
+        if (projectAuthProfiles != null) {
+            builder.projectAuthProfiles(String.valueOf(projectAuthProfiles));
         }
         Object depth = map.get("subflowDepth");
         if (depth instanceof Number n) {

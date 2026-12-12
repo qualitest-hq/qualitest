@@ -1,50 +1,112 @@
 /**
- * 项目模板表单工具：路径匹配、预制接口 / 参数(asset) / 环境 / 测试流 / 提示词的解析、校验与提交组装。
- * 托管请求头不在模板表单提交；勾选进项目时由后端按预制测试流抽取规则生成。
+ * 项目模板表单工具：解析、校验并组装提交体。
+ * 覆盖端鉴权（authProfiles 恰好 1 条）、预制接口、素材、环境、测试流、提示词。
+ * 端鉴权字段含路径前缀、托管头名称与值模板、业务响应约定；托管头可留空，
+ * 勾选进项目时若仍缺头，再由登录流 extracts 或 credential 捷径派生。
  */
 
-import { formatAuthModeLabel, parseJsonMaybe, splitPathLines } from '../../testProject/utils/projectAuthConfig'
+import {
+  conventionFieldsFromRaw,
+  conventionFieldsToObject,
+  formatAuthModeLabel,
+  joinPathLines,
+  parseJsonMaybe,
+  splitPathLines,
+  validatePathPrefixText,
+} from '../../testProject/utils/projectAuthProfiles'
 import { HTTP_METHODS } from '../../testProject/utils/httpMethodMeta'
 import { ensureTemplateApiIds, newTemplateApiId } from './templateApiId'
-import { partitionTemplateParams, persistEnvVariableEntries } from './templateParamUtils'
+import { normalizeTemplateAssets, persistEnvVariableEntries } from './templateParamUtils'
 import { LOGIN_FLOW_NODE_LAYOUT, LOGIN_FLOW_EDGES, hydrateTemplateFlowsGraphs } from './templateCanvasHydrate'
 import { synthesizeTemplateApiCatalog } from './synthesizeTemplateApiTree'
 
-export { partitionTemplateParams }
+/** 请求鉴权合法 mode */
+export const AUTH_MODES = ['none', 'inherit', 'override']
 
 /** 深拷贝 JSON 可序列化对象，避免表单与提交互相污染。 */
 function cloneJson(value) {
   return JSON.parse(JSON.stringify(value))
 }
 
-/** 从 matchConfig 取出 pathPrefix 字符串列表。 */
-function listPathPrefixes(matchConfig) {
-  const obj = parseJsonMaybe(matchConfig)
-  const list = Array.isArray(obj?.pathPrefix) ? obj.pathPrefix : []
-  return list.map((s) => String(s).trim()).filter(Boolean)
+/** 读模板 authProfiles JSON 的第一条对象；空或非数组返回 null。 */
+function firstAuthProfile(authProfiles) {
+  const list = parseJsonMaybe(authProfiles)
+  if (!Array.isArray(list) || !list.length) return null
+  const first = list[0]
+  return first && typeof first === 'object' ? first : null
 }
 
-/** matchConfig JSON → 多行 pathPrefix 文本（编辑框用）。 */
-export function matchConfigToPathPrefixText(matchConfig) {
-  return listPathPrefixes(matchConfig).join('\n')
+/** 从 authProfiles[0].match 取出路径前缀列表。 */
+function listPathPrefixes(authProfiles) {
+  const list = firstAuthProfile(authProfiles)?.match?.pathPrefix
+  return (Array.isArray(list) ? list : []).map((s) => String(s).trim()).filter(Boolean)
 }
 
-/**
- * 多行 pathPrefix 文本 → matchConfig JSON 字符串。
- * 空内容返回 null；单独写「/」禁止。
- */
-export function pathPrefixTextToMatchConfig(text) {
-  const prefixes = splitPathLines(text)
-  if (!prefixes.length) return null
-  if (prefixes.some((x) => x === '/')) {
-    throw new Error('pathPrefix 禁止使用 "/"')
+/** 空端鉴权表单块（新建模板默认值）。 */
+export function emptyTemplateAuthProfileForm() {
+  return {
+    name: '',
+    pathPrefixText: '',
+    headerName: '',
+    headerValueTemplate: '',
+    ...conventionFieldsFromRaw(null),
   }
-  return JSON.stringify({ pathPrefix: prefixes })
 }
 
 /**
- * 新建一条预制接口的默认结构。
- * 默认 POST + authConfig.mode=none（登录口免登常见默认）。
+ * 模板 authProfiles 数组 → 端鉴权表单块（只取第一条）。
+ * credential 捷径不在界面编辑，有则原样挂在表单上随提交带回。
+ */
+export function authProfilesToForm(authProfiles) {
+  const p = firstAuthProfile(authProfiles)
+  if (!p) return emptyTemplateAuthProfileForm()
+  const form = {
+    name: p.name != null ? String(p.name) : '',
+    pathPrefixText: joinPathLines(p.match?.pathPrefix),
+    headerName: p.headerName != null ? String(p.headerName) : '',
+    headerValueTemplate: p.headerValueTemplate != null ? String(p.headerValueTemplate) : '',
+    ...conventionFieldsFromRaw(p.responseConvention),
+  }
+  if (p.credential && typeof p.credential === 'object') {
+    form.credential = cloneJson(p.credential)
+  }
+  return form
+}
+
+/**
+ * 端鉴权表单块 → authProfiles 数组（恰好 1 条）。
+ * 路径前缀禁止单独 "/"；托管头名称与值模板须同时填写或同时留空（留空则勾选进项目时由登录流派生）。
+ * @param {object} block 端鉴权表单块
+ * @param {string} templateName 端名称缺省时取模板名
+ */
+export function formToAuthProfiles(block, templateName = '') {
+  const src = block || emptyTemplateAuthProfileForm()
+  const prefixErr = validatePathPrefixText(src.pathPrefixText)
+  if (prefixErr) throw new Error(prefixErr)
+  const headerName = String(src.headerName || '').trim()
+  const headerValueTemplate = String(src.headerValueTemplate || '').trim()
+  if (!!headerName !== !!headerValueTemplate) {
+    throw new Error('托管头名称与托管头值模板须同时填写或同时留空')
+  }
+  const profile = {}
+  const name = String(src.name || '').trim() || String(templateName || '').trim()
+  if (name) profile.name = name
+  const prefixes = splitPathLines(src.pathPrefixText)
+  if (prefixes.length) profile.match = { pathPrefix: prefixes }
+  if (headerName) {
+    profile.headerName = headerName
+    profile.headerValueTemplate = headerValueTemplate
+  }
+  profile.responseConvention = conventionFieldsToObject(src)
+  if (src.credential && typeof src.credential === 'object') {
+    profile.credential = cloneJson(src.credential)
+  }
+  return [profile]
+}
+
+/**
+ * 新建一条预制接口的默认结构（带新合成 id）。
+ * 默认 POST + requestValue.auth.mode=none（登录口免登常见默认）。
  */
 export function emptyPrefabricatedApi() {
   return {
@@ -56,13 +118,11 @@ export function emptyPrefabricatedApi() {
     apiStatus: 'normal',
     requestConfig: {
       method: 'POST',
-      body: { mode: 'json', json: { example: {} } },
+      body: { mode: 'json', json: {} },
       pathParams: [],
       queryParams: [],
       headerParams: [],
     },
-    headers: {},
-    cookies: {},
     responseConfig: {
       responses: [],
     },
@@ -73,63 +133,55 @@ export function emptyPrefabricatedApi() {
   }
 }
 
-/** 按 method + apiPath 在 templateApis 中查找预制口。 */
-export function findTemplateApiByMethodPath(templateApis, method, apiPath) {
-  const wantMethod = String(method || 'GET').trim().toUpperCase()
-  const wantPath = String(apiPath || '').trim()
-  if (!wantPath) return null
-  return parseApis(templateApis).find(
-    (api) => resolveApiMethod(api) === wantMethod && String(api?.apiPath || '').trim() === wantPath,
-  ) || null
-}
-
-/** 新建一条预制测试流默认行；有 templateApis 时自动绑登录/探活合成 id。 */
-export function emptyPrefabFlow(templateApis = [], overrides = {}) {
-  const { apis } = ensureTemplateApiIds(parseApis(templateApis))
-  const loginCandidates = [
-    overrides.apiPath,
-    '/login',
-    '/api/account/auth/login',
-  ].filter(Boolean)
-  const probeCandidates = [
-    overrides.probePath,
-    '/getInfo',
-    '/api/account/auth/profile',
-  ].filter(Boolean)
-  let loginApi = null
-  for (const path of loginCandidates) {
-    loginApi = findTemplateApiByMethodPath(apis, 'POST', path)
-    if (loginApi) break
-  }
-  let probeApi = null
-  for (const path of probeCandidates) {
-    probeApi = findTemplateApiByMethodPath(apis, 'GET', path)
-    if (probeApi) break
-  }
-  const loginPath = loginApi?.apiPath || loginCandidates[0] || '/login'
-  const probePath = probeApi?.apiPath || probeCandidates[0] || '/getInfo'
+/**
+ * 新建一条「探活再登录」预制测试流默认行。
+ * 登录 / 探活接口须显式传合成 id；不按方法和路径猜绑定。
+ */
+export function emptyPrefabFlow(options = {}) {
   return {
     flowName: '',
     description: '',
-    ensuredApis: apis,
     graphJson: buildLoginGraphJson({
       from: 'body',
       expr: '$.token',
       entryKey: 'adminAuth',
       fieldPath: 'token',
-      loginApiId: loginApi?.testProjectApiId,
-      probeApiId: probeApi?.testProjectApiId,
-      ...overrides,
+      ...options,
     }),
   }
 }
 
 /**
+ * 正式 http 节点 data：接口 id、完整测值（四个空桶 + body + 必填 auth）、空脚本、超时、
+ * 两层成功判定、抽取、失败不抽取、单次请求。
+ */
+function buildHttpNodeData({ apiId, auth, body, status, bizMode, extracts, timeoutMs }) {
+  const requestValue = { headers: {}, cookies: {}, query: {}, path: {} }
+  if (body !== undefined) requestValue.body = body
+  requestValue.auth = auth
+  const id = String(apiId || '').trim()
+  return {
+    ...(id ? { testProjectApiId: id } : {}),
+    requestValue,
+    preRequestScript: '',
+    postRequestScript: '',
+    timeoutMs,
+    successCheck: {
+      status,
+      bizCode: { mode: bizMode },
+    },
+    extracts,
+    extractsOnFailure: 'skip',
+    retryUntil: { maxAttempts: 1, intervalMs: 1000 },
+  }
+}
+
+/**
  * 组装「探活再登录」画布 graphJson。
- * Condition(凭证 exists) → 探活(successCheck.status 白名单 200/401/403，bizCode off) →
- * Condition(status=200 且 expectedMatch) 否则登录。
+ * Condition(凭证 exists) → 探活(跟随端鉴权；状态码白名单 200/401/403，业务码关) →
+ * Condition(status=200 且 expectedMatch) 否则登录(免登；2xx + 业务码按 successCheckMode)。
  * 默认 extracts name 为 asset.adminAuth.token（可用参数拼出完整路径）。
- * 探活和登录节点只写 testProjectApiId，不在节点上保存方法和路径。
+ * HTTP 节点 data 只写 testProjectApiId 与测值等运行字段，不在节点上再存方法和路径。
  */
 export function buildLoginGraphJson({
   extracts,
@@ -170,6 +222,16 @@ export function buildLoginGraphJson({
   const scenarioId = `sc_${Date.now()}`
   const entryId = `scn_entry_${scenarioId}`
   const timeout = Number(timeoutMs) > 0 ? Number(timeoutMs) : 30000
+  const loginBody =
+    assetEntry === 'clientAuth'
+      ? {
+          mobile: '{{asset.clientAuth.mobile}}',
+          password: '{{asset.clientAuth.password}}',
+        }
+      : {
+          username: `{{asset.${assetEntry}.username}}`,
+          password: `{{asset.${assetEntry}.password}}`,
+        }
   return {
     nodes: [
       {
@@ -212,20 +274,15 @@ export function buildLoginGraphJson({
         type: 'http',
         name: '探活',
         position: { ...LOGIN_FLOW_NODE_LAYOUT.probe_http },
-        data: {
-          ...(String(probeApiId || '').trim()
-            ? {
-                testProjectApiId: String(probeApiId).trim(),
-              }
-            : {}),
-          timeoutMs: timeout,
-          // 探活：200 活着，401/403 去登录；其它码步骤失败
-          successCheck: {
-            status: { mode: 'whitelist', successValues: [200, 401, 403] },
-            bizCode: { mode: 'off' },
-          },
+        // 探活：200 活着，401/403 去登录；其它码步骤失败
+        data: buildHttpNodeData({
+          apiId: probeApiId,
+          auth: { mode: 'inherit' },
+          status: { mode: 'whitelist', successValues: [200, 401, 403] },
+          bizMode: 'off',
           extracts: [],
-        },
+          timeoutMs: timeout,
+        }),
       },
       {
         id: 'cond_alive',
@@ -252,33 +309,15 @@ export function buildLoginGraphJson({
         type: 'http',
         name: nodeName || '登录',
         position: { ...LOGIN_FLOW_NODE_LAYOUT.login_http },
-        data: {
-          ...(String(loginApiId || '').trim()
-            ? {
-                testProjectApiId: String(loginApiId).trim(),
-              }
-            : {}),
-          timeoutMs: timeout,
-          successCheck: {
-            bizCode: { mode: successCheckMode === 'off' ? 'off' : 'inherit' },
-          },
+        data: buildHttpNodeData({
+          apiId: loginApiId,
+          auth: { mode: 'none' },
+          body: loginBody,
+          status: { mode: '2xx' },
+          bizMode: successCheckMode === 'off' ? 'off' : 'inherit',
           extracts: extractList,
-          // 登录节点测值：body 桶引用素材账号字段
-          requestValue:
-            assetEntry === 'clientAuth'
-              ? {
-                  body: {
-                    mobile: '{{asset.clientAuth.mobile}}',
-                    password: '{{asset.clientAuth.password}}',
-                  },
-                }
-              : {
-                  body: {
-                    username: `{{asset.${assetEntry}.username}}`,
-                    password: `{{asset.${assetEntry}.password}}`,
-                  },
-                },
-        },
+          timeoutMs: timeout,
+        }),
       },
     ],
     edges: [
@@ -312,9 +351,9 @@ export function parseApis(apis) {
   return parseJsonObjectArray(apis)
 }
 
-/** 解析预制参数字段。 */
-export function parseParams(params) {
-  return parseJsonObjectArray(params)
+/** 解析预制素材字段。 */
+export function parseAssets(assets) {
+  return parseJsonObjectArray(assets)
 }
 
 /** 解析预制环境字段。 */
@@ -338,60 +377,78 @@ export function parsePrompts(prompts) {
  */
 export function emptyPrefabPrompt() {
   return {
-    title: '',
-    description: '',
-    content: '',
+    templateTitle: '',
+    templateDescription: '',
+    templateContent: '',
     sessionScene: 'test_flow_design',
     sortNum: 0,
     remark: '',
   }
 }
 
-/** 校验预制接口：必须非空数组；补齐稳定合成 id；返回深拷贝。 */
+/** 读预制接口 requestValue.auth；无则 null。 */
+export function readApiAuth(api) {
+  const rv = parseJsonMaybe(api?.requestValue)
+  const auth = rv && typeof rv === 'object' ? rv.auth : null
+  return auth && typeof auth === 'object' && !Array.isArray(auth) ? auth : null
+}
+
+/** 读预制接口请求鉴权 mode；缺或非法返回空串。 */
+export function readApiAuthMode(api) {
+  const mode = String(readApiAuth(api)?.mode || '').trim().toLowerCase()
+  return AUTH_MODES.includes(mode) ? mode : ''
+}
+
+/** 预制接口展示名：名称 > METHOD path > 第 n 条。 */
+function apiLabel(api, index) {
+  const name = String(api?.apiName || '').trim()
+  if (name) return name
+  const path = String(api?.apiPath || '').trim()
+  return path ? `${resolveApiMethod(api)} ${path}` : `第 ${index + 1} 条`
+}
+
+/**
+ * 校验预制接口：必须非空数组；须有 requestValue.auth.mode。
+ * 只读不发号：缺 testProjectApiId 的行原样带出。返回深拷贝。
+ */
 export function validateApis(apis) {
   const list = parseApis(apis)
   if (!list.length) {
     throw new Error('预制接口须为非空数组')
   }
-  const { apis: withIds } = ensureTemplateApiIds(list.map((api) => cloneJson(api)))
-  return withIds
+  list.forEach((api, index) => {
+    if (!readApiAuthMode(api)) {
+      throw new Error(`预制接口「${apiLabel(api, index)}」须选择请求鉴权（免登 / 跟随端鉴权 / 自定义鉴权头）`)
+    }
+  })
+  return list.map((api) => cloneJson(api))
+}
+
+/** 素材 value 若是 JSON 对象 / 数组文本则解析，否则原样。 */
+function normalizeAssetValue(raw) {
+  const value = raw != null ? raw : ''
+  if (typeof value !== 'string') return value
+  const text = value.trim()
+  if ((text.startsWith('{') && text.endsWith('}')) || (text.startsWith('[') && text.endsWith(']'))) {
+    try {
+      return JSON.parse(text)
+    } catch {
+      /* 保持原串 */
+    }
+  }
+  return value
 }
 
 /**
- * 校验预制参数：只保留 kind=asset 的合法行。
- * 出现其它非空 kind（历史的 env / flow / extract / assert）直接报错，不再静默丢弃。
+ * 校验预制素材：条目为 { key, value, remark }；丢掉无 key 的残行。
  */
-export function validateParams(params) {
-  return parseParams(params)
-    .map((row, index) => ({ row: cloneJson(row), index }))
-    .filter(({ row, index }) => {
-      const kind = String(row?.kind || '').trim()
-      if (kind && kind !== 'asset') {
-        throw new Error(
-          `预制参数仅支持 kind=asset；第 ${index + 1} 行 kind=${kind} 已废弃（环境变量请放进「预制环境」）`
-        )
-      }
-      return kind === 'asset' && String(row?.name || '').trim()
-    })
-    .map(({ row }) => {
-      let value = row.value != null ? row.value : ''
-      if (typeof value === 'string') {
-        const text = value.trim()
-        if ((text.startsWith('{') && text.endsWith('}')) || (text.startsWith('[') && text.endsWith(']'))) {
-          try {
-            value = JSON.parse(text)
-          } catch {
-            /* 保持原串 */
-          }
-        }
-      }
-      return {
-        kind: 'asset',
-        name: String(row.name).trim(),
-        value,
-        remark: row.remark != null ? String(row.remark) : '',
-      }
-    })
+export function validateAssets(assets) {
+  const list = parseAssets(assets)
+  return normalizeTemplateAssets(list.map((row) => cloneJson(row))).map((row) => ({
+    key: row.key,
+    value: normalizeAssetValue(row.value),
+    remark: row.remark || '',
+  }))
 }
 
 /** 校验预制测试流：可空；丢掉没有 flowName 的行；返回深拷贝。 */
@@ -415,20 +472,21 @@ export function validateEnvs(envs) {
 }
 
 /**
- * 校验预制提示词：可空；须有 title + content；缺省 sessionScene。
+ * 校验预制提示词：可空；须有 templateTitle + templateContent；缺省 sessionScene。
  * 返回规范化深拷贝。
  */
 export function validatePrompts(prompts) {
-  return parsePrompts(prompts)
+  const list = parsePrompts(prompts)
+  return list
     .map((row) => cloneJson(row))
-    .filter((row) => String(row?.title || '').trim() && String(row?.content || '').trim())
+    .filter((row) => String(row?.templateTitle || '').trim() && String(row?.templateContent || '').trim())
     .map((row) => {
       const scene = String(row.sessionScene || 'test_flow_design').trim() || 'test_flow_design'
       const sortRaw = Number(row.sortNum)
       return {
-        title: String(row.title).trim(),
-        description: row.description != null ? String(row.description) : '',
-        content: String(row.content).trim(),
+        templateTitle: String(row.templateTitle).trim(),
+        templateDescription: row.templateDescription != null ? String(row.templateDescription) : '',
+        templateContent: String(row.templateContent).trim(),
         sessionScene: scene,
         sortNum: Number.isFinite(sortRaw) ? sortRaw : 0,
         remark: row.remark != null ? String(row.remark) : '',
@@ -465,7 +523,7 @@ export function syncMethodFromRequestConfig(api, requestConfig) {
   return { ...api, requestConfig: { ...cfg, method } }
 }
 
-/** 用整条对象替换预制接口数组中指定下标。 */
+/** 用整条对象替换预制接口数组中指定下标（不校验其它行）。 */
 export function replaceApiAtIndex(apis, index, nextApi) {
   const list = parseApis(apis)
   if (index < 0 || index >= list.length) {
@@ -474,35 +532,38 @@ export function replaceApiAtIndex(apis, index, nextApi) {
   if (!nextApi || typeof nextApi !== 'object' || Array.isArray(nextApi)) {
     throw new Error('预制接口须为 JSON 对象')
   }
-  const cloned = validateApis(list)
+  const cloned = list.map((api) => cloneJson(api))
   cloned[index] = cloneJson(nextApi)
   return cloned
 }
 
-/** 预制接口 → 列表预览行（方法、路径、名称、鉴权模式标签）。 */
+/** 预制接口 → 列表预览行（方法、路径、名称、请求鉴权标签；鉴权读 requestValue.auth.mode）。 */
 export function apisToPreviewRows(apis) {
   const list = parseApis(apis)
-  return list.map((api) => ({
-    method: resolveApiMethod(api),
-    apiPath: String(api?.apiPath || '').trim(),
-    apiName: String(api?.apiName || '').trim(),
-    apiGroup: String(api?.apiGroup || '').trim(),
-    authMode: String(api?.authConfig?.mode || 'inherit').trim() || 'inherit',
-    authModeLabel: formatAuthModeLabel(api?.authConfig?.mode),
-  }))
+  return list.map((api) => {
+    const authMode = readApiAuthMode(api)
+    return {
+      method: resolveApiMethod(api),
+      apiPath: String(api?.apiPath || '').trim(),
+      apiName: String(api?.apiName || '').trim(),
+      apiGroup: String(api?.apiGroup || '').trim(),
+      authMode,
+      authModeLabel: formatAuthModeLabel(authMode) || '未设置',
+    }
+  })
 }
 
-/** 模板列表：pathPrefix 摘要；过长截断。 */
-export function formatPathPrefixSummary(matchConfig) {
-  const list = listPathPrefixes(matchConfig)
+/** 模板列表：路径前缀摘要（读 authProfiles[0].match）；过长截断。 */
+export function formatPathPrefixSummary(authProfiles) {
+  const list = listPathPrefixes(authProfiles)
   if (!list.length) return '—'
   const text = list.join('、')
   return text.length > 48 ? text.slice(0, 48) + '…' : text
 }
 
-/** 勾选列表副标题：有 pathPrefix 时显示「匹配 xxx」。 */
-export function formatPathPrefixHint(matchConfig) {
-  const list = listPathPrefixes(matchConfig)
+/** 勾选列表副标题：有路径前缀时显示「匹配 xxx」（读 authProfiles[0].match）。 */
+export function formatPathPrefixHint(authProfiles) {
+  const list = listPathPrefixes(authProfiles)
   if (!list.length) return ''
   return '匹配 ' + list.join('、')
 }
@@ -512,9 +573,9 @@ export function emptyTemplateForm() {
   return {
     testProjectTemplateId: undefined,
     templateName: '',
-    pathPrefixText: '',
+    authProfile: emptyTemplateAuthProfileForm(),
     templateApis: [],
-    templateParams: [],
+    templateAssets: [],
     templateEnvs: [],
     templateFlows: [],
     templatePrompts: [],
@@ -525,7 +586,10 @@ export function emptyTemplateForm() {
   }
 }
 
-/** 详情接口行 → 编辑表单（JSON 字段解析成数组；缺 id 的预制口补合成 id）。 */
+/**
+ * 详情接口行 → 编辑表单（JSON 字段解析成数组）。
+ * 合成 id 只在这里补发一次：缺 testProjectApiId 的预制口在打开表单时拿到稳定 id，之后校验与目录只读不发号。
+ */
 export function templateToForm(row) {
   const { apis } = ensureTemplateApiIds(parseApis(row?.templateApis))
   const { catalog } = synthesizeTemplateApiCatalog(apis)
@@ -533,9 +597,9 @@ export function templateToForm(row) {
   return {
     testProjectTemplateId: row?.testProjectTemplateId,
     templateName: row?.templateName || '',
-    pathPrefixText: matchConfigToPathPrefixText(row?.matchConfig),
+    authProfile: authProfilesToForm(row?.authProfiles),
     templateApis: apis,
-    templateParams: parseParams(row?.templateParams),
+    templateAssets: parseAssets(row?.templateAssets),
     templateEnvs: parseEnvs(row?.templateEnvs),
     templateFlows: hydratedFlows,
     templatePrompts: parsePrompts(row?.templatePrompts),
@@ -574,29 +638,22 @@ export function validateTemplateGraphApiBindings(graph, catalog) {
 
 /**
  * 编辑表单 → 提交体。
- * 写出 templateApis / templateParams / templateEnvs / templateFlows / templatePrompts 的 JSON 字符串；
- * 不提交托管头字段；雪花 id 保持字符串。
+ * 写出 authProfiles / templateApis / templateAssets / templateEnvs / templateFlows / templatePrompts 的 JSON 字符串；
+ * 雪花 id 保持字符串。
  */
 export function formToPayload(form) {
-  const matchConfig = pathPrefixTextToMatchConfig(form.pathPrefixText)
-  const templateApis = JSON.stringify(validateApis(form.templateApis))
-  const templateParams = JSON.stringify(validateParams(form.templateParams))
-  const templateEnvs = JSON.stringify(validateEnvs(form.templateEnvs))
-  const templateFlows = JSON.stringify(validateFlows(form.templateFlows))
-  const templatePrompts = JSON.stringify(validatePrompts(form.templatePrompts))
+  const templateName = String(form.templateName || '').trim()
   const payload = {
-    templateName: String(form.templateName || '').trim(),
-    templateApis,
-    templateParams,
-    templateEnvs,
-    templateFlows,
-    templatePrompts,
+    templateName,
+    authProfiles: JSON.stringify(formToAuthProfiles(form.authProfile, templateName)),
+    templateApis: JSON.stringify(validateApis(form.templateApis)),
+    templateAssets: JSON.stringify(validateAssets(form.templateAssets)),
+    templateEnvs: JSON.stringify(validateEnvs(form.templateEnvs)),
+    templateFlows: JSON.stringify(validateFlows(form.templateFlows)),
+    templatePrompts: JSON.stringify(validatePrompts(form.templatePrompts)),
     enableStatus: form.enableStatus ?? 1,
     sortNum: form.sortNum ?? 0,
     remark: form.remark || '',
-  }
-  if (matchConfig != null) {
-    payload.matchConfig = matchConfig
   }
   if (form.testProjectTemplateId != null && form.testProjectTemplateId !== '') {
     payload.testProjectTemplateId = String(form.testProjectTemplateId)

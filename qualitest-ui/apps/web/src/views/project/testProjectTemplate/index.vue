@@ -134,14 +134,14 @@
         </template>
       </el-table-column>
       <el-table-column
-        v-if="columnVisible.matchConfig"
-        key="matchConfig"
-        label="pathPrefix"
+        v-if="columnVisible.pathPrefix"
+        key="pathPrefix"
+        label="路径前缀"
         min-width="120"
         show-overflow-tooltip
       >
         <template #default="scope">
-          {{ formatPathPrefixSummary(scope.row.matchConfig) }}
+          {{ formatPathPrefixSummary(scope.row.authProfiles) }}
         </template>
       </el-table-column>
       <el-table-column
@@ -297,9 +297,6 @@
             >
               <el-descriptions-item label="模板名称">{{ form.templateName || '—' }}</el-descriptions-item>
               <el-descriptions-item label="启用状态">{{ enableStatusLabel(form.enableStatus) }}</el-descriptions-item>
-              <el-descriptions-item :span="2" label="pathPrefix">
-                <span class="tpl-readonly-multiline">{{ form.pathPrefixText || '—' }}</span>
-              </el-descriptions-item>
               <el-descriptions-item label="排序">{{ form.sortNum ?? '—' }}</el-descriptions-item>
               <el-descriptions-item label="备注">
                 <span class="tpl-readonly-multiline">{{ form.remark || '—' }}</span>
@@ -311,18 +308,8 @@
               <el-input
                 v-model="form.templateName"
                 maxlength="100"
-                placeholder="拷贝到项目后作为 Profile 名称"
+                placeholder="勾选进项目后作为端名称"
                 show-word-limit
-              />
-            </el-form-item>
-          </el-col>
-          <el-col :span="12">
-            <el-form-item label="pathPrefix" prop="pathPrefixText">
-              <el-input
-                v-model="form.pathPrefixText"
-                :rows="2"
-                placeholder="每行一条，如 /api/；禁止单独 /"
-                type="textarea"
               />
             </el-form-item>
           </el-col>
@@ -361,6 +348,92 @@
           </div>
         </div>
 
+        <div class="tpl-prefab-section">
+          <div class="tpl-prefab-section__head">
+            <span class="tpl-prefab-section__title">端鉴权</span>
+          </div>
+          <div class="tpl-prefab-section__body">
+            <p class="tpl-prefab-section__hint">
+              一份模板对应一个端；勾选进项目时追加到项目「多端鉴权」。托管头可留空，由预制登录流的抽取规则派生。
+            </p>
+            <el-descriptions
+              v-if="isReadonlyForm"
+              :column="2"
+              border
+              class="tpl-prefab-section__desc"
+              size="small"
+            >
+              <el-descriptions-item label="端名称">{{ form.authProfile.name || form.templateName || '—' }}</el-descriptions-item>
+              <el-descriptions-item label="路径前缀">
+                <span class="tpl-readonly-multiline">{{ form.authProfile.pathPrefixText || '—' }}</span>
+              </el-descriptions-item>
+              <el-descriptions-item label="托管头名称">{{ form.authProfile.headerName || '—' }}</el-descriptions-item>
+              <el-descriptions-item label="托管头值模板">{{ form.authProfile.headerValueTemplate || '—' }}</el-descriptions-item>
+              <el-descriptions-item label="业务码字段">{{ form.authProfile.codePath || '—' }}</el-descriptions-item>
+              <el-descriptions-item label="成功业务码">{{ form.authProfile.successValuesText || '—' }}</el-descriptions-item>
+              <el-descriptions-item label="消息字段">{{ form.authProfile.messagePath || '—' }}</el-descriptions-item>
+              <el-descriptions-item label="数据字段">{{ form.authProfile.dataPath || '—' }}</el-descriptions-item>
+            </el-descriptions>
+            <el-row v-else :gutter="16">
+              <el-col :span="12">
+                <el-form-item label="端名称">
+                  <el-input
+                    v-model="form.authProfile.name"
+                    maxlength="64"
+                    placeholder="留空则用模板名称"
+                  />
+                </el-form-item>
+              </el-col>
+              <el-col :span="12">
+                <el-form-item label="路径前缀">
+                  <el-input
+                    v-model="form.authProfile.pathPrefixText"
+                    :rows="2"
+                    placeholder="每行一条，如 /api/；禁止单独 /"
+                    type="textarea"
+                  />
+                </el-form-item>
+              </el-col>
+              <el-col :span="12">
+                <el-form-item label="托管头名称">
+                  <el-input v-model="form.authProfile.headerName" placeholder="如 Authorization；可留空" />
+                </el-form-item>
+              </el-col>
+              <el-col :span="12">
+                <el-form-item label="托管头值模板">
+                  <el-input
+                    v-model="form.authProfile.headerValueTemplate"
+                    placeholder="如 Bearer {{asset.adminAuth.token}}；可留空"
+                  />
+                </el-form-item>
+              </el-col>
+              <el-col :span="24">
+                <div class="tpl-convention-title">业务响应约定</div>
+              </el-col>
+              <el-col :span="12">
+                <el-form-item label="业务码字段">
+                  <el-input v-model="form.authProfile.codePath" placeholder="code" />
+                </el-form-item>
+              </el-col>
+              <el-col :span="12">
+                <el-form-item label="成功业务码">
+                  <el-input v-model="form.authProfile.successValuesText" placeholder="逗号分隔，如 200 或 SUCCESS" />
+                </el-form-item>
+              </el-col>
+              <el-col :span="12">
+                <el-form-item label="消息字段">
+                  <el-input v-model="form.authProfile.messagePath" placeholder="msg" />
+                </el-form-item>
+              </el-col>
+              <el-col :span="12">
+                <el-form-item label="数据字段">
+                  <el-input v-model="form.authProfile.dataPath" placeholder="data" />
+                </el-form-item>
+              </el-col>
+            </el-row>
+          </div>
+        </div>
+
         <el-form-item prop="templateApis" class="tpl-apis-form-item" label-width="0">
           <PrefabricatedApiPanel
             ref="apiPanelRef"
@@ -370,7 +443,7 @@
         </el-form-item>
         <el-form-item class="tpl-apis-form-item" label-width="0">
           <PrefabricatedParamPanel
-            v-model="form.templateParams"
+            v-model="form.templateAssets"
             :read-only="isReadonlyForm"
           />
         </el-form-item>
@@ -408,7 +481,7 @@
       </template>
     </el-drawer>
 
-    <!-- 导入：粘贴/上传完整包或精简包 JSON；可复制 AI 提示词生成精简包 -->
+    <!-- 导入：粘贴/上传模板包 JSON；可复制 AI 提示词生成 -->
     <el-dialog
       v-model="importOpen"
       append-to-body
@@ -463,8 +536,8 @@
 
 <script setup name="TestProjectTemplate">
 /**
- * 项目模板管理页：列表、启用开关、增改查克隆、完整包/精简包导入导出。
- * 表单含路径匹配、预制接口、环境、参数（素材）、测试流、提示词；不编辑托管请求头。
+ * 项目模板管理页：列表、启用开关、增改查克隆、模板包导入导出。
+ * 表单含端鉴权（路径前缀 / 托管头 / 业务响应约定）、预制接口、预制环境、预制素材、预制流、预制 AI 提示词。
  */
 import { onMounted, onActivated } from 'vue'
 import { useRouter } from 'vue-router'
@@ -529,7 +602,7 @@ const importSubmitting = ref(false)
 
 const columns = ref([
   { key: 'templateName', label: '模板名称', visible: true },
-  { key: 'matchConfig', label: 'pathPrefix', visible: true },
+  { key: 'pathPrefix', label: '路径前缀', visible: true },
   { key: 'templateFlows', label: '预制流', visible: true },
   { key: 'templatePrompts', label: '提示词', visible: true },
   { key: 'enableStatus', label: '启用', visible: true },
@@ -659,8 +732,8 @@ function handleOpenFlowCanvas({ flowIndex }) {
 }
 
 /**
- * 从只读画布返回：用草稿恢复抽屉表单与模式。
- * 预制流图不会被画布改写；其它字段仍是打开画布前的编辑态，需再点「确定」才落库。
+ * 从画布返回：用草稿恢复抽屉表单与模式。
+ * 预制流图不会被画布改写；画布只可能写回 templateApis 的结构，需再点「确定」才落库。
  */
 function restoreDraftFromCanvas() {
   const draft = draftStore.getDraft()
@@ -793,11 +866,11 @@ function resetImportDialog() {
   importSubmitting.value = false
 }
 
-/** 复制精简包生成提示词到剪贴板。 */
+/** 复制模板包生成提示词到剪贴板。 */
 function copyAiPrompt() {
   copyTemplateAiPrompt(getTestProjectTemplateAiPrompt).then((status) => {
     if (status === 'ok') {
-      proxy.$modal.msgSuccess('已复制精简生成提示词')
+      proxy.$modal.msgSuccess('已复制模板包生成提示词')
       return
     }
     if (status === 'empty') {
@@ -827,7 +900,6 @@ function applyImportPreview(data) {
   importWarnings.value = warnings
   const summary = data?.expandedSummary || {}
   importSummaryText.value = [
-    `形态 ${summary.kind || data?.kind || '—'}`,
     `接口 ${summary.apiCount ?? 0} 条`,
     `素材 ${summary.assetCount ?? 0} 个`,
     `环境 ${summary.envCount ?? 0} 个`,
@@ -888,7 +960,7 @@ function onImportFileChange(uploadFile) {
   reader.readAsText(raw)
 }
 
-/** 导出当前行模板为完整包 .template.json 并下载。 */
+/** 导出当前行模板为 .template.json 并下载。 */
 function handleExportTemplate(row) {
   const id = row?.testProjectTemplateId
   if (!id) return
@@ -902,7 +974,7 @@ function handleExportTemplate(row) {
     a.download = `${name}.template.json`
     a.click()
     URL.revokeObjectURL(url)
-    proxy.$modal.msgSuccess('已导出完整包')
+    proxy.$modal.msgSuccess('已导出模板包')
   })
 }
 
@@ -999,6 +1071,13 @@ onActivated(tryRestoreDraft)
 .tpl-readonly-multiline {
   white-space: pre-wrap;
   word-break: break-all;
+}
+
+.tpl-convention-title {
+  margin: 4px 0 12px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--el-text-color-regular);
 }
 
 .tpl-drawer-footer {

@@ -44,10 +44,12 @@ public class TestProject extends BaseEntity {
     private String assetVariables;
 
     /**
-     * 项目多端配置 JSON。
-     * authProfiles 数组（鉴权头 + 响应约定 + 预制 apis）；勾选模板后拷贝进本字段，跑流只读副本。
+     * 项目多端鉴权 Profile 的 JSON 数组字符串，对应库列 auth_profiles。
+     * 每条含 id、name、路径前缀 match、托管头名称与值模板、业务响应约定四字段。
+     * 勾选项目模板后可追加新端；跑流时读本字段副本补鉴权头与判业务码。
+     * 空配置写 []。
      */
-    private String authConfig;
+    private String authProfiles;
 
     /**
      * 跑流并发模式，对应列 run_concurrency_mode。

@@ -15,33 +15,29 @@ import {
   resolveProfileNameById,
 } from '@/views/project/testFlow/utils/nodeAuthScope'
 
-const PROJECT_AUTH = JSON.stringify({
-  authProfiles: [
-    {
-      id: 'clientBearer',
-      name: '客户端 Bearer',
-      match: { pathPrefix: ['/api/'] },
-      headerName: 'Authorization',
-      headerValueTemplate: 'Bearer {{asset.clientAuth.token}}',
-      apis: [],
-    },
-    {
-      id: 'adminBearer',
-      name: '管理端 Bearer',
-      match: { pathPrefix: ['/admin/'] },
-      headerName: 'Authorization',
-      headerValueTemplate: 'Bearer {{asset.adminAuth.token}}',
-      apis: [],
-    },
-  ],
-})
+const PROJECT_AUTH = JSON.stringify([
+  {
+    id: 'clientBearer',
+    name: '客户端 Bearer',
+    match: { pathPrefix: ['/api/'] },
+    headerName: 'Authorization',
+    headerValueTemplate: 'Bearer {{asset.clientAuth.token}}',
+  },
+  {
+    id: 'adminBearer',
+    name: '管理端 Bearer',
+    match: { pathPrefix: ['/admin/'] },
+    headerName: 'Authorization',
+    headerValueTemplate: 'Bearer {{asset.adminAuth.token}}',
+  },
+])
 
 describe('resolveNodeAuthScope', () => {
   it('inherit 未绑 Profile 只显示项目鉴权，不猜 path', () => {
     const scope = resolveNodeAuthScope({
       nodeId: 'n1',
       requestValueAuth: { mode: 'inherit' },
-      projectAuthConfig: PROJECT_AUTH,
+      projectAuthProfiles: PROJECT_AUTH,
     })
     expect(scope.label).toBe('项目鉴权')
     expect(scope.conflict).toBe(false)
@@ -51,7 +47,7 @@ describe('resolveNodeAuthScope', () => {
     const scope = resolveNodeAuthScope({
       nodeId: 'n1',
       requestValueAuth: { mode: 'inherit', authProfileId: 'adminBearer' },
-      projectAuthConfig: PROJECT_AUTH,
+      projectAuthProfiles: PROJECT_AUTH,
     })
     expect(scope.label).toBe('项目鉴权 · 管理端 Bearer')
     expect(scope.profileName).toBe('管理端 Bearer')
@@ -61,7 +57,7 @@ describe('resolveNodeAuthScope', () => {
     const scope = resolveNodeAuthScope({
       nodeId: 'n1',
       requestValueAuth: { mode: 'none' },
-      projectAuthConfig: PROJECT_AUTH,
+      projectAuthProfiles: PROJECT_AUTH,
     })
     expect(scope.label).toBe('免登')
   })
@@ -70,7 +66,7 @@ describe('resolveNodeAuthScope', () => {
     const scope = resolveNodeAuthScope({
       nodeId: 'n1',
       requestValueAuth: { mode: 'override' },
-      projectAuthConfig: PROJECT_AUTH,
+      projectAuthProfiles: PROJECT_AUTH,
     })
     expect(scope.label).toBe('接口覆盖')
   })
@@ -79,7 +75,7 @@ describe('resolveNodeAuthScope', () => {
     const scope = resolveNodeAuthScope({
       nodeId: 'n1',
       requestValueAuth: { mode: 'inherit' },
-      projectAuthConfig: PROJECT_AUTH,
+      projectAuthProfiles: PROJECT_AUTH,
       authIssues: [{
         level: 'error',
         code: 'RUN_READINESS_AUTH',
@@ -97,7 +93,7 @@ describe('resolveNodeAuthScope', () => {
     const scope = resolveNodeAuthScope({
       nodeId: 'n1',
       requestValueAuth: { mode: 'inherit' },
-      projectAuthConfig: PROJECT_AUTH,
+      projectAuthProfiles: PROJECT_AUTH,
       authIssues: [{
         level: 'warning',
         code: 'RUN_READINESS_AUTH',
@@ -112,7 +108,7 @@ describe('resolveNodeAuthScope', () => {
     const scope = resolveNodeAuthScope({
       nodeId: 'n1',
       requestValueAuth: { mode: 'inherit' },
-      projectAuthConfig: PROJECT_AUTH,
+      projectAuthProfiles: PROJECT_AUTH,
       authIssues: [{
         level: 'error',
         code: 'RUN_READINESS_AUTH',
@@ -127,7 +123,7 @@ describe('resolveNodeAuthScope', () => {
     const scope = resolveNodeAuthScope({
       nodeId: 'n1',
       requestValueAuth: { mode: 'inherit' },
-      projectAuthConfig: PROJECT_AUTH,
+      projectAuthProfiles: PROJECT_AUTH,
       authIssues: [{
         level: 'error',
         code: 'RUN_READINESS_HTTP_PARAM',

@@ -91,7 +91,7 @@ public class FlowExternalChangeHub {
     /** 素材 / 鉴权 / 环境 / 项目删除属项目域；其余（图 / Run / 流元数据）属流域 */
     private static boolean isProjectDomain(String type) {
         return FlowExternalChangeEvent.TYPE_ASSET_VARIABLES_CHANGED.equals(type)
-                || FlowExternalChangeEvent.TYPE_AUTH_CONFIG_CHANGED.equals(type)
+                || FlowExternalChangeEvent.TYPE_AUTH_PROFILES_CHANGED.equals(type)
                 || FlowExternalChangeEvent.TYPE_PROJECT_ENVS_CHANGED.equals(type)
                 || FlowExternalChangeEvent.TYPE_PROJECT_DELETED.equals(type);
     }

@@ -6,13 +6,9 @@ import cn.hutool.json.JSONUtil;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.qualitest.ai.domain.AiPromptTemplate;
 import com.qualitest.ai.service.IAiPromptTemplateService;
-import com.qualitest.api.model.ApiAuthConfig;
 import com.qualitest.api.model.ProjectAuthConfig;
 import com.qualitest.api.model.ProjectAuthConfig.Match;
-import com.qualitest.api.model.ProjectAuthConfig.PrefabricatedApi;
 import com.qualitest.api.model.ProjectAuthConfig.ProjectAuthProfile;
-import com.qualitest.project.auth.ApiAuthConfigSupport;
-import com.qualitest.api.util.ApiImportMatchSupport;
 import com.qualitest.project.auth.ProjectAuthConfigSupport;
 import com.qualitest.common.exception.ServiceException;
 import com.qualitest.project.domain.TestFlow;
@@ -27,6 +23,8 @@ import com.qualitest.project.service.ITestProjectApiService;
 import com.qualitest.project.service.ITestProjectEnvService;
 import com.qualitest.project.service.ITestProjectService;
 import com.qualitest.project.support.PrefabricatedTemplateExtrasSupport;
+import com.qualitest.project.support.ResponseConventionSupport;
+import com.qualitest.project.support.TestProjectApiGroupResolveSupport;
 import com.qualitest.project.support.TestProjectAssetSupport;
 import com.qualitest.project.support.templatepack.ProjectTemplatePackModels.ImportRequest;
 import com.qualitest.project.support.templatepack.ProjectTemplatePackModels.PackOpResult;
@@ -42,8 +40,10 @@ import java.util.Objects;
 import java.util.Set;
 
 /**
- * 从已跑通鉴权的测试项目打包完整项目模板。
- * 测试流为主轴：流内 HTTP 绑定接口与引用素材强制带上；可通过 extra* 追加 Profile 其余口、素材、环境、提示词。
+ * 从已跑通鉴权的测试项目另存为自定义项目模板。
+ * 以所选测试流为主轴：流内 HTTP 绑定的接口与引用到的素材必须打进包；
+ * 还可经 extra 参数追加更多接口、素材、环境、提示词。
+ * 所选项目端的路径匹配、托管头与响应约定写入模板 authProfiles，且只写恰好 1 条。
  */
 @Service
 public class ProjectTemplateFromProjectService {
@@ -77,7 +77,7 @@ public class ProjectTemplateFromProjectService {
     }
 
     /**
-     * 按请求从项目组装完整包并导入为自定义模板。
+     * 按请求从项目组装模板包并导入为自定义模板。
      * dryRun 时不写库；流关联接口不可被 extra 剔除。
      */
     @Transactional(rollbackFor = Exception.class)
@@ -97,7 +97,7 @@ public class ProjectTemplateFromProjectService {
             throw new ServiceException("测试项目不存在");
         }
 
-        ProjectAuthConfig authConfig = ProjectAuthConfigSupport.parse(project.getAuthConfig());
+        ProjectAuthConfig authConfig = ProjectAuthConfigSupport.parse(project.getAuthProfiles());
         ProjectAuthProfile profile = findProfile(authConfig, params.getProfileId().trim());
         if (profile == null) {
             throw new ServiceException("未找到 Auth Profile: " + params.getProfileId());
@@ -138,17 +138,8 @@ public class ProjectTemplateFromProjectService {
                 }
             }
         }
-        // Profile 预制口若无流/无 extra 且列表为空，至少尝试按 method+path 收进 Profile 口
-        if (allApiIds.isEmpty() && profile.getApis() != null) {
-            for (PrefabricatedApi prefab : profile.getApis()) {
-                Long matched = findApiIdByPrefab(apiById, prefab);
-                if (matched != null) {
-                    allApiIds.add(matched);
-                }
-            }
-        }
         if (allApiIds.isEmpty()) {
-            throw new ServiceException("没有可打包的接口：请选择含 HTTP 绑定的测试流，或追加 Profile 鉴权口");
+            throw new ServiceException("没有可打包的接口：请选择含 HTTP 绑定的测试流，或追加项目接口");
         }
 
         Map<String, String> projectIdStrToSynth = new LinkedHashMap<>();
@@ -198,21 +189,20 @@ public class ProjectTemplateFromProjectService {
         }
 
         Map<String, TestProjectAsset> assetsByKey = loadAssetsByKey(testProjectId);
-        List<Map<String, Object>> templateParams = new ArrayList<>();
+        List<Map<String, Object>> templateAssets = new ArrayList<>();
         for (String key : allAssetKeys) {
             TestProjectAsset entry = assetsByKey.get(key);
             if (entry == null) {
                 warnings.add("素材 key「" + key + "」在项目中不存在，已跳过");
                 continue;
             }
-            Map<String, Object> param = new LinkedHashMap<>();
-            param.put("kind", "asset");
-            param.put("name", key);
-            param.put("value", entry.getValue() != null ? entry.getValue() : "");
+            Map<String, Object> asset = new LinkedHashMap<>();
+            asset.put("key", key);
+            asset.put("value", entry.getValue() != null ? entry.getValue() : "");
             if (StrUtil.isNotBlank(entry.getRemark())) {
-                param.put("remark", entry.getRemark());
+                asset.put("remark", entry.getRemark());
             }
-            templateParams.add(param);
+            templateAssets.add(asset);
         }
 
         List<Map<String, Object>> templateEnvs = new ArrayList<>();
@@ -244,10 +234,10 @@ public class ProjectTemplateFromProjectService {
                     continue;
                 }
                 Map<String, Object> row = new LinkedHashMap<>();
-                row.put("title", prompt.getTemplateTitle());
-                row.put("content", prompt.getTemplateContent());
+                row.put("templateTitle", prompt.getTemplateTitle());
+                row.put("templateContent", prompt.getTemplateContent());
                 if (StrUtil.isNotBlank(prompt.getTemplateDescription())) {
-                    row.put("description", prompt.getTemplateDescription());
+                    row.put("templateDescription", prompt.getTemplateDescription());
                 }
                 row.put("sessionScene", StrUtil.blankToDefault(prompt.getSessionScene(), "test_flow_design"));
                 row.put("sortNum", prompt.getSortNum() != null ? prompt.getSortNum() : 0);
@@ -263,9 +253,9 @@ public class ProjectTemplateFromProjectService {
         pack.put("templateName", params.getTemplateName().trim());
         pack.put("enableStatus", 1);
         pack.put("sortNum", 0);
-        pack.put("matchConfig", matchConfigOf(profile.getMatch()));
+        pack.put("authProfiles", List.of(authProfileOf(params.getTemplateName().trim(), profile)));
         pack.put("templateApis", templateApis);
-        pack.put("templateParams", templateParams);
+        pack.put("templateAssets", templateAssets);
         pack.put("templateEnvs", templateEnvs);
         pack.put("templateFlows", templateFlows);
         pack.put("templatePrompts", templatePrompts);
@@ -280,7 +270,7 @@ public class ProjectTemplateFromProjectService {
         try {
             importRequest.setTemplate(objectMapper.valueToTree(pack));
         } catch (Exception e) {
-            throw new ServiceException("组装完整包失败: " + e.getMessage());
+            throw new ServiceException("组装模板包失败: " + e.getMessage());
         }
 
         PackOpResult result = packService.importTemplate(importRequest);
@@ -350,21 +340,6 @@ public class ProjectTemplateFromProjectService {
         return map;
     }
 
-    private static Long findApiIdByPrefab(Map<Long, TestProjectApi> apiById, PrefabricatedApi prefab) {
-        if (prefab == null || StrUtil.isBlank(prefab.getApiPath())) {
-            return null;
-        }
-        String method = ProjectAuthConfigSupport.prefabricatedHttpMethod(prefab);
-        String path = ProjectAuthConfigSupport.normalizeApiPath(prefab.getApiPath());
-        String identity = method + " " + path;
-        for (TestProjectApi api : apiById.values()) {
-            if (identity.equals(ApiImportMatchSupport.buildIdentity(api))) {
-                return api.getTestProjectApiId();
-            }
-        }
-        return null;
-    }
-
     private Map<String, TestProjectAsset> loadAssetsByKey(Long testProjectId) {
         Map<String, TestProjectAsset> map = new LinkedHashMap<>();
         String json = testProjectMapper.selectAssetVariablesByTestProjectId(testProjectId);
@@ -390,7 +365,8 @@ public class ProjectTemplateFromProjectService {
         row.put("testProjectApiId", synthId);
         row.put("apiName", StrUtil.blankToDefault(api.getApiName(), api.getApiPath()));
         row.put("apiPath", ProjectAuthConfigSupport.normalizeApiPath(api.getApiPath()));
-        row.put("apiGroup", StrUtil.blankToDefault(api.getApiGroup(), "默认分组"));
+        row.put("apiGroup", StrUtil.blankToDefault(api.getApiGroup(),
+                TestProjectApiGroupResolveSupport.DEFAULT_API_GROUP));
         row.put("protocolType", StrUtil.blankToDefault(api.getProtocolType(), "http"));
         row.put("apiStatus", StrUtil.blankToDefault(api.getApiStatus(), "normal"));
         if (StrUtil.isNotBlank(api.getApiDescription())) {
@@ -414,29 +390,6 @@ public class ProjectTemplateFromProjectService {
             row.put("postRequestScript", api.getPostRequestScript());
         }
         return row;
-    }
-
-    private static Object parseAuthConfigObject(String raw) {
-        if (StrUtil.isBlank(raw)) {
-            return Map.of("mode", "none");
-        }
-        try {
-            ApiAuthConfig cfg = ApiAuthConfigSupport.parse(raw);
-            if (cfg == null || StrUtil.isBlank(cfg.getMode())) {
-                return Map.of("mode", "none");
-            }
-            Map<String, Object> out = new LinkedHashMap<>();
-            out.put("mode", cfg.getMode());
-            if (StrUtil.isNotBlank(cfg.getAuthProfileId())) {
-                out.put("authProfileId", cfg.getAuthProfileId());
-            }
-            if (cfg.getHeader() != null) {
-                out.put("header", cfg.getHeader());
-            }
-            return out;
-        } catch (Exception e) {
-            return Map.of("mode", "none");
-        }
     }
 
     private static Object parseJsonOrRaw(String raw) {
@@ -473,12 +426,26 @@ public class ProjectTemplateFromProjectService {
         }
     }
 
-    private static Object matchConfigOf(Match match) {
-        if (match == null || match.getPathPrefix() == null || match.getPathPrefix().isEmpty()) {
-            return null;
-        }
+    /**
+     * 把项目里选中的一端改写成模板 authProfiles 的唯一条目。
+     * 写出 name（用模板名）、match.pathPrefix、headerName、headerValueTemplate、responseConvention；
+     * 不带项目侧 Profile id。
+     *
+     * @param templateName 模板名，写入条目 name
+     * @param profile      项目中被另存的那一端
+     */
+    private static Map<String, Object> authProfileOf(String templateName, ProjectAuthProfile profile) {
         Map<String, Object> out = new LinkedHashMap<>();
-        out.put("pathPrefix", new ArrayList<>(match.getPathPrefix()));
+        out.put("name", templateName);
+        Match match = profile.getMatch();
+        if (match != null && match.getPathPrefix() != null && !match.getPathPrefix().isEmpty()) {
+            Map<String, Object> matchOut = new LinkedHashMap<>();
+            matchOut.put("pathPrefix", new ArrayList<>(match.getPathPrefix()));
+            out.put("match", matchOut);
+        }
+        out.put("headerName", profile.getHeaderName());
+        out.put("headerValueTemplate", profile.getHeaderValueTemplate());
+        out.put("responseConvention", ResponseConventionSupport.toMap(profile.getResponseConvention()));
         return out;
     }
 

@@ -2,8 +2,13 @@ package com.qualitest.project.service.impl;
 
 import cn.hutool.core.util.IdUtil;
 import cn.hutool.core.util.StrUtil;
+import cn.hutool.json.JSONUtil;
+import com.qualitest.api.model.ProjectAuthConfig.PrefabricatedApi;
 import com.qualitest.api.util.ApiTestValuePeelSupport;
+import com.qualitest.api.util.ImportLegacyNameGuard;
 import com.qualitest.common.exception.ServiceException;
+import com.qualitest.project.auth.ProjectAuthConfigSupport;
+import com.qualitest.project.support.PrefabricatedTemplateExtrasSupport;
 import com.qualitest.common.utils.DateUtils;
 import com.qualitest.project.domain.TestProjectTemplate;
 import com.qualitest.project.mapper.TestProjectTemplateMapper;
@@ -88,7 +93,7 @@ public class TestProjectTemplateServiceImpl implements ITestProjectTemplateServi
     }
 
     /**
-     * 新增项目模板（完整包导入 / 另存：允许写入预制测试流）
+     * 新增项目模板（模板包导入 / 另存：允许写入预制测试流）
      *
      * @param testProjectTemplate 项目模板
      * @return 结果
@@ -112,7 +117,7 @@ public class TestProjectTemplateServiceImpl implements ITestProjectTemplateServi
     }
 
     /**
-     * 修改项目模板（完整包同名覆盖：允许改写预制测试流）
+     * 修改项目模板（模板包同名覆盖：允许改写预制测试流）
      *
      * @param testProjectTemplate 项目模板
      * @return 结果
@@ -292,9 +297,9 @@ public class TestProjectTemplateServiceImpl implements ITestProjectTemplateServi
         TestProjectTemplate copy = TestProjectTemplate.builder()
                 .testProjectTemplateId(IdUtil.getSnowflakeNextId())
                 .templateName(uniqueCloneName(source.getTemplateName()))
-                .matchConfig(source.getMatchConfig())
+                .authProfiles(source.getAuthProfiles())
                 .templateApis(source.getTemplateApis())
-                .templateParams(source.getTemplateParams())
+                .templateAssets(source.getTemplateAssets())
                 .templateEnvs(source.getTemplateEnvs())
                 .templateFlows(source.getTemplateFlows())
                 .templatePrompts(source.getTemplatePrompts())
@@ -357,7 +362,8 @@ public class TestProjectTemplateServiceImpl implements ITestProjectTemplateServi
     }
 
     /**
-     * 写入前校验：名称唯一、预制接口非空；空 JSON 列补 []
+     * 写入前校验：名称唯一、预制接口非空且每条含 requestValue.auth.mode、无废弃键；
+     * authProfiles 若填写须恰好 1 条；素材条目为 {key, value, remark}；空 JSON 列补 []
      *
      * @param entity    项目模板
      * @param excludeId 改名时排除自身主键，新增传 null
@@ -369,8 +375,23 @@ public class TestProjectTemplateServiceImpl implements ITestProjectTemplateServi
         if (StrUtil.isBlank(entity.getTemplateApis()) || "[]".equals(entity.getTemplateApis().trim())) {
             throw new ServiceException("预制接口不能为空");
         }
-        if (StrUtil.isBlank(entity.getTemplateParams())) {
-            entity.setTemplateParams("[]");
+        ImportLegacyNameGuard.assertNoLegacyTemplateEntity(entity);
+        String label = "模板「" + entity.getTemplateName().trim() + "」";
+        try {
+            ProjectAuthConfigSupport.normalizeTemplateApis(
+                    JSONUtil.toList(JSONUtil.parseArray(entity.getTemplateApis()), PrefabricatedApi.class), label);
+        } catch (ServiceException e) {
+            throw e;
+        } catch (Exception e) {
+            throw new ServiceException(label + "预制接口不是合法 JSON 数组");
+        }
+        PrefabricatedTemplateExtrasSupport.parseTemplateAuthProfile(entity.getAuthProfiles(), entity.getTemplateName());
+        if (StrUtil.isBlank(entity.getAuthProfiles())) {
+            entity.setAuthProfiles(null);
+        }
+        PrefabricatedTemplateExtrasSupport.parseParams(entity.getTemplateAssets());
+        if (StrUtil.isBlank(entity.getTemplateAssets())) {
+            entity.setTemplateAssets("[]");
         }
         if (StrUtil.isBlank(entity.getTemplateEnvs())) {
             entity.setTemplateEnvs("[]");

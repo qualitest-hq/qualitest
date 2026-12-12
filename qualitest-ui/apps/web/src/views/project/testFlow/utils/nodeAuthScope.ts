@@ -12,7 +12,7 @@
  * 设计期图上不落托管鉴权头；真正补头发生在开跑。conflict 只统计传入的鉴权类 error 级画布问题。
  */
 
-import { parseJsonMaybe } from '@/views/project/testProject/utils/projectAuthConfig'
+import { parseJsonMaybe } from '@/views/project/testProject/utils/projectAuthProfiles'
 
 import type { FlowCanvasValidationIssue } from './flowValidationIssues'
 import { isAuthRiskMessage } from './runReadiness'
@@ -72,18 +72,18 @@ export function emptyNodeAuthScope(): NodeAuthScope {
 }
 
 /**
- * 在项目鉴权配置的 authProfiles 里按 id 取显示名。
- * 找不到同 id 时返回原 id 字符串，方便卡片仍能看出绑了谁；id 为空则返回空串。
- * 不做任何 path 前缀匹配。
+ * 在项目多端 Profile JSON 数组里按 id 取展示名。
+ * 找不到同 id 时返回原 id，便于卡片仍显示绑了谁；id 为空返回空串。
+ * 不按接口 path 做前缀匹配。
  */
 export function resolveProfileNameById(
-  projectAuthConfig: unknown,
+  projectAuthProfiles: unknown,
   authProfileId: unknown,
 ): string {
   const id = String(authProfileId || '').trim()
   if (!id) return ''
-  const root = parseJsonMaybe(projectAuthConfig)
-  const profiles = Array.isArray(root?.authProfiles) ? root.authProfiles : []
+  const profiles = parseJsonMaybe(projectAuthProfiles)
+  if (!Array.isArray(profiles)) return id
   for (const p of profiles) {
     if (!p || typeof p !== 'object') continue
     if (String(p.id || '').trim() !== id) continue
@@ -111,8 +111,8 @@ export function resolveNodeAuthScope(input: {
   nodeId?: string
   /** 节点 data.requestValue.auth（none/inherit/override） */
   requestValueAuth?: Record<string, unknown> | null
-  /** 项目鉴权 JSON（含 authProfiles），用于按 id 查 Profile 显示名 */
-  projectAuthConfig?: unknown
+  /** 项目 auth_profiles JSON 数组（字符串或已解析），用于按 id 查端显示名 */
+  projectAuthProfiles?: unknown
   /** 当前画布校验问题列表 */
   authIssues?: FlowCanvasValidationIssue[]
 }): NodeAuthScope {
@@ -144,7 +144,7 @@ export function resolveNodeAuthScope(input: {
     return emptyNodeAuthScope()
   }
 
-  const profileName = resolveProfileNameById(input.projectAuthConfig, authProfileId)
+  const profileName = resolveProfileNameById(input.projectAuthProfiles, authProfileId)
 
   if (mode === 'none') {
     return buildScope({

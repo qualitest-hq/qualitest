@@ -1,7 +1,7 @@
 <template>
   <div class="tpl-prefab-section prefab-prompt-panel">
     <div class="tpl-prefab-section__head">
-      <span class="tpl-prefab-section__title">预制提示词</span>
+      <span class="tpl-prefab-section__title">预制 AI 提示词</span>
       <div v-if="!readOnly" class="tpl-prefab-section__actions">
         <el-button icon="Plus" size="small" type="primary" @click="handleAdd">新增</el-button>
         <el-button :disabled="selectedIndex < 0" icon="Delete" size="small" @click="handleRemove">删除</el-button>
@@ -21,41 +21,41 @@
         size="small"
         @current-change="onCurrentChange"
       >
-        <el-table-column label="标题" min-width="140" prop="title" show-overflow-tooltip>
+        <el-table-column label="标题" min-width="140" prop="templateTitle" show-overflow-tooltip>
           <template #default="scope">
             <el-input
               v-if="!readOnly"
-              v-model="list[scope.row._index].title"
+              v-model="list[scope.row._index].templateTitle"
               maxlength="100"
               placeholder="标题"
               size="small"
             />
-            <span v-else>{{ scope.row.title || '—' }}</span>
+            <span v-else>{{ scope.row.templateTitle || '—' }}</span>
           </template>
         </el-table-column>
-        <el-table-column label="说明" min-width="120" prop="description" show-overflow-tooltip>
+        <el-table-column label="说明" min-width="120" prop="templateDescription" show-overflow-tooltip>
           <template #default="scope">
             <el-input
               v-if="!readOnly"
-              v-model="list[scope.row._index].description"
+              v-model="list[scope.row._index].templateDescription"
               maxlength="200"
               placeholder="胶囊悬停，可选"
               size="small"
             />
-            <span v-else>{{ scope.row.description || '—' }}</span>
+            <span v-else>{{ scope.row.templateDescription || '—' }}</span>
           </template>
         </el-table-column>
-        <el-table-column label="正文" min-width="280" prop="content" show-overflow-tooltip>
+        <el-table-column label="正文" min-width="280" prop="templateContent" show-overflow-tooltip>
           <template #default="scope">
             <el-input
               v-if="!readOnly"
-              v-model="list[scope.row._index].content"
+              v-model="list[scope.row._index].templateContent"
               :rows="2"
               placeholder="短意图正文"
               size="small"
               type="textarea"
             />
-            <span v-else>{{ scope.row.content || '—' }}</span>
+            <span v-else>{{ scope.row.templateContent || '—' }}</span>
           </template>
         </el-table-column>
         <el-table-column align="center" label="排序" width="100" prop="sortNum">
@@ -103,9 +103,9 @@ const prompts = computed(() => parsePrompts(list.value))
 const rows = computed(() =>
   prompts.value.map((row, index) => ({
     _index: index,
-    title: String(row?.title || '').trim(),
-    description: String(row?.description || '').trim(),
-    content: String(row?.content || '').trim(),
+    templateTitle: String(row?.templateTitle || '').trim(),
+    templateDescription: String(row?.templateDescription || '').trim(),
+    templateContent: String(row?.templateContent || '').trim(),
     sortNum: row?.sortNum ?? 0,
   })),
 )

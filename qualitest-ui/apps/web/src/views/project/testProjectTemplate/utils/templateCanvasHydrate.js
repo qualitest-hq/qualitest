@@ -1,7 +1,9 @@
 /**
  * 模板预制流画布灌入：从 catalog 同步 HTTP 合成绑定、探活再登录标准排版。
+ * 只按 testProjectApiId 绑定，不按方法 + 路径猜。
+ * 画布里接口结构可写回模板草稿的 templateApis；节点上的测值（requestValue 等）不持久化。
  */
-import { parseJsonMaybe } from '../../testProject/utils/projectAuthConfig'
+import { parseJsonMaybe } from '../../testProject/utils/projectAuthProfiles'
 
 /**
  * 探活再登录骨架坐标。

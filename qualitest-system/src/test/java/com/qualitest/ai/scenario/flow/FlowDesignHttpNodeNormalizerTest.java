@@ -27,7 +27,7 @@ class FlowDesignHttpNodeNormalizerTest {
 
     /**
      * 前提：节点误带 apiName/apiPath/httpMethod 副本。
-     * 期望：规范后剥掉路径方法副本，补 successCheck.bizCode 缺省 inherit；不吞废弃键（由白名单硬拒）。
+     * 期望：规范后剥掉路径方法副本，补 successCheck.bizCode 缺省 inherit；不吞不支持键（由白名单硬拒）。
      */
     @Test
     @Order(1)

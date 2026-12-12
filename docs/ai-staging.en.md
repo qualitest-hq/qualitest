@@ -49,7 +49,7 @@ Bubble with **no Staging change summary** (`explainOnly`) means the model never 
 | `list_project_auth_profiles` | Yes | Yes (read-only) |
 | `submit_*` writers | **Yes** | No |
 | `upsert_asset_variables` | **Yes** (semi-auto: confirm; full-auto: in-tool) | No |
-| `upsert_auth_profile` | **Yes** (semi-auto: confirm → `auth_config`; full-auto: in-tool) | No |
+| `upsert_auth_profile` | **Yes** (semi-auto: confirm → `auth_profiles`; full-auto: in-tool) | No |
 | `run_test_flow` | **Yes** (Full-auto only; blocked if pending asset/auth proposals) | **No** |
 
 Edit the canvas on Web only. Use MCP to inspect `testFlowId` and failure context.

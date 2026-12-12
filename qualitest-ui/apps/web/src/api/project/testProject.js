@@ -61,7 +61,7 @@ export function applyAuthTemplates(testProjectId, templateIds) {
   })
 }
 
-/** 从本项目另存为自定义鉴权项目模板（完整包） */
+/** 从本项目另存为自定义项目模板：按所选流打包接口/素材等，写入模板表 */
 export function saveAsAuthTemplate(testProjectId, data) {
   return request({
     url: `/project/testProject/${testProjectId}/saveAsAuthTemplate`,

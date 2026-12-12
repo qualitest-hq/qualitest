@@ -25,7 +25,7 @@
 **AI 自愈**（与人手改设置页等价）：
 
 1. 造登录或修缺凭证前先 `list_project_auth_profiles`，核对托管头凭证目标。
-2. Profile 绑错端 → `upsert_auth_profile`（半自动：聊天侧确认卡片写入 `auth_config`；全自动：工具内直写）。未确认的鉴权提案会挡住 `run_test_flow` / 隐式落盘。
+2. Profile 绑错端 → `upsert_auth_profile`（半自动：聊天侧确认卡片写入 `auth_profiles`；全自动：工具内直写）。未确认的鉴权提案会挡住 `run_test_flow` / 隐式落盘。
 3. 下一轮设计请求会从画布图 error 过滤鉴权/必填写入 `runRiskWarnings`，模型可据此继续改图。
 4. 登录 extract 的 `name` 须写完整路径，如 `asset.adminAuth.token`。
 
@@ -42,7 +42,7 @@
 
 多半是 **Profile 托管头绑错端**（客户端 Profile 的 `headerValueTemplate` 写成了 `{{asset.adminAuth.token}}`），不是画布缺登录节点。
 
-**怎么来的**：精简模板无登录流时，Apply 读 `match_config.credential` 派生托管头；仍无法派生则拒绝该条。
+**怎么来的**：模板 `authProfiles[0]` 未写完整托管头且无登录流时，Apply 读 `authProfiles[0].credential` 派生托管头；仍无法派生则拒绝该条。
 
 **怎么修（存量项目不自动改库）**：
 

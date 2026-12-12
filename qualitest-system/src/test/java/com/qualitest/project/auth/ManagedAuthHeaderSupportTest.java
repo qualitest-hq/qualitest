@@ -88,13 +88,13 @@ class ManagedAuthHeaderSupportTest {
     @DisplayName("预制 none 不旁路 inherit")
     void resolve_prefabricatedNone_stillReturnsHeader() {
         String projectAuth = """
-                {"authProfiles":[{
+                [{
                   "id":"defaultBearer","name":"Bearer",
                   "match":{"pathPrefix":["/login"]},
                   "headerName":"Authorization","headerValueTemplate":"Bearer {{asset.adminAuth.token}}",
                   "apis":[{"apiPath":"/login","authConfig":{"mode":"none"},
                     "requestConfig":{"method":"POST"}}]
-                }]}
+                }]
                 """;
         String apiAuth = ApiAuthConfigSupport.toStorageJson(
                 ApiAuthConfig.builder().mode("inherit").build());

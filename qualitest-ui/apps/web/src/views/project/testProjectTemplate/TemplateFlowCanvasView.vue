@@ -18,12 +18,13 @@
  * 项目模板「预制测试流」画布页。
  *
  * 能力：
- * - 只读浏览一条预制流的 graphJson（节点、边、探活/登录骨架等）
+ * - 浏览一条预制流的 graphJson（节点、边、探活/登录骨架等）
  * - 用模板里的预制接口合成 HTTP 绑定目录，方便看清节点绑了哪个接口
- * - 不落库、不写回模板的 templateFlows、不写 test_flow 表
+ * - 节点弹窗里改的接口结构（路径 / requestConfig / responseConfig）写回草稿 templateApis，
+ *   节点测值不持久化；不写回 templateFlows、不写 test_flow 表
  *
  * 数据从哪来：打开画布前模板抽屉把整份表单写入草稿；本页按路由 flowIndex 取对应流。
- * 返回模板：只恢复打开前的表单草稿，流图本身不会被本页改掉。
+ * 返回模板：恢复草稿（含写回的接口结构），流图本身不会被本页改掉；点「确定」才落库。
  */
 import { getCurrentInstance, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
@@ -147,7 +148,7 @@ async function initFromDraft() {
   // 合成 HTTP 接口树/目录，供节点展示绑定关系；不改草稿里的 templateApis
   const { tree, catalog } = synthesizeTemplateApiCatalog(draft.form.templateApis || [])
   store.setTemplateApiContext(tree, catalog)
-  store.setTemplateParamContext(draft.form.templateParams || [], draft.form.templateEnvs || [])
+  store.setTemplateParamContext(draft.form.templateAssets || [], draft.form.templateEnvs || [])
 
   const flow = flows[flowIndex] || {}
   const templateId = String(draft.templateId || 'new')

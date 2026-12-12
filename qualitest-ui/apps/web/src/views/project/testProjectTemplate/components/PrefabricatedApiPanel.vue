@@ -81,7 +81,7 @@
             <el-table-column label="路径" min-width="120" prop="apiPath" show-overflow-tooltip />
             <el-table-column label="名称" min-width="90" prop="apiName" show-overflow-tooltip />
             <el-table-column label="分组" min-width="120" prop="apiGroupDisplay" show-overflow-tooltip />
-            <el-table-column label="鉴权" prop="authModeLabel" width="88" />
+            <el-table-column label="请求鉴权" prop="authModeLabel" width="112" />
             <el-table-column align="center" label="操作" :width="readOnly ? 72 : 200">
               <template #default="scope">
                 <el-button
@@ -193,23 +193,23 @@
               </el-form-item>
             </el-col>
             <el-col :span="12">
-              <el-form-item label="鉴权">
-                <span class="prefab-api-panel__text">{{ selectedAuthModeLabel }}</span>
+              <el-form-item label="请求鉴权">
+                <span class="prefab-api-panel__text">{{ selectedAuthModeLabel || '未设置' }}</span>
               </el-form-item>
             </el-col>
             <el-col :span="12">
-              <el-form-item label="上传保护">
+              <el-form-item label="导入保护">
                 <span class="prefab-api-panel__text">{{ isSyncProtectedOn(selectedApi) ? '开' : '关' }}</span>
               </el-form-item>
             </el-col>
             <template v-if="selectedAuthMode === 'override'">
               <el-col :span="12">
-                <el-form-item label="自定义头名">
+                <el-form-item label="自定义头名称">
                   <span class="prefab-api-panel__text">{{ selectedAuthHeaderName || '—' }}</span>
                 </el-form-item>
               </el-col>
               <el-col :span="12">
-                <el-form-item label="头值模板">
+                <el-form-item label="自定义头值模板">
                   <span class="prefab-api-panel__text">{{ selectedAuthValueTemplate || '—' }}</span>
                 </el-form-item>
               </el-col>
@@ -266,16 +266,16 @@
               </el-form-item>
             </el-col>
             <el-col :span="12">
-              <el-form-item label="鉴权">
-                <el-select v-model="selectedAuthMode" style="width: 100%">
-                  <el-option label="免登录" value="none" />
-                  <el-option label="继承" value="inherit" />
-                  <el-option label="自定义" value="override" />
+              <el-form-item label="请求鉴权">
+                <el-select v-model="selectedAuthMode" placeholder="请选择" style="width: 100%">
+                  <el-option label="免登" value="none" />
+                  <el-option label="跟随端鉴权" value="inherit" />
+                  <el-option label="自定义鉴权头" value="override" />
                 </el-select>
               </el-form-item>
             </el-col>
             <el-col :span="12">
-              <el-form-item label="上传保护">
+              <el-form-item label="导入保护">
                 <el-switch
                   v-model="selectedSyncProtected"
                   inline-prompt
@@ -283,18 +283,18 @@
                   inactive-text="关"
                 />
                 <div class="prefab-api-panel__hint">
-                  开启后种子到项目的接口默认受保护，插件导入会跳过
+                  开启后种子到项目的接口受保护，批量导入会跳过
                 </div>
               </el-form-item>
             </el-col>
             <template v-if="selectedAuthMode === 'override'">
               <el-col :span="12">
-                <el-form-item label="自定义头名">
+                <el-form-item label="自定义头名称">
                   <el-input v-model="selectedAuthHeaderName" placeholder="Authorization" />
                 </el-form-item>
               </el-col>
               <el-col :span="12">
-                <el-form-item label="头值模板">
+                <el-form-item label="自定义头值模板">
                   <el-input
                     v-model="selectedAuthValueTemplate"
                     placeholder="Bearer {{…}}"
@@ -372,13 +372,17 @@ import {
   apisToPreviewRows,
   emptyPrefabricatedApi,
   parseApis,
+  readApiAuth,
+  readApiAuthMode,
   resolveApiMethod,
   setApiMethod,
 } from '../utils/templateForm'
-import { formatAuthModeLabel } from '@/views/project/testProject/utils/projectAuthConfig'
+import { formatAuthModeLabel } from '@/views/project/testProject/utils/projectAuthProfiles'
 import {
   applyWorkbenchPersistToPrefab,
-  patchAuthConfigMode,
+  patchPrefabAuth,
+  peelPrefabResponseConfig,
+  prefabResponseConfigForEdit,
   prefabToWorkbenchDetail,
   parseResponseConfigEditorText,
   readAuthOverrideHeader,
@@ -547,8 +551,11 @@ function replaceApisAt(index, next) {
   apis.value = apis.value.map((item, idx) => (idx === index ? next : item))
 }
 
+/** 响应编辑框显示结构叠上 responseValue.examples 后的副本 */
 function syncResponseTextFromApi() {
-  responseConfigText.value = responseConfigToEditorText(selectedApi.value?.responseConfig)
+  responseConfigText.value = responseConfigToEditorText(
+    selectedApi.value ? prefabResponseConfigForEdit(selectedApi.value) : null,
+  )
 }
 
 const selectedMethod = computed({
@@ -563,22 +570,18 @@ const selectedMethod = computed({
 })
 
 /**
- * 当前选中预制接口的鉴权模式。
+ * 当前选中预制接口的请求鉴权 mode（requestValue.auth.mode）。
  * 读：只认 none/inherit/override，缺或非法返回空串，不默认 inherit。
- * 写：经 patchAuthConfigMode 写回该条 authConfig。
+ * 写：经 patchPrefabAuth 改写该条 requestValue.auth。
  */
 const selectedAuthMode = computed({
   get() {
-    const mode = String(selectedApi.value?.authConfig?.mode || '').trim().toLowerCase()
-    return ['none', 'inherit', 'override'].includes(mode) ? mode : ''
+    return readApiAuthMode(selectedApi.value)
   },
   set(mode) {
     if (!selectedApi.value || selectedIndex.value < 0 || props.readOnly) return
-    const override = readAuthOverrideHeader(selectedApi.value.authConfig)
-    replaceApisAt(selectedIndex.value, {
-      ...selectedApi.value,
-      authConfig: patchAuthConfigMode(selectedApi.value.authConfig, mode, override),
-    })
+    const override = readAuthOverrideHeader(readApiAuth(selectedApi.value))
+    replaceApisAt(selectedIndex.value, patchPrefabAuth(selectedApi.value, mode, override))
   },
 })
 
@@ -605,18 +608,15 @@ const selectedAuthModeLabel = computed(() => formatAuthModeLabel(selectedAuthMod
 function patchSelectedAuthOverride(partial) {
   if (!selectedApi.value || selectedIndex.value < 0 || props.readOnly) return
   const override = {
-    ...readAuthOverrideHeader(selectedApi.value.authConfig),
+    ...readAuthOverrideHeader(readApiAuth(selectedApi.value)),
     ...partial,
   }
-  replaceApisAt(selectedIndex.value, {
-    ...selectedApi.value,
-    authConfig: patchAuthConfigMode(selectedApi.value.authConfig, 'override', override),
-  })
+  replaceApisAt(selectedIndex.value, patchPrefabAuth(selectedApi.value, 'override', override))
 }
 
 const selectedAuthHeaderName = computed({
   get() {
-    return readAuthOverrideHeader(selectedApi.value?.authConfig).headerName
+    return readAuthOverrideHeader(readApiAuth(selectedApi.value)).headerName
   },
   set(name) {
     patchSelectedAuthOverride({ headerName: name })
@@ -625,7 +625,7 @@ const selectedAuthHeaderName = computed({
 
 const selectedAuthValueTemplate = computed({
   get() {
-    return readAuthOverrideHeader(selectedApi.value?.authConfig).valueTemplate
+    return readAuthOverrideHeader(readApiAuth(selectedApi.value)).valueTemplate
   },
   set(valueTemplate) {
     patchSelectedAuthOverride({ valueTemplate })
@@ -647,7 +647,7 @@ function setCurrentTableRow() {
   })
 }
 
-/** 把当前工作台请求/响应草稿拆测值后写回选中的预制接口 */
+/** 把当前工作台请求/响应草稿拆成结构与测值，分别写回选中预制接口的定义列与 requestValue / responseValue */
 function flushWorkbenchToModel() {
   if (props.readOnly) {
     return { ok: true, message: '' }
@@ -820,16 +820,18 @@ function handleMove(from, delta) {
   setCurrentTableRow()
 }
 
-/** 响应 JSON 编辑即时写回预制口。示例留在定义上，保存模板时由服务端拆成试填值。 */
+/** 响应 JSON 编辑即时写回预制口：示例拆进 responseValue.examples，定义上不留示例。 */
 function onResponseConfigTextChange(text) {
   if (props.readOnly) return
   responseConfigText.value = text
   if (selectedIndex.value < 0 || !selectedApi.value) return
   const parsed = parseResponseConfigEditorText(text)
   if (!parsed.ok) return
+  const peeled = peelPrefabResponseConfig(parsed.value, selectedApi.value.responseValue)
   replaceApisAt(selectedIndex.value, {
     ...selectedApi.value,
-    responseConfig: parsed.value,
+    responseConfig: peeled.responseConfig,
+    responseValue: peeled.responseValue,
   })
 }
 

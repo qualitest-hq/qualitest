@@ -14,15 +14,15 @@ import java.util.Set;
 /**
  * AI 提交节点时 data 字段白名单。
  * <p>
- * 规范化阶段删除不在名单内的键：臆造键记警告；2.0 已废弃键记硬错误（不软兼容）。
+ * 规范化阶段删除不在名单内的键：臆造键记警告；不在 2.0 契约内的键记硬错误。
  * 未知节点类型返回空名单，不做剔除。
  */
 public final class FlowDesignNodeDataKeys {
 
     /**
-     * 2.0 已废弃、出现即拒的键（导入/AI/保存均不双读）。
+     * 2.0 不支持、出现即拒的 data 键名。
      */
-    public static final Set<String> LEGACY_FORBIDDEN = Set.of(
+    public static final Set<String> UNSUPPORTED_KEYS = Set.of(
             "callMode",
             "statusCheck",
             "requestBody",
@@ -137,9 +137,9 @@ public final class FlowDesignNodeDataKeys {
     private FlowDesignNodeDataKeys() {
     }
 
-    /** 是否为 2.0 已废弃、须硬拒的键名。 */
-    public static boolean isLegacyForbidden(String key) {
-        return key != null && LEGACY_FORBIDDEN.contains(key);
+    /** 是否为 2.0 不支持的 data 键名。 */
+    public static boolean isUnsupportedKey(String key) {
+        return key != null && UNSUPPORTED_KEYS.contains(key);
     }
 
     /**

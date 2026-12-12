@@ -342,12 +342,12 @@ class FlowDesignPatchNormalizerTest {
     }
 
     /**
-     * 前提：updateNodes 误带废弃 requestBody / requestConfig。
+     * 前提：updateNodes 误带不支持字段 requestBody / requestConfig。
      * 期望：硬拒（不软剥），ok=false。
      */
     @Test
     @Order(81)
-    @DisplayName("updateNode 含废弃字段硬拒")
+    @DisplayName("updateNode 含不支持字段硬拒")
     void normalize_updateNode_legacyFields_rejected() {
         when(mapper.selectTestProjectApiById(API_ID)).thenReturn(TestProjectApi.builder()
                 .testProjectApiId(API_ID)
@@ -378,7 +378,7 @@ class FlowDesignPatchNormalizerTest {
 
         assertFalse(result.ok());
         assertTrue(result.graph().getErrors().stream()
-                .anyMatch(e -> e.contains("已废弃字段") && e.contains("requestBody")));
+                .anyMatch(e -> e.contains("不支持字段") && e.contains("requestBody")));
     }
 
     /**

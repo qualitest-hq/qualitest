@@ -58,7 +58,7 @@
  * 助手消息下的「多端配置 Profile」写入提案卡片。
  *
  * 展示本轮 AI 建议新建或更新的 Profile（鉴权托管头、pathPrefix、响应约定等变更前后对比），
- * 待确认时可 ✓ 写入项目 auth_config，或 ✕ 拒绝提案。
+ * 待确认时可 ✓ 写入项目 auth_profiles，或 ✕ 拒绝提案。
  * 模板画布仅只读展示；须已有服务端消息 id 与项目 id 才能操作。
  */
 import { computed, reactive, ref } from 'vue'
@@ -107,7 +107,7 @@ const sectionTitle = computed(() =>
 /** 区块说明：待确认时提示写入效果；已处理时提示本轮已结束 */
 const sectionHint = computed(() =>
   props.proposals.some((p) => !p.status || p.status === 'pending')
-    ? '确认后写入项目 auth_config（含鉴权与响应约定），立即生效。'
+    ? '确认后写入项目 auth_profiles（含鉴权与响应约定），立即生效。'
     : '本轮多端 Profile 已处理。',
 )
 

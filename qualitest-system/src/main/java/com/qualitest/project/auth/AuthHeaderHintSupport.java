@@ -60,7 +60,7 @@ public final class AuthHeaderHintSupport {
     }
 
     /**
-     * 只返回精简 auth（mode，以及解析出的 authProfileId 或 override 头），给接口搜索用。
+     * 只返回摘要 auth（mode，以及解析出的 authProfileId 或 override 头），给接口搜索用。
      */
     public static JSONObject compactAuth(String apiAuthJson, String projectAuthJson, String apiPath) {
         return buildAuthObject(apiAuthJson, projectAuthJson, apiPath, true);

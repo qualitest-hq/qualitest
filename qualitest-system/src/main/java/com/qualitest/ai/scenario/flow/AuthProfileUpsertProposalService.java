@@ -22,7 +22,7 @@ import java.util.Map;
 /**
  * 处理 AI 设计助手消息中项目鉴权 Profile 写入提案的确认与拒绝。
  * <p>
- * 确认：按提案 patch 浅合并写入项目 auth_config，并更新消息 meta 中该条 status；
+ * 确认：按提案 patch 浅合并写入项目 auth_profiles，并更新消息 meta 中该条 status；
  * 拒绝：只改 meta 状态为 rejected，不改项目鉴权。
  */
 @Service

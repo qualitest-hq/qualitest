@@ -28,6 +28,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -43,10 +44,8 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
- * ProjectAuthTemplateApplyService：勾选模板写入项目鉴权 Profile，并种子接口 / 测值 / 测试流 / 环境。
- * 覆盖：同名 Profile 跳过、method+path 去重、托管头由登录流或 match_config.credential 派生、
- * 无法派生时拒绝、库内已有不覆盖、字段拷贝、瘦 JSON 补缺省；
- * 预制环境占位 URL→8801、已定制不覆盖、无环境行跳过（建项须先建默认环境再 Apply）。
+ * 测 ProjectAuthTemplateApplyService：勾选模板写入项目鉴权 Profile，并种子接口 / 素材 / 测试流 / 环境 / 提示词。
+ * 边界：Mock 模板与项目仓储，无真实 DB。
  * 单跑：mvn test -DskipTests=false -pl qualitest-system -am -Dtest=ProjectAuthTemplateApplyServiceTest
  */
 @ExtendWith(MockitoExtension.class)
@@ -99,7 +98,7 @@ class ProjectAuthTemplateApplyServiceTest {
     void apply_skipsSameNameProfile() {
         TestProject project = new TestProject();
         project.setTestProjectId(PROJECT_ID);
-        project.setAuthConfig(ProjectAuthConfigSupport.toJson(
+        project.setAuthProfiles(ProjectAuthConfigSupport.toJson(
                 ProjectAuthConfigSupport.ruoyiBearerTemplate()));
         when(testProjectMapper.selectTestProjectById(PROJECT_ID)).thenReturn(project);
         when(templateService.selectTestProjectTemplateById(TPL_DEFAULT)).thenReturn(
@@ -109,7 +108,7 @@ class ProjectAuthTemplateApplyServiceTest {
 
         ArgumentCaptor<TestProject> update = ArgumentCaptor.forClass(TestProject.class);
         verify(testProjectMapper).updateTestProject(update.capture());
-        ProjectAuthConfig stored = ProjectAuthConfigSupport.parse(update.getValue().getAuthConfig());
+        ProjectAuthConfig stored = ProjectAuthConfigSupport.parse(update.getValue().getAuthProfiles());
         assertEquals(1, stored.getAuthProfiles().size());
         assertEquals("RuoYi Bearer", stored.getAuthProfiles().get(0).getName());
         verify(testProjectApiService, never()).batchInsertTestProjectApi(any());
@@ -136,13 +135,10 @@ class ProjectAuthTemplateApplyServiceTest {
 
         ArgumentCaptor<TestProject> update = ArgumentCaptor.forClass(TestProject.class);
         verify(testProjectMapper).updateTestProject(update.capture());
-        ProjectAuthConfig stored = ProjectAuthConfigSupport.parse(update.getValue().getAuthConfig());
+        ProjectAuthConfig stored = ProjectAuthConfigSupport.parse(update.getValue().getAuthProfiles());
         assertEquals(2, stored.getAuthProfiles().size());
         assertEquals("管理端 Bearer", stored.getAuthProfiles().get(0).getName());
-        assertEquals(1, stored.getAuthProfiles().get(0).getApis().size());
-        assertEquals("/login", stored.getAuthProfiles().get(0).getApis().get(0).getApiPath());
-        assertEquals(1, stored.getAuthProfiles().get(1).getApis().size());
-        assertEquals("/captchaImage", stored.getAuthProfiles().get(1).getApis().get(0).getApiPath());
+        assertEquals("RuoYi Bearer", stored.getAuthProfiles().get(1).getName());
 
         @SuppressWarnings("unchecked")
         ArgumentCaptor<List<TestProjectApi>> inserts = ArgumentCaptor.forClass(List.class);
@@ -175,7 +171,7 @@ class ProjectAuthTemplateApplyServiceTest {
 
         ArgumentCaptor<TestProject> update = ArgumentCaptor.forClass(TestProject.class);
         verify(testProjectMapper).updateTestProject(update.capture());
-        assertEquals(1, ProjectAuthConfigSupport.parse(update.getValue().getAuthConfig())
+        assertEquals(1, ProjectAuthConfigSupport.parse(update.getValue().getAuthProfiles())
                 .getAuthProfiles().size());
         verify(testProjectApiService, never()).batchInsertTestProjectApi(any());
     }
@@ -209,24 +205,25 @@ class ProjectAuthTemplateApplyServiceTest {
         assertTrue(row.getCookies().contains("sid"));
         assertTrue(row.getResponseConfig().contains("\"ok\""));
         assertTrue(row.getRequestValue().contains("admin"));
+        assertTrue(row.getRequestValue().contains("\"mode\":\"none\""));
         assertEquals("pre()", row.getPreRequestScript());
         assertEquals("post()", row.getPostRequestScript());
     }
 
     /**
-     * 前提：内置瘦 JSON（无 headers/response/描述/脚本）。
-     * 期望：headers/cookies 为 {}，responseConfig 为空 responses，可选列为空。
+     * 前提：预制口仅有 requestValue.auth.mode，无 headers/response/描述/脚本。
+     * 期望：headers/cookies 为 {}，responseConfig 为空 responses；可选列为空。
      */
     @Test
     @Order(5)
-    @DisplayName("瘦 JSON 种子填缺省列")
-    void apply_fillsDefaultJsonColumnsForSlimPrefab() {
+    @DisplayName("最小预制口填缺省列")
+    void apply_fillsDefaultJsonColumnsForMinimalPrefab() {
         stubEmptyProject();
         stubGroupCreate();
         when(testProjectApiService.selectTestProjectApiList(any())).thenReturn(List.of());
         when(testProjectApiService.batchInsertTestProjectApi(any())).thenReturn(1);
         when(templateService.selectTestProjectTemplateById(TPL_DEFAULT)).thenReturn(
-                template(TPL_DEFAULT, "RuoYi Bearer", slimLoginApis()));
+                template(TPL_DEFAULT, "RuoYi Bearer", loginApisJson()));
 
         service.apply(PROJECT_ID, List.of(TPL_DEFAULT));
 
@@ -238,14 +235,15 @@ class ProjectAuthTemplateApplyServiceTest {
         assertEquals("{}", row.getCookies());
         assertEquals("{\"responses\":[]}", row.getResponseConfig());
         assertNull(row.getApiDescription());
-        assertNull(row.getRequestValue());
+        assertTrue(row.getRequestValue().contains("\"auth\""));
+        assertTrue(row.getRequestValue().contains("\"mode\":\"none\""));
         assertNull(row.getPreRequestScript());
         assertNull(row.getPostRequestScript());
     }
 
     /**
-     * 前提：无 flows、无 match_config.credential。
-     * 期望：拒绝 Apply，不再弱默认成 adminAuth Bearer。
+     * 前提：authProfiles[0] 仅有 match，无托管头、credential，且无 templateFlows。
+     * 期望：拒绝 Apply，不写项目。
      */
     @Test
     @Order(6)
@@ -256,7 +254,7 @@ class ProjectAuthTemplateApplyServiceTest {
                 .testProjectTemplateId(TPL_DEFAULT)
                 .templateName("残缺模板")
                 .templateApis(loginOnlyApis())
-                .matchConfig("{\"pathPrefix\":[\"/api/\"]}")
+                .authProfiles("[{\"match\":{\"pathPrefix\":[\"/api/\"]}}]")
                 .enableStatus(1)
                 .delStatus(0)
                 .build();
@@ -270,13 +268,13 @@ class ProjectAuthTemplateApplyServiceTest {
     }
 
     /**
-     * 前提：空 flows，match_config.credential 为客户端 header token。
+     * 前提：空 flows，authProfiles[0].credential 为客户端 header token。
      * 期望：Profile 头为 token + {{asset.clientAuth.data}}。
      */
     @Test
-    @Order(61)
-    @DisplayName("种子：match_config.credential 派生客户端托管头")
-    void apply_derivesHeaderFromMatchConfigCredential() {
+    @Order(7)
+    @DisplayName("种子：authProfiles credential 派生客户端托管头")
+    void apply_derivesHeaderFromAuthProfilesCredential() {
         stubEmptyProject();
         stubGroupCreate();
         when(testProjectApiService.selectTestProjectApiList(any())).thenReturn(List.of());
@@ -284,18 +282,18 @@ class ProjectAuthTemplateApplyServiceTest {
         String clientApis = "[{\"apiName\":\"登录\",\"apiPath\":\"/api/login/login\",\"apiGroup\":\"客户端\","
                 + "\"protocolType\":\"http\",\"apiStatus\":\"normal\","
                 + "\"requestConfig\":{\"method\":\"POST\"},"
-                + "\"authConfig\":{\"mode\":\"none\"}}]";
-        String match = "{\"pathPrefix\":[\"/api/\"],\"credential\":{"
+                + "\"requestValue\":{\"auth\":{\"mode\":\"none\"}}}]";
+        String authProfiles = "[{\"match\":{\"pathPrefix\":[\"/api/\"]},\"credential\":{"
                 + "\"asset\":\"clientAuth\",\"extract\":\"$.data\","
-                + "\"headerName\":\"token\",\"headerValueTemplate\":\"{{token}}\"}}";
+                + "\"headerName\":\"token\",\"headerValueTemplate\":\"{{token}}\"}}]";
         when(templateService.selectTestProjectTemplateById(TPL_DEFAULT)).thenReturn(
-                templateWithMatch(TPL_DEFAULT, "老虎充电 · 客户端 Header token", clientApis, match));
+                templateWithAuthProfiles(TPL_DEFAULT, "老虎充电 · 客户端 Header token", clientApis, authProfiles));
 
         service.apply(PROJECT_ID, List.of(TPL_DEFAULT));
 
         ArgumentCaptor<TestProject> update = ArgumentCaptor.forClass(TestProject.class);
         verify(testProjectMapper).updateTestProject(update.capture());
-        ProjectAuthConfig stored = ProjectAuthConfigSupport.parse(update.getValue().getAuthConfig());
+        ProjectAuthConfig stored = ProjectAuthConfigSupport.parse(update.getValue().getAuthProfiles());
         assertEquals("token", stored.getAuthProfiles().get(0).getHeaderName());
         assertEquals("{{asset.clientAuth.data}}",
                 stored.getAuthProfiles().get(0).getHeaderValueTemplate());
@@ -306,7 +304,7 @@ class ProjectAuthTemplateApplyServiceTest {
      * 期望：从 extracts 派生 asset 头；插入同名测试流一次。
      */
     @Test
-    @Order(7)
+    @Order(8)
     @DisplayName("种子：flows 派生 asset 头并插入登录流")
     void apply_seedsFlowAndDerivesAssetHeader() {
         stubEmptyProject();
@@ -317,7 +315,8 @@ class ProjectAuthTemplateApplyServiceTest {
         when(testFlowService.insertTestFlow(any())).thenReturn(1);
         String flows = PrefabricatedTemplateExtrasSupport.builtinLoginFlowJson(
                 "RuoYi Bearer 登录", "POST", "/login", "adminAuth", "token", "body", "$.token");
-        TestProjectTemplate tpl = template(TPL_DEFAULT, "RuoYi Bearer", slimLoginApis());
+        TestProjectTemplate tpl = template(TPL_DEFAULT, "RuoYi Bearer", loginApisJson());
+        tpl.setAuthProfiles("[{\"match\":{\"pathPrefix\":[\"/api/\"]}}]");
         tpl.setTemplateFlows(flows);
         when(templateService.selectTestProjectTemplateById(TPL_DEFAULT)).thenReturn(tpl);
 
@@ -325,8 +324,7 @@ class ProjectAuthTemplateApplyServiceTest {
 
         ArgumentCaptor<TestProject> update = ArgumentCaptor.forClass(TestProject.class);
         verify(testProjectMapper).updateTestProject(update.capture());
-        String authConfigJson = update.getValue().getAuthConfig();
-        ProjectAuthConfig stored = ProjectAuthConfigSupport.parse(authConfigJson);
+        ProjectAuthConfig stored = ProjectAuthConfigSupport.parse(update.getValue().getAuthProfiles());
         assertEquals("Bearer {{asset.adminAuth.token}}",
                 stored.getAuthProfiles().get(0).getHeaderValueTemplate());
 
@@ -341,27 +339,106 @@ class ProjectAuthTemplateApplyServiceTest {
     }
 
     /**
-     * 前提：项目 auth_config 为空（新建勾选模板后先插入再 apply）。
+     * 前提：项目 auth_profiles 为空（新建勾选模板后先插入再 apply）。
      * 期望：能写入 Profile，不因不可变空列表抛 UnsupportedOperationException。
      */
     @Test
-    @Order(8)
-    @DisplayName("空 auth_config 可追加 Profile")
+    @Order(9)
+    @DisplayName("空 auth_profiles 可追加 Profile")
     void apply_blankAuthConfig_addsProfile() {
         stubEmptyProject();
         stubGroupCreate();
         when(testProjectApiService.selectTestProjectApiList(any())).thenReturn(List.of());
         when(testProjectApiService.batchInsertTestProjectApi(any())).thenReturn(1);
         when(templateService.selectTestProjectTemplateById(TPL_DEFAULT)).thenReturn(
-                template(TPL_DEFAULT, "RuoYi Bearer", slimLoginApis()));
+                template(TPL_DEFAULT, "RuoYi Bearer", loginApisJson()));
 
         service.apply(PROJECT_ID, List.of(TPL_DEFAULT));
 
         ArgumentCaptor<TestProject> update = ArgumentCaptor.forClass(TestProject.class);
         verify(testProjectMapper).updateTestProject(update.capture());
-        ProjectAuthConfig stored = ProjectAuthConfigSupport.parse(update.getValue().getAuthConfig());
+        ProjectAuthConfig stored = ProjectAuthConfigSupport.parse(update.getValue().getAuthProfiles());
         assertEquals(1, stored.getAuthProfiles().size());
         assertEquals("RuoYi Bearer", stored.getAuthProfiles().get(0).getName());
+    }
+
+    /**
+     * 前提：authProfiles[0] 带完整 responseConvention。
+     * 期望：写入项目的 Profile 保留约定四字段中的自定义值。
+     */
+    @Test
+    @Order(10)
+    @DisplayName("responseConvention 原样写入 Profile")
+    void apply_carriesResponseConventionFromAuthProfiles() {
+        stubEmptyProject();
+        stubGroupCreate();
+        when(testProjectApiService.selectTestProjectApiList(any())).thenReturn(List.of());
+        when(testProjectApiService.batchInsertTestProjectApi(any())).thenReturn(1);
+        String authProfiles = """
+                [{"headerName":"Authorization","headerValueTemplate":"Bearer {{asset.adminAuth.token}}",
+                  "responseConvention":{"codePath":"errno","successValues":[0,1],"messagePath":"errmsg","dataPath":"result"}}]
+                """;
+        TestProjectTemplate tpl = templateWithAuthProfiles(
+                TPL_DEFAULT, "RuoYi Bearer", loginApisJson(), authProfiles);
+        when(templateService.selectTestProjectTemplateById(TPL_DEFAULT)).thenReturn(tpl);
+
+        service.apply(PROJECT_ID, List.of(TPL_DEFAULT));
+
+        ArgumentCaptor<TestProject> update = ArgumentCaptor.forClass(TestProject.class);
+        verify(testProjectMapper).updateTestProject(update.capture());
+        Map<String, Object> convention = ProjectAuthConfigSupport.parse(update.getValue().getAuthProfiles())
+                .getAuthProfiles().get(0).getResponseConvention();
+        assertEquals("errno", convention.get("codePath"));
+        assertEquals(List.of(0, 1), convention.get("successValues"));
+        assertEquals("errmsg", convention.get("messagePath"));
+        assertEquals("result", convention.get("dataPath"));
+    }
+
+    /**
+     * 前提：预制口 requestValue 缺 auth.mode。
+     * 期望：拒绝 Apply。
+     */
+    @Test
+    @Order(11)
+    @DisplayName("预制口缺 auth.mode 拒绝 Apply")
+    void apply_rejectsMissingAuthMode() {
+        stubEmptyProject();
+        String apis = "[{\"apiName\":\"登录\",\"apiPath\":\"/login\",\"apiGroup\":\"登录\","
+                + "\"protocolType\":\"http\",\"apiStatus\":\"normal\","
+                + "\"requestConfig\":{\"method\":\"POST\"},"
+                + "\"requestValue\":{\"body\":{\"username\":\"admin\"}}}]";
+        when(templateService.selectTestProjectTemplateById(TPL_DEFAULT)).thenReturn(
+                template(TPL_DEFAULT, "RuoYi Bearer", apis));
+
+        com.qualitest.common.exception.ServiceException ex = assertThrows(
+                com.qualitest.common.exception.ServiceException.class,
+                () -> service.apply(PROJECT_ID, List.of(TPL_DEFAULT)));
+        assertTrue(ex.getMessage().contains("requestValue.auth.mode"));
+        verify(testProjectMapper, never()).updateTestProject(any());
+    }
+
+    /**
+     * 前提：预制口含契约外字段 authConfig。
+     * 期望：整批拒绝 Apply。
+     */
+    @Test
+    @Order(12)
+    @DisplayName("契约外字段 authConfig 拒绝 Apply")
+    void apply_rejectsUnknownPrefabField() {
+        stubEmptyProject();
+        String apis = "[{\"apiName\":\"登录\",\"apiPath\":\"/login\","
+                + "\"requestConfig\":{\"method\":\"POST\"},"
+                + "\"requestValue\":{\"auth\":{\"mode\":\"none\"}},"
+                + "\"authConfig\":{\"mode\":\"none\"}}]";
+        when(templateService.selectTestProjectTemplateById(TPL_DEFAULT)).thenReturn(
+                template(TPL_DEFAULT, "RuoYi Bearer", apis));
+
+        com.qualitest.common.exception.ServiceException ex = assertThrows(
+                com.qualitest.common.exception.ServiceException.class,
+                () -> service.apply(PROJECT_ID, List.of(TPL_DEFAULT)));
+        assertTrue(ex.getMessage().contains("authConfig"));
+        assertTrue(ex.getMessage().contains("不支持字段"));
+        verify(testProjectMapper, never()).updateTestProject(any());
     }
 
     /**
@@ -369,20 +446,20 @@ class ProjectAuthTemplateApplyServiceTest {
      * 期望：Profile 跳过仍种子提示词；同 title 再 Apply 不重复插入。
      */
     @Test
-    @Order(9)
+    @Order(13)
     @DisplayName("Profile 同名跳过仍种子提示词且按 title 去重")
     void apply_seedsPromptsEvenWhenProfileSkipped() {
         TestProject project = new TestProject();
         project.setTestProjectId(PROJECT_ID);
-        project.setAuthConfig(ProjectAuthConfigSupport.toJson(
+        project.setAuthProfiles(ProjectAuthConfigSupport.toJson(
                 ProjectAuthConfigSupport.ruoyiBearerTemplate()));
         when(testProjectMapper.selectTestProjectById(PROJECT_ID)).thenReturn(project);
         when(aiPromptTemplateService.selectAiPromptTemplateResultList(any())).thenReturn(List.of());
         when(aiPromptTemplateService.insertAiPromptTemplate(any())).thenReturn(1);
-        TestProjectTemplate tpl = template(TPL_DEFAULT, "RuoYi Bearer", slimLoginApis());
+        TestProjectTemplate tpl = template(TPL_DEFAULT, "RuoYi Bearer", loginApisJson());
         tpl.setTemplatePrompts("""
-                [{"title":"S01 购物车","content":"已挂子流，勿再登录。查车。","sessionScene":"test_flow_design","sortNum":1},
-                 {"title":"S01 购物车","content":"重复标题应跳过","sessionScene":"test_flow_design","sortNum":2}]
+                [{"templateTitle":"S01 购物车","templateContent":"已挂子流，勿再登录。查车。","sessionScene":"test_flow_design","sortNum":1},
+                 {"templateTitle":"S01 购物车","templateContent":"重复标题应跳过","sessionScene":"test_flow_design","sortNum":2}]
                 """);
         when(templateService.selectTestProjectTemplateById(TPL_DEFAULT)).thenReturn(tpl);
 
@@ -404,17 +481,17 @@ class ProjectAuthTemplateApplyServiceTest {
      * 期望：素材库写入 adminAuth。
      */
     @Test
-    @Order(10)
-    @DisplayName("种子：templateParams asset 写入素材库")
+    @Order(14)
+    @DisplayName("种子：templateAssets 写入素材库")
     void apply_seedsAssetParams() {
         stubEmptyProject();
         stubGroupCreate();
         when(testProjectApiService.selectTestProjectApiList(any())).thenReturn(List.of());
         when(testProjectApiService.batchInsertTestProjectApi(any())).thenReturn(1);
         when(testProjectMapper.selectAssetVariablesByTestProjectId(PROJECT_ID)).thenReturn("[]");
-        TestProjectTemplate tpl = template(TPL_DEFAULT, "RuoYi Bearer", slimLoginApis());
-        tpl.setTemplateParams(
-                "[{\"kind\":\"asset\",\"name\":\"adminAuth\",\"value\":{\"username\":\"admin\",\"password\":\"admin123\"}}]");
+        TestProjectTemplate tpl = template(TPL_DEFAULT, "RuoYi Bearer", loginApisJson());
+        tpl.setTemplateAssets(
+                "[{\"key\":\"adminAuth\",\"value\":{\"username\":\"admin\",\"password\":\"admin123\"},\"remark\":\"管理端\"}]");
         when(templateService.selectTestProjectTemplateById(TPL_DEFAULT)).thenReturn(tpl);
 
         service.apply(PROJECT_ID, List.of(TPL_DEFAULT));
@@ -430,18 +507,18 @@ class ProjectAuthTemplateApplyServiceTest {
      * 期望：不插接口；仍把 adminAuth 写入素材库。
      */
     @Test
-    @Order(11)
+    @Order(15)
     @DisplayName("Profile 同名跳过仍种子 asset 口令")
     void apply_seedsAssetParamsEvenWhenProfileSkipped() {
         TestProject project = new TestProject();
         project.setTestProjectId(PROJECT_ID);
-        project.setAuthConfig(ProjectAuthConfigSupport.toJson(
+        project.setAuthProfiles(ProjectAuthConfigSupport.toJson(
                 ProjectAuthConfigSupport.ruoyiBearerTemplate()));
         when(testProjectMapper.selectTestProjectById(PROJECT_ID)).thenReturn(project);
         when(testProjectMapper.selectAssetVariablesByTestProjectId(PROJECT_ID)).thenReturn("[]");
-        TestProjectTemplate tpl = template(TPL_DEFAULT, "RuoYi Bearer", slimLoginApis());
-        tpl.setTemplateParams(
-                "[{\"kind\":\"asset\",\"name\":\"adminAuth\",\"value\":{\"username\":\"admin\",\"password\":\"admin123\"}}]");
+        TestProjectTemplate tpl = template(TPL_DEFAULT, "RuoYi Bearer", loginApisJson());
+        tpl.setTemplateAssets(
+                "[{\"key\":\"adminAuth\",\"value\":{\"username\":\"admin\",\"password\":\"admin123\"}}]");
         when(templateService.selectTestProjectTemplateById(TPL_DEFAULT)).thenReturn(tpl);
 
         service.apply(PROJECT_ID, List.of(TPL_DEFAULT));
@@ -458,7 +535,7 @@ class ProjectAuthTemplateApplyServiceTest {
      * 期望：第一条环境 envUrl 写成 localhost:8801。
      */
     @Test
-    @Order(12)
+    @Order(16)
     @DisplayName("预制环境：占位 URL 写成 8801")
     void apply_seedsEnvUrlWhenPlaceholder() {
         stubEmptyProject();
@@ -466,7 +543,7 @@ class ProjectAuthTemplateApplyServiceTest {
         when(testProjectApiService.selectTestProjectApiList(any())).thenReturn(List.of());
         when(testProjectApiService.batchInsertTestProjectApi(any())).thenReturn(1);
         when(testProjectEnvService.selectTestProjectEnvList(any())).thenReturn(List.of(placeholderEnv()));
-        TestProjectTemplate tpl = template(TPL_DEFAULT, "RuoYi Bearer", slimLoginApis());
+        TestProjectTemplate tpl = template(TPL_DEFAULT, "RuoYi Bearer", loginApisJson());
         tpl.setTemplateEnvs(demoEnvsJson());
         when(templateService.selectTestProjectTemplateById(TPL_DEFAULT)).thenReturn(tpl);
 
@@ -483,7 +560,7 @@ class ProjectAuthTemplateApplyServiceTest {
      * 期望：URL 不改；timeout 不覆盖；补新 key。
      */
     @Test
-    @Order(13)
+    @Order(17)
     @DisplayName("预制环境：已定制 URL 不覆盖，变量同 key 不覆盖")
     void apply_keepsCustomEnvUrlAndMergesVars() {
         stubEmptyProject();
@@ -494,14 +571,14 @@ class ProjectAuthTemplateApplyServiceTest {
                 .testProjectEnvId(10L)
                 .envName("默认环境")
                 .envUrl("http://custom:9")
-                .envVariables("[{\"key\":\"timeout\",\"assets\":{\"timeout\":1000}}]")
+                .envVariables("[{\"key\":\"timeout\",\"value\":1000,\"remark\":\"\"}]")
                 .build();
         when(testProjectEnvService.selectTestProjectEnvList(any())).thenReturn(List.of(env));
-        TestProjectTemplate tpl = template(TPL_DEFAULT, "RuoYi Bearer", slimLoginApis());
+        TestProjectTemplate tpl = template(TPL_DEFAULT, "RuoYi Bearer", loginApisJson());
         tpl.setTemplateEnvs(
                 "[{\"envName\":\"默认环境\",\"envUrl\":\"http://localhost:8801\","
-                        + "\"envVariables\":[{\"key\":\"timeout\",\"assets\":{\"timeout\":9999}},"
-                        + "{\"key\":\"region\",\"assets\":{\"region\":\"cn\"}}]}]");
+                        + "\"envVariables\":[{\"key\":\"timeout\",\"value\":9999},"
+                        + "{\"key\":\"region\",\"value\":\"cn\",\"remark\":\"区域\"}]}]");
         when(templateService.selectTestProjectTemplateById(TPL_DEFAULT)).thenReturn(tpl);
 
         service.apply(PROJECT_ID, List.of(TPL_DEFAULT));
@@ -520,7 +597,7 @@ class ProjectAuthTemplateApplyServiceTest {
      * 期望：URL 只在占位时写一次；变量按 key 去重合并。
      */
     @Test
-    @Order(14)
+    @Order(18)
     @DisplayName("双模板共用第一条环境：URL 一次、变量去重")
     void apply_twoTemplatesShareFirstEnv() {
         stubEmptyProject();
@@ -531,20 +608,20 @@ class ProjectAuthTemplateApplyServiceTest {
                 .testProjectEnvId(10L)
                 .envName("默认环境")
                 .envUrl("http://localhost:8801")
-                .envVariables("[{\"key\":\"timeout\",\"assets\":{\"timeout\":\"5000\"}}]")
+                .envVariables("[{\"key\":\"timeout\",\"value\":\"5000\"}]")
                 .build();
         when(testProjectEnvService.selectTestProjectEnvList(any()))
                 .thenReturn(List.of(placeholderEnv()))
                 .thenReturn(List.of(afterFirst));
-        TestProjectTemplate admin = template(TPL_ADMIN, "管理端 Bearer", slimLoginApis());
+        TestProjectTemplate admin = template(TPL_ADMIN, "管理端 Bearer", loginApisJson());
         admin.setTemplateEnvs(
                 "[{\"envName\":\"默认环境\",\"envUrl\":\"http://localhost:8801\","
-                        + "\"envVariables\":[{\"key\":\"timeout\",\"assets\":{\"timeout\":\"5000\"}}]}]");
-        TestProjectTemplate ruoyi = template(TPL_DEFAULT, "RuoYi Bearer", slimLoginApis());
+                        + "\"envVariables\":[{\"key\":\"timeout\",\"value\":\"5000\"}]}]");
+        TestProjectTemplate ruoyi = template(TPL_DEFAULT, "RuoYi Bearer", loginApisJson());
         ruoyi.setTemplateEnvs(
                 "[{\"envName\":\"默认环境\",\"envUrl\":\"http://localhost:8801\","
-                        + "\"envVariables\":[{\"key\":\"timeout\",\"assets\":{\"timeout\":\"9999\"}},"
-                        + "{\"key\":\"region\",\"assets\":{\"region\":\"cn\"}}]}]");
+                        + "\"envVariables\":[{\"key\":\"timeout\",\"value\":\"9999\"},"
+                        + "{\"key\":\"region\",\"value\":\"cn\"}]}]");
         when(templateService.selectTestProjectTemplateById(TPL_ADMIN)).thenReturn(admin);
         when(templateService.selectTestProjectTemplateById(TPL_DEFAULT)).thenReturn(ruoyi);
 
@@ -564,16 +641,16 @@ class ProjectAuthTemplateApplyServiceTest {
      * 期望：不插接口；仍把 URL 写成 8801。
      */
     @Test
-    @Order(15)
+    @Order(19)
     @DisplayName("Profile 同名跳过仍补环境 URL")
     void apply_seedsEnvEvenWhenProfileSkipped() {
         TestProject project = new TestProject();
         project.setTestProjectId(PROJECT_ID);
-        project.setAuthConfig(ProjectAuthConfigSupport.toJson(
+        project.setAuthProfiles(ProjectAuthConfigSupport.toJson(
                 ProjectAuthConfigSupport.ruoyiBearerTemplate()));
         when(testProjectMapper.selectTestProjectById(PROJECT_ID)).thenReturn(project);
         when(testProjectEnvService.selectTestProjectEnvList(any())).thenReturn(List.of(placeholderEnv()));
-        TestProjectTemplate tpl = template(TPL_DEFAULT, "RuoYi Bearer", slimLoginApis());
+        TestProjectTemplate tpl = template(TPL_DEFAULT, "RuoYi Bearer", loginApisJson());
         tpl.setTemplateEnvs(demoEnvsJson());
         when(templateService.selectTestProjectTemplateById(TPL_DEFAULT)).thenReturn(tpl);
 
@@ -590,7 +667,7 @@ class ProjectAuthTemplateApplyServiceTest {
      * 期望：不改 URL，且名称/变量无变化时不写库。
      */
     @Test
-    @Order(16)
+    @Order(20)
     @DisplayName("预制环境：已定制 URL 不覆盖")
     void apply_prefabEnvSkipsCustomUrl() {
         stubEmptyProject();
@@ -604,7 +681,7 @@ class ProjectAuthTemplateApplyServiceTest {
                 .envVariables("[]")
                 .build();
         when(testProjectEnvService.selectTestProjectEnvList(any())).thenReturn(List.of(env));
-        TestProjectTemplate tpl = template(TPL_DEFAULT, "RuoYi Bearer", slimLoginApis());
+        TestProjectTemplate tpl = template(TPL_DEFAULT, "RuoYi Bearer", loginApisJson());
         tpl.setTemplateEnvs(
                 "[{\"envName\":\"默认环境\",\"envUrl\":\"http://localhost:8801\",\"envVariables\":[]}]");
         when(templateService.selectTestProjectTemplateById(TPL_DEFAULT)).thenReturn(tpl);
@@ -615,11 +692,11 @@ class ProjectAuthTemplateApplyServiceTest {
     }
 
     /**
-     * 前提：项目尚无环境行（建项若先 Apply 再加成员会出现）；模板带 8801。
+     * 前提：项目尚无环境行；模板带 8801。
      * 期望：不 update 环境（契约：须先建默认环境再 Apply，否则预制 URL 写不进）。
      */
     @Test
-    @Order(17)
+    @Order(21)
     @DisplayName("预制环境：无环境行则跳过（建项须先建环境再 Apply）")
     void apply_skipsEnvSeedWhenNoProjectEnv() {
         stubEmptyProject();
@@ -627,7 +704,7 @@ class ProjectAuthTemplateApplyServiceTest {
         when(testProjectApiService.selectTestProjectApiList(any())).thenReturn(List.of());
         when(testProjectApiService.batchInsertTestProjectApi(any())).thenReturn(1);
         when(testProjectEnvService.selectTestProjectEnvList(any())).thenReturn(List.of());
-        TestProjectTemplate tpl = template(TPL_DEFAULT, "RuoYi Bearer", slimLoginApis());
+        TestProjectTemplate tpl = template(TPL_DEFAULT, "RuoYi Bearer", loginApisJson());
         tpl.setTemplateEnvs(demoEnvsJson());
         when(templateService.selectTestProjectTemplateById(TPL_DEFAULT)).thenReturn(tpl);
 
@@ -639,7 +716,7 @@ class ProjectAuthTemplateApplyServiceTest {
     private void stubEmptyProject() {
         TestProject project = new TestProject();
         project.setTestProjectId(PROJECT_ID);
-        project.setAuthConfig(null);
+        project.setAuthProfiles(null);
         when(testProjectMapper.selectTestProjectById(PROJECT_ID)).thenReturn(project);
     }
 
@@ -666,56 +743,53 @@ class ProjectAuthTemplateApplyServiceTest {
                 .build();
     }
 
+    private static String defaultAuthProfilesJson() {
+        return "[{\"credential\":{\"asset\":\"adminAuth\",\"extract\":\"$.token\","
+                + "\"headerName\":\"Authorization\","
+                + "\"headerValueTemplate\":\"Bearer {{asset.adminAuth.token}}\"}}]";
+    }
+
     private static TestProjectTemplate template(Long id, String name, String apis) {
+        return templateWithAuthProfiles(id, name, apis, defaultAuthProfilesJson());
+    }
+
+    private static TestProjectTemplate templateWithAuthProfiles(
+            Long id, String name, String apis, String authProfilesJson) {
         return TestProjectTemplate.builder()
                 .testProjectTemplateId(id)
                 .templateName(name)
                 .templateApis(apis)
-                .matchConfig("{\"credential\":{\"asset\":\"adminAuth\",\"extract\":\"$.token\","
-                        + "\"headerName\":\"Authorization\","
-                        + "\"headerValueTemplate\":\"Bearer {{asset.adminAuth.token}}\"}}")
+                .authProfiles(authProfilesJson)
                 .enableStatus(1)
                 .delStatus(0)
                 .build();
     }
 
-    private static TestProjectTemplate templateWithMatch(Long id, String name, String apis, String matchConfig) {
-        return TestProjectTemplate.builder()
-                .testProjectTemplateId(id)
-                .templateName(name)
-                .templateApis(apis)
-                .matchConfig(matchConfig)
-                .enableStatus(1)
-                .delStatus(0)
-                .build();
-    }
-
-    private static String slimLoginApis() {
+    private static String loginApisJson() {
         return "[{\"apiName\":\"登录\",\"apiPath\":\"/login\",\"apiGroup\":\"登录\","
                 + "\"protocolType\":\"http\",\"apiStatus\":\"normal\","
                 + "\"requestConfig\":{\"method\":\"POST\"},"
-                + "\"authConfig\":{\"mode\":\"none\"}}]";
+                + "\"requestValue\":{\"auth\":{\"mode\":\"none\"}}}]";
     }
 
     private static String loginOnlyApis() {
         return "[{\"apiName\":\"登录\",\"apiPath\":\"/login\",\"apiGroup\":\"登录\","
                 + "\"protocolType\":\"http\",\"apiStatus\":\"normal\","
                 + "\"requestConfig\":{\"method\":\"POST\"},"
-                + "\"requestValue\":{\"request\":{\"body\":{\"username\":\"admin\",\"password\":\"admin123\"}},"
-                + "\"response\":{\"examples\":{\"ok\":{\"code\":200,\"token\":\"...\"}}}},"
-                + "\"responseConfig\":{\"responses\":[{\"id\":\"ok\",\"httpStatus\":200}]},"
-                + "\"authConfig\":{\"mode\":\"none\"}}]";
+                + "\"requestValue\":{\"auth\":{\"mode\":\"none\"},"
+                + "\"body\":{\"username\":\"admin\",\"password\":\"admin123\"}},"
+                + "\"responseConfig\":{\"responses\":[{\"id\":\"ok\",\"httpStatus\":200}]}}]";
     }
 
     private static String loginAndCaptchaApis() {
         return "[{\"apiName\":\"登录\",\"apiPath\":\"/login\",\"apiGroup\":\"登录\","
                 + "\"protocolType\":\"http\",\"apiStatus\":\"normal\","
                 + "\"requestConfig\":{\"method\":\"POST\"},"
-                + "\"authConfig\":{\"mode\":\"none\"}},"
+                + "\"requestValue\":{\"auth\":{\"mode\":\"none\"}}},"
                 + "{\"apiName\":\"验证码\",\"apiPath\":\"/captchaImage\",\"apiGroup\":\"登录\","
                 + "\"protocolType\":\"http\",\"apiStatus\":\"normal\","
                 + "\"requestConfig\":{\"method\":\"GET\"},"
-                + "\"authConfig\":{\"mode\":\"none\"}}]";
+                + "\"requestValue\":{\"auth\":{\"mode\":\"none\"}}}]";
     }
 
     private static String fullLoginPrefabApis() {
@@ -727,9 +801,7 @@ class ProjectAuthTemplateApplyServiceTest {
                   "headers":{"X-Client":"qualitest"},
                   "cookies":{"sid":"1"},
                   "responseConfig":{"responses":[{"id":"ok"}]},
-                  "requestValue":{"body":{"username":"admin"}},
-                  "bizCodeConfig":{"successValues":[200]},
-                  "authConfig":{"mode":"none"},
+                  "requestValue":{"auth":{"mode":"none"},"body":{"username":"admin"}},
                   "preRequestScript":"pre()","postRequestScript":"post()"}]
                 """;
     }

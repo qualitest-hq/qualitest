@@ -12,7 +12,7 @@ export type FlowExternalChangeType =
   | 'ping'
   | 'graphCommitted'
   | 'assetVariablesChanged'
-  | 'authConfigChanged'
+  | 'authProfilesChanged' // 项目多端鉴权 Profile 已写入
   | 'projectEnvsChanged'
   | 'runStarted'
   | 'flowMetaChanged'

@@ -56,8 +56,8 @@ class FlowDesignNodeDataKeysTest {
     }
 
     /**
-     * 前提：http data 含嵌套 successCheck 与顶层废弃 statusCheck、无关 requestConfig。
-     * 期望：保留 successCheck，剔除 statusCheck 与 requestConfig；二者均属 LEGACY_FORBIDDEN。
+     * 前提：http data 含嵌套 successCheck 与顶层 statusCheck、无关 requestConfig。
+     * 期望：保留 successCheck，剔除 statusCheck 与 requestConfig；二者均属 UNSUPPORTED_KEYS。
      */
     @Test
     @Order(3)
@@ -72,8 +72,8 @@ class FlowDesignNodeDataKeysTest {
         data.put("requestConfig", Map.of("method", "GET"));
         List<String> removed = FlowDesignNodeDataKeys.stripUnknown("http", data);
         assertEquals(List.of("requestConfig", "statusCheck"), removed);
-        assertTrue(FlowDesignNodeDataKeys.isLegacyForbidden("statusCheck"));
-        assertTrue(FlowDesignNodeDataKeys.isLegacyForbidden("requestConfig"));
+        assertTrue(FlowDesignNodeDataKeys.isUnsupportedKey("statusCheck"));
+        assertTrue(FlowDesignNodeDataKeys.isUnsupportedKey("requestConfig"));
         assertTrue(data.containsKey("successCheck"));
         assertFalse(data.containsKey("statusCheck"));
         assertFalse(data.containsKey("requestConfig"));
@@ -123,19 +123,19 @@ class FlowDesignNodeDataKeysTest {
     }
 
     /**
-     * 前提：http data 含废弃 requestBody。
-     * 期望：不在白名单被剔除，且标记为 LEGACY_FORBIDDEN。
+     * 前提：http data 含不支持字段 requestBody。
+     * 期望：不在白名单被剔除，且标记为 UNSUPPORTED_KEYS。
      */
     @Test
     @Order(6)
-    @DisplayName("http 剔除废弃 requestBody")
+    @DisplayName("http 剔除不支持字段 requestBody")
     void stripUnknown_http_stripsRequestBody() {
         Map<String, Object> data = new HashMap<>();
         data.put("testProjectApiId", "1");
         data.put("requestBody", "{\"a\":1}");
         List<String> removed = FlowDesignNodeDataKeys.stripUnknown("http", data);
         assertEquals(List.of("requestBody"), removed);
-        assertTrue(FlowDesignNodeDataKeys.isLegacyForbidden("requestBody"));
+        assertTrue(FlowDesignNodeDataKeys.isUnsupportedKey("requestBody"));
         assertFalse(data.containsKey("requestBody"));
     }
 
@@ -152,7 +152,7 @@ class FlowDesignNodeDataKeysTest {
         data.put("apiName", "登录");
         List<String> removed = FlowDesignNodeDataKeys.stripUnknown("http", data);
         assertEquals(List.of("apiName"), removed);
-        assertTrue(FlowDesignNodeDataKeys.isLegacyForbidden("apiName"));
+        assertTrue(FlowDesignNodeDataKeys.isUnsupportedKey("apiName"));
         assertFalse(data.containsKey("apiName"));
     }
 

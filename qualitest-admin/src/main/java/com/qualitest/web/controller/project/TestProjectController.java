@@ -265,7 +265,7 @@ public class TestProjectController extends BaseController {
     }
 
     /**
-     * 从本项目另存为自定义鉴权项目模板（完整包：流关联接口/素材必带，其余可追加）。
+     * 从本项目另存为自定义项目模板：所选测试流绑定的接口与引用素材必须打进包，其余资源可按参数追加。
      */
     @PreAuthorize("@ss.hasPermi('project:testProjectTemplate:add')")
     @Log(title = "另存项目模板", businessType = BusinessType.INSERT)

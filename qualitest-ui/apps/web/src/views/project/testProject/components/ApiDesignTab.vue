@@ -103,7 +103,7 @@
                   </el-form-item>
                 </el-col>
                 <el-col :md="12" :span="24">
-                  <el-form-item label="头值模板" required>
+                  <el-form-item label="自定义头值模板" required>
                     <el-input
                         v-model="auth.valueTemplate"
                         clearable
@@ -153,7 +153,7 @@
 <script setup>
 import {QuestionFilled} from '@element-plus/icons-vue'
 import {updateTestProjectApi} from '@/api/project/testProjectApi'
-import {parseAuthConfig as parseProjectAuthConfig} from '@/views/project/testProject/utils/projectAuthConfig'
+import {parseAuthProfiles} from '@/views/project/testProject/utils/projectAuthProfiles'
 import ApiDebugTab from './ApiDebugTab.vue'
 import ResponseConfigPanel from './ResponseConfigPanel.vue'
 
@@ -162,8 +162,8 @@ const props = defineProps({
     type: Object,
     required: true
   },
-  /** 项目 auth_config，用于鉴权配置下拉 */
-  projectAuthConfig: {
+  /** 当前项目多端 Profile JSON（数组或字符串），供 inherit 模式选绑定哪一端 */
+  projectAuthProfiles: {
     type: [String, Object],
     default: null
   },
@@ -202,7 +202,7 @@ const responseConfigText = ref('')
 
 /** 项目鉴权配置下拉；当前绑定的 id 不在列表里时仍保留，避免打开再保存把绑定弄丢。 */
 const authProfileOptions = computed(() => {
-  const form = parseProjectAuthConfig(props.projectAuthConfig)
+  const form = parseAuthProfiles(props.projectAuthProfiles)
   const options = (form.profiles || [])
       .filter((profile) => profile?.id)
       .map((profile) => ({

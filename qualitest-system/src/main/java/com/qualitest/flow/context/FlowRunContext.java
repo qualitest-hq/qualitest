@@ -16,7 +16,8 @@ import java.util.Map;
  * deliverySink、inboundSlotToken。
  * 子流挂载：nodeOuts、parentContext、parentSubflowNodeId。
  * 权限与身份：externalHttpPermitted（外联 HTTP）、pausePermitted（Input 暂停）、
- * testProjectId / testProjectEnvId / testFlowRunId、projectAuthConfig。
+ * testProjectId / testProjectEnvId / testFlowRunId。
+ * 鉴权：projectAuthProfiles 为开跑时拷贝的项目多端 Profile JSON 数组，供 HTTP 步骤补头与判业务码。
  * HTTP 快照：lastResponse、nodeResponses；暂停落盘时一并序列化，续跑后仍可按节点读取。
  */
 @Getter
@@ -180,10 +181,11 @@ public class FlowRunContext {
     private Long testFlowRunId;
 
     /**
-     * 项目多端配置原始 JSON（表字段 auth_config）。
-     * HTTP 节点发送前按接口鉴权标签解析托管头；业务码校验按 path 命中 Profile 的响应约定。
+     * 开跑时从项目 auth_profiles 拷贝的多端 Profile JSON 数组字符串。
+     * HTTP 步骤发请求前按接口/节点鉴权模式解析是否补托管头；
+     * 业务码校验按请求 path 命中的 Profile 取 responseConvention。
      */
-    private String projectAuthConfig;
+    private String projectAuthProfiles;
 
     @Getter
     @Setter
@@ -277,7 +279,7 @@ public class FlowRunContext {
      * 为子流组装子上下文：同一场 Run 内进入子图时调用。
      * <p>
      * 继承（同一身份与许可，避免子图丢环境/跑流 id 或权限变严变松）：
-     * testProjectId、testProjectEnvId、testFlowRunId、projectAuthConfig、
+     * testProjectId、testProjectEnvId、testFlowRunId、projectAuthProfiles、
      * externalHttpPermitted、pausePermitted；env / asset 与父共用同一 Map 引用。
      * 隔离：新建空 flow；in 只灌入本步 inputs 种子；subflowDepth = 父深度 + 1；
      * parentContext / parentSubflowNodeId 指向父，供子流 return 挂回父 nodeOuts。
@@ -314,7 +316,7 @@ public class FlowRunContext {
                 .testProjectId(parent.getTestProjectId())
                 .testProjectEnvId(parent.getTestProjectEnvId())
                 .testFlowRunId(parent.getTestFlowRunId())
-                .projectAuthConfig(parent.getProjectAuthConfig())
+                .projectAuthProfiles(parent.getProjectAuthProfiles())
                 .env(parent.getEnv() != null ? parent.getEnv() : Map.of())
                 .asset(parent.getAsset() != null ? parent.getAsset() : Map.of())
                 .subflowDepth(parent.getSubflowDepth() + 1)

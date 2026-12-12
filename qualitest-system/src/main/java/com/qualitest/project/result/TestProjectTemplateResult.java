@@ -36,14 +36,14 @@ public class TestProjectTemplateResult implements Serializable {
     @Excel(name = "模板名称")
     private String templateName;
 
-    /** 路径匹配 JSON（pathPrefix 等）。 */
-    private String matchConfig;
+    /** 鉴权 Profile JSON 数组（恰好 1 条）。 */
+    private String authProfiles;
 
     /** 预制接口 JSON 数组。 */
     private String templateApis;
 
-    /** 预制参数 JSON 数组。 */
-    private String templateParams;
+    /** 预制素材 JSON 数组（{key, value, remark}）。 */
+    private String templateAssets;
 
     /** 预制环境 JSON 数组。 */
     private String templateEnvs;

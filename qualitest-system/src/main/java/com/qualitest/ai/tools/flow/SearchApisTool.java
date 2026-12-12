@@ -103,7 +103,7 @@ public class SearchApisTool implements QualitestTool {
         if (ctx.getTestProjectId() != null && testProjectMapper != null) {
             TestProject project = testProjectMapper.selectTestProjectById(ctx.getTestProjectId());
             if (project != null) {
-                projectAuthJson = project.getAuthConfig();
+                projectAuthJson = project.getAuthProfiles();
             }
         }
 

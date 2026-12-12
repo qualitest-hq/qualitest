@@ -23,8 +23,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class AuthHeaderResolverTest {
 
     private static final String PROJECT_AUTH = """
-            {"authProfiles":[{"id":"clientBearer","name":"客户端 Bearer","match":{"pathPrefix":["/api/"]},\
-            "headerName":"Authorization","headerValueTemplate":"Bearer {{asset.clientAuth.token}}","apis":[]}]}\
+            [{"id":"clientBearer","name":"客户端 Bearer","match":{"pathPrefix":["/api/"]},\
+            "headerName":"Authorization","headerValueTemplate":"Bearer {{asset.clientAuth.token}}"}]\
             """;
 
     /**

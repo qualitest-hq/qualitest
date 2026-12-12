@@ -305,7 +305,7 @@ export function useExternalGraphSync(options: UseExternalGraphSyncOptions) {
   async function discardAuthAndRefresh() {
     authConflict.clear()
     try {
-      await store.loadProjectAuthConfig()
+      await store.loadProjectAuthProfiles()
       ElMessage.success('已刷新鉴权配置')
     } catch {
       ElMessage.error('刷新鉴权失败')
@@ -417,14 +417,14 @@ export function useExternalGraphSync(options: UseExternalGraphSyncOptions) {
       return
     }
 
-    if (event.type === 'authConfigChanged') {
+    if (event.type === 'authProfilesChanged') {
       if (!matchesCurrentProject(event)) return
       scheduleDomain('auth', () => {
         if (options.authFormDirty?.value) {
           authConflict.mark(event.source)
           return
         }
-        void store.loadProjectAuthConfig()
+        void store.loadProjectAuthProfiles()
           .then(() => ElMessage.info(`${externalChangeSourceLabel(event.source)}已更新鉴权配置`))
           .catch(() => undefined)
       })

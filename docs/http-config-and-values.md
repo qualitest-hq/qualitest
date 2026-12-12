@@ -87,23 +87,25 @@
 ## 3. 项目级（不属于接口）
 
 ```jsonc
-{
-  "authProfiles": [
-    {
-      "id": "adminBearer",
-      "pathPrefixes": ["/admin"],
-      "headerName": "Authorization",
-      "headerValueTemplate": "Bearer {{asset.adminAuth.token}}"
+// test_project.auth_profiles — Profile JSON 数组；业务响应约定挂在每条端上
+[
+  {
+    "id": "adminBearer",                  // 必填、全局不重复；Apply 从模板拷贝时新生成
+    "name": "管理端 Bearer",               // 端名称
+    "match": { "pathPrefix": ["/admin/"] }, // 路径前缀；禁止单独 "/"
+    "headerName": "Authorization",        // 托管头名称
+    "headerValueTemplate": "Bearer {{asset.adminAuth.token}}",
+    "responseConvention": {               // 节点 bizCode.mode=inherit 时按路径命中的端回落
+      "codePath": "code",                 // 业务码字段
+      "successValues": [200],             // 成功业务码
+      "messagePath": "msg",               // 消息字段
+      "dataPath": "data"                  // 数据字段
     }
-  ],
-  "responseConvention": {                 // 项目默认业务码约定；节点 bizCode.mode=inherit 时回落这里
-    "codePath": "code",
-    "messagePath": "msg",
-    "dataPath": "data",
-    "successValues": [0, "SUCCESS"]
   }
-}
+]
 ```
+
+模板种子包中的同形字段见 [project-template.md §1](./project-template.md)。
 
 ---
 

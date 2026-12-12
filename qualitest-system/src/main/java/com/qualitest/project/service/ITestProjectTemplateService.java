@@ -63,7 +63,7 @@ public interface ITestProjectTemplateService {
     int updateTestProjectTemplate(TestProjectTemplate testProjectTemplate);
 
     /**
-     * 新增项目模板（完整包导入 / 另存：允许写入预制测试流）
+     * 新增项目模板（模板包导入 / 另存：允许写入预制测试流）
      *
      * @param testProjectTemplate 项目模板
      * @return 结果
@@ -71,7 +71,7 @@ public interface ITestProjectTemplateService {
     int insertTemplatePack(TestProjectTemplate testProjectTemplate);
 
     /**
-     * 修改项目模板（完整包同名覆盖：允许改写预制测试流）
+     * 修改项目模板（模板包同名覆盖：允许改写预制测试流）
      *
      * @param testProjectTemplate 项目模板
      * @return 结果

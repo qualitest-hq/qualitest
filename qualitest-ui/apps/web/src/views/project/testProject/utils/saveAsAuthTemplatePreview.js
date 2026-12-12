@@ -47,12 +47,37 @@ export function apiIdentityOf(api) {
   return `${apiMethodOf(api)} ${String(api?.apiPath || '').trim()}`
 }
 
-/** Profile 表单行 / 预制口 → METHOD path */
-export function prefabIdentityOf(prefab) {
-  const method = String(prefab?.method || prefab?.requestConfig?.method || 'GET')
-    .trim()
-    .toUpperCase() || 'GET'
-  return `${method} ${String(prefab?.apiPath || '').trim()}`
+/** 接口 requestValue.auth.mode；requestValue 可为 JSON 字符串，缺省返回空串 */
+export function apiAuthModeOf(api) {
+  try {
+    const rv = typeof api?.requestValue === 'string' ? JSON.parse(api.requestValue) : api?.requestValue
+    return String(rv?.auth?.mode || '').trim().toLowerCase()
+  } catch {
+    return ''
+  }
+}
+
+/**
+ * 按路径前缀最长命中判断接口归属哪个端。
+ * profiles 为设置页端行（pathPrefixText 多行文本）；都不命中时返回 null。
+ */
+export function matchProfileIdByPath(apiPath, profiles) {
+  const path = String(apiPath || '').trim()
+  let best = null
+  let bestLen = -1
+  for (const p of profiles || []) {
+    const prefixes = String(p?.pathPrefixText || '')
+      .split(/[\n,，]+/)
+      .map((s) => s.trim())
+      .filter(Boolean)
+    for (const prefix of prefixes) {
+      if (path.startsWith(prefix) && prefix.length > bestLen) {
+        best = String(p.id)
+        bestLen = prefix.length
+      }
+    }
+  }
+  return best
 }
 
 export function apiLabelOf(api) {

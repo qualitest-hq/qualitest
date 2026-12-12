@@ -25,7 +25,6 @@ public final class AuthProfileTestFixtures {
                                         .build())
                                 .headerName("Authorization")
                                 .headerValueTemplate("Bearer {{asset.adminAuth.token}}")
-                                .apis(ProjectAuthConfigSupport.ruoyiBearerApis())
                                 .build(),
                         ProjectAuthProfile.builder()
                                 .id(ProjectAuthConfigSupport.PROFILE_CLIENT)
@@ -33,7 +32,6 @@ public final class AuthProfileTestFixtures {
                                 .match(Match.builder().pathPrefix(List.of("/api/")).build())
                                 .headerName("Authorization")
                                 .headerValueTemplate("Bearer {{asset.clientAuth.token}}")
-                                .apis(ProjectAuthConfigSupport.clientBearerApis())
                                 .build()
                 ))
                 .build();

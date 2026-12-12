@@ -25,7 +25,7 @@ Common causes:
 **AI self-heal** (same fields as project settings):
 
 1. Before fixing login / missing credentials, call `list_project_auth_profiles`.
-2. Wrong-side Profile → `upsert_auth_profile` (semi-auto: confirm card writes `auth_config`; full-auto: writes in-tool). Pending auth proposals block `run_test_flow` / implicit persist.
+2. Wrong-side Profile → `upsert_auth_profile` (semi-auto: confirm card writes `auth_profiles`; full-auto: writes in-tool). Pending auth proposals block `run_test_flow` / implicit persist.
 3. Next design turn filters auth/required issues from canvas graph errors into `runRiskWarnings`.
 4. Login extract `name` must be a full path, e.g. `asset.adminAuth.token`.
 
@@ -42,7 +42,7 @@ Managed headers apply at Run only from project config; design-time does not pers
 
 Usually the **client Profile’s managed header points at the wrong asset** (`{{asset.adminAuth.token}}`), not a missing login node.
 
-**How it happened:** Apply with empty flows reads `match_config.credential` to derive managed headers, or **rejects** the row if it cannot derive a full header.
+**How it happened:** Apply with empty flows and an incomplete header in `authProfiles[0]` reads `authProfiles[0].credential` to derive managed headers, or **rejects** the row if it cannot derive a full header.
 
 **Fix (existing projects are not auto-migrated):**
 
@@ -124,6 +124,6 @@ Backend up; correct `url` and `X-Project-Token`. [deploy.en.md](./deploy.en.md),
 
 ### Why must new projects pick an auth template?
 
-Templates seed Profiles, anonymous login APIs, prefab envs/params/flows. Managed headers come from login-flow extracts or `match_config.credential` (no weak dual `adminAuth` default). **Business APIs** come from the IDEA plugin, MCP `import_apis` (member role has `mcp:api:import`), or the Web API library — **not Java-only**. Dual mall: pick admin Bearer + client Bearer.
+Templates seed Profiles, anonymous login APIs, prefab envs/params/flows. Managed headers come from `authProfiles[0]`, login-flow extracts or `authProfiles[0].credential` (no weak dual `adminAuth` default). **Business APIs** come from the IDEA plugin, MCP `import_apis` (member role has `mcp:api:import`), or the Web API library — **not Java-only**. Dual mall: pick admin Bearer + client Bearer.
 
 → [project-template.en.md](./project-template.en.md) · [project-summary.en.md §4.1](./project-summary.en.md) · [mcp.en.md](./mcp.en.md)

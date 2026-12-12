@@ -64,7 +64,7 @@ Configured in project settings → auth. Shared by Normalizer, Run, and debug.
 | Concept | Notes |
 | ------- | ----- |
 | `test_project_template` | One row = one Profile; built-ins: RuoYi Bearer/Session, client Bearer, admin Bearer |
-| Apply | Copy into `authProfiles` (**new ids**); insert prefab `apis[]` (skip existing method+path); optional envs/params/flows. Managed header: prefer login-flow extracts, else match_config.credential, else reject the row |
+| Apply | Copy `authProfiles[0]` (match / header / responseConvention) into project `authProfiles` (**new ids**, no API list on the Profile); seed `templateApis[]` into project APIs only (skip existing method+path); optional envs/assets/flows. Managed header: complete header in `authProfiles[0]`, else login-flow extracts, else `authProfiles[0].credential`, else reject the row |
 | New project | **At least one** template; dual mall: admin Bearer then client Bearer |
 | Anonymous | **Runtime SSOT = API `auth.mode=none`**; prefab `apis[]` seeds only (missing mode rejected), not a second roster |
 | Empty config | No anonymous fallback when Profiles empty; illegal auth JSON rejected; Profiles with empty apis → settings banner |

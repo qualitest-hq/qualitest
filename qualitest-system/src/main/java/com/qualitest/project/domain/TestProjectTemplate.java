@@ -38,22 +38,22 @@ public class TestProjectTemplate extends BaseEntity {
     private String templateName;
 
     /**
-     * 路径匹配 JSON。
-     * 常见形态：{"pathPrefix":["/api/"]}；空表示不做路径前缀匹配。
+     * 鉴权 Profile JSON 数组，恰好 1 条：
+     * [{name, match:{pathPrefix}, headerName, headerValueTemplate, responseConvention}]；
+     * 勾选进项目时据此生成项目 Profile。
      */
-    private String matchConfig;
+    private String authProfiles;
 
     /**
      * 预制接口 JSON 数组（必填，不能为空数组）。
-     * 勾选进项目时写入鉴权 Profile，并按 method+path 种子到项目接口表（已存在则跳过）。
+     * 勾选进项目时按 method+path 种子到项目接口表（已存在则跳过）；鉴权写在 requestValue.auth。
      */
     private String templateApis;
 
     /**
-     * 预制参数 JSON 数组（可空，缺省按 []）。
-     * 仅 kind=asset（素材库）。
+     * 预制素材 JSON 数组（可空，缺省按 []），条目为 {key, value, remark}。
      */
-    private String templateParams;
+    private String templateAssets;
 
     /**
      * 预制环境 JSON 数组（可空，缺省按 []）。

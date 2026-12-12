@@ -145,7 +145,7 @@ MCP 侧默认 **18** 个只读工具（相对 Web AI 面板：多 `list_flows` /
 
 ### 3.5 MCP 导入接口（须成员权限 `mcp:api:import`）
 
-有导接口权限时追加 `import_apis`：将结构化 `items[]`（method、path、name、**`authSuggestion.mode` 必填**（`none`/`inherit`/`override`）、参数摘要等）按 HTTP 方法 + 规范化 path 写入本项目接口库（已存在则更新，不存在则新增），成功即落库；缺 mode 拒收。包内若带 `declaredHeaders`、`testValueConfig` 等已废弃字段名则整批拒收，须升级 IDEA 插件或改按新契约重导。回执含 created/updated/skipped/conflicts 与 `testProjectApiId`。**任意语言栈**均可：由 AI 从业务仓（Controller / router / OpenAPI 注释等）抽取后调用即可，不依赖 IDEA / Java。本权限不影响写流；IDEA 插件按免登注解自判并上传 mode，同样缺 mode 拒收。
+有导接口权限时追加 `import_apis`：将结构化 `items[]`（method、path、name、**`authSuggestion.mode` 必填**（`none`/`inherit`/`override`）、参数摘要等）按 HTTP 方法 + 规范化 path 写入本项目接口库（已存在则更新，不存在则新增），成功即落库；缺 mode 拒收。包内出现契约外字段名则整批拒收。回执含 created/updated/skipped/conflicts 与 `testProjectApiId`。**任意语言栈**均可：由 AI 从业务仓（Controller / router / OpenAPI 注释等）抽取后调用即可，不依赖 IDEA / Java。本权限不影响写流；IDEA 插件按免登注解自判并上传 mode，同样缺 mode 拒收。
 
 ---
 

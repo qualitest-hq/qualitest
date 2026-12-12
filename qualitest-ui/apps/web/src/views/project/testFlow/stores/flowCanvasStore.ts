@@ -15,7 +15,7 @@ import { getTestProjectApiTree } from '@/api/project/testProjectApi';
 import { flattenApiTree, type FlatApiItem } from '../utils/apiPickerUtils';
 import { parseProjectCapabilities } from '../../testProject/utils/projectCapabilities';
 
-import { partitionTemplateParams, mergeEnvPreviewRows, templateEnvsToEnvParamRows } from '../../testProjectTemplate/utils/templateParamUtils';
+import { normalizeTemplateAssets, mergeEnvPreviewRows, templateEnvsToEnvParamRows } from '../../testProjectTemplate/utils/templateParamUtils';
 import { createDefaultRunConfig, DEFAULT_VIEWPORT } from '../graphAdapter';
 import { AI_CONFIRM_HIGHLIGHT_CLEAR_MS } from '../constants/flowConfig';
 import { presetById, type FlowLayoutAxis, type FlowLayoutPresetId } from '../utils/flowLayoutPreset';
@@ -34,10 +34,10 @@ export interface TemplateApiCatalogEntry {
   api: Record<string, unknown>;
 }
 
-/** 模板画布参数库上下文（来自 templateParams + templateEnvs） */
+/** 模板画布参数库上下文（来自 templateAssets + templateEnvs） */
 export interface TemplateParamContext {
   env: Array<{ name: string; value?: unknown; remark?: string }>;
-  asset: Array<{ name: string; value?: unknown; remark?: string }>;
+  asset: Array<{ key: string; value?: unknown; remark?: string }>;
 }
 
 export interface FlowSelection {
@@ -98,10 +98,10 @@ export const useFlowCanvasStore = defineStore('flowCanvas', () => {
   /** 模板模式下由 templateApis 合成的接口目录（供 Http 配置展示绑定） */
   const templateApiCatalog = ref<TemplateApiCatalogEntry[]>([]);
   const templateApiTree = ref<unknown[]>([]);
-  /** 模板模式下 templateParams + templateEnvs 水合（env/asset 预览，不请求项目变量接口） */
+  /** 模板模式下 templateAssets + templateEnvs 水合（env/asset 预览，不请求项目变量接口） */
   const templateParamContext = ref<TemplateParamContext | null>(null);
-  /** 项目 auth_config JSON 字符串，供画布解析双端凭证变量 */
-  const projectAuthConfig = ref('');
+  /** 当前项目多端鉴权 Profile 的 JSON 数组字符串；节点卡片按 id 解析端名称 */
+  const projectAuthProfiles = ref('');
   const dirty = ref(false);
   const loading = ref(false);
   const selected = ref<FlowSelection | null>(null);
@@ -229,7 +229,7 @@ export const useFlowCanvasStore = defineStore('flowCanvas', () => {
     templateApiCatalog.value = [];
     templateApiTree.value = [];
     templateParamContext.value = null;
-    projectAuthConfig.value = '';
+    projectAuthProfiles.value = '';
     dirty.value = false;
     loading.value = false;
     selected.value = null;
@@ -436,22 +436,22 @@ export const useFlowCanvasStore = defineStore('flowCanvas', () => {
     }
   }
 
-  /** 拉取项目 auth_config，供节点卡片解析凭证作用域。 */
-  async function loadProjectAuthConfig() {
+  /** 从项目详情接口拉取 authProfiles，写入 store 供节点鉴权展示。 */
+  async function loadProjectAuthProfiles() {
     if (canvasMode.value === 'template') {
-      projectAuthConfig.value = '';
+      projectAuthProfiles.value = '';
       return;
     }
     const id = testProjectId.value;
     if (!id) {
-      projectAuthConfig.value = '';
+      projectAuthProfiles.value = '';
       return;
     }
     try {
       const res = await getTestProject(id);
-      projectAuthConfig.value = res.data?.authConfig || '';
+      projectAuthProfiles.value = res.data?.authProfiles || '';
     } catch {
-      projectAuthConfig.value = '';
+      projectAuthProfiles.value = '';
     }
   }
 
@@ -491,12 +491,11 @@ export const useFlowCanvasStore = defineStore('flowCanvas', () => {
     templateApiCatalog.value = catalog;
   }
 
-  /** 写入模板预制参数上下文（asset + templateEnvs 预览） */
-  function setTemplateParamContext(params: unknown[], envs: unknown[] = []) {
-    const partitioned = partitionTemplateParams(params);
+  /** 写入模板参数库上下文（templateAssets + templateEnvs 预览） */
+  function setTemplateParamContext(assets: unknown[], envs: unknown[] = []) {
     templateParamContext.value = {
       env: mergeEnvPreviewRows(templateEnvsToEnvParamRows(envs)),
-      asset: partitioned.asset,
+      asset: normalizeTemplateAssets(assets),
     };
   }
 
@@ -524,7 +523,7 @@ export const useFlowCanvasStore = defineStore('flowCanvas', () => {
     templateApiCatalog,
     templateApiTree,
     templateParamContext,
-    projectAuthConfig,
+    projectAuthProfiles,
     dirty,
     loading,
     selected,
@@ -573,7 +572,7 @@ export const useFlowCanvasStore = defineStore('flowCanvas', () => {
     setMinimapVisible,
     openAiDesignPanel,
     closeAiDesignPanel,
-    loadProjectAuthConfig,
+    loadProjectAuthProfiles,
     loadMemberCapabilities,
     setTemplateApiContext,
     setTemplateParamContext,

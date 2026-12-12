@@ -20,6 +20,7 @@ export function resolveTemplateApiId(api) {
 
 /**
  * 保证 templateApis 每行都有稳定 testProjectApiId；返回新数组，必要时写回 id。
+ * 只应在打开模板表单时调用一次：校验、目录合成等路径若再发号，流图仍绑旧 id 会变成「未绑定」。
  * @param {unknown[]} templateApis
  * @returns {{ apis: object[], changed: boolean }}
  */

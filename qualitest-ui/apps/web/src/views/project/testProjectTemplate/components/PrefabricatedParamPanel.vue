@@ -1,7 +1,7 @@
 <template>
   <div class="tpl-prefab-section prefab-param-panel">
     <div class="tpl-prefab-section__head">
-      <span class="tpl-prefab-section__title">预制参数</span>
+      <span class="tpl-prefab-section__title">预制素材</span>
     </div>
     <div class="tpl-prefab-section__body">
       <p class="tpl-prefab-section__hint">
@@ -32,15 +32,15 @@
 
 <script setup>
 /**
- * 预制参数面板：编辑 templateParams 素材（kind=asset）。
+ * 预制素材面板：编辑 templateAssets（{ key, value, remark }）。
  * 环境变量在「预制环境」编辑。
  */
 import { nextTick, watch } from 'vue'
 import VariableEntrySheetSection from '@/views/project/testProject/components/VariableEntrySheetSection.vue'
 import { useVariableEntrySheet } from '@/views/project/testProject/composables/useVariableEntrySheet'
 import {
-  rebuildTemplateParamsFromVariableEntries,
-  templateParamsToVariableEntries,
+  templateAssetsToVariableEntries,
+  variableEntriesToTemplateAssets,
 } from '../utils/templateParamUtils'
 
 const props = defineProps({
@@ -66,7 +66,7 @@ let syncingFromSheet = false
 
 function loadSheetsFromList() {
   syncingFromList = true
-  loadAssetEntries(templateParamsToVariableEntries(list.value, 'asset'))
+  loadAssetEntries(templateAssetsToVariableEntries(list.value))
   nextTick(() => {
     syncingFromList = false
   })
@@ -74,9 +74,7 @@ function loadSheetsFromList() {
 
 function commitSheetsToList() {
   if (props.readOnly || syncingFromList) return
-  const next = rebuildTemplateParamsFromVariableEntries(list.value, {
-    assetEntries: buildAssetEntries(),
-  })
+  const next = variableEntriesToTemplateAssets(buildAssetEntries())
   if (JSON.stringify(next) === JSON.stringify(list.value || [])) return
   syncingFromSheet = true
   list.value = next

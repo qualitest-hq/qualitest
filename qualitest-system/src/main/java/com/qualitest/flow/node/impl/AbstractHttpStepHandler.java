@@ -389,7 +389,7 @@ public abstract class AbstractHttpStepHandler extends AbstractStubNodeHandler {
             apiPath = extractPathFromUrl(built.getUrl());
         }
         String conventionJson = ProjectAuthConfigSupport.resolveResponseConventionJson(
-                apiPath, ctx.getProjectAuthConfig());
+                apiPath, ctx.getProjectAuthProfiles());
         SuccessCheckResolver.ResolvedBizCode check = SuccessCheckResolver.resolveBizCode(
                 data, externalNodeForSuccessCheck(), conventionJson);
         if (!check.shouldApply()) {

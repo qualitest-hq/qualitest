@@ -8,8 +8,7 @@
         <result property="testProjectId" column="test_project_id"/>
         <result property="projectName" column="project_name"/>
         <result property="assetVariables" column="asset_variables"/>
-        <!-- 项目多端配置 JSON：鉴权头 + 响应约定 + 预制接口 -->
-        <result property="authConfig" column="auth_config"/>
+        <result property="authProfiles" column="auth_profiles"/>
         <result property="runConcurrencyMode" column="run_concurrency_mode"/>
         <result property="allowPause" column="allow_pause"/>
         <result property="openHttpAllowExternal" column="open_http_allow_external"/>
@@ -23,7 +22,7 @@
     </resultMap>
 
     <sql id="selectTestProjectVo">
-        select test_project_id, project_name, asset_variables, auth_config, run_concurrency_mode, allow_pause, open_http_allow_external, inspection_profile, last_api_sync_time, api_count, owner_id, del_status, create_time, update_time
+        select test_project_id, project_name, asset_variables, auth_profiles, run_concurrency_mode, allow_pause, open_http_allow_external, inspection_profile, last_api_sync_time, api_count, owner_id, del_status, create_time, update_time
         from test_project
     </sql>
 
@@ -31,7 +30,7 @@
         select tp.test_project_id    as testProjectId,
                tp.project_name       as projectName,
                tp.asset_variables    as assetVariables,
-               tp.auth_config         as authConfig,
+               tp.auth_profiles       as authProfiles,
                tp.run_concurrency_mode as runConcurrencyMode,
                tp.allow_pause as allowPause,
                tp.open_http_allow_external as openHttpAllowExternal,
@@ -90,7 +89,7 @@
     <select id="selectTestProjectResult" parameterType="Long" resultType="TestProjectResult">
         select tp.test_project_id    as testProjectId,
                tp.project_name       as projectName,
-               tp.auth_config         as authConfig,
+               tp.auth_profiles       as authProfiles,
                tp.run_concurrency_mode as runConcurrencyMode,
                tp.allow_pause as allowPause,
                tp.open_http_allow_external as openHttpAllowExternal,
@@ -125,7 +124,7 @@
         select tp.test_project_id,
                tp.project_name,
                tp.asset_variables,
-               tp.auth_config,
+               tp.auth_profiles,
                tp.run_concurrency_mode,
                tp.allow_pause,
                tp.open_http_allow_external,
@@ -160,8 +159,8 @@
             <if test="assetVariables != null">
                 asset_variables,
             </if>
-            <if test="authConfig != null">
-                auth_config,
+            <if test="authProfiles != null">
+                auth_profiles,
             </if>
             <if test="runConcurrencyMode != null and runConcurrencyMode != ''">
                 run_concurrency_mode,
@@ -204,8 +203,8 @@
             <if test="assetVariables != null">
                 #{assetVariables},
             </if>
-            <if test="authConfig != null">
-                #{authConfig},
+            <if test="authProfiles != null">
+                #{authProfiles},
             </if>
             <if test="runConcurrencyMode != null and runConcurrencyMode != ''">
                 #{runConcurrencyMode},
@@ -249,8 +248,8 @@
             <if test="assetVariables != null">
                 asset_variables = #{assetVariables},
             </if>
-            <if test="authConfig != null">
-                auth_config = #{authConfig},
+            <if test="authProfiles != null">
+                auth_profiles = #{authProfiles},
             </if>
             <if test="runConcurrencyMode != null and runConcurrencyMode != ''">
                 run_concurrency_mode = #{runConcurrencyMode},

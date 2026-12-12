@@ -215,7 +215,7 @@ public class OpenHttpIngressService {
             ctx.setDeliverySink(sink);
             ctx.setInboundSlotToken(slot);
             if (project != null) {
-                ctx.setProjectAuthConfig(project.getAuthConfig());
+                ctx.setProjectAuthProfiles(project.getAuthProfiles());
             }
 
             // 落库放最后：此前的准备失败不会留下 RUNNING 幽灵行

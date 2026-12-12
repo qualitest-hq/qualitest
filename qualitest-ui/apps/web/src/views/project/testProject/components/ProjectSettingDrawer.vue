@@ -108,10 +108,10 @@
       <template v-if="settingContext !== null">
         <section class="project-setting__card">
           <header class="project-setting__card-head">
-            <h3 class="project-setting__card-title">多端配置</h3>
+            <h3 class="project-setting__card-title">多端鉴权</h3>
             <p class="project-setting__card-desc">
-              按端维护鉴权托管头与响应约定；按 pathPrefix 最长命中。免登由预制接口
-              <code>authConfig.mode=none</code> 决定。pathPrefix 禁止写 <code>/</code>。
+              按端维护托管头与业务响应约定；接口按路径前缀最长命中所属端。是否免登由接口自身的请求鉴权决定，
+              在接口库编辑。路径前缀禁止写 <code>/</code>。
             </p>
           </header>
 
@@ -119,7 +119,7 @@
               v-if="authForm.needsAuthTemplateHint"
               class="project-setting__auth-hint"
               show-icon
-              title="当前有 Profile 但缺少预制接口，请从项目模板添加以补齐登录/注册/验证码等免登口。"
+              title="已配置端但项目接口库为空，可从项目模板添加，补齐登录 / 注册 / 验证码等接口。"
               type="warning"
               :closable="false"
           />
@@ -135,7 +135,7 @@
             >
               另存为项目模板
             </el-button>
-            <el-button size="small" @click="addAuthProfile">手动添加 Profile</el-button>
+            <el-button size="small" @click="addAuthProfile">手动添加端</el-button>
           </div>
 
           <el-collapse v-if="authForm.profiles.length" v-model="authCollapseNames" class="project-setting__auth-collapse">
@@ -146,7 +146,7 @@
             >
               <template #title>
                 <span class="project-setting__auth-collapse-title">
-                  {{ row.name || row.id || `Profile ${idx + 1}` }}
+                  {{ row.name || row.id || `端 ${idx + 1}` }}
                 </span>
                 <el-button
                     v-if="canEditProject"
@@ -161,15 +161,15 @@
               </template>
               <div class="project-setting__conv-grid">
                 <div class="project-setting__conv-field">
-                  <label>id</label>
+                  <label>端 ID</label>
                   <el-input v-model="row.id" maxlength="64" placeholder="如 clientBearer" />
                 </div>
                 <div class="project-setting__conv-field">
-                  <label>名称</label>
-                  <el-input v-model="row.name" maxlength="64" placeholder="展示名" />
+                  <label>端名称</label>
+                  <el-input v-model="row.name" maxlength="64" placeholder="如 管理端" />
                 </div>
                 <div class="project-setting__conv-field project-setting__conv-field--full">
-                  <label>pathPrefix（每行一条，禁止 /）</label>
+                  <label>路径前缀（每行一条，禁止 /）</label>
                   <el-input
                       v-model="row.pathPrefixText"
                       :rows="2"
@@ -178,70 +178,59 @@
                   />
                 </div>
                 <div class="project-setting__conv-field">
-                  <label>头名称</label>
+                  <label>托管头名称</label>
                   <el-input v-model="row.headerName" placeholder="Authorization" />
                 </div>
                 <div class="project-setting__conv-field">
-                  <label>值模板</label>
+                  <label>托管头值模板</label>
                   <el-input v-model="row.valueTemplate" placeholder="Bearer {{asset.adminAuth.token}}" />
                 </div>
+                <div class="project-setting__conv-field project-setting__conv-field--full">
+                  <label class="project-setting__conv-group">业务响应约定</label>
+                </div>
                 <div class="project-setting__conv-field">
-                  <label>code 路径</label>
+                  <label>业务码字段</label>
                   <el-input v-model="row.codePath" placeholder="code" />
                 </div>
                 <div class="project-setting__conv-field">
-                  <label>成功值（逗号分隔）</label>
+                  <label>成功业务码（逗号分隔）</label>
                   <el-input v-model="row.successValuesText" placeholder="200 或 SUCCESS" />
                 </div>
                 <div class="project-setting__conv-field">
-                  <label>消息路径</label>
+                  <label>消息字段</label>
                   <el-input v-model="row.messagePath" placeholder="msg" />
                 </div>
                 <div class="project-setting__conv-field">
-                  <label>data 路径</label>
+                  <label>数据字段</label>
                   <el-input v-model="row.dataPath" placeholder="data" />
                 </div>
               </div>
-
-              <div v-if="row.apis?.length" class="project-setting__apis-block">
-                <label class="project-setting__apis-label">预制接口</label>
-                <el-table :data="row.apis" border size="small" class="project-setting__apis-table">
-                  <el-table-column label="方法" prop="method" width="72" />
-                  <el-table-column label="路径" min-width="140" prop="apiPath" show-overflow-tooltip />
-                  <el-table-column label="名称" min-width="100" prop="apiName" show-overflow-tooltip />
-                  <el-table-column label="鉴权" width="88">
-                    <template #default="{ row: apiRow }">
-                      {{ formatAuthModeLabel(apiRow.authMode) }}
-                    </template>
-                  </el-table-column>
-                </el-table>
-              </div>
-              <p v-else class="project-setting__hint project-setting__hint--inline">
-                暂无预制接口；请从项目模板添加，或保存后由后端种子接口。
+              <p class="project-setting__hint project-setting__hint--inline">
+                该端下的接口及其请求鉴权（免登 / 跟随端鉴权 / 自定义鉴权头）请到接口库维护。
               </p>
             </el-collapse-item>
           </el-collapse>
           <div v-else class="project-setting__empty-box project-setting__empty-box--compact">
-            尚未配置 Profile，请从项目模板添加或手动添加
+            尚未配置端，请从项目模板添加或手动添加
           </div>
 
           <pre class="project-setting__preview-block"><code>{{ authPreview }}</code></pre>
           <p class="project-setting__hint">
-            模板追加会写入项目 auth_config 并种子尚未存在的预制接口；手动保存仅更新当前表单中的 Profile。
+            从模板添加会追加端并把模板接口种子进接口库（已存在的不覆盖）；「保存多端鉴权」只更新端配置，不改接口。
           </p>
 
           <div v-if="canEditProject" class="project-setting__actions">
             <el-button :loading="authSaving" type="primary" @click="saveProjectAuth">
-              保存多端配置
+              保存多端鉴权
             </el-button>
           </div>
-          <p v-else class="project-setting__hint">当前角色无项目编辑权限，多端配置只读。</p>
+          <p v-else class="project-setting__hint">当前角色无项目编辑权限，多端鉴权只读。</p>
         </section>
 
         <el-dialog v-model="templatePickerVisible" append-to-body title="从项目模板添加" width="520px">
           <div class="project-setting__template-picker">
             <p class="project-setting__hint">
-              勾选后追加到当前项目；同名 Profile 整份跳过，已有 method+path 的预制口不会覆盖。
+              勾选后追加到当前项目；同名端整份跳过，接口库已有同方法同路径的接口不会覆盖。
             </p>
             <AuthTemplateCheckboxList
                 v-model="selectedTemplateIds"
@@ -388,20 +377,19 @@
 <script setup>
 /**
  * 项目设置侧栏。
- * 多端配置：按 Profile 维护鉴权托管头、pathPrefix、响应约定与预制接口；
+ * 多端鉴权：按端维护路径前缀、托管头与业务响应约定（接口在接口库维护）；
  * API 调试传输、项目 Token、Cursor MCP 导出；canEditProject / canUseToken 由 props.capabilities 判定。
  */
 import { computed, getCurrentInstance, reactive, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { buildCursorMcpConfig } from '../utils/mcpClientConfig'
 import {
-  buildAuthConfigPayload,
+  buildAuthProfilesPayload,
   emptyAuthForm,
   emptyProfileRow,
-  formatAuthConfigPreview,
-  formatAuthModeLabel,
-  parseAuthConfig,
-} from '../utils/projectAuthConfig'
+  formatAuthProfilesPreview,
+  parseAuthProfiles,
+} from '../utils/projectAuthProfiles'
 import { applyAuthTemplates, getTestProject, updateTestProject } from '@/api/project/testProject'
 import {
   listFlowInspections,
@@ -475,7 +463,7 @@ const canEditProject = computed(() => capabilitySet.value.has('project:edit'))
 /** 含 token:use 时展示项目 Token 与 Cursor MCP 配置区 */
 const canUseToken = computed(() => capabilitySet.value.has('token:use'))
 
-const authPreview = computed(() => formatAuthConfigPreview(authForm))
+const authPreview = computed(() => formatAuthProfilesPreview(authForm))
 
 /** 项目跑流并发：serial_by_env 同环境同时只跑一条；parallel 可并行 */
 const runConcurrencyMode = ref('serial_by_env')
@@ -645,7 +633,7 @@ function syncAuthCollapse() {
 }
 
 function applyAuthForm(next) {
-  authForm.profiles = Array.isArray(next.profiles) ? next.profiles.map((p) => ({ ...p, apis: [...(p.apis || [])] })) : []
+  authForm.profiles = Array.isArray(next.profiles) ? next.profiles.map((p) => ({ ...p })) : []
   authForm.needsAuthTemplateHint = !!next.needsAuthTemplateHint
   syncAuthCollapse()
 }
@@ -677,7 +665,7 @@ function loadProjectSettings() {
   loadFlowInspections()
   getTestProject(pid)
     .then((res) => {
-      applyAuthForm(parseAuthConfig(res.data?.authConfig, {
+      applyAuthForm(parseAuthProfiles(res.data?.authProfiles, {
         needsAuthTemplateHint: res.data?.needsAuthTemplateHint,
       }))
       const mode = res.data?.runConcurrencyMode
@@ -748,7 +736,7 @@ function removeAuthProfile(idx) {
   syncAuthCollapse()
 }
 
-/** 保存项目鉴权到 auth_config */
+/** 把设置页多端表单组装为 auth_profiles JSON 数组并调用 updateTestProject 落库 */
 function saveProjectAuth() {
   if (!canEditProject.value) {
     proxy?.$modal?.msgError?.('当前角色无项目编辑权限')
@@ -759,15 +747,15 @@ function saveProjectAuth() {
     proxy?.$modal?.msgError?.('缺少项目 ID')
     return
   }
-  let authConfig
+  let authProfiles
   try {
-    authConfig = buildAuthConfigPayload(authForm)
+    authProfiles = buildAuthProfilesPayload(authForm)
   } catch (e) {
     proxy?.$modal?.msgError?.(e.message || '鉴权配置无效')
     return
   }
   authSaving.value = true
-  updateTestProject({ testProjectId: pid, authConfig })
+  updateTestProject({ testProjectId: pid, authProfiles })
     .then((res) => {
       if (res.code === 200) {
         proxy?.$modal?.msgSuccess?.('项目鉴权已保存')
@@ -1038,19 +1026,11 @@ const mcpConfigText = computed(() => {
   margin-bottom: 12px;
 }
 
-.project-setting__apis-block {
-  margin-top: 12px;
-}
-
-.project-setting__apis-label {
-  display: block;
-  margin-bottom: 8px;
-  font-size: 12px;
-  color: var(--el-text-color-secondary);
-}
-
-.project-setting__apis-table {
-  width: 100%;
+.project-setting__conv-field label.project-setting__conv-group {
+  margin-top: 4px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--el-text-color-regular);
 }
 
 .project-setting__hint--inline {

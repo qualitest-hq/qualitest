@@ -19,7 +19,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * 测 ImportLegacyNameGuard：导入链路拒收废弃字段名。
+ * 测 ImportLegacyNameGuard：导入链路只认当前契约字段。
  * 边界：只扫对象键名，不认字符串值里的同名文本。
  * 单跑：mvn test -DskipTests=false -pl qualitest-system -am -Dtest=ImportLegacyNameGuardTest
  */
@@ -39,13 +39,13 @@ class ImportLegacyNameGuardTest {
     }
 
     /**
-     * 前提：请求/响应与顶层均为新字段名。
+     * 前提：请求/响应与顶层均为当前契约字段。
      * 期望：不抛异常。
      */
     @Test
     @Order(1)
-    @DisplayName("正例：新契约 API 导入通过")
-    void assertNoLegacyApiImport_newNames_ok() {
+    @DisplayName("正例：契约 API 导入通过")
+    void assertNoLegacyApiImport_ok() {
         ApiImportParams params = ApiImportParams.builder()
                 .apiList(List.of(okItem()))
                 .build();
@@ -54,7 +54,7 @@ class ImportLegacyNameGuardTest {
 
     /**
      * 前提：requestConfig 含 declaredHeaders 键。
-     * 期望：拒收且提示升级插件。
+     * 期望：拒收。
      */
     @Test
     @Order(2)
@@ -66,7 +66,7 @@ class ImportLegacyNameGuardTest {
                 () -> ImportLegacyNameGuard.assertNoLegacyApiImport(
                         ApiImportParams.builder().apiList(List.of(item)).build()));
         assertTrue(ex.getMessage().contains("declaredHeaders"));
-        assertTrue(ex.getMessage().contains("升级"));
+        assertTrue(ex.getMessage().contains("不支持字段"));
     }
 
     @Test
@@ -105,12 +105,12 @@ class ImportLegacyNameGuardTest {
 
     /**
      * 前提：上传 JSON 经 Jackson 绑定为 ApiImportParams，顶层带 configVersion，条目带 testValueConfig。
-     * 期望：未知键被收集到 unknownFields，守卫仍整批拒收（分别报对应字段名）。
+     * 期望：未知键被收集到 unknownFields，守卫仍整批拒收。
      */
     @Test
     @Order(20)
-    @DisplayName("负例：反序列化后的废弃键仍被拒收")
-    void deserializedImport_legacyKeys_rejected() throws Exception {
+    @DisplayName("负例：反序列化后的不支持键仍被拒收")
+    void deserializedImport_unsupportedKeys_rejected() throws Exception {
         String itemOnly = "{\"apiList\":[{\"apiName\":\"ping\",\"apiPath\":\"/ping\",\"testValueConfig\":{}}]}";
         ApiImportParams byItem = MAPPER.readValue(itemOnly, ApiImportParams.class);
         ServiceException itemEx = assertThrows(ServiceException.class,
@@ -173,16 +173,18 @@ class ImportLegacyNameGuardTest {
 
     @Test
     @Order(9)
-    @DisplayName("正例：完整包新字段通过")
-    void templatePack_newNames_ok() throws Exception {
+    @DisplayName("正例：模板包契约字段通过")
+    void templatePack_ok() throws Exception {
         String json = """
                 {
                   "formatVersion": 1,
                   "templateName": "t",
+                  "authProfiles": [{"name":"t","headerName":"Authorization","headerValueTemplate":"Bearer {{asset.a.t}}"}],
                   "templateApis": [{
                     "apiName": "登录",
                     "apiPath": "/login",
-                    "requestConfig": {"method":"POST","headerParams":[]}
+                    "requestConfig": {"method":"POST","headerParams":[]},
+                    "requestValue": {"auth":{"mode":"none"}}
                   }],
                   "templateFlows": []
                 }
@@ -200,5 +202,56 @@ class ImportLegacyNameGuardTest {
                 .templateFlows("[]")
                 .build();
         assertThrows(ServiceException.class, () -> ImportLegacyNameGuard.assertNoLegacyTemplateEntity(tpl));
+    }
+
+    /**
+     * 前提：模板包根级出现契约外字段。
+     * 期望：拒收并提示不支持该字段。
+     */
+    @Test
+    @Order(11)
+    @DisplayName("负例：模板包根级未知字段拒收")
+    void templatePack_unknownRootKey_rejected() throws Exception {
+        JsonNode node = MAPPER.readTree(
+                "{\"formatVersion\":1,\"templateName\":\"t\",\"apis\":[],\"templateApis\":[]}");
+        ServiceException ex = assertThrows(ServiceException.class,
+                () -> ImportLegacyNameGuard.assertNoLegacyTemplatePack(node));
+        assertTrue(ex.getMessage().contains("apis"));
+        assertTrue(ex.getMessage().contains("不支持字段"));
+    }
+
+    /**
+     * 前提：预制口带契约外字段。
+     * 期望：拒收。
+     */
+    @Test
+    @Order(12)
+    @DisplayName("负例：预制口未知字段拒收")
+    void templateApi_unknownField_rejected() throws Exception {
+        JsonNode pack = MAPPER.readTree(
+                "{\"formatVersion\":1,\"templateName\":\"t\","
+                        + "\"templateApis\":[{\"apiName\":\"a\",\"apiPath\":\"/a\",\"authConfig\":{\"mode\":\"none\"}}]}");
+        ServiceException ex = assertThrows(ServiceException.class,
+                () -> ImportLegacyNameGuard.assertNoLegacyTemplatePack(pack));
+        assertTrue(ex.getMessage().contains("authConfig"));
+    }
+
+    /**
+     * 前提：预制提示词条目带契约外字段。
+     * 期望：拒收。
+     */
+    @Test
+    @Order(13)
+    @DisplayName("负例：预制提示词未知字段拒收")
+    void templatePrompts_unknownField_rejected() throws Exception {
+        JsonNode pack = MAPPER.readTree(
+                "{\"formatVersion\":1,\"templateName\":\"t\","
+                        + "\"templateApis\":[{\"apiName\":\"a\",\"apiPath\":\"/a\","
+                        + "\"requestValue\":{\"auth\":{\"mode\":\"none\"}}}],"
+                        + "\"templatePrompts\":[{\"title\":\"x\",\"templateTitle\":\"t\",\"templateContent\":\"c\"}]}");
+
+        ServiceException ex = assertThrows(ServiceException.class,
+                () -> ImportLegacyNameGuard.assertNoLegacyTemplatePack(pack));
+        assertTrue(ex.getMessage().contains("title"));
     }
 }

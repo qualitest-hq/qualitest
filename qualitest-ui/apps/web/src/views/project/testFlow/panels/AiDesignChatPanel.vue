@@ -115,7 +115,7 @@
                     :message-id="(msg as AiDesignMessageView).id"
                     :proposals="(msg as AiDesignMessageView).authProfileProposals ?? []"
                     @update:proposals="(next) => onAuthProfileProposalsUpdate((msg as AiDesignMessageView).id, next)"
-                    @confirmed="() => store.loadProjectAuthConfig()"
+                    @confirmed="() => store.loadProjectAuthProfiles()"
                 />
                 <AiToolTracePanel
                     v-if="(msg as AiDesignMessageView).toolTrace"

@@ -253,7 +253,7 @@ public class TestFlowExecutionServiceImpl implements ITestFlowExecutionService {
         ctx.setTestProjectEnvId(env.getTestProjectEnvId());
         ctx.setTestFlowRunId(runId);
         if (project != null) {
-            ctx.setProjectAuthConfig(project.getAuthConfig());
+            ctx.setProjectAuthProfiles(project.getAuthProfiles());
             // 项目关「允许暂停」时 Input 不得落 paused
             ctx.setPausePermitted(project.isPauseAllowed());
         }

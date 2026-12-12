@@ -13,10 +13,10 @@ import lombok.RequiredArgsConstructor;
 import java.util.Map;
 
 /**
- * AI 造流只读工具：列举当前项目鉴权 Profile。
+ * AI 造流只读工具：列举当前项目多端鉴权 Profile。
  * <p>
- * 回执含 id、名称、pathPrefix、托管头、credentialTarget；不含密钥明文。
- * 模板画布模式无项目鉴权，直接返回错误。
+ * 读取项目 auth_profiles，回执每条含 id、名称、pathPrefix、托管头摘要、credentialTarget；
+ * 不含密钥明文。模板画布无项目鉴权，直接返回错误。
  */
 @RequiredArgsConstructor
 public class ListProjectAuthProfilesTool implements QualitestTool {
@@ -29,7 +29,7 @@ public class ListProjectAuthProfilesTool implements QualitestTool {
     }
 
     /**
-     * 读取项目 auth_config，组装 Profile 摘要列表并按字节上限裁剪。
+     * 读取项目 auth_profiles，组装 Profile 摘要列表并按字节上限裁剪。
      *
      * @param arguments 无必填参数
      * @param ctx       须含 testProjectId；模板模式拒绝
@@ -48,7 +48,7 @@ public class ListProjectAuthProfilesTool implements QualitestTool {
         if (project == null) {
             return FlowDesignToolSupport.errorJson("项目不存在");
         }
-        JSONObject result = AuthProfileUpsertSupport.buildListResult(project.getAuthConfig());
+        JSONObject result = AuthProfileUpsertSupport.buildListResult(project.getAuthProfiles());
         return ToolResultByteFit.fitItemsList(result, ctx.getMaxToolResultBytes());
     }
 }

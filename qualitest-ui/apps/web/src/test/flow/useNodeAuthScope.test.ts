@@ -31,16 +31,13 @@ describe('useNodeAuthScope', () => {
     setupFreshPinia()
     issuesRef.value = []
     const store = useFlowCanvasStore()
-    store.projectAuthConfig = JSON.stringify({
-      authProfiles: [{
-        id: 'clientBearer',
-        name: '客户端 Bearer',
-        match: { pathPrefix: ['/api/'] },
-        headerName: 'Authorization',
-        headerValueTemplate: 'Bearer {{asset.clientAuth.token}}',
-        apis: [],
-      }],
-    })
+    store.projectAuthProfiles = JSON.stringify([{
+      id: 'clientBearer',
+      name: '客户端 Bearer',
+      match: { pathPrefix: ['/api/'] },
+      headerName: 'Authorization',
+      headerValueTemplate: 'Bearer {{asset.clientAuth.token}}',
+    }])
   })
 
   it('inherit 未绑 Profile 显示项目鉴权，不猜 path', () => {

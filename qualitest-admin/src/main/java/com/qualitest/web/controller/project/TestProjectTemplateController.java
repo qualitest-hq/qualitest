@@ -77,7 +77,7 @@ public class TestProjectTemplateController extends BaseController {
     }
 
     /**
-     * 返回精简包 JSON Schema 原文
+     * 返回模板包结构的 JSON Schema 原文，供管理端或外部工具校验导入 JSON。
      */
     @PreAuthorize("@ss.hasPermi('project:testProjectTemplate:add')")
     @GetMapping(value = "/schema", produces = MediaType.APPLICATION_JSON_VALUE)
@@ -86,7 +86,7 @@ public class TestProjectTemplateController extends BaseController {
     }
 
     /**
-     * 返回可复制给 AI 的精简包生成提示词正文
+     * 返回生成模板包用的提示词正文，供管理端「复制提示词」粘贴给大模型。
      */
     @PreAuthorize("@ss.hasPermi('project:testProjectTemplate:add')")
     @GetMapping("/aiPrompt")
@@ -95,7 +95,7 @@ public class TestProjectTemplateController extends BaseController {
     }
 
     /**
-     * 校验完整包或精简包（摘要与预览，不写库）
+     * 校验提交的模板包 JSON：返回摘要与预览，不写入模板表。
      */
     @PreAuthorize("@ss.hasPermi('project:testProjectTemplate:add')")
     @PostMapping("/validate")
@@ -104,7 +104,7 @@ public class TestProjectTemplateController extends BaseController {
     }
 
     /**
-     * 导入完整包或精简包为自定义模板
+     * 把模板包导入为自定义项目模板（可新建或按同名覆盖策略写库）。
      */
     @PreAuthorize("@ss.hasPermi('project:testProjectTemplate:add')")
     @Log(title = "测试项目模板导入", businessType = BusinessType.INSERT)
@@ -114,7 +114,7 @@ public class TestProjectTemplateController extends BaseController {
     }
 
     /**
-     * 按主键导出完整包 JSON（含预制测试流等）
+     * 按模板主键导出完整模板包 JSON（含 authProfiles、预制接口、素材、环境、测试流、提示词）。
      */
     @PreAuthorize("@ss.hasPermi('project:testProjectTemplate:query')")
     @GetMapping("/{testProjectTemplateId}/export")

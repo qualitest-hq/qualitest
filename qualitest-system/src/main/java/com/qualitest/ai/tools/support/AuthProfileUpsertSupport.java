@@ -27,10 +27,10 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * 多端 Profile 的列表摘要、字段浅合并与落盘。
+ * 多端鉴权 Profile 的列表摘要、字段浅合并与落盘。
  * <p>
- * 负责：解析 AI 工具 patch、生成提案 before/after 快照、校验多套 Profile 凭证不碰撞、
- * 把合并结果写入 test_project.auth_config（含鉴权头与响应约定）。
+ * 解析 AI / MCP 工具提交的 patch，生成提案前后快照，校验多端凭证目标不互相碰撞，
+ * 合并后把完整 Profile 数组写入项目 auth_profiles（含托管头与业务响应约定）。
  */
 public final class AuthProfileUpsertSupport {
 
@@ -39,7 +39,7 @@ public final class AuthProfileUpsertSupport {
     /**
      * 组装列举工具回执：items 为各 Profile 摘要，不含密钥明文。
      *
-     * @param authConfigJson 项目 auth_config JSON
+     * @param authConfigJson 项目 auth_profiles JSON 数组
      * @return 含 items、truncated 的 JSON 对象
      */
     public static JSONObject buildListResult(String authConfigJson) {
@@ -113,9 +113,9 @@ public final class AuthProfileUpsertSupport {
     }
 
     /**
-     * 将 patch 浅合并到指定 Profile 并写入项目 auth_config。
+     * 将 patch 浅合并到指定 Profile 并写入项目 auth_profiles。
      * create=true 且找不到 profileId 时新建 Profile（雪花 id，默认响应约定四字段）；
-     * 合并后校验多套 Profile 凭证目标不碰撞，并发布 auth_config 变更事件。
+     * 合并后校验多套 Profile 凭证目标不碰撞，并发布 auth_profiles 变更事件。
      *
      * @param testProjectMapper 项目 Mapper
      * @param projectId         项目 id
@@ -140,7 +140,7 @@ public final class AuthProfileUpsertSupport {
         if (project == null) {
             throw new ServiceException("项目不存在");
         }
-        ProjectAuthConfig config = ProjectAuthConfigSupport.parse(project.getAuthConfig());
+        ProjectAuthConfig config = ProjectAuthConfigSupport.parse(project.getAuthProfiles());
         List<ProjectAuthProfile> profiles = config.getAuthProfiles() == null
                 ? new ArrayList<>()
                 : new ArrayList<>(config.getAuthProfiles());
@@ -154,7 +154,6 @@ public final class AuthProfileUpsertSupport {
             target = ProjectAuthProfile.builder()
                     .id(String.valueOf(IdUtil.getSnowflakeNextId()))
                     .responseConvention(ResponseConventionSupport.toMap((String) null))
-                    .apis(new ArrayList<>())
                     .build();
             profiles.add(target);
             index = profiles.size() - 1;
@@ -168,12 +167,12 @@ public final class AuthProfileUpsertSupport {
         ProjectAuthConfig normalized = ProjectAuthConfigSupport.normalize(config);
         TestProject update = new TestProject();
         update.setTestProjectId(projectId);
-        update.setAuthConfig(ProjectAuthConfigSupport.toJson(normalized));
+        update.setAuthProfiles(ProjectAuthConfigSupport.toJson(normalized));
         update.setUpdateTime(DateUtils.getNowDate());
         testProjectMapper.updateTestProject(update);
         try {
             SpringUtils.getBean(FlowExternalChangePublisher.class)
-                    .publishAuthConfigChanged(projectId, FlowExternalChangeSourceHolder.getOrDefault());
+                    .publishAuthProfilesChanged(projectId, FlowExternalChangeSourceHolder.getOrDefault());
         } catch (Exception ignored) {
             // 单元测试等无 Spring 上下文时跳过
         }
@@ -181,7 +180,7 @@ public final class AuthProfileUpsertSupport {
     }
 
     /**
-     * 把 patch 中出现的字段合并进 Profile，未出现的字段保持原值；apis 列表原样保留。
+     * 把 patch 中出现的字段合并进 Profile，未出现的字段保持原值。
      * <p>
      * 可合并字段：name、headerName、headerValueTemplate、pathPrefix、
      * responseConvention（对约定四字段浅合并）。
@@ -228,7 +227,6 @@ public final class AuthProfileUpsertSupport {
                 .responseConvention(responseConvention != null
                         ? new LinkedHashMap<>(responseConvention)
                         : null)
-                .apis(base.getApis() != null ? base.getApis() : new ArrayList<>())
                 .build();
     }
 

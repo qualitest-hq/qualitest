@@ -13,7 +13,7 @@
           <el-input v-model="form.templateName" maxlength="100" placeholder="如 管理端 Bearer" />
         </el-form-item>
 
-        <el-form-item label="Auth Profile" required>
+        <el-form-item label="端" required>
           <el-radio-group v-model="form.profileId" class="save-as-tpl__profiles">
             <el-radio
               v-for="p in profiles"
@@ -23,7 +23,7 @@
               {{ p.name || p.id }}
             </el-radio>
           </el-radio-group>
-          <p v-if="!profiles.length" class="save-as-tpl__hint">当前项目尚无 Profile</p>
+          <p v-if="!profiles.length" class="save-as-tpl__hint">当前项目尚未配置端</p>
         </el-form-item>
 
         <el-form-item label="测试流（主）">
@@ -55,7 +55,7 @@
         <div class="save-as-tpl__section">
           <div class="save-as-tpl__section-title">可追加</div>
 
-          <el-form-item label="接口（Profile 预制且流未引用）">
+          <el-form-item label="接口（该端免登且流未引用）">
             <el-checkbox-group v-model="form.extraApiIds" class="save-as-tpl__checks">
               <el-checkbox
                 v-for="api in extraApiCandidates"
@@ -65,7 +65,7 @@
                 {{ apiLabelOf(api) }}
               </el-checkbox>
             </el-checkbox-group>
-            <p v-if="!extraApiCandidates.length" class="save-as-tpl__hint">无额外鉴权口可追加</p>
+            <p v-if="!extraApiCandidates.length" class="save-as-tpl__hint">无额外免登接口可追加</p>
           </el-form-item>
 
           <el-form-item label="素材">
@@ -123,11 +123,11 @@ import { saveAsAuthTemplate } from '@/api/project/testProject'
 import { listTestProjectApi } from '@/api/project/testProjectApi'
 import { listTestProjectAsset } from '@/api/project/testProjectAsset'
 import {
-  apiIdentityOf,
+  apiAuthModeOf,
   apiLabelOf,
   collectAssetKeysFromText,
   collectGraphHttpApiIds,
-  prefabIdentityOf,
+  matchProfileIdByPath,
 } from '../utils/saveAsAuthTemplatePreview'
 
 const visible = defineModel('visible', { type: Boolean, default: false })
@@ -212,18 +212,22 @@ const lockedAssetKeys = computed(() => {
   return [...keys]
 })
 
-/** Profile 预制口对应的项目接口，且未被流锁定 */
+/** 按路径前缀归属所选端的免登接口（登录 / 验证码 / 注册等） */
+const profilePublicApis = computed(() => {
+  const profileId = String(form.profileId || '')
+  if (!profileId) return []
+  const profileList = props.profiles || []
+  return apis.value.filter((api) => {
+    if (apiAuthModeOf(api) !== 'none') return false
+    const owner = matchProfileIdByPath(api.apiPath, profileList)
+    return owner === profileId || (owner == null && profileList.length === 1)
+  })
+})
+
+/** 所选端的免登接口中未被流锁定的部分 */
 const extraApiCandidates = computed(() => {
   const locked = new Set(lockedApiIds.value)
-  const profile = selectedProfile.value
-  const prefabs = Array.isArray(profile?.apis) ? profile.apis : []
-  if (!prefabs.length) return []
-  const prefabIds = new Set(prefabs.map(prefabIdentityOf))
-  return apis.value.filter((api) => {
-    const id = String(api.testProjectApiId)
-    if (locked.has(id)) return false
-    return prefabIds.has(apiIdentityOf(api))
-  })
+  return profilePublicApis.value.filter((api) => !locked.has(String(api.testProjectApiId)))
 })
 
 const extraAssetCandidates = computed(() => {
@@ -257,22 +261,14 @@ watch(lockedAssetKeys, () => {
   form.extraAssetKeys = form.extraAssetKeys.filter((k) => !locked.has(k))
 })
 
+/** 预选流：名称含「登录」或引用了所选端的免登接口 */
 function preselectFlowsForProfile() {
-  const profile = selectedProfile.value
-  const prefabPaths = new Set(
-    (profile?.apis || [])
-      .map((a) => String(a.apiPath || '').trim())
-      .filter(Boolean),
-  )
+  const publicIds = new Set(profilePublicApis.value.map((a) => String(a.testProjectApiId)))
   const next = []
   for (const flow of flows.value) {
     const name = String(flow.flowName || '')
     const ids = collectGraphHttpApiIds(flow.graphJson)
-    const byId = new Map(apis.value.map((a) => [String(a.testProjectApiId), a]))
-    const hitsProfile = ids.some((id) => {
-      const api = byId.get(String(id))
-      return api && prefabPaths.has(String(api.apiPath || '').trim())
-    })
+    const hitsProfile = ids.some((id) => publicIds.has(String(id)))
     if (name.includes('登录') || hitsProfile) {
       next.push(String(flow.testFlowId))
     }
@@ -333,7 +329,7 @@ async function submit() {
     return
   }
   if (!form.profileId) {
-    proxy?.$modal?.msgWarning?.('请选择 Auth Profile')
+    proxy?.$modal?.msgWarning?.('请选择端')
     return
   }
   saving.value = true

@@ -1,7 +1,6 @@
 /**
- * HTTP 节点鉴权展示。
- * 展示只跟 store.projectAuthConfig + 节点 requestValue.auth + 画布校验 issues；
- * 不按 apiPath 猜登录。
+ * HTTP 节点鉴权短文案：组合当前项目多端 Profile、节点 requestValue.auth、画布鉴权类错误。
+ * 不按节点绑定接口的 path 猜测会走哪一端登录。
  */
 import { computed, type MaybeRefOrGetter, toValue } from 'vue'
 
@@ -25,7 +24,7 @@ export function useNodeAuthScope(
     return resolveNodeAuthScope({
       nodeId: node.id != null ? String(node.id) : undefined,
       requestValueAuth: readRequestValueAuth(data),
-      projectAuthConfig: store.projectAuthConfig,
+      projectAuthProfiles: store.projectAuthProfiles,
       authIssues: issues.value,
     })
   })

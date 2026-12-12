@@ -5,6 +5,7 @@ import cn.hutool.core.util.StrUtil;
 import com.alibaba.fastjson2.JSON;
 import com.alibaba.fastjson2.JSONArray;
 import com.alibaba.fastjson2.JSONObject;
+import com.qualitest.api.model.ProjectAuthConfig.Match;
 import com.qualitest.common.exception.ServiceException;
 import com.qualitest.project.auth.CredentialTargetSupport;
 import com.qualitest.project.auth.CredentialTargetSupport.CredentialExtract;
@@ -18,6 +19,7 @@ import lombok.Builder;
 import lombok.Getter;
 
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
@@ -25,10 +27,11 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * 项目模板「预制参数 / 预制环境 / 预制测试流 / 预制提示词」解析，以及凭证规则与托管头的派生。
+ * 项目模板「鉴权 Profile / 预制素材 / 预制环境 / 预制测试流 / 预制提示词」解析，以及托管头的派生。
  * <p>
- * 预制参数 kind 仅认 asset。
- * 凭证派生优先预制测试流 extracts 完整路径（asset.… / flow.…）；无流时可读 match_config.credential。
+ * 预制素材条目为 {key, value, remark}。
+ * 托管头：authProfiles[0] 已写全 headerName + headerValueTemplate 则直接用；
+ * 否则优先预制测试流 extracts 完整路径（asset.… / flow.…），再读 authProfiles[0].credential。
  */
 public final class PrefabricatedTemplateExtrasSupport {
 
@@ -47,6 +50,29 @@ public final class PrefabricatedTemplateExtrasSupport {
     }
 
     /**
+     * 模板 auth_profiles 唯一一条的解析结果。
+     */
+    @Getter
+    @Builder
+    public static class TemplateAuthProfile {
+        /** 路径匹配；未写为 null。 */
+        private final Match match;
+        /** 托管请求头名；可空。 */
+        private final String headerName;
+        /** 托管请求头值模板；可空。 */
+        private final String headerValueTemplate;
+        /** 响应约定四字段；未写为 null。 */
+        private final Map<String, Object> responseConvention;
+        /** 凭证捷径（asset / extract / headerName 等）；未写为 null。 */
+        private final JSONObject credential;
+
+        /** 头名与头值模板是否都已写全。 */
+        public boolean hasCompleteHeader() {
+            return StrUtil.isNotBlank(headerName) && StrUtil.isNotBlank(headerValueTemplate);
+        }
+    }
+
+    /**
      * 一条预制测试流：名称 + 可选说明 + 画布 JSON。
      */
     @Getter
@@ -61,12 +87,12 @@ public final class PrefabricatedTemplateExtrasSupport {
     }
 
     /**
-     * 一条预制参数（flow / env / asset）。
+     * 一条待合并的变量条目（env 环境变量 / asset 项目素材）。
      */
     @Getter
     @Builder
     public static class PrefabParam {
-        /** flow（场景初值）/ env（环境变量）/ asset（项目素材）。 */
+        /** env（环境变量）/ asset（项目素材）。 */
         private final String kind;
         /** 变量名 / 素材 key。 */
         private final String name;
@@ -86,7 +112,7 @@ public final class PrefabricatedTemplateExtrasSupport {
         private final String envName;
         /** 被测 baseUrl。 */
         private final String envUrl;
-        /** 与项目 env_variables 同形的 JSON 数组字符串。 */
+        /** 环境变量条目的 JSON 数组字符串（key/value/remark 列表）。 */
         private final String envVariablesJson;
     }
 
@@ -96,12 +122,12 @@ public final class PrefabricatedTemplateExtrasSupport {
     @Getter
     @Builder
     public static class PrefabPrompt {
-        /** 标题；同项目同场景下按此去重。 */
-        private final String title;
-        /** 说明（胶囊副文案）。 */
-        private final String description;
-        /** 正文。 */
-        private final String content;
+        /** 提示词标题；同一 sessionScene 下按标题去重。 */
+        private final String templateTitle;
+        /** 提示词说明。 */
+        private final String templateDescription;
+        /** 提示词正文。 */
+        private final String templateContent;
         /** 会话场景，默认 test_flow_design。 */
         private final String sessionScene;
         /** 排序。 */
@@ -155,24 +181,22 @@ public final class PrefabricatedTemplateExtrasSupport {
     }
 
     /**
-     * 解析预制参数 JSON。
-     * <p>
-     * 只认 {@code kind=asset}；出现其它非空 kind（如历史的 env / flow / extract / assert）直接报错，
-     * 不再静默丢弃——环境变量请写进「预制环境」的 {@code envVariables}。
+     * 解析预制素材 JSON。
+     * 条目为 {key, value, remark}；缺 key 的条目跳过。
      *
-     * @param paramsJson 模板 template_params 列
-     * @return 素材类预制参数
+     * @param assetsJson 模板 template_assets 列
+     * @return 素材条目（kind 固定 asset）
      */
-    public static List<PrefabParam> parseParams(String paramsJson) {
+    public static List<PrefabParam> parseParams(String assetsJson) {
         List<PrefabParam> out = new ArrayList<>();
-        if (StrUtil.isBlank(paramsJson)) {
+        if (StrUtil.isBlank(assetsJson)) {
             return out;
         }
         JSONArray arr;
         try {
-            arr = JSON.parseArray(paramsJson);
+            arr = JSON.parseArray(assetsJson);
         } catch (Exception e) {
-            throw new ServiceException("模板预制参数不是合法 JSON 数组");
+            throw new ServiceException("模板预制素材不是合法 JSON 数组");
         }
         if (arr == null) {
             return out;
@@ -182,23 +206,67 @@ public final class PrefabricatedTemplateExtrasSupport {
             if (row == null) {
                 continue;
             }
-            String kind = StrUtil.blankToDefault(row.getString("kind"), "").trim().toLowerCase(Locale.ROOT);
-            if (!kind.isEmpty() && !"asset".equals(kind)) {
-                throw new ServiceException("模板预制参数仅支持 kind=asset；第 " + (i + 1)
-                        + " 行 kind=" + kind + " 已废弃（环境变量请放进「预制环境」）");
-            }
-            String name = StrUtil.trimToNull(row.getString("name"));
-            if (name == null) {
+            String key = StrUtil.trimToNull(row.getString("key"));
+            if (key == null) {
                 continue;
             }
             out.add(PrefabParam.builder()
                     .kind("asset")
-                    .name(name)
+                    .name(key)
                     .value(normalizeParamValue(row.get("value")))
                     .remark(StrUtil.trimToNull(row.getString("remark")))
                     .build());
         }
         return out;
+    }
+
+    /**
+     * 解析模板 auth_profiles 列：须为恰好 1 条的数组；空白、null、[] 返回 null。
+     *
+     * @param authProfilesJson 模板 auth_profiles JSON
+     * @param templateName     模板名，用于报错
+     * @return 唯一一条 Profile 的解析结果；未配置为 null
+     */
+    public static TemplateAuthProfile parseTemplateAuthProfile(String authProfilesJson, String templateName) {
+        if (StrUtil.isBlank(authProfilesJson) || "null".equalsIgnoreCase(authProfilesJson.trim())) {
+            return null;
+        }
+        String label = "模板「" + StrUtil.blankToDefault(templateName, "") + "」authProfiles";
+        JSONArray arr;
+        try {
+            arr = JSON.parseArray(authProfilesJson.trim());
+        } catch (Exception e) {
+            throw new ServiceException(label + " 须为 JSON 数组");
+        }
+        if (arr == null || arr.isEmpty()) {
+            return null;
+        }
+        if (arr.size() != 1) {
+            throw new ServiceException(label + " 须恰好 1 条，当前 " + arr.size() + " 条");
+        }
+        Object first = arr.get(0);
+        if (!(first instanceof JSONObject row)) {
+            throw new ServiceException(label + "[0] 须为对象");
+        }
+        Match match = null;
+        JSONObject matchObj = row.getJSONObject("match");
+        if (matchObj != null) {
+            JSONArray prefixes = matchObj.getJSONArray("pathPrefix");
+            if (prefixes != null && !prefixes.isEmpty()) {
+                match = Match.builder().pathPrefix(prefixes.toJavaList(String.class)).build();
+            }
+        }
+        JSONObject convention = row.getJSONObject("responseConvention");
+        JSONObject credential = row.getJSONObject("credential");
+        return TemplateAuthProfile.builder()
+                .match(match)
+                .headerName(StrUtil.trimToNull(row.getString("headerName")))
+                .headerValueTemplate(StrUtil.trimToNull(row.getString("headerValueTemplate")))
+                .responseConvention(convention == null || convention.isEmpty()
+                        ? null
+                        : new LinkedHashMap<>(convention))
+                .credential(credential == null || credential.isEmpty() ? null : credential)
+                .build();
     }
 
     /**
@@ -288,45 +356,46 @@ public final class PrefabricatedTemplateExtrasSupport {
     }
 
     /**
-     * 解析预制 AI 提示词 JSON。
-     * 缺 title 或 content 的条目跳过；非法 JSON 返回空列表。
+     * 解析模板预制 AI 提示词 JSON 数组。
+     * 每条取 templateTitle、templateDescription、templateContent 等字段；缺标题或正文的条目跳过。
      */
     public static List<PrefabPrompt> parsePrompts(String promptsJson) {
         List<PrefabPrompt> out = new ArrayList<>();
         if (StrUtil.isBlank(promptsJson)) {
             return out;
         }
+        JSONArray arr;
         try {
-            JSONArray arr = JSON.parseArray(promptsJson);
-            if (arr == null) {
-                return out;
+            arr = JSON.parseArray(promptsJson);
+        } catch (Exception e) {
+            throw new ServiceException("模板预制提示词不是合法 JSON 数组");
+        }
+        if (arr == null) {
+            return out;
+        }
+        for (int i = 0; i < arr.size(); i++) {
+            JSONObject row = arr.getJSONObject(i);
+            if (row == null) {
+                continue;
             }
-            for (int i = 0; i < arr.size(); i++) {
-                JSONObject row = arr.getJSONObject(i);
-                if (row == null) {
-                    continue;
-                }
-                String title = StrUtil.trimToNull(row.getString("title"));
-                String content = StrUtil.trimToNull(row.getString("content"));
-                if (title == null || content == null) {
-                    continue;
-                }
-                String scene = StrUtil.blankToDefault(row.getString("sessionScene"), "test_flow_design").trim();
-                if (scene.isEmpty()) {
-                    scene = "test_flow_design";
-                }
-                Integer sortNum = row.getInteger("sortNum");
-                out.add(PrefabPrompt.builder()
-                        .title(title)
-                        .description(StrUtil.trimToNull(row.getString("description")))
-                        .content(content)
-                        .sessionScene(scene)
-                        .sortNum(sortNum != null ? sortNum : 0)
-                        .remark(StrUtil.trimToNull(row.getString("remark")))
-                        .build());
+            String title = StrUtil.trimToNull(row.getString("templateTitle"));
+            String content = StrUtil.trimToNull(row.getString("templateContent"));
+            if (title == null || content == null) {
+                continue;
             }
-        } catch (Exception ignored) {
-            return List.of();
+            String scene = StrUtil.blankToDefault(row.getString("sessionScene"), "test_flow_design").trim();
+            if (scene.isEmpty()) {
+                scene = "test_flow_design";
+            }
+            Integer sortNum = row.getInteger("sortNum");
+            out.add(PrefabPrompt.builder()
+                    .templateTitle(title)
+                    .templateDescription(StrUtil.trimToNull(row.getString("templateDescription")))
+                    .templateContent(content)
+                    .sessionScene(scene)
+                    .sortNum(sortNum != null ? sortNum : 0)
+                    .remark(StrUtil.trimToNull(row.getString("remark")))
+                    .build());
         }
         return out;
     }
@@ -351,27 +420,14 @@ public final class PrefabricatedTemplateExtrasSupport {
     }
 
     /**
-     * 从 match_config.credential 派生托管头（精简模板无登录流时用）。
+     * 从 authProfiles[0].credential 凭证捷径派生托管头（模板无登录流时用）。
      * 读取字段：asset、extract、tokenField、headerName、headerValueTemplate、cookieName；
      * 据此拼出 headerName / headerValueTemplate。
      *
-     * @param matchConfigJson 模板 match_config JSON；可空
+     * @param credential 凭证捷径对象；可空
      * @return 派生结果；credential 缺失或不完整时 null
      */
-    public static DerivedCredential deriveCredentialFromMatchConfig(String matchConfigJson) {
-        if (StrUtil.isBlank(matchConfigJson) || "null".equals(matchConfigJson.trim())) {
-            return null;
-        }
-        JSONObject root;
-        try {
-            root = JSON.parseObject(matchConfigJson.trim());
-        } catch (Exception e) {
-            return null;
-        }
-        if (root == null) {
-            return null;
-        }
-        JSONObject credential = root.getJSONObject("credential");
+    public static DerivedCredential deriveCredentialFromShortcut(JSONObject credential) {
         if (credential == null || credential.isEmpty()) {
             return null;
         }
@@ -379,7 +435,7 @@ public final class PrefabricatedTemplateExtrasSupport {
         if (assetEntry.isEmpty()) {
             return null;
         }
-        String extractExpr = matchConfigExtractExpr(credential.get("extract"));
+        String extractExpr = credentialExtractExpr(credential.get("extract"));
         String tokenField = StrUtil.trimToNull(credential.getString("tokenField"));
         if (tokenField == null && extractExpr != null) {
             tokenField = lastPathSegment(extractExpr);
@@ -426,10 +482,10 @@ public final class PrefabricatedTemplateExtrasSupport {
     }
 
     /**
-     * 从 match_config.credential.extract 取出 JsonPath 表达式。
+     * 从凭证捷径 extract 取出 JsonPath 表达式。
      * 支持纯字符串，或带 expr 字段的对象。
      */
-    public static String matchConfigExtractExpr(Object extract) {
+    public static String credentialExtractExpr(Object extract) {
         if (extract == null) {
             return null;
         }
@@ -751,7 +807,7 @@ public final class PrefabricatedTemplateExtrasSupport {
     }
 
     /**
-     * 把变量条目合并进 envVariables / asset_variables 同形 JSON（同 key 不覆盖）。
+     * 把变量条目合并进环境变量或素材变量的 JSON 数组（已有同 key 不覆盖）。
      * @param expectedKind env 或 asset，只合并该 kind 的参数行
      */
     public static String mergeVariableEntries(String existingJson, List<PrefabParam> params, String expectedKind) {
@@ -888,27 +944,11 @@ public final class PrefabricatedTemplateExtrasSupport {
         probeHttp.put("type", "http");
         probeHttp.put("name", "探活");
         probeHttp.put("position", pos(480, 60));
-        JSONObject probeData = new JSONObject();
-        if (StrUtil.isNotBlank(probeApiId)) {
-            probeData.put("testProjectApiId", probeApiId.trim());
-        }
-        probeData.put("timeoutMs", 30000);
-        JSONObject probeAuth = new JSONObject();
-        probeAuth.put("mode", "inherit");
-        JSONObject probeRv = new JSONObject();
-        probeRv.put("auth", probeAuth);
-        probeData.put("requestValue", probeRv);
-        JSONObject probeSuccess = new JSONObject();
         JSONObject probeStatus = new JSONObject();
         probeStatus.put("mode", "whitelist");
         probeStatus.put("successValues", List.of(200, 401, 403));
-        probeSuccess.put("status", probeStatus);
-        JSONObject probeBiz = new JSONObject();
-        probeBiz.put("mode", "off");
-        probeSuccess.put("bizCode", probeBiz);
-        probeData.put("successCheck", probeSuccess);
-        probeData.put("extracts", List.of());
-        probeHttp.put("data", probeData);
+        probeHttp.put("data", httpNodeData(probeApiId, requestValue("inherit", null),
+                probeStatus, "off", List.of()));
 
         JSONObject condAlive = new JSONObject();
         condAlive.put("id", "cond_alive");
@@ -931,19 +971,10 @@ public final class PrefabricatedTemplateExtrasSupport {
         loginHttp.put("type", "http");
         loginHttp.put("name", "登录");
         loginHttp.put("position", pos(680, 440));
-        JSONObject loginData = new JSONObject();
-        if (StrUtil.isNotBlank(loginApiId)) {
-            loginData.put("testProjectApiId", loginApiId.trim());
-        }
-        loginData.put("timeoutMs", 30000);
-        JSONObject loginSuccess = new JSONObject();
-        JSONObject loginBiz = new JSONObject();
-        loginBiz.put("mode", "inherit");
-        loginSuccess.put("bizCode", loginBiz);
-        loginData.put("successCheck", loginSuccess);
-        loginData.put("extracts", List.of(extract));
-        loginData.put("requestValue", loginBodyOverrides(entryKey));
-        loginHttp.put("data", loginData);
+        JSONObject loginStatus = new JSONObject();
+        loginStatus.put("mode", "2xx");
+        loginHttp.put("data", httpNodeData(loginApiId, requestValue("none", loginBody(entryKey)),
+                loginStatus, "inherit", List.of(extract)));
 
         JSONObject subflowEntry = new JSONObject();
         subflowEntry.put("id", "sub_entry");
@@ -1057,9 +1088,9 @@ public final class PrefabricatedTemplateExtrasSupport {
     }
 
     /**
-     * 登录节点测值：clientAuth 用 mobile/password，其余（如 adminAuth）用 username/password。
+     * 登录 body：clientAuth 用 mobile/password，其余（如 adminAuth）用 username/password。
      */
-    private static JSONObject loginBodyOverrides(String entryKey) {
+    private static JSONObject loginBody(String entryKey) {
         String key = StrUtil.blankToDefault(entryKey, "adminAuth").trim();
         JSONObject body = new JSONObject();
         if ("clientAuth".equals(key)) {
@@ -1069,12 +1100,63 @@ public final class PrefabricatedTemplateExtrasSupport {
             body.put("username", "{{asset." + key + ".username}}");
             body.put("password", "{{asset." + key + ".password}}");
         }
-        JSONObject requestValue = new JSONObject();
+        return body;
+    }
+
+    /**
+     * 节点完整测值：headers / cookies / query / path 空桶 + auth；body 非空时写入。
+     *
+     * @param authMode 鉴权 mode（none / inherit）
+     * @param body     请求体；GET 探活传 null
+     */
+    private static JSONObject requestValue(String authMode, JSONObject body) {
+        JSONObject rv = new JSONObject();
+        rv.put("headers", new JSONObject());
+        rv.put("cookies", new JSONObject());
+        rv.put("query", new JSONObject());
+        rv.put("path", new JSONObject());
+        if (body != null) {
+            rv.put("body", body);
+        }
         JSONObject auth = new JSONObject();
-        auth.put("mode", "none");
-        requestValue.put("auth", auth);
-        requestValue.put("body", body);
-        return requestValue;
+        auth.put("mode", authMode);
+        rv.put("auth", auth);
+        return rv;
+    }
+
+    /**
+     * 组装预制登录流里 HTTP 节点的 data 对象：
+     * 接口 id、完整测值、空脚本、超时、两层成功判定、抽取、失败不抽取、单次请求。
+     *
+     * @param apiId        预制接口合成 id；空则不写
+     * @param requestValue 完整测值
+     * @param status       successCheck.status
+     * @param bizMode      successCheck.bizCode.mode
+     * @param extracts     抽取规则
+     */
+    private static JSONObject httpNodeData(
+            String apiId, JSONObject requestValue, JSONObject status, String bizMode, List<JSONObject> extracts) {
+        JSONObject data = new JSONObject();
+        if (StrUtil.isNotBlank(apiId)) {
+            data.put("testProjectApiId", apiId.trim());
+        }
+        data.put("requestValue", requestValue);
+        data.put("preRequestScript", "");
+        data.put("postRequestScript", "");
+        data.put("timeoutMs", 30000);
+        JSONObject biz = new JSONObject();
+        biz.put("mode", bizMode);
+        JSONObject successCheck = new JSONObject();
+        successCheck.put("status", status);
+        successCheck.put("bizCode", biz);
+        data.put("successCheck", successCheck);
+        data.put("extracts", extracts);
+        data.put("extractsOnFailure", "skip");
+        JSONObject retryUntil = new JSONObject();
+        retryUntil.put("maxAttempts", 1);
+        retryUntil.put("intervalMs", 1000);
+        data.put("retryUntil", retryUntil);
+        return data;
     }
 
     private static JSONObject pos(int x, int y) {

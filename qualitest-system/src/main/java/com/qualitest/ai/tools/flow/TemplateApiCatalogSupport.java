@@ -16,16 +16,18 @@ final class TemplateApiCatalogSupport {
 
     private TemplateApiCatalogSupport() {}
 
-    /** 解析合成 id；优先 testProjectApiId，否则按列表下标生成 tpl-{index} */
-    static String resolveSyntheticId(JSONObject api, int index) {
+    /**
+     * 读预制口作者期合成 id；缺 id 返回 null（禁止 tpl-{index} 兜底，避免与流图绑 id 错位）。
+     */
+    static String resolveSyntheticId(JSONObject api) {
         if (api == null) {
-            return "tpl-" + index;
+            return null;
         }
         String id = api.getString("testProjectApiId");
         if (id != null && !id.isBlank()) {
             return id.trim();
         }
-        return "tpl-" + index;
+        return null;
     }
 
     static String resolveMethod(JSONObject api) {
@@ -79,8 +81,12 @@ final class TemplateApiCatalogSupport {
             if (!matchesKeyword(api, keyword)) {
                 continue;
             }
+            String syntheticId = resolveSyntheticId(api);
+            if (syntheticId == null) {
+                continue;
+            }
             JSONObject item = new JSONObject();
-            item.put("id", resolveSyntheticId(api, i));
+            item.put("id", syntheticId);
             item.put("method", resolveMethod(api));
             item.put("path", path.trim());
             item.put("name", api.getString("apiName") != null ? api.getString("apiName") : path.trim());
@@ -91,7 +97,7 @@ final class TemplateApiCatalogSupport {
         return matched;
     }
 
-    /** 按合成 id 查找内联接口原文 */
+    /** 按合成 id 查找内联接口原文；缺 id 的行不可检索。 */
     static JSONObject findById(JSONArray templateApis, String apiId) {
         if (templateApis == null || apiId == null || apiId.isBlank()) {
             return null;
@@ -102,7 +108,8 @@ final class TemplateApiCatalogSupport {
             if (api == null) {
                 continue;
             }
-            if (want.equals(resolveSyntheticId(api, i))) {
+            String syntheticId = resolveSyntheticId(api);
+            if (want.equals(syntheticId)) {
                 return api;
             }
         }

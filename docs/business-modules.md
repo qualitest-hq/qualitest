@@ -53,7 +53,7 @@
 | `project_name` / `owner_id` / `del_status` | **C** | 生命周期；仅软删，无归档态 |
 | `run_concurrency_mode` / `allow_pause` / `open_http_allow_external` / `inspection_profile` | **C** | 设置抽屉与 Run / 入站策略 |
 | `api_count` / `last_api_sync_time` | **C** 缓存 | 列表/最近项目用冗余计数；首页仪表盘另有实时 COUNT |
-| `auth_config` | **H** | 存本行；解析与补头在 `project/auth/` |
+| `auth_profiles` | **H** | 存本行；解析与补头在 `project/auth/` |
 | `asset_variables` | **J** | 存本行；`updateTestProject` 刻意不写该列 |
 
 #### C.2 三线索引
@@ -68,7 +68,7 @@
 
 | 交界 | 权威与写者 | 修 bug 时 |
 |---|---|---|
-| **H 鉴权** | 列 `auth_config`；模板 Apply / remap 见 **I**；运行补头只认 `AuthHeaderResolver` | 改生效头只动 Resolver；改种子/Apply 另看模板 |
+| **H 鉴权** | 列 `auth_profiles`；模板 Apply / remap 见 **I**；运行补头只认 `AuthHeaderResolver` | 改生效头只动 Resolver；改种子/Apply 另看模板 |
 | **J 素材** | 列 `asset_variables`；写者 = Asset CRUD + Run `AssetExtractPersistService`（+ 模板 Apply 合并） | 改合并语义对齐两写者；项目 update 不碰该列 |
 | **S MCP** | Token（**K**）只绑项目身份；能力 = 成员角色 `mcp:read` / `mcp:flow:write` / `mcp:run` / `mcp:api:import`，经 `McpProjectGateResolver` | 改 MCP 能力只动角色 perm / Gate |
 
@@ -114,15 +114,15 @@
 - **职责**：`authProfiles`、pathPrefix 匹配、托管头模板、预制 apis 清单、响应约定；与跑流 / 调试台共用解析。
 - **后端**：`project/auth/`（`ProjectAuthConfigSupport`、`ManagedAuthHeaderApplier`、`AuthHeaderResolver`）；`api/model/ProjectAuthConfig`、`ApiAuthConfig`
 - **前端**：`ProjectSettingDrawer.vue`「项目鉴权」；接口级在 `ApiDesignTab.vue`
-- **拥有的事实**：权威存储 **`test_project.auth_config`**；单次请求的鉴权选择落在接口/节点各自的 `requestValue.auth`（`none` / `inherit` / `override`）。  
+- **拥有的事实**：权威存储 **`test_project.auth_profiles`**；单次请求的鉴权选择落在接口/节点各自的 `requestValue.auth`（`none` / `inherit` / `override`）。  
   概念细则见 [project-summary.md §4](./project-summary.md)。
 
 ### I. 项目模板（建项种子 / 可导出模板包）
 
-- **职责**：预制 Profile、预制接口/环境/素材/流/提示词；Apply 进项目；作者期模板流画布。
+- **职责**：预制端鉴权种子、预制接口/环境/素材/流/提示词；Apply 进项目；作者期模板流画布（流图只读，接口结构可写回草稿）。
 - **后端**：`TestProjectTemplateController`；`TestProjectTemplateServiceImpl`、`ProjectAuthTemplateApplyService`、`support/templatepack/`
 - **前端**：`views/project/testProjectTemplate/`；`TemplateFlowCanvasView.vue`（复用流画布）
-- **拥有的事实**：`test_project_template`（`templateApis`、`templateFlows`、`templateEnvs`、`templateParams`、`matchConfig`…）。  
+- **拥有的事实**：`test_project_template`（`templateApis`、`templateFlows`、`templateEnvs`、`templateAssets`、`authProfiles`…）。  
   用法见 [project-template.md](./project-template.md)。
 
 ### J. 素材库（asset 变量）
@@ -231,7 +231,7 @@
 
 | 主题 | 设计意图 | 各自真相 | 勿当成 |
 |---|---|---|---|
-| **鉴权分层** | 种子（作者期）≠ 项目 Profile（运行决策）≠ 请求级 `requestValue.auth`（本次测值）≠ 补头（运行期） | 运行 Profile → `test_project.auth_config`；请求策略 → 接口/节点各自 `requestValue.auth`；生效头 → `AuthHeaderResolver`（造流 / Run / 调试共用）。预制 `apis[]` **不是**第二本花名册 | 「同一份鉴权抄了四遍」 |
+| **鉴权分层** | 种子（作者期）≠ 项目 Profile（运行决策）≠ 请求级 `requestValue.auth`（本次测值）≠ 补头（运行期） | 运行 Profile → `test_project.auth_profiles`；请求策略 → 接口/节点各自 `requestValue.auth`；生效头 → `AuthHeaderResolver`（造流 / Run / 调试共用）。预制 `apis[]` **不是**第二本花名册 | 「同一份鉴权抄了四遍」 |
 | **接口 / 画布双轨** | 模板是冷启动与作者态；Apply 后项目只认接口表与项目流 | 已 Apply → `test_project_api` + `test_flow.graphJson`；未 Apply → `test_project_template` 各 JSON 列；`canvasMode=template\|project` | 「接口有两套互相覆盖的权威库」 |
 | **流 CRUD vs SSE** | 写库 REST 与外变更推送分 Controller，同 URL 前缀按方法拆 | 持久化 → `TestFlowServiceImpl`；Events 只推不写 | 「两个 Controller 抢写同一流」 |
 | **插件配置分层** | zip 契约 / 全站包 / 项目挂载 / 环境绑定 / 节点 invoke 实参，层次不同 | 包契约 → zip + 安装快照；环境生效 config → 环境 binding；节点 → `graphJson` 内 args；启用与调用 → `PluginEnableService` + `PluginInvoker` | 「插件 config 散落无主」 |
@@ -242,7 +242,7 @@
 |---|---|---|---|
 | **调试台 vs 跑流 HTTP** | 组包（占位符、托管头、结构）与出站转发分离；跑流构建后仍走同一 forward | 出站 → `DebugHttpForwardServiceImpl`；鉴权合并 → `AuthHeaderResolver`（跑流在 Builder；调试在发送前） | 改「发出去长什么样」先查 Resolver / 共享模型，勿只在一侧加特例 |
 | **素材：管理 API vs extract 落盘** | 人手 CRUD 与 Run 后回写同一列；extract 刻意不中断 Run | **`test_project.asset_variables`**；合并语义以 `TestProjectAssetSupport` 等为准 | 语义变更应对齐两写者；注意 extract 可不经 AssetService / 不广播 SSE |
-| **AI / MCP 多入口改图与鉴权** | Web Staging、全自动直写、MCP 是**入口与确认 UX**差异，不是多套业务模型；MCP 工具范围由成员角色 `mcp:*` 决定 | 图 → `test_flow.graphJson`；鉴权 → `test_project.auth_config`；素材同上；MCP 门控 → `McpProjectGateResolver` | 改落盘改共享 upsert / Staging；改 MCP 能力改角色 perm，勿按入口各写一份 |
+| **AI / MCP 多入口改图与鉴权** | Web Staging、全自动直写、MCP 是**入口与确认 UX**差异，不是多套业务模型；MCP 工具范围由成员角色 `mcp:*` 决定 | 图 → `test_flow.graphJson`；鉴权 → `test_project.auth_profiles`；素材同上；MCP 门控 → `McpProjectGateResolver` | 改落盘改共享 upsert / Staging；改 MCP 能力改角色 perm，勿按入口各写一份 |
 
 ### 2.3 修时要盯（权威清晰，交界易踩）
 

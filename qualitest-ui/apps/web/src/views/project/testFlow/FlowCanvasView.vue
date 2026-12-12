@@ -80,7 +80,7 @@ async function initFlow() {
   try {
     await loadFlow(testFlowId)
     await Promise.all([
-      store.loadProjectAuthConfig(),
+      store.loadProjectAuthProfiles(),
       store.loadProjectApiCatalog(),
       store.loadMemberCapabilities(),
       loadProjectName(testProjectId),

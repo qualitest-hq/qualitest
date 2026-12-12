@@ -2,14 +2,16 @@
  * 模板抽屉 ↔ 预制流只读画布 的草稿桥。
  *
  * 打开画布前：把整份未提交表单写入 Pinia + sessionStorage，避免跳转丢表单。
- * 画布页：只读加载 templateFlows[flowIndex].graphJson，不写回流图。
- * 返回抽屉：用草稿恢复表单与对话框模式（新增/编辑/查看），再由用户点「确定」才落库其它字段。
+ * 画布页：加载 templateFlows[flowIndex].graphJson，不写回流图；
+ *   节点弹窗里改的接口结构（路径 / requestConfig / responseConfig）可写回草稿 templateApis，
+ *   节点测值不持久化。
+ * 返回抽屉：用草稿恢复表单与对话框模式（新增/编辑/查看），再由用户点「确定」才落库。
  */
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
 
 /** sessionStorage 键；换结构时改版本号以免读到坏数据 */
-const STORAGE_KEY = 'qualitest.templateFlowDraft.v2'
+const STORAGE_KEY = 'qualitest.templateFlowDraft.v3'
 
 /** 模板抽屉打开方式 */
 export type TemplateDialogMode = 'add' | 'edit' | 'view'
@@ -31,13 +33,14 @@ export interface TemplateFlowDraft {
   form: {
     testProjectTemplateId?: string | number | null
     templateName?: string
-    pathPrefixText?: string
+    /** 单端鉴权表单块（端名称 / 路径前缀 / 托管头 / 业务响应约定） */
+    authProfile?: Record<string, unknown>
     enableStatus?: number
     sortNum?: number
     remark?: string
     builtinStatus?: number
     templateApis: unknown[]
-    templateParams: unknown[]
+    templateAssets: unknown[]
     templateEnvs?: unknown[]
     templateFlows: Array<{
       flowName?: string
@@ -47,7 +50,7 @@ export interface TemplateFlowDraft {
     }>
     [key: string]: unknown
   }
-  /** 是否曾被画布改过草稿（当前预制流画布只读，不会置为 true） */
+  /** 画布是否把接口结构写回过草稿 templateApis（流图本身不写回） */
   dirtyFromCanvas?: boolean
   /** 最近写入时间戳 */
   updatedAt?: number

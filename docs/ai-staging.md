@@ -99,7 +99,7 @@ issue.code 统一为 `RUN_READINESS_AUTH`；下表前缀仅出现在 **message**
 
 下一轮 AI 设计请求会从校验条按码过滤出 `runRiskWarnings` 注入 user 上下文。开跑失败再 toast。项目「流检查」可把目录内业务码改为 WARNING/OFF。
 
-造流助手可读 `list_project_auth_profiles`、可提 `upsert_auth_profile`（半自动确认卡片写入项目 `auth_config`）。登录 extract 的 `name` 须为完整路径（如 `asset.adminAuth.token`）。
+造流助手可读 `list_project_auth_profiles`、可提 `upsert_auth_profile`（半自动确认卡片写入项目 `auth_profiles`）。登录 extract 的 `name` 须为完整路径（如 `asset.adminAuth.token`）。
 
 造流 submit 工具面：节点/边/场景用 `submit_*` + `op=add|update`；删除统一 `submit_delete`（`kind`+`id`）。AI **不造** `input` 节点，**不切**默认运行场景。
 

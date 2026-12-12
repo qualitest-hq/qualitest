@@ -322,7 +322,7 @@
         :test-project-id="activeTestProjectId"
         @opened="getSettingOnDrawerOpen"
         @refresh-token="handleRefreshToken"
-        @auth-changed="store.loadProjectAuthConfig"
+        @auth-changed="store.loadProjectAuthProfiles"
     />
   </div>
 </template>

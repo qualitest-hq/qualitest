@@ -18,7 +18,7 @@
       <div v-else class="api-preview is-empty">尚未绑定项目接口</div>
       <div class="http-prop-meta">{{ httpMeta }}</div>
       <p v-if="authLabel && (authLabel.startsWith('项目鉴权') || authLabel === '接口覆盖')" class="field__hint">
-        开跑按项目/接口配置注入托管头，不落在节点上；卡片只展示已配置的 mode / Profile，不以开跑结果为准。
+          开跑按项目/接口配置注入托管头，不落在节点上；卡片只展示已配置的 mode / 端，不以开跑结果为准。
       </p>
       <ul v-if="nodeHealthIssues.length" class="http-prop-health">
         <li
@@ -54,6 +54,7 @@ import { useFlowValidation } from '../../composables/useFlowValidation'
 import { issuesForNode } from '../../utils/flowValidationIssues'
 import { useNodeAuthScope } from '../../composables/useNodeAuthScope'
 import { countHttpParamStats } from '../../utils/httpWorkbenchUtils'
+import { findTemplateApiDetail } from '@/views/project/testProjectTemplate/utils/synthesizeTemplateApiTree'
 
 const props = defineProps({
   node: { type: Object, required: true },
@@ -77,8 +78,7 @@ const boundApi = computed(() => {
   const id = props.node?.data?.testProjectApiId
   if (!id) return null
   if (store.canvasMode === 'template') {
-    const detail = store.templateApiCatalog.find((item) => String(item.syntheticId) === String(id))
-    const api = detail?.api || null
+    const api = findTemplateApiDetail(store.templateApiCatalog, id) as Record<string, unknown> | null
     if (!api) return null
     return {
       httpMethod: String(api.httpMethod || ''),

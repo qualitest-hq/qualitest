@@ -41,7 +41,7 @@ class FlowRunContextForkTest {
                 .testProjectId(10L)
                 .testProjectEnvId(20L)
                 .testFlowRunId(30L)
-                .projectAuthConfig("{}")
+                .projectAuthProfiles("[]")
                 .externalHttpPermitted(true)
                 .pausePermitted(false)
                 .env(env)
@@ -60,7 +60,7 @@ class FlowRunContextForkTest {
         assertEquals(10L, child.getTestProjectId());
         assertEquals(20L, child.getTestProjectEnvId());
         assertEquals(30L, child.getTestFlowRunId());
-        assertEquals("{}", child.getProjectAuthConfig());
+        assertEquals("[]", child.getProjectAuthProfiles());
         assertTrue(child.isExternalHttpPermitted());
         assertEquals(false, child.isPausePermitted());
         assertEquals(1, child.getSubflowDepth());

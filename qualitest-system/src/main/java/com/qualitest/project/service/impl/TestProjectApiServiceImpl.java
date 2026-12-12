@@ -311,8 +311,7 @@ public class TestProjectApiServiceImpl implements ITestProjectApiService {
 
     /**
      * 接口详情读路径附上托管鉴权头，供调试台展示。
-     * 测值 {@code requestValue.auth} 非空且非 {@code none} 时按其解析；
-     * {@code none} 时仍按接口 {@code authConfig} 解析模板，便于勾回发送。
+     * 测值 {@code requestValue.auth} 非空且 mode≠none 时按其解析；否则不展示托管头模板。
      */
     private void fillManagedAuthHeader(TestProjectApiResult result) {
         if (result == null) {
@@ -322,7 +321,7 @@ public class TestProjectApiServiceImpl implements ITestProjectApiService {
         if (result.getTestProjectId() != null) {
             var project = testProjectService.selectTestProjectById(result.getTestProjectId());
             if (project != null) {
-                projectAuthJson = project.getAuthConfig();
+                projectAuthJson = project.getAuthProfiles();
             }
         }
         String authJson = authJsonForManagedHeaderTemplate(result);
@@ -332,7 +331,7 @@ public class TestProjectApiServiceImpl implements ITestProjectApiService {
 
     /**
      * 调试台托管头模板用的鉴权 JSON。
-     * {@code requestValue.auth} 非空且 mode≠none → 用测值；否则用接口 authConfig。
+     * {@code requestValue.auth} 非空且 mode≠none → 返回该 auth 对象；否则 null。
      */
     static String authJsonForManagedHeaderTemplate(TestProjectApiResult result) {
         if (result == null) {

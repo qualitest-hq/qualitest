@@ -413,6 +413,12 @@ async function save() {
     ElMessage.error(message)
     return
   }
+  // 模板画布：流图只读；仅接口共享结构写回草稿，节点测值不落盘也不改内存节点，避免误以为已保存
+  if (store.canvasMode === 'template') {
+    ElMessage.success('已写回预制接口结构（流图与节点测值不保存）')
+    close()
+    return
+  }
   const committed = commitHttpWorkbenchData(
     node.data as Record<string, unknown>,
     draft.value,

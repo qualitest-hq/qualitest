@@ -1,5 +1,6 @@
 package com.qualitest.project.service.impl;
 
+import com.qualitest.common.exception.ServiceException;
 import com.qualitest.project.domain.TestProjectTemplate;
 import com.qualitest.project.mapper.TestProjectTemplateMapper;
 import org.junit.jupiter.api.DisplayName;
@@ -13,17 +14,22 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import java.util.List;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.isNull;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
- * 覆盖模板写库时对 templateFlows 的两种策略：
- * - 管理端 CRUD：新增清空流、修改保留库内流
- * - 包导入/另存：允许写入或覆盖流
+ * 测 TestProjectTemplateServiceImpl 写库：templateFlows 的两种策略与写入结构校验。
+ * 边界：管理端 CRUD 新增清空流、修改保留库内流；包导入/另存允许写入或覆盖流；
+ * 预制口须含 requestValue.auth.mode 且无 authConfig、authProfiles 填写时恰好 1 条、素材按 key。
+ * 单跑：mvn test -DskipTests=false -pl qualitest-system -am -Dtest=TestProjectTemplateServiceImplTest
  */
 @ExtendWith(MockitoExtension.class)
 @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
@@ -89,12 +95,12 @@ class TestProjectTemplateServiceImplTest {
     }
 
     /**
-     * 前提：另存/完整包新增时实体带登录流。
+     * 前提：另存/模板包新增时实体带登录流。
      * 期望：insert 保留该流。
      */
     @Test
     @Order(3)
-    @DisplayName("完整包新增：允许写入 templateFlows")
+    @DisplayName("模板包新增：允许写入 templateFlows")
     void insertPack_keepsFlows() {
         when(mapper.countByTemplateName(any(), isNull())).thenReturn(0);
         when(mapper.insertTestProjectTemplate(any())).thenReturn(1);
@@ -115,7 +121,7 @@ class TestProjectTemplateServiceImplTest {
      */
     @Test
     @Order(4)
-    @DisplayName("完整包覆盖：允许更新 templateFlows")
+    @DisplayName("模板包覆盖：允许更新 templateFlows")
     void updatePack_allowsFlows() {
         TestProjectTemplate existing = baseEntity();
         existing.setTestProjectTemplateId(TPL_ID);
@@ -137,12 +143,39 @@ class TestProjectTemplateServiceImplTest {
         assertTrue(captor.getValue().getTemplateFlows().contains("新登录"));
     }
 
-    /** 最小可写模板实体（含必填预制接口） */
+    /**
+     * 前提：管理端新增，预制口缺 requestValue.auth.mode / 带契约外字段 / authProfiles 两条 / 素材用未知键。
+     * 期望：均抛业务异常，不落库。
+     */
+    @Test
+    @Order(5)
+    @DisplayName("写入校验：预制口鉴权、authProfiles 条数、素材字段")
+    void insert_rejectsInvalidStructure() {
+        TestProjectTemplate noAuth = baseEntity();
+        noAuth.setTemplateApis("[{\"apiName\":\"登录\",\"apiPath\":\"/login\",\"requestConfig\":{\"method\":\"POST\"}}]");
+        TestProjectTemplate unknownApiField = baseEntity();
+        unknownApiField.setTemplateApis("[{\"apiName\":\"登录\",\"apiPath\":\"/login\",\"requestConfig\":{\"method\":\"POST\"},"
+                + "\"requestValue\":{\"auth\":{\"mode\":\"none\"}},\"authConfig\":{\"mode\":\"none\"}}]");
+        TestProjectTemplate twoProfiles = baseEntity();
+        twoProfiles.setAuthProfiles("[{\"name\":\"a\"},{\"name\":\"b\"}]");
+        TestProjectTemplate unknownAssetField = baseEntity();
+        unknownAssetField.setTemplateAssets("[{\"name\":\"adminAuth\",\"value\":{}}]");
+
+        for (TestProjectTemplate entity : List.of(noAuth, unknownApiField, twoProfiles, unknownAssetField)) {
+            assertThrows(ServiceException.class, () -> service.insertTestProjectTemplate(entity));
+        }
+        verify(mapper, never()).insertTestProjectTemplate(any());
+    }
+
+    /** 最小可写模板实体（含必填预制接口，鉴权写在 requestValue.auth） */
     private static TestProjectTemplate baseEntity() {
         return TestProjectTemplate.builder()
                 .templateName("单测模板")
-                .templateApis("[{\"apiName\":\"登录\",\"apiPath\":\"/login\",\"requestConfig\":{\"method\":\"POST\"}}]")
-                .templateParams("[]")
+                .templateApis("[{\"apiName\":\"登录\",\"apiPath\":\"/login\",\"requestConfig\":{\"method\":\"POST\"},"
+                        + "\"requestValue\":{\"auth\":{\"mode\":\"none\"}}}]")
+                .authProfiles("[{\"name\":\"单测模板\",\"headerName\":\"Authorization\","
+                        + "\"headerValueTemplate\":\"Bearer {{asset.adminAuth.token}}\"}]")
+                .templateAssets("[]")
                 .templateEnvs("[]")
                 .templatePrompts("[]")
                 .enableStatus(1)

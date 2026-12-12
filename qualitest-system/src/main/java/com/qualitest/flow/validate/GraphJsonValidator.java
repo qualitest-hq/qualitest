@@ -426,7 +426,7 @@ public class GraphJsonValidator {
         String displayName = nodeDisplayName(nodeName, id);
 
         if (data != null) {
-            appendDeprecatedCallModeError(p, displayName, data, errors);
+            appendUnsupportedCallModeError(p, displayName, data, errors);
         }
         if (FlowNodeType.HTTP.matches(type)) {
             appendHttpProjectLegacyExternalKeyErrors(p, displayName, data, errors);
@@ -997,11 +997,11 @@ public class GraphJsonValidator {
         }
     }
 
-    private static final String SUCCESS_CHECK_LEGACY_HINT =
-            "请改为 successCheck.status / successCheck.bizCode";
+    private static final String SUCCESS_CHECK_NESTED_GUIDE =
+            "应写 successCheck.status / successCheck.bizCode";
 
     /**
-     * 校验 successCheck 嵌套形态；拒绝顶层 statusCheck 与扇平 successCheck。
+     * 校验 successCheck 嵌套形态；拒绝顶层 statusCheck 与扇平 successCheck 字段。
      */
     private static void validateHttpSuccessCheck(
             String p, String displayName, Map<String, Object> data, List<String> errors) {
@@ -1010,7 +1010,7 @@ public class GraphJsonValidator {
         }
         String prefix = p + " HTTP 节点「" + displayName + "」";
         if (data.containsKey("statusCheck")) {
-            errors.add(prefix + " 含已废弃 statusCheck，" + SUCCESS_CHECK_LEGACY_HINT);
+            errors.add(prefix + " 含不支持字段「statusCheck」，" + SUCCESS_CHECK_NESTED_GUIDE);
         }
         Object raw = data.get("successCheck");
         if (raw == null) {
@@ -1020,9 +1020,15 @@ public class GraphJsonValidator {
             errors.add(prefix + " successCheck 须为对象");
             return;
         }
-        if (map.containsKey("mode") || map.containsKey("successValues") || map.containsKey("codePath")
-                || map.containsKey("messagePath") || map.containsKey("values")) {
-            errors.add(prefix + " successCheck 扇平字段已废弃，" + SUCCESS_CHECK_LEGACY_HINT);
+        List<String> flatKeys = new ArrayList<>();
+        for (String flatKey : List.of("mode", "successValues", "codePath", "messagePath", "values")) {
+            if (map.containsKey(flatKey)) {
+                flatKeys.add(flatKey);
+            }
+        }
+        if (!flatKeys.isEmpty()) {
+            errors.add(prefix + " successCheck 含不支持字段「" + String.join("」「", flatKeys) + "」，"
+                    + SUCCESS_CHECK_NESTED_GUIDE);
         }
         Object statusRaw = map.get("status");
         if (statusRaw != null) {
@@ -1129,9 +1135,13 @@ public class GraphJsonValidator {
         if (data == null || data.isEmpty()) {
             return;
         }
-        if (hasNonEmptyListField(data, "headers") || hasNonEmptyListField(data, "cookies")) {
+        if (hasNonEmptyListField(data, "headers")) {
             errors.add(p + " HTTP 节点「" + displayName
-                    + "」含 data.headers 或 data.cookies，请改用 requestValue.headers / requestValue.cookies");
+                    + "」含不支持字段「headers」，应写 requestValue.headers");
+        }
+        if (hasNonEmptyListField(data, "cookies")) {
+            errors.add(p + " HTTP 节点「" + displayName
+                    + "」含不支持字段「cookies」，应写 requestValue.cookies");
         }
         for (String legacy : List.of("apiAuthMode", "authProfileId", "requestBody")) {
             Object val = data.get(legacy);
@@ -1142,9 +1152,9 @@ public class GraphJsonValidator {
                 continue;
             }
             String hint = "requestBody".equals(legacy)
-                    ? "请改用 requestValue.body"
-                    : "请改用 requestValue.auth";
-            errors.add(p + " HTTP 节点「" + displayName + "」含已废弃字段「" + legacy
+                    ? "应写 requestValue.body"
+                    : "应写 requestValue.auth";
+            errors.add(p + " HTTP 节点「" + displayName + "」含不支持字段「" + legacy
                     + "」，" + hint);
         }
     }
@@ -1210,19 +1220,18 @@ public class GraphJsonValidator {
         }
     }
 
-    /** 任意节点 data 上的 callMode 已废弃。 */
-    private static void appendDeprecatedCallModeError(
+    /** 任意节点 data 上的 callMode 为不支持字段。 */
+    private static void appendUnsupportedCallModeError(
             String p, String displayName, Map<String, Object> data, List<String> errors) {
         Object callModeObj = data.get("callMode");
         if (callModeObj == null || String.valueOf(callModeObj).isBlank()) {
             return;
         }
-        errors.add(p + " 节点「" + displayName + "」已废弃 callMode，外联请使用 type=http-external 节点");
+        errors.add(p + " 节点「" + displayName + "」含不支持字段「callMode」；外联应使用 type=http-external 节点");
     }
 
     /**
-     * type=http 上仅属于旧外联形态的字段须迁到 http-external。
-     * 不含 requestBody：该键已废弃，AI 须写 requestValue.body。
+     * type=http 上仅允许 http-external 承载的外联字段。
      */
     private static void appendHttpProjectLegacyExternalKeyErrors(
             String p, String displayName, Map<String, Object> data, List<String> errors) {
@@ -1240,8 +1249,8 @@ public class GraphJsonValidator {
             if (val instanceof String s && s.isBlank()) {
                 continue;
             }
-            errors.add(p + " HTTP 节点「" + displayName + "」含已废弃外联字段「" + key
-                    + "」，请使用 http-external 节点");
+            errors.add(p + " HTTP 节点「" + displayName + "」含不支持字段「" + key
+                    + "」；外联应使用 type=http-external 节点");
         }
     }
 
@@ -1663,7 +1672,7 @@ public class GraphJsonValidator {
                     Map<String, Object> entryData = n.getData();
                     if (entryData != null && entryData.get("inputShape") != null) {
                         errors.add("子流入口「" + formatTypedStartNodeName(nodes, n.getId())
-                                + "」须改用 inputDecl（inputShape 仅 HTTP 入口支持）");
+                                + "」应写 inputDecl（inputShape 仅 HTTP 入口支持）");
                     }
                     appendEntryDeclarationShapeErrors(n, nodes, "inputDecl", errors);
                 }

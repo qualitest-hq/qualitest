@@ -32,7 +32,7 @@ public class TestFlowDesignRequest {
 
     /**
      * designMode=template 时内联的预制接口列表。
-     * 每项可含 testProjectApiId（合成 id，如 tpl-0）、apiPath、requestConfig 等。
+     * 每项须含作者期合成 testProjectApiId（雪花字符串），以及 apiPath、requestConfig 等。
      */
     private JSONArray templateApis;
 

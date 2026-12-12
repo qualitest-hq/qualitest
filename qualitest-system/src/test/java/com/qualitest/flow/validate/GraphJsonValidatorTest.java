@@ -79,7 +79,7 @@ class GraphJsonValidatorTest {
     }
 
     /**
-     * 前提：图含废弃 callMode（完整校验会 error）。
+     * 前提：图含不支持字段 callMode（完整校验会 error）。
      * 期望：persistMinimal 地板通过。
      */
     @Test
@@ -1218,7 +1218,7 @@ class GraphJsonValidatorTest {
 
     /**
      * 前提：HTTP 节点仍写顶层 statusCheck。
-     * 期望：校验报错并提示迁移 successCheck.status。
+     * 期望：校验报错并提示应写 successCheck.status。
      */
     @Test
     @Order(900)
@@ -1237,17 +1237,17 @@ class GraphJsonValidatorTest {
                 }
                 """;
         GraphValidationResult result = validator.validateJson(graph);
-        assertTrue(result.getErrors().stream().anyMatch(e -> e.contains("statusCheck")
-                && e.contains("successCheck.status")));
+        assertTrue(result.getErrors().stream().anyMatch(e -> e.contains("不支持字段")
+                && e.contains("statusCheck") && e.contains("successCheck.status")));
     }
 
     /**
-     * 前提：successCheck 仍用扇平 mode。
+     * 前提：successCheck 仍写顶层 mode。
      * 期望：校验报错。
      */
     @Test
     @Order(901)
-    @DisplayName("HTTP 扇平 successCheck.mode 报错")
+    @DisplayName("HTTP successCheck.mode 不支持字段报错")
     void validate_rejectsFlatSuccessCheck() {
         String graph = """
                 {
@@ -1262,7 +1262,7 @@ class GraphJsonValidatorTest {
                 }
                 """;
         GraphValidationResult result = validator.validateJson(graph);
-        assertTrue(result.getErrors().stream().anyMatch(e -> e.contains("扇平")
-                && e.contains("successCheck.bizCode")));
+        assertTrue(result.getErrors().stream().anyMatch(e -> e.contains("不支持字段")
+                && e.contains("mode") && e.contains("successCheck.bizCode")));
     }
 }

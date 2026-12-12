@@ -69,8 +69,8 @@ public class FlowExternalChangeEvent {
     public static final String TYPE_GRAPH_COMMITTED = "graphCommitted";
     /** 项目素材变量已变更 */
     public static final String TYPE_ASSET_VARIABLES_CHANGED = "assetVariablesChanged";
-    /** 项目鉴权配置已变更 */
-    public static final String TYPE_AUTH_CONFIG_CHANGED = "authConfigChanged";
+    /** 项目多端鉴权 Profile（auth_profiles）已写入，画布应重新拉取项目鉴权 */
+    public static final String TYPE_AUTH_PROFILES_CHANGED = "authProfilesChanged";
     /** 项目环境列表已变更 */
     public static final String TYPE_PROJECT_ENVS_CHANGED = "projectEnvsChanged";
     /** 已触发一次 Run */

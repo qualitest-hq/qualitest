@@ -125,7 +125,7 @@ public class TestFlowAiController extends BaseController {
     }
 
     /**
-     * 确认多端 Profile 写入提案：按 patch 写入项目 auth_config（可改鉴权头、pathPrefix、响应约定等）。
+     * 确认多端 Profile 写入提案：按提案 patch 浅合并写入项目 auth_profiles（可改托管头、pathPrefix、响应约定等）。
      * 需编辑项目设置权限。
      */
     @PreAuthorize("@ss.hasPermi('project:testProject:query')")

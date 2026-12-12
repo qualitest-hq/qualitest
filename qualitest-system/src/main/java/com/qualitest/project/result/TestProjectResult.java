@@ -41,9 +41,10 @@ public class TestProjectResult implements Serializable {
     private String assetVariables;
 
     /**
-     * 项目多端配置 JSON（鉴权头 + 响应约定 + 预制接口）；详情可读。
+     * 项目多端鉴权 Profile 的 JSON 数组字符串，详情接口回传给前端编辑。
+     * 每条含 id、name、match、托管头名称与值模板、responseConvention。
      */
-    private String authConfig;
+    private String authProfiles;
 
     /**
      * 跑流并发模式。
@@ -65,7 +66,7 @@ public class TestProjectResult implements Serializable {
     private Boolean openHttpAllowExternal;
 
     /**
-     * 有 Profile 但预制 apis 全空时为 true，前端提示从项目模板添加。
+     * 已有端配置但项目尚无接口时为 true，前端提示从项目模板添加。
      */
     private Boolean needsAuthTemplateHint;
 

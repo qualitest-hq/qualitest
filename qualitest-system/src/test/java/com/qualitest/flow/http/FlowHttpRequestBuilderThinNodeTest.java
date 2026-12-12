@@ -226,7 +226,7 @@ class FlowHttpRequestBuilderThinNodeTest {
                 .env(Map.of("baseUrl", "http://localhost:8801"))
                 .flow(new HashMap<>())
                 .asset(new HashMap<>(Map.of("clientAuth", Map.of("token", "tok-client"))))
-                .projectAuthConfig(projectAuth)
+                .projectAuthProfiles(projectAuth)
                 .build();
 
         BuiltHttpRequest built =

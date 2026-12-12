@@ -8,6 +8,7 @@ import com.qualitest.flow.validate.GraphJsonValidator;
 import com.qualitest.flow.validate.GraphValidationResult;
 import com.qualitest.project.support.PrefabricatedTemplateExtrasSupport.DerivedCredential;
 import com.qualitest.project.support.PrefabricatedTemplateExtrasSupport.PrefabParam;
+import com.qualitest.project.support.PrefabricatedTemplateExtrasSupport.TemplateAuthProfile;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.MethodOrderer;
 import org.junit.jupiter.api.Order;
@@ -25,8 +26,9 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * PrefabricatedTemplateExtrasSupport：凭证派生、画布绑接口、flow/assert/env 合并。
- * 覆盖：流 extracts 派生、非完整路径 extracts 不派生、match_config.credential 派生、setCookie→Cookie、无来源返回 null、非法 params 报错。
+ * PrefabricatedTemplateExtrasSupport：凭证派生、画布绑接口、flow/asset/env 合并、模板 authProfiles 解析。
+ * 覆盖：流 extracts 派生、非完整路径 extracts 不派生、credential 快捷写法派生、setCookie→Cookie、无来源返回 null、
+ * authProfiles 须恰好 1 条、内置登录流 HTTP 节点与正式节点同形。
  * 单跑：mvn test -DskipTests=false -pl qualitest-system -am -Dtest=PrefabricatedTemplateExtrasSupportTest
  */
 @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
@@ -87,19 +89,33 @@ class PrefabricatedTemplateExtrasSupportTest {
         assertEquals("JSESSIONID={{asset.adminAuth.jsessionId}}", derived.getHeaderValueTemplate());
     }
 
-    /** 旧 kind=extract 预制参数解析直接报错，不再静默丢弃。 */
+    /**
+     * 前提：素材条目缺少 key。
+     * 期望：跳过该行，返回空列表。
+     */
     @Test
     @Order(4)
-    @DisplayName("旧 extract 参数解析报错")
-    void parseParams_rejectsLegacyKind() {
-        // 前提：仅有旧 extract 形态 JSON，无流
-        String legacyParams = "[{\"kind\":\"extract\",\"name\":\"token\",\"bind\":{\"method\":\"POST\",\"path\":\"/login\"},"
-                + "\"from\":\"body\",\"expr\":\"$.data.token\",\"credential\":true}]";
+    @DisplayName("素材缺 key 跳过")
+    void parseParams_skipsRowsWithoutKey() {
+        String raw = "[{\"value\":{\"username\":\"admin\"}}]";
+        assertTrue(PrefabricatedTemplateExtrasSupport.parseParams(raw).isEmpty());
+    }
 
-        ServiceException error = assertThrows(ServiceException.class,
-                () -> PrefabricatedTemplateExtrasSupport.parseParams(legacyParams));
-        assertTrue(error.getMessage().contains("kind=asset"));
-        assertNull(PrefabricatedTemplateExtrasSupport.deriveCredential("[]"));
+    /**
+     * 前提：素材条目为 {key, value, remark}。
+     * 期望：解析为 asset 参数，name 取 key，值与备注原样保留。
+     */
+    @Test
+    @Order(4)
+    @DisplayName("素材按 key 解析")
+    void parseParams_readsKey() {
+        List<PrefabParam> params = PrefabricatedTemplateExtrasSupport.parseParams(
+                "[{\"key\":\"adminAuth\",\"value\":{\"username\":\"admin\"},\"remark\":\"管理端口令\"}]");
+
+        assertEquals(1, params.size());
+        assertEquals("asset", params.get(0).getKind());
+        assertEquals("adminAuth", params.get(0).getName());
+        assertEquals("管理端口令", params.get(0).getRemark());
     }
 
     /** 没有任何凭证来源时返回 null。 */
@@ -111,19 +127,17 @@ class PrefabricatedTemplateExtrasSupportTest {
     }
 
     /**
-     * 前提：空 flows，match_config.credential 写 clientAuth + header=token + extract=$.data。
+     * 前提：credential 快捷写法为 clientAuth + header=token + extract=$.data。
      * 期望：托管头 token + {{asset.clientAuth.data}}，不落到 adminAuth Bearer。
      */
     @Test
     @Order(5)
-    @DisplayName("match_config.credential 派生客户端 header token")
-    void derive_fromMatchConfig_clientHeader() {
-        String match = "{\"authStyle\":\"header\",\"credential\":{"
-                + "\"asset\":\"clientAuth\",\"extract\":\"$.data\","
-                + "\"headerName\":\"token\",\"headerValueTemplate\":\"{{token}}\"},"
-                + "\"pathPrefix\":[\"/api/\"]}";
+    @DisplayName("credential 快捷写法派生客户端 header token")
+    void derive_fromShortcut_clientHeader() {
+        JSONObject credential = JSON.parseObject("{\"asset\":\"clientAuth\",\"extract\":\"$.data\","
+                + "\"headerName\":\"token\",\"headerValueTemplate\":\"{{token}}\"}");
 
-        DerivedCredential derived = PrefabricatedTemplateExtrasSupport.deriveCredentialFromMatchConfig(match);
+        DerivedCredential derived = PrefabricatedTemplateExtrasSupport.deriveCredentialFromShortcut(credential);
 
         assertNotNull(derived);
         assertEquals("token", derived.getHeaderName());
@@ -131,22 +145,58 @@ class PrefabricatedTemplateExtrasSupportTest {
     }
 
     /**
-     * 前提：match_config.credential 为 adminAuth + header=token。
+     * 前提：credential 快捷写法为 adminAuth + header=token。
      * 期望：{{asset.adminAuth.data}}。
      */
     @Test
     @Order(6)
-    @DisplayName("match_config.credential 派生管理端 header token")
-    void derive_fromMatchConfig_adminHeader() {
-        String match = "{\"credential\":{\"asset\":\"adminAuth\",\"extract\":\"$.data\","
-                + "\"headerName\":\"token\",\"headerValueTemplate\":\"{{token}}\"},"
-                + "\"pathPrefix\":[\"/api/backstage\"]}";
+    @DisplayName("credential 快捷写法派生管理端 header token")
+    void derive_fromShortcut_adminHeader() {
+        JSONObject credential = JSON.parseObject("{\"asset\":\"adminAuth\",\"extract\":\"$.data\","
+                + "\"headerName\":\"token\",\"headerValueTemplate\":\"{{token}}\"}");
 
-        DerivedCredential derived = PrefabricatedTemplateExtrasSupport.deriveCredentialFromMatchConfig(match);
+        DerivedCredential derived = PrefabricatedTemplateExtrasSupport.deriveCredentialFromShortcut(credential);
 
         assertNotNull(derived);
         assertEquals("token", derived.getHeaderName());
         assertEquals("{{asset.adminAuth.data}}", derived.getHeaderValueTemplate());
+    }
+
+    /**
+     * 前提：authProfiles 单条，含 match / 完整头 / 响应约定 / credential。
+     * 期望：各字段原样解析；完整头判定为 true。
+     */
+    @Test
+    @Order(6)
+    @DisplayName("parseTemplateAuthProfile 解析单条")
+    void parseTemplateAuthProfile_single() {
+        TemplateAuthProfile profile = PrefabricatedTemplateExtrasSupport.parseTemplateAuthProfile(
+                "[{\"name\":\"客户端\",\"match\":{\"pathPrefix\":[\"/api/\"]},\"headerName\":\"Authorization\","
+                        + "\"headerValueTemplate\":\"Bearer {{asset.clientAuth.token}}\","
+                        + "\"responseConvention\":{\"codePath\":\"code\",\"successValues\":[0]},"
+                        + "\"credential\":{\"asset\":\"clientAuth\"}}]",
+                "客户端");
+
+        assertNotNull(profile);
+        assertEquals(List.of("/api/"), profile.getMatch().getPathPrefix());
+        assertTrue(profile.hasCompleteHeader());
+        assertEquals("code", profile.getResponseConvention().get("codePath"));
+        assertEquals("clientAuth", profile.getCredential().getString("asset"));
+    }
+
+    /**
+     * 前提：authProfiles 为空串 / 空数组 / 2 条。
+     * 期望：空串与空数组返回 null；2 条抛错提示须恰好 1 条。
+     */
+    @Test
+    @Order(6)
+    @DisplayName("parseTemplateAuthProfile 空值放行、多条拒绝")
+    void parseTemplateAuthProfile_emptyAndMulti() {
+        assertNull(PrefabricatedTemplateExtrasSupport.parseTemplateAuthProfile("", "t"));
+        assertNull(PrefabricatedTemplateExtrasSupport.parseTemplateAuthProfile("[]", "t"));
+        ServiceException error = assertThrows(ServiceException.class,
+                () -> PrefabricatedTemplateExtrasSupport.parseTemplateAuthProfile("[{},{}]", "t"));
+        assertTrue(error.getMessage().contains("须恰好 1 条"));
     }
 
     /** 合成 id 优先 remap，不再依赖 path（薄节点可无 apiPath）。 */
@@ -252,7 +302,43 @@ class PrefabricatedTemplateExtrasSupportTest {
         assertTrue(graph.contains("403"));
         assertTrue(graph.contains("asset.adminAuth.token"));
         assertTrue(graph.contains("{{asset.adminAuth.username}}"));
-        assertTrue(graph.contains("/getInfo"));
+        assertFalse(graph.contains("\"apiPath\""));
+        assertFalse(graph.contains("\"httpMethod\""));
+    }
+
+    /**
+     * 前提：内置登录流（绑预制登录/探活口）。
+     * 期望：登录、探活 HTTP 节点 data 与正式 http 节点同形：完整 requestValue（登录 auth=none、探活 inherit）、
+     * successCheck.status + bizCode、空串脚本、extractsOnFailure、retryUntil；登录 body 在 requestValue 里，探活无 body。
+     */
+    @Test
+    @Order(9)
+    @DisplayName("builtinLoginFlowJson HTTP 节点为正式节点形态")
+    void builtinLoginFlow_httpNodesHaveFormalShape() {
+        JSONObject graph = builtinLoginGraph();
+        JSONObject login = nodeById(graph, "login_http").getJSONObject("data");
+        JSONObject probe = nodeById(graph, "probe_http").getJSONObject("data");
+
+        assertEquals("9001", login.getString("testProjectApiId"));
+        assertEquals("none", login.getJSONObject("requestValue").getJSONObject("auth").getString("mode"));
+        assertEquals("{{asset.adminAuth.username}}",
+                login.getJSONObject("requestValue").getJSONObject("body").getString("username"));
+        assertTrue(login.getJSONObject("requestValue").containsKey("headers"));
+        assertEquals("2xx", login.getJSONObject("successCheck").getJSONObject("status").getString("mode"));
+        assertEquals("inherit", login.getJSONObject("successCheck").getJSONObject("bizCode").getString("mode"));
+        assertEquals("", login.getString("preRequestScript"));
+        assertEquals("", login.getString("postRequestScript"));
+        assertEquals("skip", login.getString("extractsOnFailure"));
+        assertEquals(1, login.getJSONObject("retryUntil").getIntValue("maxAttempts"));
+        assertEquals(1, login.getJSONArray("extracts").size());
+
+        assertEquals("9002", probe.getString("testProjectApiId"));
+        assertEquals("inherit", probe.getJSONObject("requestValue").getJSONObject("auth").getString("mode"));
+        assertFalse(probe.getJSONObject("requestValue").containsKey("body"));
+        assertEquals("whitelist", probe.getJSONObject("successCheck").getJSONObject("status").getString("mode"));
+        assertEquals("off", probe.getJSONObject("successCheck").getJSONObject("bizCode").getString("mode"));
+        assertEquals("skip", probe.getString("extractsOnFailure"));
+        assertNotNull(probe.getJSONObject("retryUntil"));
     }
 
     /** 客户端登录图 body 绑 mobile/password 素材。 */
@@ -279,7 +365,7 @@ class PrefabricatedTemplateExtrasSupportTest {
     void mergeAsset() {
         // 前提：空素材库 + asset 参数（对象值）
         List<PrefabParam> params = PrefabricatedTemplateExtrasSupport.parseParams(
-                "[{\"kind\":\"asset\",\"name\":\"clientAuth\","
+                "[{\"key\":\"clientAuth\","
                         + "\"value\":{\"mobile\":\"13800000001\",\"password\":\"Test@123456\"}}]");
 
         String next = PrefabricatedTemplateExtrasSupport.mergeAssetVariables("[]", params);
@@ -295,15 +381,16 @@ class PrefabricatedTemplateExtrasSupportTest {
     @DisplayName("mergeEnvVariables 同名不覆盖")
     void mergeEnv() {
         // 前提：已有 timeout；模板再给 timeout 与新键（来自 envVariables）
-        String existing = "[{\"id\":1,\"key\":\"timeout\",\"assets\":{\"timeout\":1000}}]";
+        String existing = "[{\"id\":1,\"key\":\"timeout\",\"value\":1000}]";
         List<PrefabParam> params = PrefabricatedTemplateExtrasSupport.paramsFromEnvVariablesJson(
-                "[{\"key\":\"timeout\",\"assets\":{\"timeout\":\"9999\"}},"
-                        + "{\"key\":\"region\",\"assets\":{\"region\":\"cn\"}}]");
+                "[{\"key\":\"timeout\",\"value\":\"9999\"},"
+                        + "{\"key\":\"region\",\"value\":\"cn\"}]");
 
         String next = PrefabricatedTemplateExtrasSupport.mergeEnvVariables(existing, params);
 
         // 期望：timeout 仍 1000；新增 region
-        assertTrue(next.contains("\"timeout\":1000") || next.contains("\"timeout\": 1000"));
+        assertTrue(next.contains("\"timeout\":1000") || next.contains("\"timeout\": 1000")
+                || next.contains("\"value\":1000"));
         assertTrue(next.contains("region"));
         assertFalse(next.contains("9999"));
     }
@@ -336,7 +423,7 @@ class PrefabricatedTemplateExtrasSupportTest {
     @DisplayName("paramsFromEnvVariablesJson 转 kind=env")
     void paramsFromEnvVariablesJson() {
         List<PrefabParam> params = PrefabricatedTemplateExtrasSupport.paramsFromEnvVariablesJson(
-                "[{\"key\":\"timeout\",\"remark\":\"毫秒\",\"assets\":{\"timeout\":5000}}]");
+                "[{\"key\":\"timeout\",\"remark\":\"毫秒\",\"value\":5000}]");
         assertEquals(1, params.size());
         assertEquals("env", params.get(0).getKind());
         assertEquals("timeout", params.get(0).getName());
@@ -404,6 +491,18 @@ class PrefabricatedTemplateExtrasSupportTest {
                 "GET", "/getInfo", "9001", "9002", "登录", "探活");
         JSONArray arr = JSON.parseArray(flows);
         return arr.getJSONObject(0).getJSONObject("graphJson");
+    }
+
+    /** 按 id 找节点；无则 null */
+    private static JSONObject nodeById(JSONObject graph, String id) {
+        JSONArray nodes = graph.getJSONArray("nodes");
+        for (int i = 0; i < nodes.size(); i++) {
+            JSONObject node = nodes.getJSONObject(i);
+            if (id.equals(node.getString("id"))) {
+                return node;
+            }
+        }
+        return null;
     }
 
     /** 按 type 找首个节点；无则 null */

@@ -9,7 +9,7 @@
     </div>
     <div class="tpl-prefab-section__body">
       <p class="tpl-prefab-section__hint">
-        仅查看。预制流来自「项目另存为模板」或完整包导入；勾选模板时种子到项目，登录流抽取会派生托管头。
+        流图只读。预制流来自「项目另存为模板」或模板包导入；画布上可经节点弹窗写回接口共享结构，节点测值不落盘。勾选模板时种子到项目，登录流抽取会派生托管头。
       </p>
       <el-table
         v-if="rows.length"
@@ -37,7 +37,7 @@
         v-else
         :class="readOnly ? 'tpl-prefab-section__empty--compact' : 'tpl-prefab-section__empty'"
         :image-size="48"
-        description="暂无预制流；请从跑通登录的项目另存为模板，或导入含 flows 的完整包"
+        description="暂无预制流；请从跑通登录的项目另存为模板，或导入含 flows 的模板包"
       />
     </div>
   </div>
@@ -50,7 +50,7 @@
  * 展示 form.templateFlows；不提供增删改。
  * 「查看画布」把当前流下标交给父组件，由父组件跳转只读画布页。
  *
- * 预制流内容从哪里来：测试项目「另存为项目模板」，或导入带 templateFlows 的完整包。
+ * 预制流内容从哪里来：测试项目「另存为项目模板」，或导入带 templateFlows 的模板包。
  * 管理端新增/编辑模板不会在此造流。
  */
 import { computed } from 'vue'

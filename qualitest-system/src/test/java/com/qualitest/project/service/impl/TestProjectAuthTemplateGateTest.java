@@ -2,6 +2,7 @@ package com.qualitest.project.service.impl;
 
 import com.qualitest.api.model.ApiImportUploadType;
 import com.qualitest.api.model.ProjectAuthConfig;
+import com.qualitest.api.model.ProjectAuthConfig.PrefabricatedApi;
 import com.qualitest.api.params.ApiImportParams;
 import com.qualitest.api.service.impl.ApiImportServiceImpl;
 import com.qualitest.project.domain.TestProject;
@@ -19,7 +20,10 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.test.util.ReflectionTestUtils;
 
+import java.util.List;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
@@ -58,18 +62,18 @@ class TestProjectAuthTemplateGateTest {
         TestProject blank = new TestProject();
         blank.setProjectName("demo");
         assertEquals(1, service.insertTestProject(blank));
-        assertNull(blank.getAuthConfig());
+        assertNull(blank.getAuthProfiles());
 
         TestProject emptyJson = new TestProject();
         emptyJson.setProjectName("demo");
-        emptyJson.setAuthConfig("{}");
+        emptyJson.setAuthProfiles("[]");
         assertEquals(1, service.insertTestProject(emptyJson));
-        assertNull(emptyJson.getAuthConfig());
+        assertNull(emptyJson.getAuthProfiles());
     }
 
     /**
      * 前提：项目级上传，当前 auth_config 为空。
-     * 期望：写入 RuoYi Bearer 并种子四口（登录/注册/验证码/探活）。
+     * 期望：写入 RuoYi Bearer Profile（不含 apis），并把 RuoYi 四口（登录/注册/验证码/探活）交给种子进接口表。
      */
     @Test
     @Order(2)
@@ -81,7 +85,7 @@ class TestProjectAuthTemplateGateTest {
 
         TestProject project = new TestProject();
         project.setTestProjectId(9L);
-        project.setAuthConfig("{}");
+        project.setAuthProfiles("[]");
         when(testProjectService.selectTestProjectById(9L)).thenReturn(project);
 
         ApiImportParams params = new ApiImportParams();
@@ -91,10 +95,13 @@ class TestProjectAuthTemplateGateTest {
                 importService, "resolveProjectAuthForImport", 9L, params);
 
         assertEquals("RuoYi Bearer", seeded.getAuthProfiles().get(0).getName());
-        assertEquals(4, seeded.getAuthProfiles().get(0).getApis().size());
         ArgumentCaptor<TestProject> update = ArgumentCaptor.forClass(TestProject.class);
         verify(testProjectService).updateTestProject(update.capture());
-        assertTrue(update.getValue().getAuthConfig().contains("RuoYi Bearer"));
-        verify(applyService).seedPrefabricatedApis(eq(9L), any(ProjectAuthConfig.class));
+        assertTrue(update.getValue().getAuthProfiles().contains("RuoYi Bearer"));
+        assertFalse(update.getValue().getAuthProfiles().contains("\"apis\""));
+        @SuppressWarnings("unchecked")
+        ArgumentCaptor<List<PrefabricatedApi>> apis = ArgumentCaptor.forClass(List.class);
+        verify(applyService).seedPrefabricatedApis(eq(9L), apis.capture());
+        assertEquals(4, apis.getValue().size());
     }
 }

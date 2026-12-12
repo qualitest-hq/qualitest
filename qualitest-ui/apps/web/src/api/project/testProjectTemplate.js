@@ -59,7 +59,7 @@ export function listEnabledTestProjectTemplate() {
   })
 }
 
-/** 校验完整包或精简包：返回摘要与预览，不写库 */
+/** 校验模板包：返回摘要与预览，不写库 */
 export function validateTestProjectTemplatePack(data) {
   return request({
     url: '/project/testProjectTemplate/validate',
@@ -68,7 +68,7 @@ export function validateTestProjectTemplatePack(data) {
   })
 }
 
-/** 拉取可复制给 AI 的精简包生成提示词正文 */
+/** 拉取可复制给 AI 的模板包生成提示词正文 */
 export function getTestProjectTemplateAiPrompt() {
   return request({
     url: '/project/testProjectTemplate/aiPrompt',
@@ -76,7 +76,7 @@ export function getTestProjectTemplateAiPrompt() {
   })
 }
 
-/** 导入完整包或精简包为自定义模板 */
+/** 导入模板包为自定义模板 */
 export function importTestProjectTemplatePack(data) {
   return request({
     url: '/project/testProjectTemplate/import',
@@ -85,7 +85,7 @@ export function importTestProjectTemplatePack(data) {
   })
 }
 
-/** 按模板 id 导出完整包（含测试流等） */
+/** 按模板 id 导出模板包（含测试流等） */
 export function exportTestProjectTemplatePack(testProjectTemplateId) {
   return request({
     url: '/project/testProjectTemplate/' + testProjectTemplateId + '/export',

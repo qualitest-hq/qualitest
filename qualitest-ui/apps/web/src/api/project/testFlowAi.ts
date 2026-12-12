@@ -5,7 +5,7 @@
  * - POST /project/testFlow/ai/patch/confirmUnit — 确认单个画布变更单元
  * - POST /project/testFlow/ai/assetProposal/confirm — 确认素材库写入提案并落盘
  * - POST /project/testFlow/ai/assetProposal/reject — 拒绝素材库写入提案
- * - POST /project/testFlow/ai/authProfileProposal/confirm — 确认鉴权 Profile 提案并写入项目 auth_config
+ * - POST /project/testFlow/ai/authProfileProposal/confirm — 确认鉴权 Profile 提案并写入项目 auth_profiles
  * - POST /project/testFlow/ai/authProfileProposal/reject — 拒绝鉴权 Profile 提案
  * - GET  /project/testFlow/ai/promptTemplates — 设计面板提示词模板
  */
@@ -244,7 +244,7 @@ export async function rejectAssetUpsertProposal(
 
 /** 确认或拒绝多端 Profile 写入提案的请求参数 */
 export interface AuthProfileUpsertProposalDecisionPayload {
-  /** 测试项目 id（提案写入该项目的 auth_config） */
+  /** 测试项目 id（提案写入该项目的 auth_profiles） */
   testProjectId: string;
   /** 存有提案的助手消息 id */
   aiChatMessageId: string;
@@ -271,7 +271,7 @@ export interface AuthProfileUpsertProposalDecisionResult {
 }
 
 /**
- * 确认多端 Profile 写入提案：把提案 patch 写入项目 auth_config（可含响应约定四字段）。
+ * 确认多端 Profile 写入提案：把提案 patch 写入项目 auth_profiles（可含响应约定四字段）。
  */
 export async function confirmAuthProfileUpsertProposal(
   data: AuthProfileUpsertProposalDecisionPayload,
@@ -286,7 +286,7 @@ export async function confirmAuthProfileUpsertProposal(
 }
 
 /**
- * 拒绝多端 Profile 写入提案：只改消息元数据状态，不写项目 auth_config。
+ * 拒绝多端 Profile 写入提案：只改消息元数据状态，不写项目 auth_profiles。
  */
 export async function rejectAuthProfileUpsertProposal(
   data: AuthProfileUpsertProposalDecisionPayload,

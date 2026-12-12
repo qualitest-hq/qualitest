@@ -304,7 +304,7 @@
                             :key="'api-dsg-' + (apiDetail.testProjectApiId ?? '')"
                             :api-detail="apiDetail"
                             :can-edit-api="canEditApi"
-                            :project-auth-config="projectInfo.authConfig"
+                            :project-auth-profiles="projectInfo.authProfiles"
                             @saved="onDebugSaved"
                         />
                       </keep-alive>

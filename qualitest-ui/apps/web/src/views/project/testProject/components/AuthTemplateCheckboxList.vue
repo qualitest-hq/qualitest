@@ -54,7 +54,7 @@ const selectedIds = defineModel({ type: Array, default: () => [] })
 /** 勾选项副标题文案。 */
 function templateMeta(tpl) {
   const parts = []
-  const hint = formatPathPrefixHint(tpl?.matchConfig)
+  const hint = formatPathPrefixHint(tpl?.authProfiles)
   if (hint) parts.push(hint)
   const flowCount = parseFlows(tpl?.templateFlows).length
   if (flowCount > 0) parts.push(`${flowCount} 条预制流`)
