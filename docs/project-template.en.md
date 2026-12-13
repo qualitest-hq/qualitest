@@ -20,7 +20,6 @@ One template pack may hold **multiple** Auth Profiles (`authProfiles` length ≥
 | Prefab assets `templateAssets` | Entries `{ key, value, remark }` → asset library (e.g. `adminAuth` / `clientAuth`) |
 | Prefab env | Fill create-project placeholder `baseUrl`, merge env vars (customized URLs are not overwritten); **only the first env** applies when multiple exist |
 | Prefab flows | Login flows, etc.; extracts can derive managed headers |
-| Prefab prompts | Optional; fields `templateTitle` / `templateDescription` / `templateContent` |
 
 Managed-header derivation order on Apply (per profile):
 
@@ -57,7 +56,7 @@ Menu **Project templates**: list, enable, clone, edit drawer. Prefab APIs / asse
 
 Entry: project-template list → **Import** / row **Export**.
 
-Import JSON matches DB columns (`test_project_template`): require `templateName`, `authProfiles` (≥ 1 entries), and `templateApis`; `templateAssets` / `templateEnvs` / `templateFlows` / `templatePrompts` may be omitted or `[]`. Cold-start can leave `templateFlows` / `templatePrompts` empty; export and save-as produce the same full-pack shape. When flows are present you can Apply directly.
+Import JSON matches DB columns (`test_project_template`): require `templateName`, `authProfiles` (≥ 1 entries), and `templateApis`; `templateAssets` / `templateEnvs` / `templateFlows` may be omitted or `[]`. Cold-start can leave `templateFlows` empty; export and save-as produce the same full-pack shape. When flows are present you can Apply directly.
 
 Import steps:
 
@@ -80,7 +79,7 @@ Entry: test project → **Project settings** → **Save as project template**.
 |------|------|
 | Primary | Checked **test flows** |
 | Required | APIs and assets linked from those graphs (cannot uncheck) |
-| Optional add-ons | Other APIs on the same profile, other assets, first env, prompts |
+| Optional add-ons | Other APIs on the same profile, other assets, first env |
 | Profile | Source profile match, managed header, and response convention → single `authProfiles` entry |
 | Note | Credentials in assets are stored **in cleartext** in the template; same name may overwrite |
 

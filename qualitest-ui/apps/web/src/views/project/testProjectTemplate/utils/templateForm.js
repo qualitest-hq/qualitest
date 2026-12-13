@@ -3,7 +3,7 @@
  * 端鉴权 authProfiles 至少 1 行、可多行：路径前缀、托管头名称与值模板、业务响应约定；
  * 多行时每行必须填端名称，单行且名称为空时提交时用模板名。
  * 托管头可留空；勾选进项目时若仍缺头，再由登录流 extracts 或 credential 捷径派生。
- * 另覆盖预制接口、素材、环境、测试流、提示词的解析与校验。
+ * 另覆盖预制接口、素材、环境、测试流的解析与校验。
  */
 
 import {
@@ -396,26 +396,6 @@ export function parseFlows(flows) {
   return parseJsonObjectArray(flows)
 }
 
-/** 解析预制 AI 提示词字段。 */
-export function parsePrompts(prompts) {
-  return parseJsonObjectArray(prompts)
-}
-
-/**
- * 新建一条预制提示词默认行。
- * 默认 sessionScene=test_flow_design（造流设计面板）。
- */
-export function emptyPrefabPrompt() {
-  return {
-    templateTitle: '',
-    templateDescription: '',
-    templateContent: '',
-    sessionScene: 'test_flow_design',
-    sortNum: 0,
-    remark: '',
-  }
-}
-
 /** 读预制接口 requestValue.auth；无则 null。 */
 export function readApiAuth(api) {
   const rv = parseJsonMaybe(api?.requestValue)
@@ -499,29 +479,6 @@ export function validateEnvs(envs) {
       return { envName, envUrl, envVariables }
     })
     .filter((row) => row.envName || row.envUrl || row.envVariables.length)
-}
-
-/**
- * 校验预制提示词：可空；须有 templateTitle + templateContent；缺省 sessionScene。
- * 返回规范化深拷贝。
- */
-export function validatePrompts(prompts) {
-  const list = parsePrompts(prompts)
-  return list
-    .map((row) => cloneJson(row))
-    .filter((row) => String(row?.templateTitle || '').trim() && String(row?.templateContent || '').trim())
-    .map((row) => {
-      const scene = String(row.sessionScene || 'test_flow_design').trim() || 'test_flow_design'
-      const sortRaw = Number(row.sortNum)
-      return {
-        templateTitle: String(row.templateTitle).trim(),
-        templateDescription: row.templateDescription != null ? String(row.templateDescription) : '',
-        templateContent: String(row.templateContent).trim(),
-        sessionScene: scene,
-        sortNum: Number.isFinite(sortRaw) ? sortRaw : 0,
-        remark: row.remark != null ? String(row.remark) : '',
-      }
-    })
 }
 
 /** 从 requestConfig 读取 HTTP 方法；非法则 GET。 */
@@ -608,7 +565,6 @@ export function emptyTemplateForm() {
     templateAssets: [],
     templateEnvs: [],
     templateFlows: [],
-    templatePrompts: [],
     enableStatus: 1,
     sortNum: 0,
     remark: '',
@@ -631,7 +587,6 @@ export function templateToForm(row) {
     templateAssets: parseAssets(row?.templateAssets),
     templateEnvs: parseEnvs(row?.templateEnvs),
     templateFlows: hydratedFlows,
-    templatePrompts: parsePrompts(row?.templatePrompts),
     enableStatus: row?.enableStatus ?? 1,
     sortNum: row?.sortNum ?? 0,
     remark: row?.remark || '',
@@ -666,7 +621,7 @@ export function validateTemplateGraphApiBindings(graph, catalog) {
 
 /**
  * 编辑表单 → 提交体。
- * 写出 authProfiles / templateApis / templateAssets / templateEnvs / templateFlows / templatePrompts 的 JSON 字符串；
+ * 写出 authProfiles / templateApis / templateAssets / templateEnvs / templateFlows 的 JSON 字符串；
  * 雪花 id 保持字符串。
  */
 export function formToPayload(form) {
@@ -678,7 +633,6 @@ export function formToPayload(form) {
     templateAssets: JSON.stringify(validateAssets(form.templateAssets)),
     templateEnvs: JSON.stringify(validateEnvs(form.templateEnvs)),
     templateFlows: JSON.stringify(validateFlows(form.templateFlows)),
-    templatePrompts: JSON.stringify(validatePrompts(form.templatePrompts)),
     enableStatus: form.enableStatus ?? 1,
     sortNum: form.sortNum ?? 0,
     remark: form.remark || '',

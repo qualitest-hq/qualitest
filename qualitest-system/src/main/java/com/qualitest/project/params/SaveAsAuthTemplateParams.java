@@ -12,7 +12,7 @@ import java.util.List;
 /**
  * 从已有测试项目另存为鉴权项目模板的请求体。
  * 须指定 templateName 与 profileIds（至少一个端）；测试流为主轴：流内绑定的接口与引用素材由服务端强制打包；
- * 勾选多个端时写入多条 authProfiles；其余可通过 extra* / promptIds 追加。
+ * 勾选多个端时写入多条 authProfiles；其余可通过 extra* 追加。
  */
 @Getter
 @Setter
@@ -43,10 +43,6 @@ public class SaveAsAuthTemplateParams {
 
     /** 是否包含项目首环境；缺省 true。 */
     private Boolean includeEnv;
-
-    /** 可追加的项目级 AI 提示词主键。 */
-    @JsonFormat(shape = JsonFormat.Shape.STRING)
-    private List<Long> promptIds;
 
     /** true 时同名自定义模板覆盖更新。 */
     private Boolean overwriteByName;

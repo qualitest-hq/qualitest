@@ -10,7 +10,6 @@
  *
  * 插槽：
  * - #message：单条消息渲染
- * - #composer-prompt：输入区上方的提示条（如模板快捷选择）
  * - #composer-input：主输入控件（Mention 或 textarea）
  * - #composer-extra：Composer 开关组内额外控件（半自动|全自动等）
  */
@@ -269,7 +268,6 @@ defineExpose({
     </div>
 
     <div class="ai-chat-shell__composer">
-      <slot name="composer-prompt" />
       <slot name="composer-input" />
       <div class="ai-chat-shell__composer-footer">
         <div class="ai-chat-shell__model-wrap">

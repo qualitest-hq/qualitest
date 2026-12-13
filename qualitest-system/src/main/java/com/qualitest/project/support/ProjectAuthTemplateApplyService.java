@@ -3,10 +3,6 @@ package com.qualitest.project.support;
 import cn.hutool.core.util.IdUtil;
 import cn.hutool.core.util.StrUtil;
 import cn.hutool.json.JSONUtil;
-import com.qualitest.ai.domain.AiPromptTemplate;
-import com.qualitest.ai.params.AiPromptTemplateParams;
-import com.qualitest.ai.result.AiPromptTemplateResult;
-import com.qualitest.ai.service.IAiPromptTemplateService;
 import com.qualitest.api.model.ProjectAuthConfig;
 import com.qualitest.api.model.ProjectAuthConfig.PrefabricatedApi;
 import com.qualitest.api.model.ProjectAuthConfig.ProjectAuthProfile;
@@ -33,7 +29,6 @@ import com.qualitest.project.support.PrefabricatedTemplateExtrasSupport.DerivedC
 import com.qualitest.project.support.PrefabricatedTemplateExtrasSupport.PrefabEnv;
 import com.qualitest.project.support.PrefabricatedTemplateExtrasSupport.PrefabFlow;
 import com.qualitest.project.support.PrefabricatedTemplateExtrasSupport.PrefabParam;
-import com.qualitest.project.support.PrefabricatedTemplateExtrasSupport.PrefabPrompt;
 import com.qualitest.project.support.PrefabricatedTemplateExtrasSupport.TemplateAuthProfile;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -51,7 +46,7 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * 把勾选的项目模板写入项目鉴权配置，并种子尚未存在的接口 / 参数 / 测试流 / AI 提示词。
+ * 把勾选的项目模板写入项目鉴权配置，并种子尚未存在的接口 / 参数 / 测试流。
  * <p>
  * 规则简述：
  * <ul>
@@ -63,8 +58,7 @@ import java.util.Set;
  *   <li>托管头按端派生：该条写全则直接用；否则 credential 捷径，再按 credential.asset 从登录流 extracts 派生
  *       （单端无 asset 时回落取流中首条）；仍不全则拒绝该条；</li>
  *   <li>预制素材 → 项目素材库（端同名跳过时仍会补种子）；环境变量只取预制环境的 envVariables；</li>
- *   <li>预制测试流按 flowName 去重后写入项目测试流，并尽量绑定项目接口 id；</li>
- *   <li>预制提示词写入项目级 ai_prompt_template（同 sessionScene+title 跳过；端已存在仍会补种子）。</li>
+ *   <li>预制测试流按 flowName 去重后写入项目测试流，并尽量绑定项目接口 id。</li>
  * </ul>
  */
 @Service
@@ -82,7 +76,6 @@ public class ProjectAuthTemplateApplyService {
     private final ITestProjectService testProjectService;
     private final ITestFlowService testFlowService;
     private final ITestProjectEnvService testProjectEnvService;
-    private final IAiPromptTemplateService aiPromptTemplateService;
 
     public ProjectAuthTemplateApplyService(
             ITestProjectTemplateService testProjectTemplateService,
@@ -91,8 +84,7 @@ public class ProjectAuthTemplateApplyService {
             ITestProjectApiGroupService testProjectApiGroupService,
             @Lazy ITestProjectService testProjectService,
             @Lazy ITestFlowService testFlowService,
-            ITestProjectEnvService testProjectEnvService,
-            IAiPromptTemplateService aiPromptTemplateService) {
+            ITestProjectEnvService testProjectEnvService) {
         this.testProjectTemplateService = testProjectTemplateService;
         this.testProjectMapper = testProjectMapper;
         this.testProjectApiService = testProjectApiService;
@@ -100,14 +92,13 @@ public class ProjectAuthTemplateApplyService {
         this.testProjectService = testProjectService;
         this.testFlowService = testFlowService;
         this.testProjectEnvService = testProjectEnvService;
-        this.aiPromptTemplateService = aiPromptTemplateService;
     }
 
     /**
      * 按勾选顺序把模板写入项目。
      * 每套模板先解析全部 authProfiles：按端名跳过已有端、追加新端并派生托管头；
-     * 再写项目 auth_profiles，然后种子接口 → 测试流（含 inSeed）→ 环境 / 素材口令 / AI 提示词
-     * （后四项即使端名已存在仍会补种子）。
+     * 再写项目 auth_profiles，然后种子接口 → 测试流（含 inSeed）→ 环境 / 素材口令
+     * （后三项即使端名已存在仍会补种子）。
      */
     @Transactional(rollbackFor = Exception.class)
     public void apply(Long testProjectId, List<Long> templateIds) {
@@ -178,12 +169,10 @@ public class ProjectAuthTemplateApplyService {
         testProjectMapper.updateTestProject(update);
 
         seedApis(testProjectId, toSeed);
-        Set<String> existingPromptKeys = loadProjectPromptKeys(testProjectId);
         for (TestProjectTemplate template : sourceTemplates) {
             seedFlows(testProjectId, template);
             seedProjectEnvFromTemplate(testProjectId, template);
             seedAssetParams(testProjectId, template);
-            seedPrompts(testProjectId, template, existingPromptKeys);
         }
     }
 
@@ -482,65 +471,6 @@ public class ProjectAuthTemplateApplyService {
         patch.setAssetVariables(next);
         patch.setUpdateTime(DateUtils.getNowDate());
         testProjectMapper.updateAssetVariables(patch);
-    }
-
-    /**
-     * 种子项目级 AI 提示词：同 sessionScene + title 已存在则跳过。
-     * Profile 同名跳过时仍会调用本方法，便于存量项目补芯片。
-     */
-    private void seedPrompts(Long testProjectId, TestProjectTemplate template, Set<String> existingKeys) {
-        List<PrefabPrompt> prompts = PrefabricatedTemplateExtrasSupport.parsePrompts(template.getTemplatePrompts());
-        if (prompts.isEmpty()) {
-            return;
-        }
-        Date now = DateUtils.getNowDate();
-        for (PrefabPrompt prompt : prompts) {
-            String key = promptKey(prompt.getSessionScene(), prompt.getTemplateTitle());
-            if (!existingKeys.add(key)) {
-                continue;
-            }
-            AiPromptTemplate row = AiPromptTemplate.builder()
-                    .aiPromptTemplateId(IdUtil.getSnowflakeNextId())
-                    .templateScope("project")
-                    .testProjectId(testProjectId)
-                    .sessionScene(prompt.getSessionScene())
-                    .templateTitle(prompt.getTemplateTitle())
-                    .templateDescription(prompt.getTemplateDescription())
-                    .templateContent(prompt.getTemplateContent())
-                    .builtinStatus(0)
-                    .enableStatus(1)
-                    .sortNum(prompt.getSortNum() != null ? prompt.getSortNum() : 0)
-                    .delStatus(0)
-                    .build();
-            row.setRemark(prompt.getRemark());
-            row.setCreateTime(now);
-            aiPromptTemplateService.insertAiPromptTemplate(row);
-        }
-    }
-
-    /** 加载项目下未删提示词的 scene+title 去重键。 */
-    private Set<String> loadProjectPromptKeys(Long testProjectId) {
-        Set<String> keys = new HashSet<>();
-        List<AiPromptTemplateResult> rows = aiPromptTemplateService.selectAiPromptTemplateResultList(
-                AiPromptTemplateParams.builder()
-                        .templateScope("project")
-                        .testProjectId(testProjectId)
-                        .build());
-        if (rows == null) {
-            return keys;
-        }
-        for (AiPromptTemplateResult row : rows) {
-            if (row == null || StrUtil.isBlank(row.getTemplateTitle())) {
-                continue;
-            }
-            String scene = StrUtil.blankToDefault(row.getSessionScene(), "test_flow_design");
-            keys.add(promptKey(scene, row.getTemplateTitle().trim()));
-        }
-        return keys;
-    }
-
-    private static String promptKey(String sessionScene, String title) {
-        return StrUtil.blankToDefault(sessionScene, "test_flow_design") + "\0" + title.trim();
     }
 
     /** 构建项目内「METHOD 规范化路径 → 接口主键」索引，供种子流绑接口。 */

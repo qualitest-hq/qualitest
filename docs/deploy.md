@@ -714,7 +714,7 @@ docker compose up -d --build # 改代码、Dockerfile，或 GHCR 拉取失败时
 
 ## 库表迁移（Flyway）
 
-质衡（**仅主仓**）用 Flyway：空库启动应用自动 migrate。产品 **2.0.0** 起仓内仅保留 **`V1__baseline.sql`**（含结构 + 种子）；开发期的 `V2`…`V13` 增量已折叠进 V1，**不随 2.0 发布**。脚本目录：`qualitest-admin/src/main/resources/db/migration/`。
+质衡（**仅主仓**）用 Flyway：空库启动应用自动 migrate。产品 **2.0.0** 起仓内仅保留 **`V1__baseline.sql`**（含结构 + 种子）；开发期增量已折叠进 V1，**不随 2.0 发布**。脚本目录：`qualitest-admin/src/main/resources/db/migration/`。
 
 | 约定 | 说明 |
 |------|------|

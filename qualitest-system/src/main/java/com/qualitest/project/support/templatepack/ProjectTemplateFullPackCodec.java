@@ -16,7 +16,7 @@ import java.util.Map;
 
 /**
  * 项目模板包与模板表实体之间的编解码。
- * 导出：把库内各 JSON 列解析成包内数组（authProfiles、templateApis、Assets、Envs、Flows、Prompts）。
+ * 导出：把库内各 JSON 列解析成包内数组（authProfiles、templateApis、Assets、Envs、Flows）。
  * 导入：把包内数组写成可入库的 JSON 字符串；authProfiles 须至少 1 条对象，
  * 条目可含 name、match、headerName、headerValueTemplate、responseConvention、credential；
  * 并校验素材条目结构。导出包根只含模板元数据与上述 JSON 列，不含 formatVersion。
@@ -48,7 +48,6 @@ public class ProjectTemplateFullPackCodec {
         pack.put("templateAssets", parseArrayOrEmpty(entity.getTemplateAssets()));
         pack.put("templateEnvs", parseArrayOrEmpty(entity.getTemplateEnvs()));
         pack.put("templateFlows", parseArrayOrEmpty(entity.getTemplateFlows()));
-        pack.put("templatePrompts", parseArrayOrEmpty(entity.getTemplatePrompts()));
         return pack;
     }
 
@@ -84,7 +83,6 @@ public class ProjectTemplateFullPackCodec {
                 .templateAssets(templateAssets)
                 .templateEnvs(toJsonArrayString(node.get("templateEnvs"), "templateEnvs"))
                 .templateFlows(toJsonArrayString(node.get("templateFlows"), "templateFlows"))
-                .templatePrompts(toJsonArrayString(node.get("templatePrompts"), "templatePrompts"))
                 .enableStatus(intOrDefault(node.get("enableStatus"), 1))
                 .sortNum(intOrDefault(node.get("sortNum"), 0))
                 .delStatus(0)
@@ -93,14 +91,13 @@ public class ProjectTemplateFullPackCodec {
         return entity;
     }
 
-    /** 统计接口 / 素材 / 环境 / 流 / 提示词数量。 */
+    /** 统计接口 / 素材 / 环境 / 流数量。 */
     public Map<String, Object> summaryOf(TestProjectTemplate entity) {
         Map<String, Object> summary = new LinkedHashMap<>();
         summary.put("apiCount", arraySize(entity.getTemplateApis()));
         summary.put("assetCount", arraySize(entity.getTemplateAssets()));
         summary.put("envCount", arraySize(entity.getTemplateEnvs()));
         summary.put("flowCount", arraySize(entity.getTemplateFlows()));
-        summary.put("promptCount", arraySize(entity.getTemplatePrompts()));
         return summary;
     }
 

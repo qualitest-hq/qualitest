@@ -4,8 +4,6 @@ import cn.hutool.core.util.IdUtil;
 import cn.hutool.core.util.StrUtil;
 import cn.hutool.json.JSONUtil;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.qualitest.ai.domain.AiPromptTemplate;
-import com.qualitest.ai.service.IAiPromptTemplateService;
 import com.qualitest.api.model.ProjectAuthConfig;
 import com.qualitest.api.model.ProjectAuthConfig.Match;
 import com.qualitest.api.model.ProjectAuthConfig.ProjectAuthProfile;
@@ -42,7 +40,7 @@ import java.util.Set;
 /**
  * 从已跑通鉴权的测试项目另存为自定义项目模板。
  * 以所选测试流为主轴：流内 HTTP 绑定的接口与引用到的素材必须打进包；
- * 还可经 extra 参数追加更多接口、素材、环境、提示词。
+ * 还可经 extra 参数追加更多接口、素材、环境。
  * 通过 profileIds 勾选一个或多个项目端：路径匹配、托管头与响应约定写入模板 authProfiles（可多条）；
  * 多端时每个端必须已有非空 name，单端且 name 为空时用模板名作为端名称。
  */
@@ -53,7 +51,6 @@ public class ProjectTemplateFromProjectService {
     private final ITestProjectApiService testProjectApiService;
     private final ITestFlowService testFlowService;
     private final ITestProjectEnvService testProjectEnvService;
-    private final IAiPromptTemplateService aiPromptTemplateService;
     private final TestProjectMapper testProjectMapper;
     private final ProjectTemplatePackService packService;
     private final ObjectMapper objectMapper;
@@ -63,7 +60,6 @@ public class ProjectTemplateFromProjectService {
             ITestProjectApiService testProjectApiService,
             ITestFlowService testFlowService,
             ITestProjectEnvService testProjectEnvService,
-            IAiPromptTemplateService aiPromptTemplateService,
             TestProjectMapper testProjectMapper,
             ProjectTemplatePackService packService,
             ObjectMapper objectMapper) {
@@ -71,7 +67,6 @@ public class ProjectTemplateFromProjectService {
         this.testProjectApiService = testProjectApiService;
         this.testFlowService = testFlowService;
         this.testProjectEnvService = testProjectEnvService;
-        this.aiPromptTemplateService = aiPromptTemplateService;
         this.testProjectMapper = testProjectMapper;
         this.packService = packService;
         this.objectMapper = objectMapper;
@@ -227,34 +222,6 @@ public class ProjectTemplateFromProjectService {
             }
         }
 
-        List<Map<String, Object>> templatePrompts = new ArrayList<>();
-        if (params.getPromptIds() != null) {
-            for (Long promptId : params.getPromptIds()) {
-                if (promptId == null) {
-                    continue;
-                }
-                AiPromptTemplate prompt = aiPromptTemplateService.selectAiPromptTemplateById(promptId);
-                if (prompt == null
-                        || (prompt.getDelStatus() != null && prompt.getDelStatus() == 1)
-                        || !Objects.equals(testProjectId, prompt.getTestProjectId())) {
-                    warnings.add("提示词 id=" + promptId + " 不属于本项目或不存在，已跳过");
-                    continue;
-                }
-                Map<String, Object> row = new LinkedHashMap<>();
-                row.put("templateTitle", prompt.getTemplateTitle());
-                row.put("templateContent", prompt.getTemplateContent());
-                if (StrUtil.isNotBlank(prompt.getTemplateDescription())) {
-                    row.put("templateDescription", prompt.getTemplateDescription());
-                }
-                row.put("sessionScene", StrUtil.blankToDefault(prompt.getSessionScene(), "test_flow_design"));
-                row.put("sortNum", prompt.getSortNum() != null ? prompt.getSortNum() : 0);
-                if (StrUtil.isNotBlank(prompt.getRemark())) {
-                    row.put("remark", prompt.getRemark());
-                }
-                templatePrompts.add(row);
-            }
-        }
-
         List<Map<String, Object>> authProfilesOut = new ArrayList<>();
         for (ProjectAuthProfile selected : profiles) {
             String profileName = PrefabricatedTemplateExtrasSupport.resolveTemplateProfileName(
@@ -271,7 +238,6 @@ public class ProjectTemplateFromProjectService {
         pack.put("templateAssets", templateAssets);
         pack.put("templateEnvs", templateEnvs);
         pack.put("templateFlows", templateFlows);
-        pack.put("templatePrompts", templatePrompts);
 
         Map<String, Object> lockedSummary = new LinkedHashMap<>();
         lockedSummary.put("apiIds", lockedApiIds.stream().map(String::valueOf).toList());

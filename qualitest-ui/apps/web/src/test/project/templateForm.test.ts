@@ -1,5 +1,5 @@
 /**
- * 测谁：项目模板表单工具（templateForm.js）——解析、端鉴权块、预制接口 / 素材 / 提示词校验、登录骨架、提交组装。
+ * 测谁：项目模板表单工具（templateForm.js）——解析、端鉴权块、预制接口 / 素材校验、登录骨架、提交组装。
  * 边界：纯函数，无 UI / HTTP；契约以「authProfiles 可多端 + requestValue.auth + templateAssets{key}」为准。
  * 单跑：pnpm test templateForm
  */
@@ -12,7 +12,6 @@ import {
   buildLoginGraphJson,
   emptyPrefabricatedApi,
   emptyPrefabFlow,
-  emptyPrefabPrompt,
   emptyTemplateForm,
   formatPathPrefixHint,
   formatPathPrefixSummary,
@@ -27,7 +26,6 @@ import {
   validateApis,
   validateAssets,
   validateEnvs,
-  validatePrompts,
   validateTemplateGraphApiBindings,
 } from '@/views/project/testProjectTemplate/utils/templateForm'
 import { synthesizeTemplateApiCatalog } from '@/views/project/testProjectTemplate/utils/synthesizeTemplateApiTree'
@@ -414,35 +412,6 @@ describe('emptyTemplateForm', () => {
     expect(form.templateAssets).toEqual([])
     expect(form.templateEnvs).toEqual([])
     expect(form.templateFlows).toEqual([])
-    expect(form.templatePrompts).toEqual([])
-  })
-})
-
-describe('validatePrompts', () => {
-  it('丢掉缺 templateTitle / templateContent 的行并补默认 sessionScene', () => {
-    // 前提：一条完整、一条正文为空白、一条空白新行
-    const list = validatePrompts([
-      { templateTitle: 'S01', templateContent: '查车', sortNum: 1 },
-      { templateTitle: '空正文', templateContent: '  ' },
-      emptyPrefabPrompt(),
-    ])
-
-    // 期望：只剩完整行，sessionScene 缺省 test_flow_design
-    expect(list).toHaveLength(1)
-    expect(list[0]).toMatchObject({
-      templateTitle: 'S01',
-      templateContent: '查车',
-      sessionScene: 'test_flow_design',
-      sortNum: 1,
-    })
-  })
-
-  it('缺 templateTitle / templateContent 的行被过滤', () => {
-    // 前提：只有旧形短键、无新键
-    const list = validatePrompts([{ title: 'S01', content: '查车' }])
-
-    // 期望：不构成有效提示词行
-    expect(list).toEqual([])
   })
 })
 
@@ -470,7 +439,6 @@ describe('templateToForm / formToPayload', () => {
     expect(JSON.parse(payload.templateAssets)).toEqual([])
     expect(JSON.parse(payload.templateEnvs)).toEqual([])
     expect(JSON.parse(payload.templateFlows)).toEqual([])
-    expect(JSON.parse(payload.templatePrompts)).toEqual([])
     // 雪花 ID 保持字符串，避免 Number 精度丢失
     expect(payload.testProjectTemplateId).toBe('1')
   })
@@ -483,31 +451,6 @@ describe('templateToForm / formToPayload', () => {
 
     // 期望：表单内已有稳定雪花 id
     expect(form.templateApis[0].testProjectApiId).toMatch(/^\d+$/)
-  })
-
-  it('round-trip 保留预制提示词新键', () => {
-    // 前提：模板含一条完整提示词
-    const row = buildTemplateRow({
-      templatePrompts: [
-        {
-          templateTitle: 'S01 购物车',
-          templateDescription: '场景 S01',
-          templateContent: '已挂子流。查车下单。',
-          sessionScene: 'test_flow_design',
-          sortNum: 501,
-          remark: 'S01',
-        },
-      ],
-    })
-
-    const payload = formToPayload(templateToForm(row))
-
-    // 期望：提交体按 templateTitle / templateDescription / templateContent 写出
-    expect(JSON.parse(payload.templatePrompts)[0]).toMatchObject({
-      templateTitle: 'S01 购物车',
-      templateDescription: '场景 S01',
-      templateContent: '已挂子流。查车下单。',
-    })
   })
 
   it('雪花 ID 不以 Number 提交', () => {

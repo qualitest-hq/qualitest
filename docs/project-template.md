@@ -46,14 +46,13 @@
   "templateApis": [ /* §1.2 · 至少一条 */ ],
   "templateAssets": [ /* §1.3 · 可 [] */ ],
   "templateEnvs": [ /* §1.3 · 可 []；Apply 只用第一条 */ ],
-  "templateFlows": [ /* §1.3 · 可 [] */ ],
-  "templatePrompts": [ /* §1.3 · 可 [] */ ]
+  "templateFlows": [ /* §1.3 · 可 [] */ ]
 }
 ```
 
 | 字段 | 缺省 |
 |---|---|
-| `templateAssets` / `templateEnvs` / `templateFlows` / `templatePrompts` | `[]` |
+| `templateAssets` / `templateEnvs` / `templateFlows` | `[]` |
 | `authProfiles` | 必填且至少 1 条 |
 | `authProfiles[].responseConvention` | 可省略；Apply / normalize 补缺省四字段 |
 | `authProfiles[].headerName` / `headerValueTemplate` | 可暂空：该条 `credential` → 按 asset 对齐登录流 extracts；仍不全则拒收 |
@@ -134,7 +133,7 @@
 { "mode": "override", "header": { "name": "Authorization", "valueTemplate": "Bearer {{flow.token}}" } }
 ```
 
-### 1.3 素材 / 环境 / 流 / 提示词
+### 1.3 素材 / 环境 / 流
 
 ```jsonc
 // templateAssets — 与项目素材条目同形
@@ -163,18 +162,6 @@
     "flowName": "管理端登录",
     "description": "探活再登录",
     "graphJson": { "nodes": [], "edges": [] }
-  }
-]
-
-// templatePrompts — 与 AiPromptTemplate 业务字段同形（无平台 id / templateScope）
-[
-  {
-    "templateTitle": "造登录流",
-    "templateDescription": "可选副文案",
-    "templateContent": "……",
-    "sessionScene": "test_flow_design",
-    "sortNum": 0,
-    "remark": null
   }
 ]
 ```
@@ -267,8 +254,7 @@
   "templateEnvs": [
     { "envName": "默认环境", "envUrl": "http://127.0.0.1:8801", "envVariables": [] }
   ],
-  "templateFlows": [],
-  "templatePrompts": []
+  "templateFlows": []
 }
 ```
 
@@ -344,7 +330,7 @@
 |------|------|
 | 主轴 | 勾选的**测试流** |
 | 必带 | 流图关联的接口与素材 |
-| 可追加 | 其余接口、素材、首环境、提示词 |
+| 可追加 | 其余接口、素材、首环境 |
 | 端 | 来源端写成 `authProfiles` 唯一条目 |
 | 注意 | 口令等素材**明文**写入；同名可覆盖 |
 

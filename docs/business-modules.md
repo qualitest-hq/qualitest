@@ -16,7 +16,7 @@
 | `qualitest-common` | 基类、`ProjectController`（项目 Token） |
 | `qualitest-quartz` / `qualitest-generator` | 定时任务 / 代码生成（非测试产品核心，本文不展开） |
 
-**侧边栏（种子菜单）**：测试管理（项目 / 模板 / 角色）、平台配置（插件管理 / AI 配置 / AI 模型·会话·提示词等）、首页；系统管理/监控/工具不在本文范围。
+**侧边栏（种子菜单）**：测试管理（项目 / 模板 / 角色）、平台配置（插件管理 / AI 配置 / AI 模型·会话等）、首页；系统管理/监控/工具不在本文范围。
 
 **项目内隐藏路由**：项目详情、流列表、套件、插件挂载、画布、模板画布 —— 见 `qualitest-ui/apps/web/src/router/index.js`。
 
@@ -86,7 +86,7 @@
 
 ### I. 项目模板（建项种子 / 可导出模板包）
 
-- **职责**：预制端鉴权种子、预制接口/环境/素材/流/提示词；Apply 进项目；作者期模板流画布（流图只读，接口结构可写回草稿）。
+- **职责**：预制端鉴权种子、预制接口/环境/素材/流；Apply 进项目；作者期模板流画布（流图只读，接口结构可写回草稿）。
 - **后端**：`TestProjectTemplateController`；`TestProjectTemplateServiceImpl`、`ProjectAuthTemplateApplyService`、`support/templatepack/`
 - **前端**：`views/project/testProjectTemplate/`；`TemplateFlowCanvasView.vue`（复用流画布）
 - **拥有的事实**：`test_project_template`（`templateApis`、`templateFlows`、`templateEnvs`、`templateAssets`、`authProfiles`…）。  
@@ -155,10 +155,10 @@
 
 ### R. AI 平台配置与观测
 
-- **职责**：LLM 厂商/模型、连接测试、平台提示词模板、会话审计。
-- **后端**：`AiLlm*Controller`、`AiPromptTemplateController`；`ai/domain`、`ai/llm`
-- **前端**：`views/ai/aiLlmVendor|aiLlmModel|aiPromptTemplate|aiChatSession|aiChatMessage`
-- **拥有的事实**：`ai_llm_vendor`、`ai_llm_model`、`ai_prompt_template`、`ai_chat_session`、`ai_chat_message`。
+- **职责**：LLM 厂商/模型、连接测试、会话审计。
+- **后端**：`AiLlm*Controller`；`ai/domain`、`ai/llm`
+- **前端**：`views/ai/aiLlmVendor|aiLlmModel|aiChatSession|aiChatMessage`
+- **拥有的事实**：`ai_llm_vendor`、`ai_llm_model`、`ai_chat_session`、`ai_chat_message`。
 
 ### S. MCP 与外部 Agent 集成
 

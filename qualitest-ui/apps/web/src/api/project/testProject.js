@@ -52,7 +52,7 @@ export function myProjectContext(testProjectId) {
   })
 }
 
-/** 从项目模板追加鉴权端（一模板可多端，同名跳过），并种子尚未存在的预制接口/流/素材/提示词 */
+/** 从项目模板追加鉴权端（一模板可多端，同名跳过），并种子尚未存在的预制接口/流/素材 */
 export function applyAuthTemplates(testProjectId, templateIds) {
   return request({
     url: `/project/testProject/${testProjectId}/applyAuthTemplates`,

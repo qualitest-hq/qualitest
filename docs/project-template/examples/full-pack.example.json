@@ -1,6 +1,6 @@
 {
   "templateName": "Demo Full Pack",
-  "remark": "模板包示例：字段与库内一致；可含多端 authProfiles；冷启动可把 templateFlows / templatePrompts 留空数组",
+  "remark": "模板包示例：字段与库内一致；可含多端 authProfiles；冷启动可把 templateFlows 留空数组",
   "enableStatus": 1,
   "sortNum": 100,
   "authProfiles": [
@@ -79,6 +79,5 @@
       "envVariables": []
     }
   ],
-  "templateFlows": [],
-  "templatePrompts": []
+  "templateFlows": []
 }

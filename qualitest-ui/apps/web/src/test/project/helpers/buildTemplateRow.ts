@@ -24,7 +24,7 @@ function asJsonField(value: unknown, fallback: unknown): string {
 
 /**
  * 构造模板详情行（给 templateToForm 用）。
- * authProfiles / templateApis / templateAssets / templateEnvs / templateFlows / templatePrompts 写成 JSON 字符串。
+ * authProfiles / templateApis / templateAssets / templateEnvs / templateFlows 写成 JSON 字符串。
  */
 export function buildTemplateRow(overrides: Record<string, unknown> = {}) {
   return {
@@ -41,7 +41,6 @@ export function buildTemplateRow(overrides: Record<string, unknown> = {}) {
     templateAssets: asJsonField(overrides.templateAssets, []),
     templateEnvs: asJsonField(overrides.templateEnvs, []),
     templateFlows: asJsonField(overrides.templateFlows, []),
-    templatePrompts: asJsonField(overrides.templatePrompts, []),
   }
 }
 

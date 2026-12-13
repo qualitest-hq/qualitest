@@ -251,7 +251,7 @@ public class TestProjectController extends BaseController {
 
     /**
      * 从项目模板追加鉴权端配置（一模板可含多端，按端名跳过已有端），
-     * 并种子尚未存在的预制接口 / 流 / 素材 / 提示词；需编辑项目设置权限。
+     * 并种子尚未存在的预制接口 / 流 / 素材；需编辑项目设置权限。
      */
     @PreAuthorize("@ss.hasPermi('project:testProject:edit')")
     @Log(title = "测试项目模板", businessType = BusinessType.UPDATE)

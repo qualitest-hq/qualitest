@@ -18,7 +18,7 @@ import java.util.Set;
  * 导入字段名校验：接口导入项与项目模板包只认当前允许的键名，出现未允许键则整批拒绝。
  * <p>
  * 模板包根级仅允许 templateName / remark / enableStatus / sortNum /
- * authProfiles / templateApis / templateAssets / templateEnvs / templateFlows / templatePrompts；
+ * authProfiles / templateApis / templateAssets / templateEnvs / templateFlows；
  * 根上出现其它键（例如历史 formatVersion）一律拒绝。
  * authProfiles 每条只允许 name、match、headerName、headerValueTemplate、responseConvention、credential；
  * match / responseConvention / credential 子对象也各自有允许键白名单。
@@ -51,8 +51,7 @@ public final class ImportLegacyNameGuard {
             "templateApis",
             "templateAssets",
             "templateEnvs",
-            "templateFlows",
-            "templatePrompts");
+            "templateFlows");
 
     /** 模板 authProfiles 条目允许的键 */
     private static final Set<String> TEMPLATE_AUTH_PROFILE_ALLOWED = Set.of(
@@ -105,15 +104,6 @@ public final class ImportLegacyNameGuard {
     private static final Set<String> TEMPLATE_ASSET_ALLOWED = Set.of(
             "key",
             "value",
-            "remark");
-
-    /** 预制提示词条目允许的键 */
-    private static final Set<String> TEMPLATE_PROMPT_ALLOWED = Set.of(
-            "templateTitle",
-            "templateDescription",
-            "templateContent",
-            "sessionScene",
-            "sortNum",
             "remark");
 
     /** 流程图节点 data 上不支持的键 */
@@ -189,7 +179,7 @@ public final class ImportLegacyNameGuard {
     }
 
     /**
-     * 校验项目模板包 JSON：根级键白名单，并递归检查 authProfiles、预制接口、素材、流、提示词条目。
+     * 校验项目模板包 JSON：根级键白名单，并递归检查 authProfiles、预制接口、素材、流。
      */
     public static void assertNoLegacyTemplatePack(JsonNode root) {
         if (root == null || !root.isObject()) {
@@ -215,14 +205,10 @@ public final class ImportLegacyNameGuard {
         if (templateFlows != null && templateFlows.isArray()) {
             scanTemplateFlows(templateFlows);
         }
-        JsonNode templatePrompts = root.get("templatePrompts");
-        if (templatePrompts != null && templatePrompts.isArray()) {
-            scanPrefabPromptArray(templatePrompts);
-        }
     }
 
     /**
-     * 校验库内模板实体各 JSON 列：authProfiles 条目与子对象、预制接口 / 素材 / 流 / 提示词。
+     * 校验库内模板实体各 JSON 列：authProfiles 条目与子对象、预制接口 / 素材 / 流。
      * 列为空则跳过该列。
      */
     public static void assertNoLegacyTemplateEntity(TestProjectTemplate template) {
@@ -244,10 +230,6 @@ public final class ImportLegacyNameGuard {
         if (StrUtil.isNotBlank(template.getTemplateFlows())) {
             JsonNode flows = parseJsonArrayOrThrow(template.getTemplateFlows(), "templateFlows");
             scanTemplateFlows(flows);
-        }
-        if (StrUtil.isNotBlank(template.getTemplatePrompts())) {
-            JsonNode prompts = parseJsonArrayOrThrow(template.getTemplatePrompts(), "templatePrompts");
-            scanPrefabPromptArray(prompts);
         }
     }
 
@@ -351,21 +333,6 @@ public final class ImportLegacyNameGuard {
                 continue;
             }
             String unknown = firstDisallowedObjectKey(row, TEMPLATE_ASSET_ALLOWED);
-            if (unknown != null) {
-                throw unsupportedField(unknown);
-            }
-        }
-    }
-
-    private static void scanPrefabPromptArray(JsonNode array) {
-        if (array == null || !array.isArray()) {
-            return;
-        }
-        for (JsonNode row : array) {
-            if (row == null || !row.isObject()) {
-                continue;
-            }
-            String unknown = firstDisallowedObjectKey(row, TEMPLATE_PROMPT_ALLOWED);
             if (unknown != null) {
                 throw unsupportedField(unknown);
             }

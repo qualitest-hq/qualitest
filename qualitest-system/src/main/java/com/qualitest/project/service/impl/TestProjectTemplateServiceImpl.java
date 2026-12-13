@@ -291,7 +291,6 @@ public class TestProjectTemplateServiceImpl implements ITestProjectTemplateServi
                 .templateAssets(source.getTemplateAssets())
                 .templateEnvs(source.getTemplateEnvs())
                 .templateFlows(source.getTemplateFlows())
-                .templatePrompts(source.getTemplatePrompts())
                 .enableStatus(1)
                 .sortNum(source.getSortNum() != null ? source.getSortNum() : 0)
                 .delStatus(0)
@@ -365,9 +364,6 @@ public class TestProjectTemplateServiceImpl implements ITestProjectTemplateServi
         }
         if (StrUtil.isBlank(entity.getTemplateFlows())) {
             entity.setTemplateFlows("[]");
-        }
-        if (StrUtil.isBlank(entity.getTemplatePrompts())) {
-            entity.setTemplatePrompts("[]");
         }
         String name = entity.getTemplateName().trim();
         entity.setTemplateName(name);

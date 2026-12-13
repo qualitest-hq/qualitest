@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://qualitest.local/schemas/project-template.full.json",
   "title": "质衡项目模板包",
-  "description": "项目模板包 JSON。一份模板可含多端（authProfiles 至少 1 条）；templateFlows / templatePrompts 等可写空数组或省略。",
+  "description": "项目模板包 JSON。一份模板可含多端（authProfiles 至少 1 条）；templateFlows 等可写空数组或省略。",
   "type": "object",
   "required": ["templateName", "authProfiles", "templateApis"],
   "additionalProperties": false,
@@ -80,7 +80,6 @@
       }
     },
     "templateEnvs": { "type": "array" },
-    "templateFlows": { "type": "array" },
-    "templatePrompts": { "type": "array" }
+    "templateFlows": { "type": "array" }
   }
 }

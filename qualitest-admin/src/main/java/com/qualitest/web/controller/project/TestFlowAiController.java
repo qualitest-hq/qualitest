@@ -11,9 +11,6 @@ import com.qualitest.ai.scenario.flow.model.AuthProfileUpsertProposalDecisionRes
 import com.qualitest.ai.scenario.flow.model.FlowDesignPatchConfirmRequest;
 import com.qualitest.ai.scenario.flow.model.FlowDesignPatchConfirmResult;
 import com.qualitest.ai.scenario.flow.model.TestFlowDesignRequest;
-import com.qualitest.ai.result.AiPromptTemplateResult;
-import com.qualitest.ai.service.IAiPromptTemplateService;
-import com.qualitest.ai.service.AiChatConversationService;
 import com.qualitest.ai.scenario.flow.TestFlowDesignAccessValidator;
 import com.qualitest.web.ai.AiSseStreamSupport;
 import com.qualitest.common.core.controller.BaseController;
@@ -23,15 +20,11 @@ import com.qualitest.project.service.ITestProjectMemberService;
 import lombok.AllArgsConstructor;
 import org.springframework.http.MediaType;
 import org.springframework.security.access.prepost.PreAuthorize;
-import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
-
-import java.util.List;
 
 /**
  * 测试流 AI 设计 HTTP 接口。
@@ -53,24 +46,6 @@ public class TestFlowAiController extends BaseController {
     private final AuthProfileUpsertProposalService authProfileUpsertProposalService;
     private final ITestProjectMemberService testProjectMemberService;
     private final TestFlowDesignAccessValidator testFlowDesignAccessValidator;
-    private final IAiPromptTemplateService aiPromptTemplateService;
-
-    /**
-     * AI 设计面板：查询可用的提示词模板（平台级 + 当前项目级）；指定项目时需造流 AI 助手权限。
-     */
-    @PreAuthorize("@ss.hasPermi('project:testProject:query') or @ss.hasPermi('project:testProjectTemplate:list') or @ss.hasPermi('project:testProjectTemplate:edit') or @ss.hasPermi('project:testProjectTemplate:query')")
-    @GetMapping("/promptTemplates")
-    public AjaxResult listPromptTemplates(
-            @RequestParam(required = false) Long testProjectId,
-            @RequestParam(required = false) String sessionScene) {
-        if (testProjectId != null) {
-            testProjectMemberService.requireCapability(testProjectId, TestProjectMemberPerm.AI_FLOW_DESIGN);
-        }
-        String scene = sessionScene != null ? sessionScene : AiChatConversationService.SCENE_TEST_FLOW_DESIGN;
-        List<AiPromptTemplateResult> list = aiPromptTemplateService.listForDesignPanel(
-                testProjectId != null ? testProjectId : null, scene);
-        return AjaxResult.success(list);
-    }
 
     /**
      * 确认单个 Staging 变更单元。

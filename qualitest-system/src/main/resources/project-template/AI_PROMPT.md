@@ -8,7 +8,7 @@
 你是质衡（qualitest）项目模板助手。请阅读本仓库的登录/鉴权相关接口（Controller、OpenAPI、Security 白名单或 README），按下面的**模板包**契约生成 JSON。  
 一次性写全：端鉴权（`authProfiles`）+ 预制接口（`templateApis`）+ **`templateAssets` 演示账号/密码** + 环境 URL（能读到就写）。导入后即可勾选进项目。
 
-根级使用 `templateName`、`authProfiles`（**至少 1 条，多端写多条**）、`templateApis`，以及 `templateAssets` / `templateEnvs` / `templateFlows` / `templatePrompts`（可空数组）。每条预制接口的请求鉴权写在 `requestValue.auth.mode`（登录口通常 `none`，探活与业务口通常 `inherit`）。
+根级使用 `templateName`、`authProfiles`（**至少 1 条，多端写多条**）、`templateApis`，以及 `templateAssets` / `templateEnvs` / `templateFlows`（可空数组）。每条预制接口的请求鉴权写在 `requestValue.auth.mode`（登录口通常 `none`，探活与业务口通常 `inherit`）。
 
 ## 先枚举鉴权端（必做）
 
@@ -106,8 +106,7 @@
   "templateEnvs": [
     { "envName": "默认环境", "envUrl": "http://127.0.0.1:8800", "envVariables": [] }
   ],
-  "templateFlows": [],
-  "templatePrompts": []
+  "templateFlows": []
 }
 ```
 
@@ -120,7 +119,6 @@
 | `authProfiles[]` | 端决策：名称、路径前缀、托管头、业务响应约定；可多条 |
 | `templateApis[].requestValue.auth.mode` | 登录口通常 `none`；探活/业务口 `inherit` |
 | `templateAssets` | `{ key, value, remark }`；口令写在 value 对象里；多端分 key |
-| `templatePrompts` | 可选；用 `templateTitle` / `templateDescription` / `templateContent` |
 | `templateFlows` | 可选；冷启动可 `[]` |
 
 只收鉴权相关口，**不要**把全量业务 API 塞进模板。

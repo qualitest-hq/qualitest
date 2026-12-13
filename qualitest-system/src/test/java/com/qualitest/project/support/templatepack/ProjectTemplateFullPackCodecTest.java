@@ -50,7 +50,6 @@ class ProjectTemplateFullPackCodecTest {
                 .templateAssets("[{\"key\":\"adminAuth\",\"value\":{\"username\":\"a\"}}]")
                 .templateEnvs("[{\"envName\":\"local\",\"envUrl\":\"http://127.0.0.1:8800\"}]")
                 .templateFlows("[{\"flowName\":\"登录\",\"graphJson\":{\"nodes\":[],\"edges\":[]}}]")
-                .templatePrompts("[]")
                 .enableStatus(1)
                 .sortNum(10)
                 .build();
@@ -198,4 +197,5 @@ class ProjectTemplateFullPackCodecTest {
         assertFalse(entity.getTemplateAssets().contains("\"key\""));
         assertTrue(PrefabricatedTemplateExtrasSupport.parseParams(entity.getTemplateAssets()).isEmpty());
     }
+
 }

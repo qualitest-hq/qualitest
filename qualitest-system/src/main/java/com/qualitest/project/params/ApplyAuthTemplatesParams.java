@@ -12,7 +12,7 @@ import java.util.List;
 /**
  * 给已有项目追加勾选项目模板时的请求体。
  * 后端按 templateIds 顺序处理：每套模板可带多条 authProfiles，按端名称追加到项目；
- * 同名端跳过；并种子接口 / 参数 / 测试流 / 提示词。
+ * 同名端跳过；并种子接口 / 参数 / 测试流。
  */
 @Getter
 @Setter

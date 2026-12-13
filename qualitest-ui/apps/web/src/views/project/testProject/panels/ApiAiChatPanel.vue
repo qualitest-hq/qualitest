@@ -143,15 +143,6 @@
           </AiChatMessageRow>
         </template>
 
-        <template #composer-prompt>
-          <AiPromptTemplateStrip
-              :disabled="designing"
-              :items="promptTemplates"
-              :loading="loadingTemplates"
-              @select="applyTemplate"
-          />
-        </template>
-
         <template #composer-input>
           <el-input
               v-model="composerText"
@@ -186,16 +177,12 @@ import {
   hasVisiblePatchDiff,
   shouldShowPatchDiffSection,
 } from '@/utils/ai/aiPatchMessageSelectors';
-import { listApiDesignPromptTemplates } from '@/api/project/testApiAi';
-import type { AiPromptTemplateItem } from '@/api/project/testFlowAi';
 import AiChatAssistantMessage from '@/components/ai/AiChatAssistantMessage.vue';
 import AiChatMessageRow from '@/components/ai/AiChatMessageRow.vue';
 import AiChatShell from '@/components/ai/AiChatShell.vue';
 import AiChatUserBubble from '@/components/ai/AiChatUserBubble.vue';
 import AiComposerToggle from '@/components/ai/AiComposerToggle.vue';
-import AiPromptTemplateStrip from '@/components/ai/AiPromptTemplateStrip.vue';
 import AiToolTracePanel from '@/components/ai/AiToolTracePanel.vue';
-import { useAiPromptTemplates } from '@/composables/ai/useAiPromptTemplates';
 
 import { API_AI_DOCK_KEY } from '../constants/apiAiDock';
 import { useApiAi, type ApplyDesignChanges } from '../composables/useApiAi';
@@ -227,17 +214,6 @@ const composerText = ref('');
 /** 全自动：有 patch 时自动合并进工作台草稿；关=半自动（Diff 勾选后人手应用） */
 const autopilotEnabled = ref(isApiAiAutopilotEnabled());
 watch(autopilotEnabled, setApiAiAutopilotEnabled);
-
-/** 快捷提示词：按项目加载 AI API 助手场景模板 */
-const {
-  items: promptTemplates,
-  loading: loadingTemplates,
-  load: loadTemplates,
-} = useAiPromptTemplates(async () => {
-  const projectId = props.testProjectId?.trim();
-  if (!projectId) return [];
-  return listApiDesignPromptTemplates(projectId);
-});
 
 const context = {
   testProjectId: toRef(props, 'testProjectId'),
@@ -318,13 +294,12 @@ const {
   },
 });
 
-/** 面板打开时初始化模型与会话，并加载提示词模板 */
+/** 面板打开时初始化模型与会话 */
 watch(
   () => props.open,
   (isOpen) => {
     if (isOpen) {
       void bootstrap();
-      void loadTemplates();
     }
   },
 );
@@ -358,13 +333,6 @@ async function onEditUserMessage(messageId: string) {
   const text = await startEditUserMessage(messageId);
   if (text == null) return;
   composerText.value = text;
-}
-
-/** 将选中的提示词模板填入输入框 */
-function applyTemplate(item: AiPromptTemplateItem) {
-  const text = item.templateContent?.trim();
-  if (!text) return;
-  composerText.value = text.endsWith('\n') ? text : `${text}\n`;
 }
 
 /** 提交输入并清空 composer（Ctrl/Cmd+Enter 同效） */

@@ -69,12 +69,6 @@ public class TestProjectTemplate extends BaseEntity {
      */
     private String templateFlows;
 
-    /**
-     * 预制 AI 提示词 JSON 数组（可空，缺省按 []）。
-     * 勾选进项目时种子为项目级 ai_prompt_template（同 sessionScene+title 跳过）。
-     */
-    private String templatePrompts;
-
     /** 启用标记：0 禁用（不可勾选进项目），1 启用。 */
     private Integer enableStatus;
 

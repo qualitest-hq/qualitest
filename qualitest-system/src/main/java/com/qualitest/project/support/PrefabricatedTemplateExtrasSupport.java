@@ -27,7 +27,7 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * 项目模板「鉴权 Profile / 预制素材 / 预制环境 / 预制测试流 / 预制提示词」解析，以及托管头的派生。
+ * 项目模板「鉴权 Profile / 预制素材 / 预制环境 / 预制测试流」解析，以及托管头的派生。
  * <p>
  * 一份模板的 authProfiles 可含多条端配置；每条可带路径前缀、托管头、响应约定与可选 credential。
  * 预制素材条目为 {key, value, remark}。
@@ -139,26 +139,6 @@ public final class PrefabricatedTemplateExtrasSupport {
         private final String envUrl;
         /** 环境变量条目的 JSON 数组字符串（key/value/remark 列表）。 */
         private final String envVariablesJson;
-    }
-
-    /**
-     * 一条预制 AI 提示词（种子为项目级 ai_prompt_template）。
-     */
-    @Getter
-    @Builder
-    public static class PrefabPrompt {
-        /** 提示词标题；同一 sessionScene 下按标题去重。 */
-        private final String templateTitle;
-        /** 提示词说明。 */
-        private final String templateDescription;
-        /** 提示词正文。 */
-        private final String templateContent;
-        /** 会话场景，默认 test_flow_design。 */
-        private final String sessionScene;
-        /** 排序。 */
-        private final Integer sortNum;
-        /** 备注（如场景 ID）。 */
-        private final String remark;
     }
 
     /**
@@ -385,51 +365,6 @@ public final class PrefabricatedTemplateExtrasSupport {
                     .name(entry.getKey())
                     .value(inner != null ? inner : "")
                     .remark(StrUtil.trimToNull(entry.getRemark()))
-                    .build());
-        }
-        return out;
-    }
-
-    /**
-     * 解析模板预制 AI 提示词 JSON 数组。
-     * 每条取 templateTitle、templateDescription、templateContent 等字段；缺标题或正文的条目跳过。
-     */
-    public static List<PrefabPrompt> parsePrompts(String promptsJson) {
-        List<PrefabPrompt> out = new ArrayList<>();
-        if (StrUtil.isBlank(promptsJson)) {
-            return out;
-        }
-        JSONArray arr;
-        try {
-            arr = JSON.parseArray(promptsJson);
-        } catch (Exception e) {
-            throw new ServiceException("模板预制提示词不是合法 JSON 数组");
-        }
-        if (arr == null) {
-            return out;
-        }
-        for (int i = 0; i < arr.size(); i++) {
-            JSONObject row = arr.getJSONObject(i);
-            if (row == null) {
-                continue;
-            }
-            String title = StrUtil.trimToNull(row.getString("templateTitle"));
-            String content = StrUtil.trimToNull(row.getString("templateContent"));
-            if (title == null || content == null) {
-                continue;
-            }
-            String scene = StrUtil.blankToDefault(row.getString("sessionScene"), "test_flow_design").trim();
-            if (scene.isEmpty()) {
-                scene = "test_flow_design";
-            }
-            Integer sortNum = row.getInteger("sortNum");
-            out.add(PrefabPrompt.builder()
-                    .templateTitle(title)
-                    .templateDescription(StrUtil.trimToNull(row.getString("templateDescription")))
-                    .templateContent(content)
-                    .sessionScene(scene)
-                    .sortNum(sortNum != null ? sortNum : 0)
-                    .remark(StrUtil.trimToNull(row.getString("remark")))
                     .build());
         }
         return out;

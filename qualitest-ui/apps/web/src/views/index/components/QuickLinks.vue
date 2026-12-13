@@ -45,12 +45,6 @@ const allLinks = [
     permi: ['ai:aiLlmVendor:list'],
   },
   {
-    label: 'AI 提示词',
-    path: '/aiManages/aiPromptTemplate',
-    svgIcon: 'ai-prompt',
-    permi: ['ai:aiPromptTemplate:list'],
-  },
-  {
     label: 'AI 模型',
     path: '/aiManages/aiLlmModel',
     icon: Cpu,

@@ -195,7 +195,7 @@ HTTP 节点可配 **重试直到通过**（`retryUntil`）：最多请求 N 次�
 
 | 主题      | 口径                                                     |
 | ------- | ------------------------------------------------------ |
-| 提示词两层   | **平台**造流动词 · **项目芯片**可选（鉴权模板 `template_prompts` 默认可为空；**不**内置靶场业务步骤）；商城业务正文与测值见 demo [ai-test-flow-prompts.md](../../qualitest-demo-mall/docs/ai-test-flow-prompts.md)，勿再写登录句 |
+| 造流提示   | 画布 AI **手输短提示**或粘贴提示集；商城业务正文与测值见 demo [ai-test-flow-prompts.md](../../qualitest-demo-mall/docs/ai-test-flow-prompts.md)，勿再写登录句 |
 | 造流      | 提示集 + 真实 apiId；长流**新对话 + 短提示**；本轮无 Staging 摘要 = 未落盘；鉴权可 `list_project_auth_profiles` / `upsert_auth_profile`；请求可带 `runRiskWarnings` |
 | Staging | 全部 ✓ 再保存；删除 ✓ 无二次弹窗；MCP 不能 `submit`；半自动素材/鉴权提案须聊天侧确认 |
 | 失败路径    | 「预期业务拒绝」+ 字面量；成功路径才用 `{{asset.*}}`                     |

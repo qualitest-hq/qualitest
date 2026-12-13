@@ -75,7 +75,6 @@ class TestProjectTemplateServiceImplTest {
         TestProjectTemplate existing = baseEntity();
         existing.setTestProjectTemplateId(TPL_ID);
         existing.setTemplateFlows("[{\"flowName\":\"登录\"}]");
-        existing.setBuiltinStatus(0);
         existing.setDelStatus(0);
         when(mapper.selectTestProjectTemplateById(TPL_ID)).thenReturn(existing);
         when(mapper.countByTemplateName(any(), any())).thenReturn(0);
@@ -126,7 +125,6 @@ class TestProjectTemplateServiceImplTest {
         TestProjectTemplate existing = baseEntity();
         existing.setTestProjectTemplateId(TPL_ID);
         existing.setTemplateFlows("[]");
-        existing.setBuiltinStatus(0);
         existing.setDelStatus(0);
         when(mapper.selectTestProjectTemplateById(TPL_ID)).thenReturn(existing);
         when(mapper.countByTemplateName(any(), any())).thenReturn(0);
@@ -198,7 +196,6 @@ class TestProjectTemplateServiceImplTest {
                         + "\"headerValueTemplate\":\"Bearer {{asset.adminAuth.token}}\"}]")
                 .templateAssets("[]")
                 .templateEnvs("[]")
-                .templatePrompts("[]")
                 .enableStatus(1)
                 .sortNum(0)
                 .delStatus(0)

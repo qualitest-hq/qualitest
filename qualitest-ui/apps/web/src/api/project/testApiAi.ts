@@ -1,15 +1,9 @@
 /**
  * AI API 助手 HTTP 客户端。
  */
-import request from '@/utils/request';
-
-import type { AiPromptTemplateItem } from '@/api/project/testFlowAi';
 import { consumeAuthenticatedSsePost } from '@/utils/ai/consumeSseStream';
-import { AI_SCENE_TEST_API_DESIGN } from '@/api/ai/chat';
 
 import type { ApiDesignResult } from '@/views/project/testProject/types/apiDesignAiTypes';
-
-export type { AiPromptTemplateItem };
 
 /** 流式设计请求体 */
 export interface ApiDesignRequestPayload {
@@ -66,19 +60,6 @@ export interface ApiDesignStreamHandlers {
 }
 
 const BASE_API = import.meta.env.VITE_APP_BASE_API as string;
-
-/** 获取 AI API 助手输入区可用的提示词模板列表 */
-export async function listApiDesignPromptTemplates(testProjectId: string) {
-  const res = await request({
-    url: '/project/testProjectApi/ai/promptTemplates',
-    method: 'get',
-    params: {
-      testProjectId,
-      sessionScene: AI_SCENE_TEST_API_DESIGN,
-    },
-  });
-  return res.data ?? [];
-}
 
 /** 发起 SSE 流式 API 设计请求，解析 token/思考/工具事件直至 done */
 export async function designApiStream(

@@ -2,7 +2,7 @@
 <!DOCTYPE mapper
         PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
-<!-- 项目模板表 CRUD：含 auth_profiles / template_apis / template_assets / template_envs / template_flows / template_prompts -->
+<!-- 项目模板表 CRUD：含 auth_profiles / template_apis / template_assets / template_envs / template_flows -->
 <mapper namespace="com.qualitest.project.mapper.TestProjectTemplateMapper">
 
     <resultMap type="TestProjectTemplate" id="TestProjectTemplateResultMap">
@@ -13,7 +13,6 @@
         <result property="templateAssets" column="template_assets"/>
         <result property="templateEnvs" column="template_envs"/>
         <result property="templateFlows" column="template_flows"/>
-        <result property="templatePrompts" column="template_prompts"/>
         <result property="enableStatus" column="enable_status"/>
         <result property="sortNum" column="sort_num"/>
         <result property="remark" column="remark"/>
@@ -24,7 +23,7 @@
 
     <sql id="selectVo">
         select test_project_template_id, template_name, auth_profiles, template_apis,
-               template_assets, template_envs, template_flows, template_prompts, enable_status, sort_num, remark, del_status, create_time, update_time
+               template_assets, template_envs, template_flows, enable_status, sort_num, remark, del_status, create_time, update_time
         from test_project_template
     </sql>
 
@@ -36,7 +35,6 @@
         tpt.template_assets as templateAssets,
         tpt.template_envs as templateEnvs,
         tpt.template_flows as templateFlows,
-        tpt.template_prompts as templatePrompts,
         tpt.enable_status as enableStatus,
         tpt.sort_num as sortNum,
         tpt.remark as remark,
@@ -95,7 +93,7 @@
             resultMap="TestProjectTemplateResultMap">
         select
             tpt.test_project_template_id, tpt.template_name, tpt.auth_profiles, tpt.template_apis,
-            tpt.template_assets, tpt.template_envs, tpt.template_flows, tpt.template_prompts, tpt.enable_status, tpt.sort_num, tpt.remark, tpt.del_status, tpt.create_time, tpt.update_time
+            tpt.template_assets, tpt.template_envs, tpt.template_flows, tpt.enable_status, tpt.sort_num, tpt.remark, tpt.del_status, tpt.create_time, tpt.update_time
         from test_project_template tpt
         <include refid="undeletedParamsWhere"/>
         order by tpt.sort_num asc, tpt.test_project_template_id asc
@@ -136,7 +134,6 @@
             <if test="templateAssets != null">template_assets,</if>
             <if test="templateEnvs != null">template_envs,</if>
             <if test="templateFlows != null">template_flows,</if>
-            <if test="templatePrompts != null">template_prompts,</if>
             <if test="enableStatus != null">enable_status,</if>
             <if test="sortNum != null">sort_num,</if>
             <if test="remark != null">remark,</if>
@@ -152,7 +149,6 @@
             <if test="templateAssets != null">#{templateAssets},</if>
             <if test="templateEnvs != null">#{templateEnvs},</if>
             <if test="templateFlows != null">#{templateFlows},</if>
-            <if test="templatePrompts != null">#{templatePrompts},</if>
             <if test="enableStatus != null">#{enableStatus},</if>
             <if test="sortNum != null">#{sortNum},</if>
             <if test="remark != null">#{remark},</if>
@@ -171,7 +167,6 @@
             <if test="templateAssets != null">template_assets = #{templateAssets},</if>
             <if test="templateEnvs != null">template_envs = #{templateEnvs},</if>
             <if test="templateFlows != null">template_flows = #{templateFlows},</if>
-            <if test="templatePrompts != null">template_prompts = #{templatePrompts},</if>
             <if test="enableStatus != null">enable_status = #{enableStatus},</if>
             <if test="sortNum != null">sort_num = #{sortNum},</if>
             <if test="remark != null">remark = #{remark},</if>

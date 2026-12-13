@@ -1,7 +1,5 @@
 package com.qualitest.project.support;
 
-import com.qualitest.ai.domain.AiPromptTemplate;
-import com.qualitest.ai.service.IAiPromptTemplateService;
 import com.qualitest.api.model.ProjectAuthConfig;
 import com.qualitest.project.auth.ProjectAuthConfigSupport;
 import com.qualitest.project.domain.TestProject;
@@ -44,7 +42,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
- * 测 ProjectAuthTemplateApplyService：勾选模板写入项目鉴权 Profile，并种子接口 / 素材 / 测试流 / 环境 / 提示词。
+ * 测 ProjectAuthTemplateApplyService：勾选模板写入项目鉴权 Profile，并种子接口 / 素材 / 测试流 / 环境。
  * 边界：Mock 模板与项目仓储，无真实 DB。
  * 单跑：mvn test -DskipTests=false -pl qualitest-system -am -Dtest=ProjectAuthTemplateApplyServiceTest
  */
@@ -70,8 +68,6 @@ class ProjectAuthTemplateApplyServiceTest {
     private ITestFlowService testFlowService;
     @Mock
     private ITestProjectEnvService testProjectEnvService;
-    @Mock
-    private IAiPromptTemplateService aiPromptTemplateService;
 
     private ProjectAuthTemplateApplyService service;
 
@@ -84,8 +80,7 @@ class ProjectAuthTemplateApplyServiceTest {
                 testProjectApiGroupService,
                 testProjectService,
                 testFlowService,
-                testProjectEnvService,
-                aiPromptTemplateService);
+                testProjectEnvService);
     }
 
     /**
@@ -442,40 +437,6 @@ class ProjectAuthTemplateApplyServiceTest {
         assertTrue(ex.getMessage().contains("authConfig"));
         assertTrue(ex.getMessage().contains("不支持字段"));
         verify(testProjectMapper, never()).updateTestProject(any());
-    }
-
-    /**
-     * 前提：项目已有同名 Profile；模板带两条预制提示词，库中尚无项目芯片。
-     * 期望：Profile 跳过仍种子提示词；同 title 再 Apply 不重复插入。
-     */
-    @Test
-    @Order(13)
-    @DisplayName("Profile 同名跳过仍种子提示词且按 title 去重")
-    void apply_seedsPromptsEvenWhenProfileSkipped() {
-        TestProject project = new TestProject();
-        project.setTestProjectId(PROJECT_ID);
-        project.setAuthProfiles(ProjectAuthConfigSupport.toJson(
-                ProjectAuthConfigSupport.ruoyiBearerTemplate()));
-        when(testProjectMapper.selectTestProjectById(PROJECT_ID)).thenReturn(project);
-        when(aiPromptTemplateService.selectAiPromptTemplateResultList(any())).thenReturn(List.of());
-        when(aiPromptTemplateService.insertAiPromptTemplate(any())).thenReturn(1);
-        TestProjectTemplate tpl = template(TPL_DEFAULT, "RuoYi Bearer", loginApisJson());
-        tpl.setTemplatePrompts("""
-                [{"templateTitle":"S01 购物车","templateContent":"已挂子流，勿再登录。查车。","sessionScene":"test_flow_design","sortNum":1},
-                 {"templateTitle":"S01 购物车","templateContent":"重复标题应跳过","sessionScene":"test_flow_design","sortNum":2}]
-                """);
-        when(templateService.selectTestProjectTemplateById(TPL_DEFAULT)).thenReturn(tpl);
-
-        service.apply(PROJECT_ID, List.of(TPL_DEFAULT));
-
-        ArgumentCaptor<AiPromptTemplate> insert = ArgumentCaptor.forClass(AiPromptTemplate.class);
-        verify(aiPromptTemplateService, times(1)).insertAiPromptTemplate(insert.capture());
-        AiPromptTemplate row = insert.getValue();
-        assertEquals("project", row.getTemplateScope());
-        assertEquals(PROJECT_ID, row.getTestProjectId());
-        assertEquals("S01 购物车", row.getTemplateTitle());
-        assertEquals("test_flow_design", row.getSessionScene());
-        assertTrue(row.getTemplateContent().contains("勿再登录"));
     }
 
     /**

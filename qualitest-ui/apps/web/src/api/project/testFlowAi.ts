@@ -7,7 +7,6 @@
  * - POST /project/testFlow/ai/assetProposal/reject — 拒绝素材库写入提案
  * - POST /project/testFlow/ai/authProfileProposal/confirm — 确认鉴权 Profile 提案并写入项目 auth_profiles
  * - POST /project/testFlow/ai/authProfileProposal/reject — 拒绝鉴权 Profile 提案
- * - GET  /project/testFlow/ai/promptTemplates — 设计面板提示词模板
  */
 import request from '@/utils/request';
 import { consumeAuthenticatedSsePost } from '@/utils/ai/consumeSseStream';
@@ -123,39 +122,6 @@ export interface AiDesignStreamHandlers {
 }
 
 const BASE_API = import.meta.env.VITE_APP_BASE_API as string;
-
-/** AI 设计面板提示词模板项 */
-export interface AiPromptTemplateItem {
-  aiPromptTemplateId: string;
-  templateScope: 'platform' | 'project';
-  testProjectId?: string;
-  sessionScene?: string;
-  templateTitle: string;
-  templateDescription?: string;
-  templateContent: string;
-  builtinStatus?: number;
-  enableStatus?: number;
-  sortNum?: number;
-  remark?: string;
-}
-
-/**
- * 查询 AI 设计面板可用提示词模板（平台级 + 当前项目级）。
- */
-export async function listAiDesignPromptTemplates(
-  testProjectId?: string | null,
-  sessionScene = 'test_flow_design',
-): Promise<AiPromptTemplateItem[]> {
-  const res = await request({
-    url: '/project/testFlow/ai/promptTemplates',
-    method: 'get',
-    params: {
-      ...(testProjectId && testProjectId !== '0' ? { testProjectId } : {}),
-      sessionScene,
-    },
-  });
-  return (res.data ?? []) as AiPromptTemplateItem[];
-}
 
 /** 单 Staging 单元 confirm 的请求体 */
 export interface FlowDesignPatchConfirmPayload {

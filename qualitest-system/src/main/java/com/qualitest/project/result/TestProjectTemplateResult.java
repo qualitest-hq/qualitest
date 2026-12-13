@@ -51,9 +51,6 @@ public class TestProjectTemplateResult implements Serializable {
     /** 预制测试流 JSON 数组。 */
     private String templateFlows;
 
-    /** 预制 AI 提示词 JSON 数组。 */
-    private String templatePrompts;
-
     /** 启用标记：0 禁用，1 启用。 */
     @Excel(name = "启用状态", readConverterExp = "0=禁用,1=启用")
     private Integer enableStatus;

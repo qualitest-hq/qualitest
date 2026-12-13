@@ -130,17 +130,6 @@
         </template>
       </el-table-column>
       <el-table-column
-        v-if="columnVisible.templatePrompts"
-        key="templatePrompts"
-        label="提示词"
-        width="80"
-        align="center"
-      >
-        <template #default="scope">
-          {{ countJsonArray(scope.row.templatePrompts) }}
-        </template>
-      </el-table-column>
-      <el-table-column
         v-if="columnVisible.enableStatus"
         align="center"
         key="enableStatus"
@@ -453,12 +442,6 @@
             @open-canvas="handleOpenFlowCanvas"
           />
         </el-form-item>
-        <el-form-item class="tpl-apis-form-item" label-width="0">
-          <PrefabricatedPromptPanel
-            v-model="form.templatePrompts"
-            :read-only="isReadonlyForm"
-          />
-        </el-form-item>
       </el-form>
       <template #footer>
         <div class="tpl-drawer-footer">
@@ -531,7 +514,7 @@
 /**
  * 项目模板管理页：列表、启用开关、增改查克隆、模板包导入导出。
  * 表单「端鉴权」可添加多行（路径前缀 / 托管头 / 业务响应约定）；提交时至少保留一行。
- * 另含预制接口、预制环境、预制素材、预制流、预制 AI 提示词。
+ * 另含预制接口、预制环境、预制素材、预制流。
  */
 import { onMounted, onActivated } from 'vue'
 import { useRouter } from 'vue-router'
@@ -551,7 +534,6 @@ import PrefabricatedApiPanel from './components/PrefabricatedApiPanel.vue'
 import PrefabricatedEnvPanel from './components/PrefabricatedEnvPanel.vue'
 import PrefabricatedFlowPanel from './components/PrefabricatedFlowPanel.vue'
 import PrefabricatedParamPanel from './components/PrefabricatedParamPanel.vue'
-import PrefabricatedPromptPanel from './components/PrefabricatedPromptPanel.vue'
 import { useTemplateFlowDraftStore } from './stores/templateFlowDraftStore'
 import {
   emptyTemplateAuthProfileForm,
@@ -599,7 +581,6 @@ const columns = ref([
   { key: 'templateName', label: '模板名称', visible: true },
   { key: 'pathPrefix', label: '路径前缀', visible: true },
   { key: 'templateFlows', label: '预制流', visible: true },
-  { key: 'templatePrompts', label: '提示词', visible: true },
   { key: 'enableStatus', label: '启用', visible: true },
   { key: 'sortNum', label: '排序', visible: true },
   { key: 'remark', label: '备注', visible: false },

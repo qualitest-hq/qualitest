@@ -84,19 +84,6 @@
           <el-form-item>
             <el-checkbox v-model="form.includeEnv">包含首环境</el-checkbox>
           </el-form-item>
-
-          <el-form-item label="提示词">
-            <el-checkbox-group v-model="form.promptIds" class="save-as-tpl__checks">
-              <el-checkbox
-                v-for="p in prompts"
-                :key="String(p.aiPromptTemplateId)"
-                :label="String(p.aiPromptTemplateId)"
-              >
-                {{ p.templateTitle || p.aiPromptTemplateId }}
-              </el-checkbox>
-            </el-checkbox-group>
-            <p v-if="!prompts.length" class="save-as-tpl__hint">无项目级提示词</p>
-          </el-form-item>
         </div>
 
         <el-form-item>
@@ -116,10 +103,9 @@
 /**
  * 从当前测试项目另存为自定义项目模板。
  * 须填写模板名并勾选至少一个端（可多选，写入多条 authProfiles）；多端时每个端须已有名称。
- * 测试流为主轴：流内绑定接口与引用素材必带；可追加更多接口/素材/提示词，并可携带首环境。
+ * 测试流为主轴：流内绑定接口与引用素材必带；可追加更多接口/素材，并可携带首环境。
  */
 import { computed, getCurrentInstance, reactive, ref, watch } from 'vue'
-import { listAiPromptTemplate } from '@/api/ai/aiPromptTemplate'
 import { listTestFlow } from '@/api/project/testFlow'
 import { saveAsAuthTemplate } from '@/api/project/testProject'
 import { listTestProjectApi } from '@/api/project/testProjectApi'
@@ -154,7 +140,6 @@ const saving = ref(false)
 const flows = ref([])
 const apis = ref([])
 const assets = ref([])
-const prompts = ref([])
 
 const form = reactive({
   templateName: '',
@@ -163,7 +148,6 @@ const form = reactive({
   extraApiIds: [],
   extraAssetKeys: [],
   includeEnv: true,
-  promptIds: [],
   overwriteByName: false,
 })
 
@@ -293,7 +277,6 @@ async function onOpened() {
   try {
     form.overwriteByName = false
     form.includeEnv = true
-    form.promptIds = []
     form.extraAssetKeys = []
 
     const profileList = props.profiles || []
@@ -303,23 +286,14 @@ async function onOpened() {
       : (profileList.length > 1 ? '商城双端 Bearer' : '')
 
     const pid = props.testProjectId
-    const [flowRes, apiRes, assetRes, promptRes] = await Promise.all([
+    const [flowRes, apiRes, assetRes] = await Promise.all([
       listTestFlow({ testProjectId: pid, pageNum: 1, pageSize: 200 }),
       listTestProjectApi({ testProjectId: pid, pageNum: 1, pageSize: 500 }),
       listTestProjectAsset({ testProjectId: pid, pageNum: 1, pageSize: 200 }),
-      listAiPromptTemplate({
-        testProjectId: pid,
-        templateScope: 'project',
-        pageNum: 1,
-        pageSize: 200,
-      }),
     ])
     flows.value = flowRes?.rows || flowRes?.data || []
     apis.value = apiRes?.rows || apiRes?.data || []
     assets.value = assetRes?.rows || assetRes?.data || []
-    prompts.value = (promptRes?.rows || promptRes?.data || []).filter(
-      (p) => String(p.templateScope || 'project') === 'project',
-    )
 
     preselectFlowsForProfile()
     preselectExtraApis()
@@ -348,7 +322,6 @@ async function submit() {
       extraApiIds: form.extraApiIds,
       extraAssetKeys: form.extraAssetKeys,
       includeEnv: form.includeEnv,
-      promptIds: form.promptIds,
       overwriteByName: form.overwriteByName,
       dryRun: false,
     })

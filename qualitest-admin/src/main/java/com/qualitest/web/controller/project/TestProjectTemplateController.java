@@ -116,7 +116,7 @@ public class TestProjectTemplateController extends BaseController {
 
     /**
      * 按模板主键导出完整模板包 JSON：
-     * authProfiles（可多端）、预制接口、素材、环境、测试流、提示词；不含 formatVersion。
+     * authProfiles（可多端）、预制接口、素材、环境、测试流；不含 formatVersion。
      */
     @PreAuthorize("@ss.hasPermi('project:testProjectTemplate:query')")
     @GetMapping("/{testProjectTemplateId}/export")

@@ -141,15 +141,6 @@
           </AiChatMessageRow>
       </template>
 
-      <template #composer-prompt>
-        <AiPromptTemplateStrip
-            :disabled="designing"
-            :items="promptTemplates"
-            :loading="loadingPromptTemplates"
-            @select="applyPromptTemplate"
-        />
-      </template>
-
       <template #composer-input>
         <AiMentionComposer
             ref="composerRef"
@@ -189,11 +180,6 @@ import { ElMessage } from 'element-plus';
 
 import { useAiChatPanelBindings } from '@/composables/ai/useAiChatPanelBindings';
 
-import {
-  listAiDesignPromptTemplates,
-  type AiPromptTemplateItem,
-} from '@/api/project/testFlowAi';
-import { useAiPromptTemplates } from '@/composables/ai/useAiPromptTemplates';
 import AiChatAssistantMessage from '@/components/ai/AiChatAssistantMessage.vue';
 import AiChatMessageRow from '@/components/ai/AiChatMessageRow.vue';
 import AiChatShell from '@/components/ai/AiChatShell.vue';
@@ -211,7 +197,6 @@ import { isComposerDocEmpty } from '../composables/mentionComposer';
 import type { ComposerDoc } from '../types/mentionTypes';
 import { MENTION_CATEGORY_TAGS } from '../types/mentionTypes';
 import AiMentionComposer from './AiMentionComposer.vue';
-import AiPromptTemplateStrip from '@/components/ai/AiPromptTemplateStrip.vue';
 import { useAiStagingStore } from '../stores/aiStagingStore';
 import { useFlowCanvasStore } from '../stores/flowCanvasStore';
 import type {
@@ -274,19 +259,6 @@ const composerEmpty = ref(true);
 const autopilotEnabled = ref(isAutopilotEnabled());
 watch(autopilotEnabled, setAutopilotEnabled);
 
-const {
-  items: promptTemplates,
-  loading: loadingPromptTemplates,
-  load: loadPromptTemplates,
-} = useAiPromptTemplates(async () => {
-  const projectId = store.testProjectId?.trim();
-  if (store.canvasMode === 'template') {
-    return listAiDesignPromptTemplates(null);
-  }
-  if (!projectId) return [];
-  return listAiDesignPromptTemplates(projectId);
-});
-
 /** Shell 绑定：流式占位、智能贴底（!stickToBottom 显示「最新」按钮）、会话 Tab 操作 */
 const {
   shellRef,
@@ -320,16 +292,14 @@ const {
 /**
  * 侧栏打开时：
  * 1. 加载模型与会话列表/当前会话消息
- * 2. 拉取造流快捷提示词芯片
- * 3. 若 Staging 已空但会话仍有未确认造流 patch，则回灌到画布供确认
- * 4. 消费 Run 失败修复、节点「添加到对话」预填到输入框
+ * 2. 若 Staging 已空但会话仍有未确认造流 patch，则回灌到画布供确认
+ * 3. 消费 Run 失败修复、节点「添加到对话」预填到输入框
  */
 watch(
   () => store.aiDesignPanelOpen,
   (open) => {
     if (open) {
       bootstrap().then(async () => {
-        void loadPromptTemplates();
         await restorePendingStagingIfNeeded();
         applyPendingRunToComposer();
         applyPendingNodeToComposer();
@@ -337,14 +307,6 @@ watch(
     }
   },
 );
-
-function applyPromptTemplate(item: AiPromptTemplateItem) {
-  const text = item.templateContent?.trim();
-  if (!text || !composerRef.value) return;
-  composerRef.value.appendText(text.endsWith('\n') ? text : `${text}\n`);
-  composerRef.value.focus();
-  composerEmpty.value = false;
-}
 
 /** 节点右键「添加到对话」：pendingNodeToken 变化时写入 Composer */
 watch(pendingNodeToken, () => {

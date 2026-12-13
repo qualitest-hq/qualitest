@@ -2,7 +2,6 @@ package com.qualitest.project.support.templatepack;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.qualitest.ai.service.IAiPromptTemplateService;
 import com.qualitest.common.exception.ServiceException;
 import com.qualitest.project.domain.TestFlow;
 import com.qualitest.project.domain.TestProject;
@@ -69,8 +68,6 @@ class ProjectTemplateFromProjectServiceTest {
     @Mock
     private ITestProjectEnvService testProjectEnvService;
     @Mock
-    private IAiPromptTemplateService aiPromptTemplateService;
-    @Mock
     private TestProjectMapper testProjectMapper;
     @Mock
     private ITestProjectTemplateService templateService;
@@ -91,7 +88,6 @@ class ProjectTemplateFromProjectServiceTest {
                 testProjectApiService,
                 testFlowService,
                 testProjectEnvService,
-                aiPromptTemplateService,
                 testProjectMapper,
                 packService,
                 objectMapper);

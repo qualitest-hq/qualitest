@@ -252,27 +252,8 @@ class ImportLegacyNameGuardTest {
         assertTrue(ex.getMessage().contains("authConfig"));
     }
 
-    /**
-     * 前提：预制提示词条目带契约外字段。
-     * 期望：拒收。
-     */
     @Test
     @Order(14)
-    @DisplayName("负例：预制提示词未知字段拒收")
-    void templatePrompts_unknownField_rejected() throws Exception {
-        JsonNode pack = MAPPER.readTree(
-                "{\"templateName\":\"t\","
-                        + "\"templateApis\":[{\"apiName\":\"a\",\"apiPath\":\"/a\","
-                        + "\"requestValue\":{\"auth\":{\"mode\":\"none\"}}}],"
-                        + "\"templatePrompts\":[{\"title\":\"x\",\"templateTitle\":\"t\",\"templateContent\":\"c\"}]}");
-
-        ServiceException ex = assertThrows(ServiceException.class,
-                () -> ImportLegacyNameGuard.assertNoLegacyTemplatePack(pack));
-        assertTrue(ex.getMessage().contains("title"));
-    }
-
-    @Test
-    @Order(15)
     @DisplayName("负例：authProfiles 条目未知字段拒收")
     void templateAuthProfile_unknownField_rejected() throws Exception {
         JsonNode pack = MAPPER.readTree(
@@ -287,7 +268,7 @@ class ImportLegacyNameGuardTest {
     }
 
     @Test
-    @Order(16)
+    @Order(15)
     @DisplayName("负例：authProfiles.credential 未知字段拒收")
     void templateAuthCredential_unknownField_rejected() throws Exception {
         JsonNode pack = MAPPER.readTree(
@@ -301,7 +282,7 @@ class ImportLegacyNameGuardTest {
     }
 
     @Test
-    @Order(17)
+    @Order(16)
     @DisplayName("负例：库内模板 authProfiles 含未知字段拒收")
     void templateEntity_authProfiles_unknownField_rejected() {
         TestProjectTemplate tpl = TestProjectTemplate.builder()

@@ -20,7 +20,7 @@ import java.util.Map;
 /**
  * 项目模板包的导入、导出与校验。
  * 包根字段直接对应模板表 JSON 列：authProfiles（导入时至少 1 条，可多端）、templateApis、
- * templateAssets、templateEnvs、templateFlows、templatePrompts；另含 templateName 等元数据。
+ * templateAssets、templateEnvs、templateFlows；另含 templateName 等元数据。
  * 导入前会拒绝根级或条目上的未允许键。
  */
 @Service
@@ -95,7 +95,7 @@ public class ProjectTemplatePackService {
     }
 
     /**
-     * 按模板 id 导出包 Map（含接口、素材、环境、测试流、提示词等）。
+     * 按模板 id 导出包 Map（含接口、素材、环境、测试流等）。
      * 已删除或不存在的模板会失败。
      */
     public Map<String, Object> exportPack(Long testProjectTemplateId) {
