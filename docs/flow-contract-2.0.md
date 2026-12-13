@@ -258,7 +258,7 @@ IF
 
 ### 2.5 图节点壳（持久化）
 
-画布与 `graph_json` 中每个节点统一为：
+画布与 `graph_json` 中每个节点统一为（**字段字典权威**：[test-flow-nodes.md](./test-flow-nodes.md)；此处只钉契约壳）：
 
 ```jsonc
 {
@@ -271,7 +271,28 @@ IF
 ```
 
 - **`name`**：节点顶层必填；Run 步骤名与画布标题共用；写在节点壳，不落在 `data`。  
-- **`data`**：仅存该 `type` 的业务配置；不含画布 UI 状态字段（如 `selected` / `dragging`）。卡片副标题由前端根据 `type` + `data` 运行时计算，不落盘。
+- **`data`**：仅存该 `type` 的业务配置；不含画布 UI 状态字段（如 `selected` / `dragging`）。卡片副标题由前端根据 `type` + `data` 运行时计算，不落盘。  
+- **`meta`**（图顶层）：见 [test-flow-nodes.md「图外壳」](./test-flow-nodes.md)。
+
+### 2.5.1 校验响应 `issues[]`
+
+`FlowIssue`（`validate?stage=canvas|save|run|ingress|subflow`）。配置层 `OFF` 不会进入本数组。
+
+```jsonc
+{
+  "issues": [
+    {
+      "code": "RUN_READINESS_AUTH",       // 核心短码，或「插件id/短码」
+      "severity": "ERROR",                 // ERROR | WARNING
+      "stage": "RUN",                     // CANVAS | SAVE | RUN | INGRESS | SUBFLOW_CALL
+      "nodeId": "n_login",                // 与节点无关时可为 null
+      "message": "AUTH_LOGIN_FLOWKEY_COLLISION: …"
+    }
+  ]
+}
+```
+
+Stage × CODE 总表见 §2.2；项目覆盖见 `inspectionProfile`（[project-summary.md §2](./project-summary.md)）。
 
 ---
 

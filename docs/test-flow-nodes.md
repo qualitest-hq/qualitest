@@ -4,7 +4,26 @@
 
 英文版：[test-flow-nodes.en.md](./test-flow-nodes.en.md)  
 产品概念 / 项目鉴权：[project-summary.md](./project-summary.md) · 契约草案：[flow-contract-2.0.md](./flow-contract-2.0.md)  
-接口与 HTTP 配置/测值完整 JSONC：[http-config-and-values.md](./http-config-and-values.md)
+接口与 HTTP 配置/测值完整 JSONC：[http-config-and-values.md](./http-config-and-values.md)  
+Run 落盘：[run-persistence.md](./run-persistence.md) · 形状地图：[project-summary.md §8](./project-summary.md)
+
+---
+
+## 图外壳
+
+`test_flow.graph_json` 顶层（代码 `GraphJson` / `GraphMeta`）。场景列表在 `scenario-entry` 的 `data.scenarios`，**不**进 `meta`。
+
+```jsonc
+{
+  "nodes": [ /* 见「节点壳」与各节 */ ],
+  "edges": [ /* id / source / target / sourceHandle… */ ],
+  "meta": {
+    "schemaVersion": 2,                 // 只认当前版；不做旧图迁移
+    "viewport": { "x": 40, "y": 40, "zoom": 1 },
+    "layout": "default"                 // default | horizontal | horizontal-wrap | vertical
+  }
+}
+```
 
 ---
 
@@ -44,7 +63,7 @@
 | `subflow-return` | 子流返回 | 晋升 `out` 并挂父 `nodes.<id>.out` |
 | `pluginAction` | 插件步骤 | 调用已启用插件能力 |
 
-执行时还有审计步（非画布拖拽节点）：`run_config`、`snapshot` / `restore` 等，见 Run 详情。
+执行时还有审计步（非画布拖拽节点）：`runConfig`、`snapshot`、`resumeDecision`、`pluginInvoke` 等，JSONC 见 [run-persistence.md](./run-persistence.md)。
 
 ---
 

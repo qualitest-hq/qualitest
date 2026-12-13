@@ -455,6 +455,24 @@ Web 入口：**项目详情 → 插件挂载**（`/project/testProject/plugins/:
 
 `Invoker.invoke(pluginId, name, …)`；**禁止** `invoke("archive.create")` 全局按名路由。
 
+#### 平台 Invoke 信封（`PluginInvokeRequest`）
+
+能力 `args` 与 CLI `--config` 以各插件 `docs/design.md` 为准；平台侧入参信封如下：
+
+```jsonc
+{
+  "projectId": 1,                       // 可空；由调用方用环境所属项目补齐
+  "envId": 1,                           // 必填
+  "runId": 99,                          // 可选；写入 CLI 临时配置
+  "pluginId": "qualitest.sut-db-archive-point",
+  "capability": "archive.create",       // 须属该包 capabilities
+  "args": { "saveId": "cp-1" },         // 能力参数
+  "source": "pluginAction",             // 审计：挂点名 / pluginAction / pluginHost…
+  "hookName": null,                     // 挂点调度时非 null（如 onRunPrepare）
+  "runOutcome": null                    // 仅 onRunFinalize：success | failed | aborted
+}
+```
+
 ### 3.1 官方示例（非名录）
 
 | 包 | 私有能力（示例） | 被测旁 |

@@ -2,7 +2,8 @@
 
 > **一句话**：质衡怎么「够到」被测机上的业务 CLI（`sdap` / `sdss` 等）。  
 > **状态**：**已落地** `local-exec`、`exec-agent`；通道由平台**推断**。  
-> **总览**：[platform-plugins.md](./platform-plugins.md) · **执行代理专文**：[design.md](https://github.com/qualitest-hq/qualitest-plugin-sut-exec-agent/blob/main/docs/design.md)
+> **总览**：[platform-plugins.md](./platform-plugins.md) · **执行代理专文**：[design.md](https://github.com/qualitest-hq/qualitest-plugin-sut-exec-agent/blob/main/docs/design.md)  
+> **协议 JSONC**：本文 §3 为通道权威；插件仓 design 说明书 + 指针，勿另起第二套协议正文。
 
 ---
 

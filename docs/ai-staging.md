@@ -1,7 +1,7 @@
 # AI Staging / Diff
 
-> **用途**：改测试流图画布的产品路径——提案如何出现、如何确认、何时才算落盘。  
-> **不是**：节点字段字典、鉴权口径、测试勾选表。  
+> **用途**：改测试流图画布的产品路径——提案如何出现、如何确认、何时才算落盘；文末附 patch / meta JSONC。  
+> **不是**：节点字段字典、鉴权口径、测试勾选表、MCP 工具全量 I/O（见 [mcp-tool-io.md](./mcp-tool-io.md)）。  
 > 英文：[ai-staging.en.md](./ai-staging.en.md)
 
 概念地图：[project-summary.md](./project-summary.md) · 节点：[test-flow-nodes.md](./test-flow-nodes.md) · 验收铁律：手册 §B.0.1
@@ -145,3 +145,69 @@ issue.code 统一为 `RUN_READINESS_AUTH`；下表前缀仅出现在 **message**
 | 中断 | 取消 / SSE 断连：助手可带 `interrupted=true` + 已有轨迹；**不**回滚已发生的全自动写库 / Run |
 
 排障优先看：调用顺序是否触顶、某次 `submit_edges` 的 label/校验、全自动是否真的 `run_test_flow`。轨迹只负责可证伪，不替代修 MergeHelper 等回写缺陷。
+
+---
+
+## 9. 数据结构（JSONC）
+
+### 9.1 `FlowDesignPatch`（累积 / 规范化后的画布增量）
+
+前端把多次 `submit_*` 收成 Staging 单元；服务端模型见 `FlowDesignPatch`。
+
+```jsonc
+{
+  "addNodes": [ /* GraphNode 壳 + data；见 test-flow-nodes */ ],
+  "updateNodes": [ /* 同形；按 id 合并 */ ],
+  "addEdges": [ /* GraphEdge */ ],
+  "updateEdges": [],
+  "suggestedDeletes": {
+    "nodeIds": ["n_old"],
+    "edgeIds": ["e_old"]
+  },
+  "scenarioPatch": { /* 场景入口 meta 增量；字段以实现为准 */ },
+  "summary": "补登录探活与 Bearer 复用"
+}
+```
+
+### 9.2 助手 `result_meta_json`（摘录）
+
+```jsonc
+{
+  "explainOnly": false,
+  "interrupted": false,
+  "toolTrace": {
+    "calls": [
+      {
+        "name": "submit_http_node",
+        "ok": true,
+        "durationMs": 40,
+        "args": { /* 脱敏截断 ~2KB */ },
+        "result": { /* 脱敏截断 */ }
+      }
+    ]
+    // calls 上限随 maxSteps
+  },
+  "assetProposals": [
+    {
+      "key": "adminAuth.password",
+      "value": "***",
+      "remark": "管理端",
+      "status": "pending"              // pending | confirmed | rejected
+    }
+  ],
+  "authProfileProposals": [
+    {
+      "profileId": "adminBearer",
+      "action": "updated",             // created | updated
+      "status": "pending",
+      "before": { /* Profile 快照 */ },
+      "after": { /* … */ },
+      "patch": { /* 相对 before 的增量 */ },
+      "changedFields": ["headerValueTemplate"]
+    }
+  ],
+  "composerDoc": { /* 用户消息编辑器文档；历史气泡 chip */ }
+}
+```
+
+用户消息 meta 可含 `composerDoc`；SSE 事件 payload 见 [mcp-tool-io.md §5](./mcp-tool-io.md)。

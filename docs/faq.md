@@ -16,7 +16,7 @@
 2. 图里用了 Bearer，但**没有**对应来源（extract / inSeed / env / 已落盘素材）。
 3. 登录口应是免登（`mode=none`），却仍被补了托管 Bearer——查接口 `auth.mode`（Web/MCP/IDEA 均须显式带 mode；IDEA 靠免登注解自判）。
 
-→ [project-summary.md §5](./project-summary.md) · [flow-variables-and-values.md](./flow-variables-and-values.md)
+→ 概念 [project-summary.md §5](./project-summary.md)；**auth / Profile JSONC 权威** [http-config-and-values.md](./http-config-and-values.md)；变量语义 [flow-variables-and-values.md](./flow-variables-and-values.md)
 
 ### 确认 Staging 或运行时报 `AUTH_*`
 

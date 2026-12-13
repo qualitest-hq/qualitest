@@ -156,3 +156,14 @@
 - `until` 轮询未满足用 `TF_UNTIL_FAILED`（可重试）；后置脚本断言失败用 `TF_ASSERT_FAILED`（不重试）。
 - 非法 `mode` 抛 `TF_STEP_ERROR`，不静默回落。
 - 节点字段级写法见 [test-flow-nodes.md](./test-flow-nodes.md) 的 HTTP 节点章节。
+
+---
+
+## 7. 遗留列 `headers` / `cookies`（导入边界）
+
+接口表 / IDEA `ApiImportItem` 仍可能带顶层 **`headers`**、**`cookies`** JSON 字符串列。  
+**测值与跑流权威只认** `requestValue.headers` / `requestValue.cookies`（及结构侧 `requestConfig.headerParams` / `cookieParams`）。
+
+- 新导入（MCP `import_apis`、现行 Web）：不要再往遗留列写业务测值。  
+- IDEA 旧包若仍传这两列：以现行导入服务是否拒收/忽略为准；对照表见 [mcp-tool-io.md §3.1](./mcp-tool-io.md)。  
+- 查阅与查冗余时：遗留列 ≠ 第二套 `requestValue`。

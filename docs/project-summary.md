@@ -1,7 +1,7 @@
 # 质衡 · 产品概念地图
 
-> **用途**：核心对象、事实分层、主链路、鉴权；一屏建立心智，再按索引下钻专文。  
-> **不是**：模块走读与修时代码路径（见 [business-modules.md](./business-modules.md)）、节点字段字典、部署/勾选表 —— 那些见文末索引。  
+> **用途**：核心对象、事实分层、主链路、鉴权；**唯一产品总入口**——§7 专文清单、§8 数据结构 JSONC 地图。  
+> **不是**：模块走读与修时代码路径（下钻 [business-modules.md](./business-modules.md)）、节点字段字典正文、部署/勾选表 —— 见 §7。  
 > 英文：[project-summary.en.md](./project-summary.en.md)
 
 ---
@@ -58,7 +58,9 @@ flowchart TB
   "runConcurrencyMode": "serial_by_env",     // C；parallel | serial_by_env
   "allowPause": true,                        // C
   "openHttpAllowExternal": false,            // C；仅开放入站开跑
-  "inspectionProfile": {},                   // C；诊断码 → ERROR|WARNING|OFF
+  "inspectionProfile": {                     // C；诊断码 → ERROR|WARNING|OFF；权威示例见 §8
+    "RUN_READINESS_AUTH": "WARNING"
+  },
   "apiCount": 12,                            // C 缓存；Dashboard 另有实时 COUNT
   "lastApiSyncTime": "2026-03-26T00:00:00Z", // C 缓存
   "authProfiles": [],                        // H 权威；列 auth_profiles；解析/补头见 §5
@@ -211,22 +213,61 @@ HTTP 节点可配 **重试直到通过**（`retryUntil`）：最多请求 N 次�
 
 | 文档 | 何时看 |
 | ---- | ------ |
-| **本文** | 对象、事实分层、主链路、鉴权 |
-| [business-modules.md](./business-modules.md) | 模块地图、交界、修时必看路径、前后端同语义 |
+| **本文** | 对象、事实分层、主链路、鉴权；§8 形状地图 |
+| [business-modules.md](./business-modules.md) | 修时下钻：模块地图、交界、必看路径、前后端同语义 |
 | [http-config-and-values.md](./http-config-and-values.md) | 接口结构 / 测值 JSONC |
-| [test-flow-nodes.md](./test-flow-nodes.md) | 节点与断言方言 |
-| [flow-contract-2.0.md](./flow-contract-2.0.md) | 流契约 2.0 / Stage × CODE |
-| [ai-staging.md](./ai-staging.md) | AI Diff / Staging；`toolTrace` 排障 |
-| [flow-variables-and-values.md](./flow-variables-and-values.md) | 跑流变量与 HTTP 测值 |
+| [test-flow-nodes.md](./test-flow-nodes.md) | 节点与断言方言；图外壳 `meta` |
+| [flow-contract-2.0.md](./flow-contract-2.0.md) | 流契约 2.0 / Stage × CODE / `issues[]` |
+| [run-persistence.md](./run-persistence.md) | Run 落盘：`step_details` / 暂停态 / `out_summary` |
+| [ai-staging.md](./ai-staging.md) | AI Diff / Staging；patch / `toolTrace` JSONC |
+| [mcp-tool-io.md](./mcp-tool-io.md) | MCP/AI 工具 I/O、IDEA 导入对照、SSE |
+| [debug-and-suite.md](./debug-and-suite.md) | 调试 WirePack、测试套件 |
+| [flow-variables-and-values.md](./flow-variables-and-values.md) | 跑流变量与 HTTP 测值语义 |
 | [assets.md](./assets.md) | 素材库与测参文件 |
 | [project-template.md](./project-template.md) | 模板勾选 / 导入导出 / 另存 |
-| [platform-plugins.md](./platform-plugins.md) | 平台插件契约 |
-| [mcp.md](./mcp.md) | MCP；写流/跑流/导接口看成员角色；§0 人话场景 |
+| [platform-plugins.md](./platform-plugins.md) | 平台插件契约；Invoke 信封 |
+| [platform-ops-exec-channel.md](./platform-ops-exec-channel.md) | 执行通道协议（代理 HTTP 权威） |
+| [mcp.md](./mcp.md) | MCP 权限与人话场景（形状见 mcp-tool-io） |
 | [faq.md](./faq.md) | 日常使用疑问 |
 | [全面测试手册.md](./全面测试手册.md) | T1→T3 验收与 §F/§G |
 | [deploy.md](./deploy.md) | 部署 / Compose |
 | [testing-conventions.md](./testing-conventions.md) | 工程测试约定 |
 | [ROADMAP.md](../ROADMAP.md) | 排期与待办 |
 | [Demo AI 提示集](../../qualitest-demo-mall/docs/ai-test-flow-prompts.md) | 靶场造流提示正文 |
+
+---
+
+## 8. 数据结构 JSONC 地图
+
+形状正文在专文；本节只做**权威指针**与冗余归属。查字段从这里下钻。
+
+| 结构 | 权威专文 | 代码落点（摘要） | 备注 |
+| ---- | ---- | ---- | ---- |
+| 接口 `requestConfig` / `responseConfig` / `requestValue` / auth | [http-config-and-values.md](./http-config-and-values.md) | `ApiRequest*` / 接口表 JSON 列 | Profile 同文 §3；模板种子另见 template §1 |
+| 项目 `authProfiles` / `responseConvention` | 同上 + [project-template.md](./project-template.md) §1 | `test_project.auth_profiles` | 概念见本文 §5；faq 勿另起权威 |
+| 素材条目 | [assets.md](./assets.md) | `asset_variables` | |
+| `inspectionProfile` | 本文 §2 示例 | `InspectionProfileSupport` | 诊断码 → ERROR\|WARNING\|OFF |
+| 图节点 `data` / 节点壳 | [test-flow-nodes.md](./test-flow-nodes.md) | `FlowNodeType` / Handlers | |
+| 图外壳 `meta` | [test-flow-nodes.md](./test-flow-nodes.md)「图外壳」 | `GraphMeta` | schemaVersion / viewport / layout |
+| 契约 `in`/`out`/入口/return | [flow-contract-2.0.md](./flow-contract-2.0.md) | 交付 / 入口 Handler | 节点字段字典仍认 test-flow-nodes |
+| validate `issues[]` | [flow-contract-2.0.md](./flow-contract-2.0.md) | `FlowIssue` | |
+| 项目模板包 | [project-template.md](./project-template.md) §1 | `TestProjectTemplate` / Apply | |
+| Run `step_details` / 暂停态 / `out_summary` | [run-persistence.md](./run-persistence.md) | `StepResultWriter` 等 | |
+| Staging patch / `toolTrace` / 提案 | [ai-staging.md](./ai-staging.md) §9 | `FlowDesignPatch` / meta | |
+| MCP/`submit_*` / `import_apis` / SSE | [mcp-tool-io.md](./mcp-tool-io.md) | MCP tools / `FlowExternalChangeEvent` | 权限场景见 mcp.md |
+| IDEA 导入包 | [mcp-tool-io.md](./mcp-tool-io.md) §3.1 | `ApiImportParams` | 与 MCP items 字段名不完全同一套 |
+| 遗留接口列 `headers`/`cookies` | [http-config-and-values.md](./http-config-and-values.md) §7 | 导入 Item 遗留字段 | 测值权威在 `requestValue` |
+| WirePack / 套件 | [debug-and-suite.md](./debug-and-suite.md) | `DebugHttpWirePack*` / `TestSuite*` | |
+| 插件说明书骨架 / Invoke 信封 | [platform-plugins.md](./platform-plugins.md) | `PluginInvokeRequest` | 各插件 args → 插件仓 `design.md` |
+| 执行代理 HTTP | [platform-ops-exec-channel.md](./platform-ops-exec-channel.md) | ExecAgent 通道 | 插件 design 只保留说明书 + 指针 |
+
+**疑似冗余（权威归属）**
+
+| 形状 | 只认 | 其它出现处 |
+| ---- | ---- | ---- |
+| authProfiles / auth.mode | http-config + template §1 | 本文 §5 概念；faq 排障 |
+| 节点壳 | test-flow-nodes | flow-contract 只留契约差异 |
+| 执行代理协议 | platform-ops-exec-channel | exec-agent `design.md` 指针 |
+| 文档索引表 | **仅**本文 §7 | business-modules / AGENTS 回链 |
 
 

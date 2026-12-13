@@ -1,7 +1,7 @@
 # 质衡 · 业务模块地图
 
 > **用途**：按产品职责拆模块，**按字母 A→U 排列并依此阅读**（字母为稳定代号）；交界区区分「故意分层」与「共享核心 + 多入口」，避免把解耦当成多口径；§3 / §4 供改交界时对齐路径。  
-> **不是**：字段字典、节点契约、部署手册 —— 那些见文末索引与 [project-summary.md](./project-summary.md)。  
+> **定位**：从 [project-summary.md](./project-summary.md) 下钻的**修时专文**（不是第二本总目录）。字段字典 / 专文清单 / JSONC 地图见 summary §7 · §8。  
 > **边界**：业务主体在 `qualitest-system`；HTTP 入口在 `qualitest-admin`；前端在 `qualitest-ui/apps/web`。Maven 分包仅是部署边界，不等于业务模块。
 
 ---
@@ -261,17 +261,7 @@
 
 ## 5. 相关文档
 
-| 文档 | 何时看 |
-|---|---|
-| [project-summary.md](./project-summary.md) | 核心对象、主链路、鉴权概念 |
-| [http-config-and-values.md](./http-config-and-values.md) | 接口结构 / 测值 JSON 边界 |
-| [project-template.md](./project-template.md) | 模板勾选 / 导入导出 / 另存 |
-| [assets.md](./assets.md) | 素材库与测参文件 |
-| [flow-variables-and-values.md](./flow-variables-and-values.md) | 跑流变量与 HTTP 测值 |
-| [test-flow-nodes.md](./test-flow-nodes.md) | 节点与断言方言 |
-| [flow-contract-2.0.md](./flow-contract-2.0.md) | 流契约 2.0 / Stage × CODE |
-| [ai-staging.md](./ai-staging.md) | AI Diff / Staging |
-| [mcp.md](./mcp.md) | MCP 能力与人话场景 |
-| [platform-plugins.md](./platform-plugins.md) | 平台插件契约 |
-| [platform-ops-exec-channel.md](./platform-ops-exec-channel.md) | 执行通道 |
-| [faq.md](./faq.md) | 日常使用疑问 |
+本文是**修时下钻专文**，不是第二本总目录。
+
+- 产品概念 / 专文清单 / **数据结构 JSONC 地图** → [project-summary.md](./project-summary.md) §7 · §8
+- 字段形状以 summary §8 指向的专文为准（接口测值、节点、Run 落盘、MCP I/O 等）

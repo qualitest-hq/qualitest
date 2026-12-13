@@ -7,24 +7,16 @@
 先阅读并遵循：**[docs/testing-conventions.md](./docs/testing-conventions.md)**  
 （JUnit / Vitest；可读命名、AAA、断言对行为；生成代码必审。）
 
-## 其它常用入口
+## 文档入口（分层）
 
-| 文档 | 用途 |
+| 用途 | 文档 |
 |------|------|
-| [README.md](./README.md) | 快速开始与模块说明（含 English Summary） |
-| [CONTRIBUTING.md](./CONTRIBUTING.md) | 贡献方式 |
-| [CODE_OF_CONDUCT.md](./CODE_OF_CONDUCT.md) | 社区行为准则 |
-| [SECURITY.md](./SECURITY.md) | 安全披露 |
-| [docs/deploy.md](./docs/deploy.md) | 部署 / Compose / Flyway 运维约定 |
-| [docs/mcp.md](./docs/mcp.md) | MCP 配置与示例；§0 人话：写流=搭编排、跑流=点运行（前后端） |
-| [docs/project-summary.md](./docs/project-summary.md) | 产品概念 / 事实分层 / 鉴权 |
-| [docs/business-modules.md](./docs/business-modules.md) | 业务模块地图 / 交界 / 修时必看路径 / 前后端同语义 |
-| [docs/ai-staging.md](./docs/ai-staging.md) | AI Staging / Diff |
-| [docs/flow-variables-and-values.md](./docs/flow-variables-and-values.md) | 跑流变量与 HTTP 测值 |
-| [docs/assets.md](./docs/assets.md) | 素材库 |
-| [docs/project-template.md](./docs/project-template.md) · [en](./docs/project-template.en.md) | 项目模板（勾选 / 导入导出 / 另存） |
-| [docs/faq.md](./docs/faq.md) | 日常使用 FAQ（冒烟/靶场见测试手册 §F） |
-| [docs/platform-plugins.md](./docs/platform-plugins.md) | 平台插件契约（Web：侧栏插件管理总管；`runtime.cli` / `uiSlots` / 通道推断；实现对照 §10） |
-| [docs/platform-ops-exec-channel.md](./docs/platform-ops-exec-channel.md) | 执行通道（local-exec / exec-agent） |
+| **产品总入口**（概念 / 鉴权 / 专文索引 / 数据结构 JSONC 地图） | [docs/project-summary.md](./docs/project-summary.md) |
+| **修时代码**（模块 A→U、交界、必看路径、前后端同语义） | [docs/business-modules.md](./docs/business-modules.md) |
+| 部署 / Compose / Flyway | [docs/deploy.md](./docs/deploy.md) |
+| MCP 接入与权限场景 | [docs/mcp.md](./docs/mcp.md) · 工具 I/O 形状见 [docs/mcp-tool-io.md](./docs/mcp-tool-io.md) |
+| 社区与安全 | [README.md](./README.md) · [CONTRIBUTING.md](./CONTRIBUTING.md) · [SECURITY.md](./SECURITY.md) · [CODE_OF_CONDUCT.md](./CODE_OF_CONDUCT.md) |
+
+专文清单与形状权威统一看 **project-summary §7 / §8**，勿在本文再维护完整表。
 
 回复与用户可见说明默认使用中文。
