@@ -17,11 +17,12 @@ import java.util.Set;
 /**
  * 导入字段名校验：接口导入项与项目模板包只认当前允许的键名，出现未允许键则整批拒绝。
  * <p>
- * 模板包根级仅允许 templateName / remark / enableStatus / sortNum /
- * authProfiles / templateApis / templateAssets / templateEnvs / templateFlows；
- * 根上出现其它键（例如历史 formatVersion）一律拒绝。
+ * 模板包根级仅允许：templateName、remark、enableStatus、sortNum、
+ * authProfiles、templateApis、templateAssets、templateEnvs、templateFlows、templatePluginMounts；
+ * 根上出现其它键一律拒绝。
  * authProfiles 每条只允许 name、match、headerName、headerValueTemplate、responseConvention、credential；
  * match / responseConvention / credential 子对象也各自有允许键白名单。
+ * templatePluginMounts 每条只允许 pluginId、mountJson。
  */
 public final class ImportLegacyNameGuard {
 
@@ -41,7 +42,7 @@ public final class ImportLegacyNameGuard {
     /** 导入包 JSON 顶层不支持的键 */
     private static final Set<String> PACK_ROOT_UNSUPPORTED = Set.of("configVersion");
 
-    /** 项目模板包根级允许的键 */
+    /** 项目模板包根级允许的键（含预制插件挂载数组 templatePluginMounts）。 */
     private static final Set<String> TEMPLATE_PACK_ALLOWED_ROOT = Set.of(
             "templateName",
             "remark",
@@ -51,7 +52,13 @@ public final class ImportLegacyNameGuard {
             "templateApis",
             "templateAssets",
             "templateEnvs",
-            "templateFlows");
+            "templateFlows",
+            "templatePluginMounts");
+
+    /** 模板预制插件挂载条目上允许出现的键（仅插件标识与挂载对象）。 */
+    private static final Set<String> TEMPLATE_PLUGIN_MOUNT_ALLOWED = Set.of(
+            "pluginId",
+            "mountJson");
 
     /** 模板 authProfiles 条目允许的键 */
     private static final Set<String> TEMPLATE_AUTH_PROFILE_ALLOWED = Set.of(
@@ -179,7 +186,7 @@ public final class ImportLegacyNameGuard {
     }
 
     /**
-     * 校验项目模板包 JSON：根级键白名单，并递归检查 authProfiles、预制接口、素材、流。
+     * 校验项目模板包 JSON：根级键白名单，并检查 authProfiles、预制接口、素材、流、插件挂载条目上的未知键。
      */
     public static void assertNoLegacyTemplatePack(JsonNode root) {
         if (root == null || !root.isObject()) {
@@ -205,10 +212,14 @@ public final class ImportLegacyNameGuard {
         if (templateFlows != null && templateFlows.isArray()) {
             scanTemplateFlows(templateFlows);
         }
+        JsonNode pluginMounts = root.get("templatePluginMounts");
+        if (pluginMounts != null && pluginMounts.isArray()) {
+            scanTemplatePluginMounts(pluginMounts);
+        }
     }
 
     /**
-     * 校验库内模板实体各 JSON 列：authProfiles 条目与子对象、预制接口 / 素材 / 流。
+     * 校验库内模板实体各 JSON 列：authProfiles 条目与子对象、预制接口 / 素材 / 流 / 插件挂载。
      * 列为空则跳过该列。
      */
     public static void assertNoLegacyTemplateEntity(TestProjectTemplate template) {
@@ -230,6 +241,10 @@ public final class ImportLegacyNameGuard {
         if (StrUtil.isNotBlank(template.getTemplateFlows())) {
             JsonNode flows = parseJsonArrayOrThrow(template.getTemplateFlows(), "templateFlows");
             scanTemplateFlows(flows);
+        }
+        if (StrUtil.isNotBlank(template.getTemplatePluginMounts())) {
+            JsonNode mounts = parseJsonArrayOrThrow(template.getTemplatePluginMounts(), "templatePluginMounts");
+            scanTemplatePluginMounts(mounts);
         }
     }
 
@@ -333,6 +348,24 @@ public final class ImportLegacyNameGuard {
                 continue;
             }
             String unknown = firstDisallowedObjectKey(row, TEMPLATE_ASSET_ALLOWED);
+            if (unknown != null) {
+                throw unsupportedField(unknown);
+            }
+        }
+    }
+
+    /**
+     * 扫描预制插件挂载数组：每条须为对象，且对象上只允许 pluginId、mountJson 两个键。
+     */
+    private static void scanTemplatePluginMounts(JsonNode array) {
+        if (array == null || !array.isArray()) {
+            return;
+        }
+        for (JsonNode row : array) {
+            if (row == null || !row.isObject()) {
+                continue;
+            }
+            String unknown = firstDisallowedObjectKey(row, TEMPLATE_PLUGIN_MOUNT_ALLOWED);
             if (unknown != null) {
                 throw unsupportedField(unknown);
             }

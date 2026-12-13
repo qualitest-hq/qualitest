@@ -102,6 +102,7 @@
 1. 对勾选且执行代理可达的环境，经代理 `POST /uninstall` 删被测侧业务二进制（失败记入 `cliUninstallFailed`，**不回滚**质衡侧）。
 2. 扫测试流图：删除该 `pluginId` 的 `pluginAction` 节点及相连边；若本包声明 `onCheckpoint` 且卸后无其它仍启用的存档挂点包，则清除 http/script/assign 上的 `snapshotBefore`。
 3. 软删该插件的项目挂载与环境绑定；软删登记；删除**插件目录**下该包文件夹（插件目录是唯一来源，重启发现不会让已卸载的包复活）。
+4. **不**清理项目模板中的 `templatePluginMounts`（模板是共享种子包；编辑页可标「包未登记」）。
 
 候选环境见 `GET /project/pluginHost/uninstall-candidates?pluginId=`（仍有未软删绑定的环境）。不建 CLI 安装账；未勾选 / 代理不通 / 未绑定的机器卸后不再追，需自行跑 `uninstall.sh`。
 

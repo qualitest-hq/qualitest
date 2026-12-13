@@ -10,9 +10,9 @@ import lombok.Setter;
 import java.util.List;
 
 /**
- * 从已有测试项目另存为鉴权项目模板的请求体。
- * 须指定 templateName 与 profileIds（至少一个端）；测试流为主轴：流内绑定的接口与引用素材由服务端强制打包；
- * 勾选多个端时写入多条 authProfiles；其余可通过 extra* 追加。
+ * 从已有测试项目另存为自定义项目模板的请求体。
+ * 须指定 templateName 与 profileIds（至少一个端）；测试流为主轴：流内绑定的接口与引用素材由服务端强制打进模板包；
+ * 勾选多个端时写入多条 authProfiles；还可通过 extra* 追加接口与素材，并可选择是否带上首环境与项目插件挂载。
  */
 @Getter
 @Setter
@@ -30,19 +30,25 @@ public class SaveAsAuthTemplateParams {
      */
     private List<String> profileIds;
 
-    /** 要带走的测试流主键；可空（会 warning）。 */
+    /** 要带走的测试流主键；可空（空时会给出提示，模板可不含登录流）。 */
     @JsonFormat(shape = JsonFormat.Shape.STRING)
     private List<Long> flowIds;
 
-    /** 可追加接口主键（不含流已关联的亦可；服务端会与锁定集合并）。 */
+    /** 可追加接口主键（不含流已关联的亦可；服务端会与流锁定集合并）。 */
     @JsonFormat(shape = JsonFormat.Shape.STRING)
     private List<Long> extraApiIds;
 
     /** 可追加素材 key（流引用的 key 服务端强制并入）。 */
     private List<String> extraAssetKeys;
 
-    /** 是否包含项目首环境；缺省 true。 */
+    /** 是否把项目排序第一条环境写入 templateEnvs；未传或 true 表示包含。 */
     private Boolean includeEnv;
+
+    /**
+     * 是否把本项目未删除的插件挂载写入 templatePluginMounts。
+     * 仅导出 pluginId 与 mountJson，不导出插件包文件；未传或 true 表示包含。
+     */
+    private Boolean includePluginMounts;
 
     /** true 时同名自定义模板覆盖更新。 */
     private Boolean overwriteByName;

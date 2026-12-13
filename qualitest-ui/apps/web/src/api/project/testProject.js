@@ -52,7 +52,10 @@ export function myProjectContext(testProjectId) {
   })
 }
 
-/** 从项目模板追加鉴权端（一模板可多端，同名跳过），并种子尚未存在的预制接口/流/素材 */
+/**
+ * 从项目模板写入本项目：追加鉴权端（同名跳过），种子预制接口 / 流 / 环境 / 素材 / 插件挂载。
+ * 成功时 res.data 为字符串提示数组（可空），例如某插件包未登记。
+ */
 export function applyAuthTemplates(testProjectId, templateIds) {
   return request({
     url: `/project/testProject/${testProjectId}/applyAuthTemplates`,
@@ -63,7 +66,8 @@ export function applyAuthTemplates(testProjectId, templateIds) {
 
 /**
  * 从本项目另存为自定义项目模板。
- * data 须含 templateName、profileIds（至少一个端 id）；按所选流打包接口/素材等写入模板表。
+ * data 须含 templateName、profileIds（至少一个端 id）；按所选流打包接口/素材等；
+ * includeEnv / includePluginMounts 控制是否带走首环境与项目挂载。
  */
 export function saveAsAuthTemplate(testProjectId, data) {
   return request({

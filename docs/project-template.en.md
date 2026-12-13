@@ -5,7 +5,7 @@
 > Schema & samples: [project-template/](./project-template/) · AI prompt: `qualitest-system/.../project-template/AI_PROMPT.md` (same as admin **Copy prompt**).  
 > Concepts & Apply details: [project-summary.en.md §5](./project-summary.en.md) · API/auth JSONC: [http-config-and-values.md](./http-config-and-values.md).
 
-Project templates hold **auth-related APIs only** (login / probe / captcha, etc.). **Do not** stuff full business APIs into a template — ingest those via the IntelliJ plugin, MCP `import_apis`, or the Web API library ([mcp.en.md §3.5](./mcp.en.md)).
+Project templates hold **auth-related APIs only** (login / probe / captcha, etc.). **Do not** stuff full business APIs into a template — ingest those via the IntelliJ plugin, MCP `import_apis`, or the Web API library ([mcp.en.md §3.5](./mcp.en.md)). Optional `templatePluginMounts` seeds **project-level plugin mounts** (`pluginId` + `mountJson`) only — never installs packages or enables env bindings.
 
 ---
 
@@ -20,6 +20,7 @@ One template pack may hold **multiple** Auth Profiles (`authProfiles` length ≥
 | Prefab assets `templateAssets` | Entries `{ key, value, remark }` → asset library (e.g. `adminAuth` / `clientAuth`) |
 | Prefab env | Fill create-project placeholder `baseUrl`, merge env vars (customized URLs are not overwritten); **only the first env** applies when multiple exist |
 | Prefab flows | Login flows, etc.; extracts can derive managed headers |
+| Prefab plugin mounts `templatePluginMounts` | Upsert project mounts by `pluginId` (skip existing); **no** package install / **no** env enable |
 
 Managed-header derivation order on Apply (per profile):
 

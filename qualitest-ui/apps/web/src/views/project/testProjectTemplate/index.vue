@@ -442,6 +442,12 @@
             @open-canvas="handleOpenFlowCanvas"
           />
         </el-form-item>
+        <el-form-item class="tpl-apis-form-item" label-width="0">
+          <PrefabricatedPluginMountPanel
+            v-model="form.templatePluginMounts"
+            :read-only="isReadonlyForm"
+          />
+        </el-form-item>
       </el-form>
       <template #footer>
         <div class="tpl-drawer-footer">
@@ -514,7 +520,7 @@
 /**
  * 项目模板管理页：列表、启用开关、增改查克隆、模板包导入导出。
  * 表单「端鉴权」可添加多行（路径前缀 / 托管头 / 业务响应约定）；提交时至少保留一行。
- * 另含预制接口、预制环境、预制素材、预制流。
+ * 另含预制接口、预制环境、预制素材、预制流、预制插件挂载（pluginId + mountJson）。
  */
 import { onMounted, onActivated } from 'vue'
 import { useRouter } from 'vue-router'
@@ -534,6 +540,7 @@ import PrefabricatedApiPanel from './components/PrefabricatedApiPanel.vue'
 import PrefabricatedEnvPanel from './components/PrefabricatedEnvPanel.vue'
 import PrefabricatedFlowPanel from './components/PrefabricatedFlowPanel.vue'
 import PrefabricatedParamPanel from './components/PrefabricatedParamPanel.vue'
+import PrefabricatedPluginMountPanel from './components/PrefabricatedPluginMountPanel.vue'
 import { useTemplateFlowDraftStore } from './stores/templateFlowDraftStore'
 import {
   emptyTemplateAuthProfileForm,

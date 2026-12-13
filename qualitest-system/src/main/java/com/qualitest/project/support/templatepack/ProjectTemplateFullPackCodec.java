@@ -16,17 +16,16 @@ import java.util.Map;
 
 /**
  * 项目模板包与模板表实体之间的编解码。
- * 导出：把库内各 JSON 列解析成包内数组（authProfiles、templateApis、Assets、Envs、Flows）。
- * 导入：把包内数组写成可入库的 JSON 字符串；authProfiles 须至少 1 条对象，
- * 条目可含 name、match、headerName、headerValueTemplate、responseConvention、credential；
- * 并校验素材条目结构。导出包根只含模板元数据与上述 JSON 列，不含 formatVersion。
+ * 导出：把库内 JSON 列解析成包内数组字段（鉴权端、预制接口、素材、环境、测试流、插件挂载）。
+ * 导入：把包内数组写成可入库的 JSON 字符串；authProfiles 须至少 1 条对象；
+ * templateApis 不能缺或为空数组；素材与插件挂载会做结构校验；缺省的可选数组写成 []。
  */
 @Component
 public class ProjectTemplateFullPackCodec {
 
     /**
      * 实体 → 模板包 Map，供导出下载。
-     * templateFlows 等列从 JSON 字符串解析成数组；空列给出空数组。
+     * 各 JSON 列从字符串解析成数组；空列或解析失败给出空数组；含 templatePluginMounts。
      */
     public Map<String, Object> toPack(TestProjectTemplate entity) {
         Map<String, Object> pack = new LinkedHashMap<>();
@@ -48,13 +47,15 @@ public class ProjectTemplateFullPackCodec {
         pack.put("templateAssets", parseArrayOrEmpty(entity.getTemplateAssets()));
         pack.put("templateEnvs", parseArrayOrEmpty(entity.getTemplateEnvs()));
         pack.put("templateFlows", parseArrayOrEmpty(entity.getTemplateFlows()));
+        pack.put("templatePluginMounts", parseArrayOrEmpty(entity.getTemplatePluginMounts()));
         return pack;
     }
 
     /**
      * 包 JSON → 待入库实体。
-     * 固定写成自定义模板；templateFlows 允许空数组；templateApis 不能缺或空；
-     * authProfiles 须为至少 1 条对象的数组；templateAssets 条目须为 {key, value, remark}。
+     * templateApis 不能缺或为空数组；authProfiles 须为至少 1 条对象的数组；
+     * templateAssets / templatePluginMounts 会解析校验（插件挂载校验 pluginId 唯一且 mountJson 为对象）；
+     * templateEnvs / templateFlows / templatePluginMounts 缺省写成 []。
      */
     public TestProjectTemplate fromPack(JsonNode node) {
         if (node == null || node.isNull() || !node.isObject()) {
@@ -75,6 +76,8 @@ public class ProjectTemplateFullPackCodec {
         String authProfiles = requireAuthProfiles(node.get("authProfiles"));
         String templateAssets = toJsonArrayString(node.get("templateAssets"), "templateAssets");
         PrefabricatedTemplateExtrasSupport.parseParams(templateAssets);
+        String templatePluginMounts = toJsonArrayString(node.get("templatePluginMounts"), "templatePluginMounts");
+        PrefabricatedTemplateExtrasSupport.parsePluginMounts(templatePluginMounts);
 
         TestProjectTemplate entity = TestProjectTemplate.builder()
                 .templateName(templateName)
@@ -83,6 +86,7 @@ public class ProjectTemplateFullPackCodec {
                 .templateAssets(templateAssets)
                 .templateEnvs(toJsonArrayString(node.get("templateEnvs"), "templateEnvs"))
                 .templateFlows(toJsonArrayString(node.get("templateFlows"), "templateFlows"))
+                .templatePluginMounts(templatePluginMounts)
                 .enableStatus(intOrDefault(node.get("enableStatus"), 1))
                 .sortNum(intOrDefault(node.get("sortNum"), 0))
                 .delStatus(0)
@@ -91,13 +95,17 @@ public class ProjectTemplateFullPackCodec {
         return entity;
     }
 
-    /** 统计接口 / 素材 / 环境 / 流数量。 */
+    /**
+     * 统计模板实体各预制数组条数。
+     * 返回 apiCount、assetCount、envCount、flowCount、pluginMountCount。
+     */
     public Map<String, Object> summaryOf(TestProjectTemplate entity) {
         Map<String, Object> summary = new LinkedHashMap<>();
         summary.put("apiCount", arraySize(entity.getTemplateApis()));
         summary.put("assetCount", arraySize(entity.getTemplateAssets()));
         summary.put("envCount", arraySize(entity.getTemplateEnvs()));
         summary.put("flowCount", arraySize(entity.getTemplateFlows()));
+        summary.put("pluginMountCount", arraySize(entity.getTemplatePluginMounts()));
         return summary;
     }
 

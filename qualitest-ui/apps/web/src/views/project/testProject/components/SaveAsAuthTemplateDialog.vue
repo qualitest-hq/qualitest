@@ -84,6 +84,10 @@
           <el-form-item>
             <el-checkbox v-model="form.includeEnv">包含首环境</el-checkbox>
           </el-form-item>
+          <el-form-item>
+            <el-checkbox v-model="form.includePluginMounts">带上项目插件挂载</el-checkbox>
+            <p class="save-as-tpl__hint">只拷贝 pluginId 与 mountJson，不打包插件 zip</p>
+          </el-form-item>
         </div>
 
         <el-form-item>
@@ -103,7 +107,8 @@
 /**
  * 从当前测试项目另存为自定义项目模板。
  * 须填写模板名并勾选至少一个端（可多选，写入多条 authProfiles）；多端时每个端须已有名称。
- * 测试流为主轴：流内绑定接口与引用素材必带；可追加更多接口/素材，并可携带首环境。
+ * 测试流为主轴：流内绑定接口与引用素材必带；可追加更多接口/素材；
+ * 默认可带走首环境与项目插件挂载（仅 pluginId + mountJson，不打包插件文件）。
  */
 import { computed, getCurrentInstance, reactive, ref, watch } from 'vue'
 import { listTestFlow } from '@/api/project/testFlow'
@@ -141,6 +146,7 @@ const flows = ref([])
 const apis = ref([])
 const assets = ref([])
 
+/** 另存表单；includePluginMounts 默认 true，只带走 pluginId+mountJson。 */
 const form = reactive({
   templateName: '',
   profileIds: [],
@@ -148,6 +154,7 @@ const form = reactive({
   extraApiIds: [],
   extraAssetKeys: [],
   includeEnv: true,
+  includePluginMounts: true,
   overwriteByName: false,
 })
 
@@ -277,6 +284,7 @@ async function onOpened() {
   try {
     form.overwriteByName = false
     form.includeEnv = true
+    form.includePluginMounts = true
     form.extraAssetKeys = []
 
     const profileList = props.profiles || []
@@ -322,6 +330,7 @@ async function submit() {
       extraApiIds: form.extraApiIds,
       extraAssetKeys: form.extraAssetKeys,
       includeEnv: form.includeEnv,
+      includePluginMounts: form.includePluginMounts,
       overwriteByName: form.overwriteByName,
       dryRun: false,
     })

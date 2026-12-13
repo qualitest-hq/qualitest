@@ -27,10 +27,12 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * 项目模板「鉴权 Profile / 预制素材 / 预制环境 / 预制测试流」解析，以及托管头的派生。
+ * 项目模板预制内容解析，以及托管头派生。
  * <p>
+ * 覆盖：鉴权端 authProfiles、预制素材、预制环境、预制测试流、预制插件挂载。
  * 一份模板的 authProfiles 可含多条端配置；每条可带路径前缀、托管头、响应约定与可选 credential。
  * 预制素材条目为 {key, value, remark}。
+ * 预制插件挂载条目为 {pluginId, mountJson}：pluginId 标识插件，mountJson 为项目级挂载字段对象。
  * 托管头按端处理：该条已写全 headerName + headerValueTemplate 则直接用；
  * 否则优先该条 credential 捷径，再按 credential.asset（单端无 asset 时回落）从预制测试流 extracts 派生。
  * 端名称由 resolveTemplateProfileName 解析：单端可回落模板名，多端每条必须有 name。
@@ -139,6 +141,69 @@ public final class PrefabricatedTemplateExtrasSupport {
         private final String envUrl;
         /** 环境变量条目的 JSON 数组字符串（key/value/remark 列表）。 */
         private final String envVariablesJson;
+    }
+
+    /**
+     * 一条预制插件项目挂载（写入项目挂载表前的中间结构）。
+     */
+    @Getter
+    @Builder
+    public static class PrefabPluginMount {
+        /** 插件标识，对应挂载表 plugin_id。 */
+        private final String pluginId;
+        /** 挂载字段对象，序列化后写入挂载表 mount_json；可为空对象。 */
+        private final Map<String, Object> mountJson;
+    }
+
+    /**
+     * 解析模板上的预制插件挂载 JSON 数组。
+     * 空白或字面 null 返回空列表；非数组文本抛业务异常。
+     * 缺 pluginId 的条目跳过；同一数组内 pluginId 重复抛业务异常；
+     * mountJson 缺省视为空对象，若出现且不是对象则抛业务异常。
+     *
+     * @param mountsJson 模板库列 template_plugin_mounts 的 JSON 文本
+     * @return 解析后的挂载条目列表（保序）
+     */
+    public static List<PrefabPluginMount> parsePluginMounts(String mountsJson) {
+        List<PrefabPluginMount> out = new ArrayList<>();
+        if (StrUtil.isBlank(mountsJson) || "null".equalsIgnoreCase(mountsJson.trim())) {
+            return out;
+        }
+        JSONArray arr;
+        try {
+            arr = JSON.parseArray(mountsJson.trim());
+        } catch (Exception e) {
+            throw new ServiceException("模板预制插件挂载不是合法 JSON 数组");
+        }
+        if (arr == null || arr.isEmpty()) {
+            return out;
+        }
+        Set<String> seen = new LinkedHashSet<>();
+        for (int i = 0; i < arr.size(); i++) {
+            Object item = arr.get(i);
+            if (!(item instanceof JSONObject row)) {
+                throw new ServiceException("templatePluginMounts[" + i + "] 须为对象");
+            }
+            String pluginId = StrUtil.trimToNull(row.getString("pluginId"));
+            if (pluginId == null) {
+                continue;
+            }
+            if (!seen.add(pluginId)) {
+                throw new ServiceException("templatePluginMounts 内 pluginId 重复: " + pluginId);
+            }
+            Map<String, Object> mountJson = new LinkedHashMap<>();
+            Object rawMount = row.get("mountJson");
+            if (rawMount instanceof JSONObject mj) {
+                mountJson.putAll(mj);
+            } else if (rawMount != null && !(rawMount instanceof JSONObject)) {
+                throw new ServiceException("templatePluginMounts[" + i + "].mountJson 须为对象");
+            }
+            out.add(PrefabPluginMount.builder()
+                    .pluginId(pluginId)
+                    .mountJson(mountJson)
+                    .build());
+        }
+        return out;
     }
 
     /**

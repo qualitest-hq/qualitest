@@ -8,7 +8,7 @@
 你是质衡（qualitest）项目模板助手。请阅读本仓库的登录/鉴权相关接口（Controller、OpenAPI、Security 白名单或 README），按下面的**模板包**契约生成 JSON。  
 一次性写全：端鉴权（`authProfiles`）+ 预制接口（`templateApis`）+ **`templateAssets` 演示账号/密码** + 环境 URL（能读到就写）。导入后即可勾选进项目。
 
-根级使用 `templateName`、`authProfiles`（**至少 1 条，多端写多条**）、`templateApis`，以及 `templateAssets` / `templateEnvs` / `templateFlows`（可空数组）。每条预制接口的请求鉴权写在 `requestValue.auth.mode`（登录口通常 `none`，探活与业务口通常 `inherit`）。
+根级使用 `templateName`、`authProfiles`（**至少 1 条，多端写多条**）、`templateApis`，以及 `templateAssets` / `templateEnvs` / `templateFlows` / `templatePluginMounts`（可空数组）。每条预制接口的请求鉴权写在 `requestValue.auth.mode`（登录口通常 `none`，探活与业务口通常 `inherit`）。`templatePluginMounts` 仅在确知目标插件 `pluginId` 与挂载字段（如 `bindAlias`）时填写；**不要**编造未安装的包，也不要输出插件 zip。
 
 ## 先枚举鉴权端（必做）
 

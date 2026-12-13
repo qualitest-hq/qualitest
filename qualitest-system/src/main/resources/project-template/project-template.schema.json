@@ -80,6 +80,22 @@
       }
     },
     "templateEnvs": { "type": "array" },
-    "templateFlows": { "type": "array" }
+    "templateFlows": { "type": "array" },
+    "templatePluginMounts": {
+      "type": "array",
+      "description": "预制插件项目挂载；勾选进项目时按 pluginId 幂等写入挂载表，不装包、不写环境启用",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["pluginId"],
+        "properties": {
+          "pluginId": { "type": "string", "minLength": 1 },
+          "mountJson": {
+            "type": "object",
+            "description": "项目挂载取值，如 { bindAlias: \"demo-mall\" }；可省略或 {}"
+          }
+        }
+      }
+    }
   }
 }

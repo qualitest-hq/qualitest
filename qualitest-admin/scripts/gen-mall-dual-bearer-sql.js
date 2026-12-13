@@ -1,12 +1,13 @@
 /**
  * 把「管理端 Bearer」「客户端 Bearer」两套导出 JSON 合并成「商城双端 Bearer」一条
- * INSERT VALUES 片段，用于写入 V1__baseline.sql 的 test_project_template 种子。
+ * INSERT VALUES 片段，写入基线库 test_project_template 种子行。
  *
  * 合并结果：
  * - authProfiles：两条端（管理端 pathPrefix + 客户端 /api/）
  * - templateApis / templateFlows：两端数组首尾相接
  * - templateAssets：adminAuth + clientAuth 口令
  * - templateEnvs：一条默认环境 http://localhost:8801
+ * - templatePluginMounts：[]（本种子不含插件挂载）
  *
  * 用法：node gen-mall-dual-bearer-sql.js <input.json> <output.sql>
  */
@@ -63,6 +64,7 @@ const templateAssets = [
 ]
 const templateEnvs = [{ envName: '默认环境', envUrl: 'http://localhost:8801', envVariables: [] }]
 const templateFlows = [...(admin.template_flows || []), ...(client.template_flows || [])]
+const templatePluginMounts = []
 
 function j(v) {
   // V1 VALUES 风格：JSON 内双引号写成 \"
@@ -70,10 +72,10 @@ function j(v) {
 }
 
 const id = '2100000000000000003'
-// VALUES 列序：id, name, authProfiles, apis, assets, envs, flows,
+// VALUES 列序：id, name, authProfiles, apis, assets, envs, flows, pluginMounts,
 // enable, sort, remark, del, create_time, update_time
 const sql = `-- 商城双端 Bearer：一模板含管理端+客户端 Profile / 素材 / 登录流
-(${id},'商城双端 Bearer',${j(authProfiles)},${j(templateApis)},${j(templateAssets)},${j(templateEnvs)},${j(templateFlows)},1,30,'管理端+客户端双端鉴权冷启动；建项勾本套即可',0,'2026-08-19 10:54:45',NULL)
+(${id},'商城双端 Bearer',${j(authProfiles)},${j(templateApis)},${j(templateAssets)},${j(templateEnvs)},${j(templateFlows)},${j(templatePluginMounts)},1,30,'管理端+客户端双端鉴权冷启动；建项勾本套即可',0,'2026-08-19 10:54:45',NULL)
 `
 
 fs.writeFileSync(outputPath, sql, 'utf8')

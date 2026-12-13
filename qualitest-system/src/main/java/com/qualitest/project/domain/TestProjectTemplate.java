@@ -13,10 +13,9 @@ import org.apache.ibatis.type.Alias;
 import java.io.Serial;
 
 /**
- * 项目模板对象 test_project_template
- *
- * @author qualitest
- * @date 2026-09-09
+ * 项目模板表实体（test_project_template）。
+ * 一份模板可含鉴权端、预制接口、素材、环境、测试流与预制插件挂载；
+ * 勾选进项目时按各列规则种子写入，插件挂载只写项目挂载表、不安装插件包。
  */
 @Getter
 @Setter
@@ -68,6 +67,14 @@ public class TestProjectTemplate extends BaseEntity {
      * 流内 HTTP 节点的 extracts 用于生成凭证规则与托管头。
      */
     private String templateFlows;
+
+    /**
+     * 预制插件项目挂载 JSON 数组（可空；空白或未写时按空数组处理）。
+     * 每条形如 {pluginId, mountJson}：pluginId 为插件标识，mountJson 为该插件在本项目上的挂载字段对象（可为空对象）。
+     * 勾选模板进项目时：按 pluginId 写入项目挂载表；同项目已有未删除的同 pluginId 则整条跳过；
+     * 若仅有软删行则复活并写入本次 mountJson；宿主未安装该插件包时仍写入挂载行并产生提示，不会安装插件包，也不会打开环境启用或写入环境配置。
+     */
+    private String templatePluginMounts;
 
     /** 启用标记：0 禁用（不可勾选进项目），1 启用。 */
     private Integer enableStatus;

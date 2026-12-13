@@ -274,7 +274,8 @@ public class TestProjectTemplateServiceImpl implements ITestProjectTemplateServi
     }
 
     /**
-     * 克隆为自定义项目模板
+     * 克隆为自定义项目模板。
+     * 完整复制鉴权端、预制接口、素材、环境、测试流与预制插件挂载；新模板启用，名称加「(副本)」后缀。
      *
      * @param testProjectTemplateId 源模板主键
      * @return 新模板主键
@@ -291,6 +292,7 @@ public class TestProjectTemplateServiceImpl implements ITestProjectTemplateServi
                 .templateAssets(source.getTemplateAssets())
                 .templateEnvs(source.getTemplateEnvs())
                 .templateFlows(source.getTemplateFlows())
+                .templatePluginMounts(source.getTemplatePluginMounts())
                 .enableStatus(1)
                 .sortNum(source.getSortNum() != null ? source.getSortNum() : 0)
                 .delStatus(0)
@@ -329,7 +331,8 @@ public class TestProjectTemplateServiceImpl implements ITestProjectTemplateServi
     /**
      * 写入前校验：名称唯一、预制接口非空且每条含 requestValue.auth.mode、JSON 列无未允许键；
      * authProfiles 空白则置 null，非空则须能解析为对象数组（空数组 [] 放行）；
-     * 素材条目为 {key, value, remark}；其余空 JSON 列补 []。
+     * 素材条目为 {key, value, remark}；预制插件挂载须 pluginId 唯一且 mountJson 为对象；
+     * 环境 / 流 / 插件挂载等空 JSON 列补 []。
      *
      * @param entity    项目模板
      * @param excludeId 改名时排除自身主键，新增传 null
@@ -364,6 +367,10 @@ public class TestProjectTemplateServiceImpl implements ITestProjectTemplateServi
         }
         if (StrUtil.isBlank(entity.getTemplateFlows())) {
             entity.setTemplateFlows("[]");
+        }
+        PrefabricatedTemplateExtrasSupport.parsePluginMounts(entity.getTemplatePluginMounts());
+        if (StrUtil.isBlank(entity.getTemplatePluginMounts())) {
+            entity.setTemplatePluginMounts("[]");
         }
         String name = entity.getTemplateName().trim();
         entity.setTemplateName(name);

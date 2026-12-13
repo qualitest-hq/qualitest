@@ -14,10 +14,8 @@ import java.io.Serializable;
 import java.util.Date;
 
 /**
- * 项目模板 Result 对象
- *
- * @author qualitest
- * @since 2026-09-09
+ * 项目模板查询结果。
+ * JSON 列以字符串返回，含鉴权端、预制接口、素材、环境、测试流、预制插件挂载。
  */
 @Getter
 @Setter
@@ -50,6 +48,12 @@ public class TestProjectTemplateResult implements Serializable {
 
     /** 预制测试流 JSON 数组。 */
     private String templateFlows;
+
+    /**
+     * 预制插件项目挂载 JSON 数组字符串。
+     * 元素为 {pluginId, mountJson}；空表示模板不含插件挂载种子。
+     */
+    private String templatePluginMounts;
 
     /** 启用标记：0 禁用，1 启用。 */
     @Excel(name = "启用状态", readConverterExp = "0=禁用,1=启用")

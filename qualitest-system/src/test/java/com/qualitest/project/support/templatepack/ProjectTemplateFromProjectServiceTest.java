@@ -12,6 +12,7 @@ import com.qualitest.project.mapper.TestProjectMapper;
 import com.qualitest.project.mapper.TestProjectTemplateMapper;
 import com.qualitest.project.params.SaveAsAuthTemplateParams;
 import com.qualitest.project.service.ITestFlowService;
+import com.qualitest.project.service.ITestPluginProjectMountService;
 import com.qualitest.project.service.ITestProjectApiService;
 import com.qualitest.project.service.ITestProjectEnvService;
 import com.qualitest.project.service.ITestProjectService;
@@ -44,10 +45,9 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
- * 测 ProjectTemplateFromProjectService：从项目另存完整鉴权模板。
- * 边界：流绑定接口强制打包与 apiId remap、素材按 key 裁剪、authProfiles 单条带托管头与响应约定、
- * dryRun 不写库、无接口失败。
- * 单跑：mvn test -DskipTests=false -pl qualitest-system -am -Dtest=ProjectTemplateFromProjectServiceTest
+ * 测 ProjectTemplateFromProjectService：从项目另存自定义项目模板。
+ * 覆盖：流绑定接口强制打包与 apiId 重写、素材按 key 裁剪、authProfiles 单条带托管头与响应约定、
+ * dryRun 不写库、无接口失败；另存时可导出项目插件挂载（Mock 挂载服务）。
  */
 @ExtendWith(MockitoExtension.class)
 @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
@@ -67,6 +67,8 @@ class ProjectTemplateFromProjectServiceTest {
     private ITestFlowService testFlowService;
     @Mock
     private ITestProjectEnvService testProjectEnvService;
+    @Mock
+    private ITestPluginProjectMountService pluginProjectMountService;
     @Mock
     private TestProjectMapper testProjectMapper;
     @Mock
@@ -88,6 +90,7 @@ class ProjectTemplateFromProjectServiceTest {
                 testProjectApiService,
                 testFlowService,
                 testProjectEnvService,
+                pluginProjectMountService,
                 testProjectMapper,
                 packService,
                 objectMapper);

@@ -21,9 +21,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * 项目模板包编解码单测。
- * 覆盖：往返保留 flows / authProfiles / templateAssets、空 flows、根级未知字段拒收、
- * authProfiles 缺失或空拒、多条合法、素材缺 key 时 parseParams 跳过。
- * 单跑：mvn test -DskipTests=false -pl qualitest-system -am -Dtest=ProjectTemplateFullPackCodecTest
+ * 覆盖：往返保留 flows / authProfiles / templateAssets / templatePluginMounts、空 flows、
+ * 根级未知字段拒收、authProfiles 缺失或空拒、多条合法、素材缺 key 时 parseParams 跳过、
+ * 插件挂载往返与缺省空数组。
  */
 @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
 class ProjectTemplateFullPackCodecTest {
@@ -35,12 +35,12 @@ class ProjectTemplateFullPackCodecTest {
     private final ObjectMapper mapper = new ObjectMapper();
 
     /**
-     * 前提：实体含非空 templateFlows、单条 authProfiles、按 key 的素材。
-     * 期望：导出写 authProfiles / templateAssets；导入后名称、流、Profile、素材都还在。
+     * 前提：实体含非空 templateFlows、单条 authProfiles、按 key 的素材、一条插件挂载。
+     * 期望：导出含上述数组字段；导入后名称、流、端、素材、挂载都还在，摘要计数正确。
      */
     @Test
     @Order(1)
-    @DisplayName("模板包 round-trip 保留 flows / authProfiles / templateAssets")
+    @DisplayName("模板包 round-trip 保留 flows / authProfiles / assets / pluginMounts")
     void pack_roundTrip_keepsFlows() throws Exception {
         TestProjectTemplate entity = TestProjectTemplate.builder()
                 .templateName("Pack Demo")
@@ -50,6 +50,7 @@ class ProjectTemplateFullPackCodecTest {
                 .templateAssets("[{\"key\":\"adminAuth\",\"value\":{\"username\":\"a\"}}]")
                 .templateEnvs("[{\"envName\":\"local\",\"envUrl\":\"http://127.0.0.1:8800\"}]")
                 .templateFlows("[{\"flowName\":\"登录\",\"graphJson\":{\"nodes\":[],\"edges\":[]}}]")
+                .templatePluginMounts("[{\"pluginId\":\"qualitest.sut-db-archive-point\",\"mountJson\":{\"bindAlias\":\"demo\"}}]")
                 .enableStatus(1)
                 .sortNum(10)
                 .build();
@@ -60,13 +61,16 @@ class ProjectTemplateFullPackCodecTest {
 
         assertTrue(pack.containsKey("authProfiles"));
         assertTrue(pack.containsKey("templateAssets"));
+        assertTrue(pack.containsKey("templatePluginMounts"));
         assertEquals("Pack Demo", back.getTemplateName());
         assertTrue(back.getTemplateFlows().contains("登录"));
         assertTrue(back.getTemplateApis().contains("/login"));
         assertTrue(back.getAuthProfiles().contains("/api/"));
         assertTrue(back.getTemplateAssets().contains("adminAuth"));
+        assertTrue(back.getTemplatePluginMounts().contains("qualitest.sut-db-archive-point"));
         assertEquals(1, codec.summaryOf(back).get("flowCount"));
         assertEquals(1, codec.summaryOf(back).get("assetCount"));
+        assertEquals(1, codec.summaryOf(back).get("pluginMountCount"));
         assertFalse(codec.summaryOf(back).containsKey("kind"));
     }
 
@@ -196,6 +200,40 @@ class ProjectTemplateFullPackCodecTest {
         assertTrue(entity.getTemplateAssets().contains("name"));
         assertFalse(entity.getTemplateAssets().contains("\"key\""));
         assertTrue(PrefabricatedTemplateExtrasSupport.parseParams(entity.getTemplateAssets()).isEmpty());
+    }
+
+    /**
+     * 前提：包内含 pluginId+mountJson 挂载数组，或省略该字段。
+     * 期望：有则解析入库并可再解析；缺省时实体列为 [] 且摘要计数为 0。
+     */
+    @Test
+    @Order(7)
+    @DisplayName("templatePluginMounts 往返与缺省空数组")
+    void pack_pluginMounts_roundTrip_andDefaultEmpty() throws Exception {
+        String withMounts = """
+                {
+                  "templateName": "With Mounts",
+                  %s,
+                  "templateApis": [{"apiName":"登录","apiPath":"/login"}],
+                  "templatePluginMounts": [
+                    {"pluginId":"qualitest.sut-db-archive-point","mountJson":{"bindAlias":"demo"}}
+                  ]
+                }
+                """.formatted(ONE_PROFILE);
+        TestProjectTemplate entity = codec.fromPack(mapper.readTree(withMounts));
+        assertTrue(entity.getTemplatePluginMounts().contains("bindAlias"));
+        assertEquals(1, PrefabricatedTemplateExtrasSupport.parsePluginMounts(entity.getTemplatePluginMounts()).size());
+
+        String noMounts = """
+                {
+                  "templateName": "No Mounts",
+                  %s,
+                  "templateApis": [{"apiName":"登录","apiPath":"/login"}]
+                }
+                """.formatted(ONE_PROFILE);
+        TestProjectTemplate empty = codec.fromPack(mapper.readTree(noMounts));
+        assertEquals("[]", empty.getTemplatePluginMounts());
+        assertEquals(0, codec.summaryOf(empty).get("pluginMountCount"));
     }
 
 }

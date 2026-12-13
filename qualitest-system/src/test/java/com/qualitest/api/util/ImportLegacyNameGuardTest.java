@@ -19,9 +19,9 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * 测 ImportLegacyNameGuard：导入链路只认当前契约字段。
- * 边界：只扫对象键名，不认字符串值里的同名文本。
- * 单跑：mvn test -DskipTests=false -pl qualitest-system -am -Dtest=ImportLegacyNameGuardTest
+ * 测 ImportLegacyNameGuard：接口导入项与项目模板包只认允许出现的键名，未知键整批拒绝。
+ * 模板包根级允许含 templatePluginMounts；挂载条目只允许 pluginId、mountJson。
+ * 只扫对象键名，不认字符串值里的同名文本。
  */
 @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
 class ImportLegacyNameGuardTest {
@@ -203,7 +203,7 @@ class ImportLegacyNameGuardTest {
     }
 
     /**
-     * 前提：模板包根级出现契约外字段。
+     * 前提：模板包根级出现不允许的键（如旧名 apis）。
      * 期望：拒收并提示不支持该字段。
      */
     @Test
@@ -219,7 +219,7 @@ class ImportLegacyNameGuardTest {
     }
 
     /**
-     * 前提：模板包根级含 formatVersion。
+     * 前提：模板包根级含 formatVersion（不在允许键列表内）。
      * 期望：拒收。
      */
     @Test
@@ -237,7 +237,7 @@ class ImportLegacyNameGuardTest {
     }
 
     /**
-     * 前提：预制口带契约外字段。
+     * 前提：预制接口条目带不允许的键。
      * 期望：拒收。
      */
     @Test

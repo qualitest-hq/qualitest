@@ -10,6 +10,7 @@ import com.qualitest.api.model.ProjectAuthConfig.ProjectAuthProfile;
 import com.qualitest.project.auth.ProjectAuthConfigSupport;
 import com.qualitest.common.exception.ServiceException;
 import com.qualitest.project.domain.TestFlow;
+import com.qualitest.project.domain.TestPluginProjectMount;
 import com.qualitest.project.domain.TestProject;
 import com.qualitest.project.domain.TestProjectApi;
 import com.qualitest.project.domain.TestProjectAsset;
@@ -17,6 +18,7 @@ import com.qualitest.project.domain.TestProjectEnv;
 import com.qualitest.project.mapper.TestProjectMapper;
 import com.qualitest.project.params.SaveAsAuthTemplateParams;
 import com.qualitest.project.service.ITestFlowService;
+import com.qualitest.project.service.ITestPluginProjectMountService;
 import com.qualitest.project.service.ITestProjectApiService;
 import com.qualitest.project.service.ITestProjectEnvService;
 import com.qualitest.project.service.ITestProjectService;
@@ -38,11 +40,12 @@ import java.util.Objects;
 import java.util.Set;
 
 /**
- * 从已跑通鉴权的测试项目另存为自定义项目模板。
+ * 从已配置鉴权的测试项目另存为自定义项目模板。
  * 以所选测试流为主轴：流内 HTTP 绑定的接口与引用到的素材必须打进包；
- * 还可经 extra 参数追加更多接口、素材、环境。
+ * 还可经 extra 参数追加更多接口与素材，并可选择是否带走首环境与项目插件挂载。
  * 通过 profileIds 勾选一个或多个项目端：路径匹配、托管头与响应约定写入模板 authProfiles（可多条）；
  * 多端时每个端必须已有非空 name，单端且 name 为空时用模板名作为端名称。
+ * 插件挂载只导出 pluginId 与 mountJson，不导出插件包文件。
  */
 @Service
 public class ProjectTemplateFromProjectService {
@@ -51,6 +54,8 @@ public class ProjectTemplateFromProjectService {
     private final ITestProjectApiService testProjectApiService;
     private final ITestFlowService testFlowService;
     private final ITestProjectEnvService testProjectEnvService;
+    /** 读取本项目未删除的插件挂载，供另存写入 templatePluginMounts。 */
+    private final ITestPluginProjectMountService pluginProjectMountService;
     private final TestProjectMapper testProjectMapper;
     private final ProjectTemplatePackService packService;
     private final ObjectMapper objectMapper;
@@ -60,6 +65,7 @@ public class ProjectTemplateFromProjectService {
             ITestProjectApiService testProjectApiService,
             ITestFlowService testFlowService,
             ITestProjectEnvService testProjectEnvService,
+            ITestPluginProjectMountService pluginProjectMountService,
             TestProjectMapper testProjectMapper,
             ProjectTemplatePackService packService,
             ObjectMapper objectMapper) {
@@ -67,6 +73,7 @@ public class ProjectTemplateFromProjectService {
         this.testProjectApiService = testProjectApiService;
         this.testFlowService = testFlowService;
         this.testProjectEnvService = testProjectEnvService;
+        this.pluginProjectMountService = pluginProjectMountService;
         this.testProjectMapper = testProjectMapper;
         this.packService = packService;
         this.objectMapper = objectMapper;
@@ -75,6 +82,7 @@ public class ProjectTemplateFromProjectService {
     /**
      * 按请求从项目组装模板包并导入为自定义模板。
      * 须提供 templateName 与至少一条 profileIds；先解析并校验端名称，再收集流绑定接口与素材；
+     * includeEnv / includePluginMounts 未传或为 true 时分别带走首环境与项目挂载；
      * dryRun 时只预览不写库；流关联接口不可被 extra 剔除。
      */
     @Transactional(rollbackFor = Exception.class)
@@ -222,6 +230,26 @@ public class ProjectTemplateFromProjectService {
             }
         }
 
+        // 可选：导出本项目未删除挂载为 templatePluginMounts（仅 pluginId + mountJson）
+        List<Map<String, Object>> templatePluginMounts = new ArrayList<>();
+        boolean includePluginMounts = params.getIncludePluginMounts() == null
+                || Boolean.TRUE.equals(params.getIncludePluginMounts());
+        if (includePluginMounts) {
+            List<TestPluginProjectMount> mounts = pluginProjectMountService.selectTestPluginProjectMountList(
+                    TestPluginProjectMount.builder().testProjectId(testProjectId).delStatus(0).build());
+            if (mounts != null) {
+                for (TestPluginProjectMount row : mounts) {
+                    if (row == null || StrUtil.isBlank(row.getPluginId())) {
+                        continue;
+                    }
+                    Map<String, Object> entry = new LinkedHashMap<>();
+                    entry.put("pluginId", row.getPluginId().trim());
+                    entry.put("mountJson", parseMountJsonObject(row.getMountJson()));
+                    templatePluginMounts.add(entry);
+                }
+            }
+        }
+
         List<Map<String, Object>> authProfilesOut = new ArrayList<>();
         for (ProjectAuthProfile selected : profiles) {
             String profileName = PrefabricatedTemplateExtrasSupport.resolveTemplateProfileName(
@@ -238,6 +266,7 @@ public class ProjectTemplateFromProjectService {
         pack.put("templateAssets", templateAssets);
         pack.put("templateEnvs", templateEnvs);
         pack.put("templateFlows", templateFlows);
+        pack.put("templatePluginMounts", templatePluginMounts);
 
         Map<String, Object> lockedSummary = new LinkedHashMap<>();
         lockedSummary.put("apiIds", lockedApiIds.stream().map(String::valueOf).toList());
@@ -418,14 +447,38 @@ public class ProjectTemplateFromProjectService {
     }
 
     /**
-     * 把项目里选中的一端改写成模板 authProfiles 条目。
+     * 项目挂载表 mount_json 文本 → Map，写入模板条目的 mountJson。
+     * 空白、非对象或解析失败时返回空 Map。
+     */
+    private static Map<String, Object> parseMountJsonObject(String raw) {
+        if (StrUtil.isBlank(raw)) {
+            return new LinkedHashMap<>();
+        }
+        try {
+            Object parsed = JSONUtil.parse(raw.trim());
+            if (parsed instanceof Map<?, ?> map) {
+                Map<String, Object> out = new LinkedHashMap<>();
+                for (Map.Entry<?, ?> e : map.entrySet()) {
+                    if (e.getKey() != null) {
+                        out.put(String.valueOf(e.getKey()), e.getValue());
+                    }
+                }
+                return out;
+            }
+        } catch (Exception ignored) {
+            // fall through
+        }
+        return new LinkedHashMap<>();
+    }
+
+    /**
+     * 项目端 → 模板 authProfiles 一条。
      * 写出 name、match.pathPrefix、headerName、headerValueTemplate、responseConvention；
-     * 不带项目侧 Profile id。
+     * 不写项目侧端 id，也不写 credential。
      *
      * @param profileName 写入条目的端名称
      * @param profile     项目中被另存的那一端
      */
-    /** 项目端 → 模板 authProfiles 一条：只写 name / match / 托管头 / 响应约定，不写项目端 id 与 credential。 */
     private static Map<String, Object> authProfileOf(String profileName, ProjectAuthProfile profile) {
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("name", profileName);

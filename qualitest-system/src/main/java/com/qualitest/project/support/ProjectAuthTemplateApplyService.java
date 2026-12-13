@@ -3,6 +3,7 @@ package com.qualitest.project.support;
 import cn.hutool.core.util.IdUtil;
 import cn.hutool.core.util.StrUtil;
 import cn.hutool.json.JSONUtil;
+import com.alibaba.fastjson2.JSONObject;
 import com.qualitest.api.model.ProjectAuthConfig;
 import com.qualitest.api.model.ProjectAuthConfig.PrefabricatedApi;
 import com.qualitest.api.model.ProjectAuthConfig.ProjectAuthProfile;
@@ -12,7 +13,12 @@ import com.qualitest.api.util.ImportLegacyNameGuard;
 import com.qualitest.api.util.RequestConfigImportNormalizer;
 import com.qualitest.common.exception.ServiceException;
 import com.qualitest.common.utils.DateUtils;
+import com.qualitest.plugin.PluginException;
+import com.qualitest.plugin.enable.PluginEnableService;
+import com.qualitest.plugin.manifest.PluginManifest;
+import com.qualitest.plugin.mount.ProjectMountSupport;
 import com.qualitest.project.domain.TestFlow;
+import com.qualitest.project.domain.TestPluginProjectMount;
 import com.qualitest.project.domain.TestProject;
 import com.qualitest.project.domain.TestProjectApi;
 import com.qualitest.project.domain.TestProjectEnv;
@@ -20,6 +26,7 @@ import com.qualitest.project.constant.TestProjectConstants;
 import com.qualitest.project.domain.TestProjectTemplate;
 import com.qualitest.project.mapper.TestProjectMapper;
 import com.qualitest.project.service.ITestFlowService;
+import com.qualitest.project.service.ITestPluginProjectMountService;
 import com.qualitest.project.service.ITestProjectApiGroupService;
 import com.qualitest.project.service.ITestProjectApiService;
 import com.qualitest.project.service.ITestProjectEnvService;
@@ -29,6 +36,7 @@ import com.qualitest.project.support.PrefabricatedTemplateExtrasSupport.DerivedC
 import com.qualitest.project.support.PrefabricatedTemplateExtrasSupport.PrefabEnv;
 import com.qualitest.project.support.PrefabricatedTemplateExtrasSupport.PrefabFlow;
 import com.qualitest.project.support.PrefabricatedTemplateExtrasSupport.PrefabParam;
+import com.qualitest.project.support.PrefabricatedTemplateExtrasSupport.PrefabPluginMount;
 import com.qualitest.project.support.PrefabricatedTemplateExtrasSupport.TemplateAuthProfile;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -46,7 +54,7 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * 把勾选的项目模板写入项目鉴权配置，并种子尚未存在的接口 / 参数 / 测试流。
+ * 把勾选的项目模板写入测试项目：鉴权端、预制接口、测试流、环境、素材、插件挂载。
  * <p>
  * 规则简述：
  * <ul>
@@ -57,8 +65,10 @@ import java.util.Set;
  *   <li>预制接口按 method+path 去重，已有则不插入、不改已有行；鉴权只认 requestValue.auth；</li>
  *   <li>托管头按端派生：该条写全则直接用；否则 credential 捷径，再按 credential.asset 从登录流 extracts 派生
  *       （单端无 asset 时回落取流中首条）；仍不全则拒绝该条；</li>
- *   <li>预制素材 → 项目素材库（端同名跳过时仍会补种子）；环境变量只取预制环境的 envVariables；</li>
- *   <li>预制测试流按 flowName 去重后写入项目测试流，并尽量绑定项目接口 id。</li>
+ *   <li>预制素材写入项目素材库（端同名跳过时仍会补种子）；环境变量只取预制环境的 envVariables；</li>
+ *   <li>预制测试流按 flowName 去重后写入项目测试流，并尽量绑定项目接口 id；</li>
+ *   <li>预制插件挂载按 pluginId 写入项目挂载表：已有未删除行跳过，软删行复活，无行则新增；
+ *       已登记插件会校验挂载字段，未登记仍写挂载并加入返回提示；不安装插件包、不打开环境启用。</li>
  * </ul>
  */
 @Service
@@ -76,6 +86,10 @@ public class ProjectAuthTemplateApplyService {
     private final ITestProjectService testProjectService;
     private final ITestFlowService testFlowService;
     private final ITestProjectEnvService testProjectEnvService;
+    /** 项目插件挂载表读写（种子 templatePluginMounts 时使用）。 */
+    private final ITestPluginProjectMountService pluginProjectMountService;
+    /** 查询宿主是否已登记插件包、读取说明书以校验挂载字段（不触发安装）。 */
+    private final PluginEnableService pluginEnableService;
 
     public ProjectAuthTemplateApplyService(
             ITestProjectTemplateService testProjectTemplateService,
@@ -84,7 +98,9 @@ public class ProjectAuthTemplateApplyService {
             ITestProjectApiGroupService testProjectApiGroupService,
             @Lazy ITestProjectService testProjectService,
             @Lazy ITestFlowService testFlowService,
-            ITestProjectEnvService testProjectEnvService) {
+            ITestProjectEnvService testProjectEnvService,
+            ITestPluginProjectMountService pluginProjectMountService,
+            PluginEnableService pluginEnableService) {
         this.testProjectTemplateService = testProjectTemplateService;
         this.testProjectMapper = testProjectMapper;
         this.testProjectApiService = testProjectApiService;
@@ -92,16 +108,20 @@ public class ProjectAuthTemplateApplyService {
         this.testProjectService = testProjectService;
         this.testFlowService = testFlowService;
         this.testProjectEnvService = testProjectEnvService;
+        this.pluginProjectMountService = pluginProjectMountService;
+        this.pluginEnableService = pluginEnableService;
     }
 
     /**
      * 按勾选顺序把模板写入项目。
      * 每套模板先解析全部 authProfiles：按端名跳过已有端、追加新端并派生托管头；
-     * 再写项目 auth_profiles，然后种子接口 → 测试流（含 inSeed）→ 环境 / 素材口令
-     * （后三项即使端名已存在仍会补种子）。
+     * 再写项目 auth_profiles，然后依次种子接口、测试流、环境、素材、插件挂载
+     * （流 / 环境 / 素材 / 挂载即使某端名已存在仍会补种子）。
+     *
+     * @return 非致命提示列表（例如某插件包未在宿主登记）；无提示时为空列表
      */
     @Transactional(rollbackFor = Exception.class)
-    public void apply(Long testProjectId, List<Long> templateIds) {
+    public List<String> apply(Long testProjectId, List<Long> templateIds) {
         if (testProjectId == null) {
             throw new ServiceException("项目不能为空");
         }
@@ -169,11 +189,14 @@ public class ProjectAuthTemplateApplyService {
         testProjectMapper.updateTestProject(update);
 
         seedApis(testProjectId, toSeed);
+        List<String> warnings = new ArrayList<>();
         for (TestProjectTemplate template : sourceTemplates) {
             seedFlows(testProjectId, template);
             seedProjectEnvFromTemplate(testProjectId, template);
             seedAssetParams(testProjectId, template);
+            seedPluginMounts(testProjectId, template, warnings);
         }
+        return warnings;
     }
 
     /**
@@ -471,6 +494,77 @@ public class ProjectAuthTemplateApplyService {
         patch.setAssetVariables(next);
         patch.setUpdateTime(DateUtils.getNowDate());
         testProjectMapper.updateAssetVariables(patch);
+    }
+
+    /**
+     * 把模板中的预制插件挂载写入本项目挂载表。
+     * 每个 pluginId 只查一次挂载行（含已软删）：未删除则跳过；已软删则复活并覆盖 mountJson；无行则新增。
+     * 宿主已登记该插件时按说明书中的项目挂载字段声明校验 mountJson，不合格则加入提示并跳过该条；
+     * 未登记时仍写入挂载行并加入「包未登记」提示，不会安装或发现插件包。
+     *
+     * @param testProjectId 目标项目
+     * @param template      来源模板
+     * @param warnings      可追加的提示列表（本方法只追加，不清空）
+     */
+    private void seedPluginMounts(Long testProjectId, TestProjectTemplate template, List<String> warnings) {
+        List<PrefabPluginMount> mounts = PrefabricatedTemplateExtrasSupport.parsePluginMounts(
+                template.getTemplatePluginMounts());
+        if (mounts.isEmpty()) {
+            return;
+        }
+        String templateLabel = StrUtil.blankToDefault(template.getTemplateName(), String.valueOf(template.getTestProjectTemplateId()));
+        for (PrefabPluginMount mount : mounts) {
+            if (mount == null || StrUtil.isBlank(mount.getPluginId())) {
+                continue;
+            }
+            String pluginId = mount.getPluginId().trim();
+            // 一次查出含软删：未删跳过；软删复活；无行新增
+            List<TestPluginProjectMount> existingRows = pluginProjectMountService.selectTestPluginProjectMountList(
+                    TestPluginProjectMount.builder()
+                            .testProjectId(testProjectId)
+                            .pluginId(pluginId)
+                            .build());
+            TestPluginProjectMount existing = (existingRows == null || existingRows.isEmpty())
+                    ? null
+                    : existingRows.get(0);
+            if (existing != null && (existing.getDelStatus() == null || existing.getDelStatus() == 0)) {
+                continue;
+            }
+            JSONObject mountObj = mount.getMountJson() == null
+                    ? new JSONObject()
+                    : new JSONObject(mount.getMountJson());
+            var manifestOpt = pluginEnableService.findManifest(pluginId);
+            if (manifestOpt.isPresent()) {
+                try {
+                    PluginManifest manifest = manifestOpt.get();
+                    if (manifest.getProjectMount() != null) {
+                        mountObj = ProjectMountSupport.requireValidMount(manifest.getProjectMount(), mountObj);
+                    }
+                } catch (PluginException e) {
+                    warnings.add("模板「" + templateLabel + "」插件挂载 " + pluginId
+                            + " 校验失败已跳过: " + e.getMessage());
+                    continue;
+                }
+            } else {
+                // 未登记：仍写入挂载，提示用户去装包后再启用
+                warnings.add("pluginId=" + pluginId + " 包未登记，已写挂载；请先在插件管理安装后再启用");
+            }
+            String mountJsonStr = mountObj.toJSONString();
+            if (existing != null) {
+                // 软删行：复活并覆盖 mountJson
+                existing.setMountJson(mountJsonStr);
+                existing.setDelStatus(0);
+                existing.setUpdateTime(DateUtils.getNowDate());
+                pluginProjectMountService.updateTestPluginProjectMount(existing);
+            } else {
+                pluginProjectMountService.insertTestPluginProjectMount(TestPluginProjectMount.builder()
+                        .testProjectId(testProjectId)
+                        .pluginId(pluginId)
+                        .mountJson(mountJsonStr)
+                        .delStatus(0)
+                        .build());
+            }
+        }
     }
 
     /** 构建项目内「METHOD 规范化路径 → 接口主键」索引，供种子流绑接口。 */

@@ -716,7 +716,13 @@ function confirmApplyTemplates() {
   applyAuthTemplates(pid, templateIds)
     .then((res) => {
       if (res.code === 200) {
-        proxy?.$modal?.msgSuccess?.('模板已添加到项目')
+        // data 为服务端非致命提示（如插件包未登记仍已写挂载）；有则警告展示，无则成功提示
+        const warnings = Array.isArray(res.data) ? res.data.filter(Boolean) : []
+        if (warnings.length) {
+          proxy?.$modal?.msgWarning?.(warnings.join('\n'))
+        } else {
+          proxy?.$modal?.msgSuccess?.('模板已添加到项目')
+        }
         templatePickerVisible.value = false
         loadProjectSettings()
         emit('auth-changed')

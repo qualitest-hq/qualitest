@@ -2,13 +2,16 @@ package com.qualitest.project.support;
 
 import com.qualitest.api.model.ProjectAuthConfig;
 import com.qualitest.project.auth.ProjectAuthConfigSupport;
+import com.qualitest.project.domain.TestPluginProjectMount;
 import com.qualitest.project.domain.TestProject;
 import com.qualitest.project.domain.TestProjectApi;
 import com.qualitest.project.domain.TestProjectApiGroup;
 import com.qualitest.project.domain.TestProjectEnv;
 import com.qualitest.project.domain.TestProjectTemplate;
 import com.qualitest.project.mapper.TestProjectMapper;
+import com.qualitest.plugin.enable.PluginEnableService;
 import com.qualitest.project.service.ITestFlowService;
+import com.qualitest.project.service.ITestPluginProjectMountService;
 import com.qualitest.project.service.ITestProjectApiGroupService;
 import com.qualitest.project.service.ITestProjectApiService;
 import com.qualitest.project.service.ITestProjectEnvService;
@@ -27,6 +30,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -42,9 +46,9 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
- * 测 ProjectAuthTemplateApplyService：勾选模板写入项目鉴权 Profile，并种子接口 / 素材 / 测试流 / 环境。
+ * 测 ProjectAuthTemplateApplyService：勾选模板写入项目鉴权端，并种子接口 / 素材 / 测试流 / 环境 / 插件挂载。
+ * 插件挂载覆盖：包未登记仍写入并返回提示；已有同 pluginId 未删除行则跳过。
  * 边界：Mock 模板与项目仓储，无真实 DB。
- * 单跑：mvn test -DskipTests=false -pl qualitest-system -am -Dtest=ProjectAuthTemplateApplyServiceTest
  */
 @ExtendWith(MockitoExtension.class)
 @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
@@ -68,6 +72,10 @@ class ProjectAuthTemplateApplyServiceTest {
     private ITestFlowService testFlowService;
     @Mock
     private ITestProjectEnvService testProjectEnvService;
+    @Mock
+    private ITestPluginProjectMountService pluginProjectMountService;
+    @Mock
+    private PluginEnableService pluginEnableService;
 
     private ProjectAuthTemplateApplyService service;
 
@@ -80,7 +88,9 @@ class ProjectAuthTemplateApplyServiceTest {
                 testProjectApiGroupService,
                 testProjectService,
                 testFlowService,
-                testProjectEnvService);
+                testProjectEnvService,
+                pluginProjectMountService,
+                pluginEnableService);
     }
 
     /**
@@ -713,6 +723,73 @@ class ProjectAuthTemplateApplyServiceTest {
         assertEquals("管理端 Bearer", stored.getAuthProfiles().get(0).getName());
         assertEquals("客户端 Bearer", stored.getAuthProfiles().get(1).getName());
         assertTrue(stored.getAuthProfiles().get(1).getHeaderValueTemplate().contains("clientAuth"));
+    }
+
+    /**
+     * 前提：模板含预制插件挂载；宿主 findManifest 为空（包未登记）；项目尚无该 pluginId 挂载。
+     * 期望：仍 insert 挂载行并写入 mountJson；返回「包未登记」提示；不会安装插件包。
+     */
+    @Test
+    @Order(23)
+    @DisplayName("预制插件挂载：包未登记仍写入并 warning")
+    void apply_pluginMounts_unregisteredPackage_writesWithWarning() {
+        stubEmptyProject();
+        stubGroupCreate();
+        when(testProjectApiService.selectTestProjectApiList(any())).thenReturn(List.of());
+        when(testProjectApiService.batchInsertTestProjectApi(any())).thenReturn(1);
+        when(pluginEnableService.findManifest("qualitest.sut-db-archive-point")).thenReturn(Optional.empty());
+        when(pluginProjectMountService.selectTestPluginProjectMountList(any())).thenReturn(List.of());
+
+        TestProjectTemplate tpl = template(TPL_DEFAULT, "RuoYi Bearer", loginApisJson());
+        tpl.setAuthProfiles("[{\"name\":\"RuoYi Bearer\",\"headerName\":\"Authorization\","
+                + "\"headerValueTemplate\":\"Bearer {{asset.adminAuth.token}}\"}]");
+        tpl.setTemplatePluginMounts(
+                "[{\"pluginId\":\"qualitest.sut-db-archive-point\",\"mountJson\":{\"bindAlias\":\"demo\"}}]");
+        when(templateService.selectTestProjectTemplateById(TPL_DEFAULT)).thenReturn(tpl);
+
+        List<String> warnings = service.apply(PROJECT_ID, List.of(TPL_DEFAULT));
+
+        ArgumentCaptor<TestPluginProjectMount> insert = ArgumentCaptor.forClass(TestPluginProjectMount.class);
+        verify(pluginProjectMountService).insertTestPluginProjectMount(insert.capture());
+        assertEquals("qualitest.sut-db-archive-point", insert.getValue().getPluginId());
+        assertTrue(insert.getValue().getMountJson().contains("demo"));
+        assertFalse(warnings.isEmpty());
+        assertTrue(warnings.get(0).contains("包未登记"));
+    }
+
+    /**
+     * 前提：项目已有未删除的同 pluginId 挂载行。
+     * 期望：本条挂载种子跳过，不 insert、不 update，提示列表为空。
+     */
+    @Test
+    @Order(24)
+    @DisplayName("预制插件挂载：已有同 pluginId 跳过")
+    void apply_pluginMounts_skipsExisting() {
+        stubEmptyProject();
+        stubGroupCreate();
+        when(testProjectApiService.selectTestProjectApiList(any())).thenReturn(List.of());
+        when(testProjectApiService.batchInsertTestProjectApi(any())).thenReturn(1);
+        when(pluginProjectMountService.selectTestPluginProjectMountList(any())).thenReturn(List.of(
+                TestPluginProjectMount.builder()
+                        .testPluginProjectMountId(1L)
+                        .testProjectId(PROJECT_ID)
+                        .pluginId("qualitest.sut-db-archive-point")
+                        .mountJson("{\"bindAlias\":\"old\"}")
+                        .delStatus(0)
+                        .build()));
+
+        TestProjectTemplate tpl = template(TPL_DEFAULT, "RuoYi Bearer", loginApisJson());
+        tpl.setAuthProfiles("[{\"name\":\"RuoYi Bearer\",\"headerName\":\"Authorization\","
+                + "\"headerValueTemplate\":\"Bearer {{asset.adminAuth.token}}\"}]");
+        tpl.setTemplatePluginMounts(
+                "[{\"pluginId\":\"qualitest.sut-db-archive-point\",\"mountJson\":{\"bindAlias\":\"new\"}}]");
+        when(templateService.selectTestProjectTemplateById(TPL_DEFAULT)).thenReturn(tpl);
+
+        List<String> warnings = service.apply(PROJECT_ID, List.of(TPL_DEFAULT));
+
+        verify(pluginProjectMountService, never()).insertTestPluginProjectMount(any());
+        verify(pluginProjectMountService, never()).updateTestPluginProjectMount(any());
+        assertTrue(warnings.isEmpty());
     }
 
     private void stubEmptyProject() {

@@ -3,7 +3,7 @@
  * 端鉴权 authProfiles 至少 1 行、可多行：路径前缀、托管头名称与值模板、业务响应约定；
  * 多行时每行必须填端名称，单行且名称为空时提交时用模板名。
  * 托管头可留空；勾选进项目时若仍缺头，再由登录流 extracts 或 credential 捷径派生。
- * 另覆盖预制接口、素材、环境、测试流的解析与校验。
+ * 另覆盖预制接口、素材、环境、测试流、预制插件挂载（pluginId + mountJson）的解析与校验。
  */
 
 import {
@@ -396,6 +396,14 @@ export function parseFlows(flows) {
   return parseJsonObjectArray(flows)
 }
 
+/**
+ * 解析预制插件挂载字段为对象数组。
+ * 空或非数组返回 []；元素原样保留（提交前再走 validatePluginMounts）。
+ */
+export function parsePluginMounts(mounts) {
+  return parseJsonObjectArray(mounts)
+}
+
 /** 读预制接口 requestValue.auth；无则 null。 */
 export function readApiAuth(api) {
   const rv = parseJsonMaybe(api?.requestValue)
@@ -481,6 +489,40 @@ export function validateEnvs(envs) {
     .filter((row) => row.envName || row.envUrl || row.envVariables.length)
 }
 
+/**
+ * 校验并规范化预制插件挂载，供提交入库。
+ * 可空；无 pluginId 的行丢弃；同数组内 pluginId 须唯一；
+ * mountJson 缺省为空对象，字符串则尝试 JSON 解析，最终须为普通对象。
+ */
+export function validatePluginMounts(mounts) {
+  const list = parsePluginMounts(mounts)
+  const seen = new Set()
+  const out = []
+  list.forEach((row, index) => {
+    const pluginId = String(row?.pluginId || '').trim()
+    if (!pluginId) return
+    if (seen.has(pluginId)) {
+      throw new Error(`预制插件挂载 pluginId 重复: ${pluginId}`)
+    }
+    seen.add(pluginId)
+    let mountJson = row?.mountJson
+    if (mountJson == null) {
+      mountJson = {}
+    } else if (typeof mountJson === 'string') {
+      try {
+        mountJson = JSON.parse(mountJson)
+      } catch {
+        throw new Error(`预制插件挂载第 ${index + 1} 条 mountJson 不是合法 JSON 对象`)
+      }
+    }
+    if (!mountJson || typeof mountJson !== 'object' || Array.isArray(mountJson)) {
+      throw new Error(`预制插件挂载「${pluginId}」的 mountJson 须为对象`)
+    }
+    out.push({ pluginId, mountJson: cloneJson(mountJson) })
+  })
+  return out
+}
+
 /** 从 requestConfig 读取 HTTP 方法；非法则 GET。 */
 export function resolveApiMethod(api) {
   const cfg = parseJsonMaybe(api?.requestConfig)
@@ -555,7 +597,7 @@ export function formatPathPrefixHint(authProfiles) {
   return '匹配 ' + list.join('、')
 }
 
-/** 空模板表单（新增抽屉初始值）。 */
+/** 空模板表单（新增抽屉初始值；含空的预制插件挂载数组）。 */
 export function emptyTemplateForm() {
   return {
     testProjectTemplateId: undefined,
@@ -565,6 +607,7 @@ export function emptyTemplateForm() {
     templateAssets: [],
     templateEnvs: [],
     templateFlows: [],
+    templatePluginMounts: [],
     enableStatus: 1,
     sortNum: 0,
     remark: '',
@@ -573,6 +616,7 @@ export function emptyTemplateForm() {
 
 /**
  * 详情接口行 → 编辑表单（JSON 字段解析成数组）。
+ * 含 authProfiles、预制接口/素材/环境/流/插件挂载；
  * 合成 id 只在这里补发一次：缺 testProjectApiId 的预制口在打开表单时拿到稳定 id，之后校验与目录只读不发号。
  */
 export function templateToForm(row) {
@@ -587,6 +631,7 @@ export function templateToForm(row) {
     templateAssets: parseAssets(row?.templateAssets),
     templateEnvs: parseEnvs(row?.templateEnvs),
     templateFlows: hydratedFlows,
+    templatePluginMounts: parsePluginMounts(row?.templatePluginMounts),
     enableStatus: row?.enableStatus ?? 1,
     sortNum: row?.sortNum ?? 0,
     remark: row?.remark || '',
@@ -621,8 +666,8 @@ export function validateTemplateGraphApiBindings(graph, catalog) {
 
 /**
  * 编辑表单 → 提交体。
- * 写出 authProfiles / templateApis / templateAssets / templateEnvs / templateFlows 的 JSON 字符串；
- * 雪花 id 保持字符串。
+ * 写出 authProfiles / templateApis / templateAssets / templateEnvs / templateFlows /
+ * templatePluginMounts 的 JSON 字符串；雪花 id 保持字符串。
  */
 export function formToPayload(form) {
   const templateName = String(form.templateName || '').trim()
@@ -633,6 +678,7 @@ export function formToPayload(form) {
     templateAssets: JSON.stringify(validateAssets(form.templateAssets)),
     templateEnvs: JSON.stringify(validateEnvs(form.templateEnvs)),
     templateFlows: JSON.stringify(validateFlows(form.templateFlows)),
+    templatePluginMounts: JSON.stringify(validatePluginMounts(form.templatePluginMounts)),
     enableStatus: form.enableStatus ?? 1,
     sortNum: form.sortNum ?? 0,
     remark: form.remark || '',

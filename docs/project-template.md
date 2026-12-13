@@ -5,7 +5,8 @@
 > Schema / 样例：[project-template/](./project-template/) · AI 提示词：`qualitest-system/.../project-template/AI_PROMPT.md`  
 > 接口与测值同形见 [http-config-and-values.md](./http-config-and-values.md)；节点方言见 [test-flow-nodes.md](./test-flow-nodes.md)。
 
-一份模板可含 **多端**（`authProfiles` 至少 1 条）。只收鉴权相关口，全量业务 API 走 IDEA / MCP `import_apis` / Web 接口库。平台插件须在项目插件页另行挂载。
+一份模板可含 **多端**（`authProfiles` 至少 1 条）。只收鉴权相关口，全量业务 API 走 IDEA / MCP `import_apis` / Web 接口库。  
+可选 `templatePluginMounts` 种子**项目级插件挂载**（`pluginId` + `mountJson`）；**不**安装插件包、**不**写环境启用。装包仍走「平台配置 → 插件管理」；环境启用仍在环境「平台插件」。
 
 业务载荷与项目同形；不写项目主键、`testProjectId`、`delStatus`、流分组 id 等生命周期字段。
 
@@ -46,13 +47,14 @@
   "templateApis": [ /* §1.2 · 至少一条 */ ],
   "templateAssets": [ /* §1.3 · 可 [] */ ],
   "templateEnvs": [ /* §1.3 · 可 []；Apply 只用第一条 */ ],
-  "templateFlows": [ /* §1.3 · 可 [] */ ]
+  "templateFlows": [ /* §1.3 · 可 [] */ ],
+  "templatePluginMounts": [ /* §1.3 插件挂载 · 可 [] */ ]
 }
 ```
 
 | 字段 | 缺省 |
 |---|---|
-| `templateAssets` / `templateEnvs` / `templateFlows` | `[]` |
+| `templateAssets` / `templateEnvs` / `templateFlows` / `templatePluginMounts` | `[]` |
 | `authProfiles` | 必填且至少 1 条 |
 | `authProfiles[].responseConvention` | 可省略；Apply / normalize 补缺省四字段 |
 | `authProfiles[].headerName` / `headerValueTemplate` | 可暂空：该条 `credential` → 按 asset 对齐登录流 extracts；仍不全则拒收 |
@@ -164,7 +166,28 @@
     "graphJson": { "nodes": [], "edges": [] }
   }
 ]
+
+// templatePluginMounts — 只种子项目挂载；不装包、不写环境启用
+[
+  {
+    "pluginId": "qualitest.sut-db-archive-point",
+    "mountJson": { "bindAlias": "demo-mall" }
+  }
+]
 ```
+
+| Apply 行为 | 说明 |
+|---|---|
+| 已有未软删同 `pluginId` | 整条跳过（不覆盖） |
+| 包未登记 | 仍写挂载行 + warning；**不**触发装包 |
+| 包已登记但 `mountJson` 不合格 | warning 并跳过该条 |
+| 环境启用 | **不**自动开启 |
+
+| 卸包后 | 说明 |
+|---|---|
+| 项目挂载 / 绑定 / 流图 | 按现有卸包逻辑软删 / 清理 |
+| 项目模板 `templatePluginMounts` | **不级联清理**；编辑页可标「包未登记」 |
+| 再 Apply / 重装同 `pluginId` | 可重新插入挂载；模板种子无需改 |
 
 ### 1.4 预制登录流 HTTP 节点（与正式 `http` 同形）
 
@@ -305,7 +328,7 @@
 
 ### 2.2 管理页
 
-菜单「项目模板」：列表、启用、克隆、编辑抽屉。预制接口 / 素材 / 环境可维护；**预制测试流仅查看画布**（流图只读；节点弹窗可写回接口共享结构，节点测值不落盘）。改登录流请在项目画布改完后另存。种子模板与自定义模板同等可改可删。
+菜单「项目模板」：列表、启用、克隆、编辑抽屉。预制接口 / 素材 / 环境 / 插件挂载可维护；**预制测试流仅查看画布**（流图只读；节点弹窗可写回接口共享结构，节点测值不落盘）。改登录流请在项目画布改完后另存。种子模板与自定义模板同等可改可删。
 
 ---
 

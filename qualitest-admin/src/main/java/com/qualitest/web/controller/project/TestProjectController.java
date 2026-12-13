@@ -250,25 +250,25 @@ public class TestProjectController extends BaseController {
     }
 
     /**
-     * 从项目模板追加鉴权端配置（一模板可含多端，按端名跳过已有端），
-     * 并种子尚未存在的预制接口 / 流 / 素材；需编辑项目设置权限。
+     * 从项目模板写入本项目：追加鉴权端（按端名跳过已有）、种子预制接口 / 流 / 环境 / 素材 / 插件挂载。
+     * 成功时 data 为提示列表（可空），例如某插件包未登记仍已写挂载；需项目编辑权限。
      */
     @PreAuthorize("@ss.hasPermi('project:testProject:edit')")
     @Log(title = "测试项目模板", businessType = BusinessType.UPDATE)
     @PostMapping("/{testProjectId}/applyAuthTemplates")
-    public R<Void> applyAuthTemplates(
+    public R<List<String>> applyAuthTemplates(
             @PathVariable Long testProjectId,
             @RequestBody ApplyAuthTemplatesParams params) {
         testProjectMemberService.requireCapability(testProjectId, TestProjectMemberPerm.PROJECT_EDIT);
-        projectAuthTemplateApplyService.apply(
+        List<String> warnings = projectAuthTemplateApplyService.apply(
                 testProjectId, params != null ? params.getTemplateIds() : null);
-        return ok();
+        return R.ok(warnings == null ? List.of() : warnings);
     }
 
     /**
      * 从本项目另存为自定义项目模板。
      * 请求体须含 templateName 与 profileIds（至少一个端，可多选写入多条 authProfiles）；
-     * 所选测试流绑定的接口与引用素材必须打进包，其余资源可按参数追加。
+     * 所选测试流绑定的接口与引用素材必须打进包；可追加接口 / 素材，并可选择是否带走首环境与项目插件挂载。
      */
     @PreAuthorize("@ss.hasPermi('project:testProjectTemplate:add')")
     @Log(title = "另存项目模板", businessType = BusinessType.INSERT)
