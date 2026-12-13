@@ -55,13 +55,16 @@ import java.util.Set;
  * <p>
  * 规则简述：
  * <ul>
- *   <li>同名 Profile 整份跳过；</li>
- *   <li>Profile 只含 match / 托管头 / 响应约定，取自模板 authProfiles[0]；预制接口只种子到接口表；</li>
+ *   <li>一份模板可含多条 authProfiles；按勾选模板顺序遍历每条端配置；</li>
+ *   <li>端名称：条目 name 优先，仅一条时可回落模板名，多条必须各有 name；</li>
+ *   <li>项目里已有同名端则整条跳过（不覆盖已有 match / 托管头 / 响应约定）；</li>
+ *   <li>新写入的 Profile 只带 match / 托管头 / 响应约定；预制接口只种子到接口表；</li>
  *   <li>预制接口按 method+path 去重，已有则不插入、不改已有行；鉴权只认 requestValue.auth；</li>
- *   <li>托管头：authProfiles[0] 写全则直接用；否则由预制测试流 extracts 派生，再读 authProfiles[0].credential；仍不全则拒绝该条；</li>
- *   <li>预制素材 → 项目素材库（Profile 同名跳过仍补种子）；环境变量只取预制环境的 envVariables；</li>
+ *   <li>托管头按端派生：该条写全则直接用；否则 credential 捷径，再按 credential.asset 从登录流 extracts 派生
+ *       （单端无 asset 时回落取流中首条）；仍不全则拒绝该条；</li>
+ *   <li>预制素材 → 项目素材库（端同名跳过时仍会补种子）；环境变量只取预制环境的 envVariables；</li>
  *   <li>预制测试流按 flowName 去重后写入项目测试流，并尽量绑定项目接口 id；</li>
- *   <li>预制提示词写入项目级 ai_prompt_template（同 sessionScene+title 跳过；Profile 已存在仍会补种子）。</li>
+ *   <li>预制提示词写入项目级 ai_prompt_template（同 sessionScene+title 跳过；端已存在仍会补种子）。</li>
  * </ul>
  */
 @Service
@@ -102,8 +105,9 @@ public class ProjectAuthTemplateApplyService {
 
     /**
      * 按勾选顺序把模板写入项目。
-     * 步骤：组装鉴权 Profile → 写项目 auth_profiles → 种子接口 → 种子测试流（含 inSeed）
-     * → 种子预制环境 / 素材口令 / AI 提示词（后四项 Profile 已存在仍补）。
+     * 每套模板先解析全部 authProfiles：按端名跳过已有端、追加新端并派生托管头；
+     * 再写项目 auth_profiles，然后种子接口 → 测试流（含 inSeed）→ 环境 / 素材口令 / AI 提示词
+     * （后四项即使端名已存在仍会补种子）。
      */
     @Transactional(rollbackFor = Exception.class)
     public void apply(Long testProjectId, List<Long> templateIds) {
@@ -131,8 +135,7 @@ public class ProjectAuthTemplateApplyService {
         }
 
         List<PrefabricatedApi> toSeed = new ArrayList<>();
-        List<TestProjectTemplate> appliedTemplates = new ArrayList<>();
-        List<TestProjectTemplate> promptSourceTemplates = new ArrayList<>();
+        List<TestProjectTemplate> sourceTemplates = new ArrayList<>();
         for (Long templateId : ids) {
             TestProjectTemplate template = testProjectTemplateService.selectTestProjectTemplateById(templateId);
             if (template == null || (template.getDelStatus() != null && template.getDelStatus() == 1)) {
@@ -142,19 +145,26 @@ public class ProjectAuthTemplateApplyService {
                 throw new ServiceException("模板已禁用: " + template.getTemplateName());
             }
             ImportLegacyNameGuard.assertNoLegacyTemplateEntity(template);
-            String name = StrUtil.trimToNull(template.getTemplateName());
-            if (name == null) {
+            String templateName = StrUtil.trimToNull(template.getTemplateName());
+            if (templateName == null) {
                 throw new ServiceException("模板名称不能为空");
             }
-            promptSourceTemplates.add(template);
-            if (existingNames.contains(name)) {
-                continue;
+            sourceTemplates.add(template);
+            List<TemplateAuthProfile> sources = PrefabricatedTemplateExtrasSupport.parseTemplateAuthProfiles(
+                    template.getAuthProfiles(), templateName);
+            if (sources.isEmpty()) {
+                throw new ServiceException("模板「" + templateName + "」authProfiles 不能为空");
             }
-            ProjectAuthProfile profile = toProfile(template);
+            for (TemplateAuthProfile source : sources) {
+                String profileName = resolveProfileName(source, templateName, sources.size());
+                if (existingNames.contains(profileName)) {
+                    continue;
+                }
+                ProjectAuthProfile profile = toProfile(template, source, profileName);
+                current.getAuthProfiles().add(profile);
+                existingNames.add(profileName);
+            }
             toSeed.addAll(parseApis(template));
-            current.getAuthProfiles().add(profile);
-            existingNames.add(name);
-            appliedTemplates.add(template);
         }
 
         ProjectAuthConfig normalized = ProjectAuthConfigSupport.normalize(current);
@@ -168,11 +178,9 @@ public class ProjectAuthTemplateApplyService {
         testProjectMapper.updateTestProject(update);
 
         seedApis(testProjectId, toSeed);
-        for (TestProjectTemplate template : appliedTemplates) {
-            seedFlows(testProjectId, template);
-        }
         Set<String> existingPromptKeys = loadProjectPromptKeys(testProjectId);
-        for (TestProjectTemplate template : promptSourceTemplates) {
+        for (TestProjectTemplate template : sourceTemplates) {
+            seedFlows(testProjectId, template);
             seedProjectEnvFromTemplate(testProjectId, template);
             seedAssetParams(testProjectId, template);
             seedPrompts(testProjectId, template, existingPromptKeys);
@@ -192,31 +200,35 @@ public class ProjectAuthTemplateApplyService {
     }
 
     /**
-     * 把一条模板转成项目鉴权 Profile。
-     * 生成新 Profile id；名称用模板名；match / 响应约定原样取自 authProfiles[0]；
-     * 托管头：authProfiles[0] 写全直接用，否则由登录流 extracts 派生，再由 authProfiles[0].credential 派生。
+     * 把模板中的一条端配置转成项目鉴权 Profile。
+     * 生成新 Profile id；名称用条目 name（单端可回落模板名）；
+     * 托管头：该条写全直接用，否则 credential 捷径，再按 asset 从登录流 extracts 派生。
      */
-    private ProjectAuthProfile toProfile(TestProjectTemplate template) {
-        TemplateAuthProfile source = PrefabricatedTemplateExtrasSupport.parseTemplateAuthProfile(
-                template.getAuthProfiles(), template.getTemplateName());
+    private ProjectAuthProfile toProfile(
+            TestProjectTemplate template, TemplateAuthProfile source, String profileName) {
         String headerName;
         String headerValueTemplate;
         if (source != null && source.hasCompleteHeader()) {
             headerName = source.getHeaderName();
             headerValueTemplate = source.getHeaderValueTemplate();
         } else {
-            DerivedCredential derived = PrefabricatedTemplateExtrasSupport.deriveCredential(
-                    template.getTemplateFlows());
-            if (derived == null && source != null) {
+            DerivedCredential derived = null;
+            if (source != null) {
                 derived = PrefabricatedTemplateExtrasSupport.deriveCredentialFromShortcut(source.getCredential());
+            }
+            if (derived == null) {
+                String assetKey = credentialAssetKey(source);
+                derived = PrefabricatedTemplateExtrasSupport.deriveCredentialForAsset(
+                        template.getTemplateFlows(), assetKey);
             }
             if (derived == null
                     || StrUtil.isBlank(derived.getHeaderName())
                     || StrUtil.isBlank(derived.getHeaderValueTemplate())) {
                 throw new ServiceException(
                         "模板「" + template.getTemplateName()
-                                + "」authProfiles[0] 未写全托管头，且缺登录流 extracts 与 credential，无法派生托管头；"
-                                + "请在 authProfiles[0] 写 headerName/headerValueTemplate，或补 template_flows 登录 extracts");
+                                + "」端「" + profileName
+                                + "」未写全托管头，且缺登录流 extracts 与 credential，无法派生托管头；"
+                                + "请写 headerName/headerValueTemplate，或补 credential / template_flows 登录 extracts");
             }
             headerName = derived.getHeaderName();
             headerValueTemplate = derived.getHeaderValueTemplate();
@@ -224,12 +236,26 @@ public class ProjectAuthTemplateApplyService {
 
         return ProjectAuthProfile.builder()
                 .id(String.valueOf(IdUtil.getSnowflakeNextId()))
-                .name(template.getTemplateName().trim())
+                .name(profileName)
                 .match(source != null ? source.getMatch() : null)
                 .headerName(headerName)
                 .headerValueTemplate(headerValueTemplate)
                 .responseConvention(source != null ? source.getResponseConvention() : null)
                 .build();
+    }
+
+    /** 取本条端在项目中落库用的名称（委托 resolveTemplateProfileName）。 */
+    private static String resolveProfileName(TemplateAuthProfile source, String templateName, int profileCount) {
+        return PrefabricatedTemplateExtrasSupport.resolveTemplateProfileName(
+                source != null ? source.getName() : null, templateName, profileCount);
+    }
+
+    /** 从 credential.asset 读素材入口；无则 null（单端回落取流中首条 extracts）。 */
+    private static String credentialAssetKey(TemplateAuthProfile source) {
+        if (source == null || source.getCredential() == null) {
+            return null;
+        }
+        return StrUtil.trimToNull(source.getCredential().getString("asset"));
     }
 
     /** 解析并规范化模板预制接口；非法 JSON 或缺 requestValue.auth.mode 抛业务异常。 */

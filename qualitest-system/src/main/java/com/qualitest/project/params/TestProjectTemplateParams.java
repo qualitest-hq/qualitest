@@ -29,9 +29,6 @@ public class TestProjectTemplateParams extends BaseEntity implements Serializabl
     /** 名称模糊匹配。 */
     private String templateName;
 
-    /** 是否内置：0 自定义，1 内置。 */
-    private Integer builtinStatus;
-
     /** 是否启用：0 禁用，1 启用。 */
     private Integer enableStatus;
 }

@@ -42,7 +42,7 @@
 
 多半是 **Profile 托管头绑错端**（客户端 Profile 的 `headerValueTemplate` 写成了 `{{asset.adminAuth.token}}`），不是画布缺登录节点。
 
-**怎么来的**：模板 `authProfiles[0]` 未写完整托管头且无登录流时，Apply 读 `authProfiles[0].credential` 派生托管头；仍无法派生则拒绝该条。
+**怎么来的**：模板某条 `authProfiles` 未写完整托管头且无登录流时，Apply 读该条 `credential` 派生托管头；仍无法派生则拒绝该条。
 
 **怎么修（存量项目不自动改库）**：
 
@@ -127,7 +127,7 @@ Staging **全部 ✕** 取消坏提案，或**新建一条流**重来。不要�
 
 HTTP 步骤连不上被测地址。常见：
 
-1. 项目环境 `baseUrl` 仍是建项占位 `http://127.0.0.1`（无端口 → 打 80）——应改为 demo 的 `http://localhost:8801`（勾内置模板新建应自动对齐；存量可环境管理手改，或「从项目模板添加」再 Apply 补种占位 URL）。
+1. 项目环境 `baseUrl` 仍是建项占位 `http://127.0.0.1`（无端口 → 打 80）——应改为 demo 的 `http://localhost:8801`（勾项目模板种子新建应自动对齐；存量可环境管理手改，或「从项目模板添加」再 Apply 补种占位 URL）。
 2. demo API（默认 **8801**）未启动。
 
 画布选环境：点场景入口 → 右栏场景列表选中场景 → 场景配置「环境」下拉。
@@ -143,6 +143,6 @@ HTTP 步骤连不上被测地址。常见：
 
 ### 新建项目时为什么要勾「项目模板」
 
-模板写入 Profile、登录口免登、**预制登录口**，以及**预制环境（URL + 变量）/ 预制参数（仅 asset 口令）/ 预制测试流**（内置模板种子 `adminAuth` / `clientAuth`，占位环境写成 `http://localhost:8801`；登录流 extracts 派生托管头）；`template_prompts` 默认可为空（靶场业务提示见 demo 提示集，不进鉴权模板）。不勾无法创建。**业务 API** 走 IDEA 插件上传，或 MCP `import_apis`（成员角色有 `mcp:api:import`），也可在 Web 接口库手工维护——**不限 Java**。商城类双端项目建议勾「管理端 Bearer」+「客户端 Bearer」。
+模板写入 Profile、登录口免登、**预制登录口**，以及**预制环境（URL + 变量）/ 预制参数（仅 asset 口令）/ 预制测试流**（项目模板种子 `adminAuth` / `clientAuth`，占位环境写成 `http://localhost:8801`；登录流 extracts 派生托管头）；`template_prompts` 默认可为空（靶场业务提示见 demo 提示集，不进鉴权模板）。不勾无法创建。**业务 API** 走 IDEA 插件上传，或 MCP `import_apis`（成员角色有 `mcp:api:import`），也可在 Web 接口库手工维护——**不限 Java**。商城类双端项目勾「商城双端 Bearer」一套即可。
 
 → [project-template.md](./project-template.md) · [project-summary.md §5.1](./project-summary.md) · [mcp.md §3.5](./mcp.md) · 手册 **T1.2**（项目模板）· **T1.3**（插件上传，可选）

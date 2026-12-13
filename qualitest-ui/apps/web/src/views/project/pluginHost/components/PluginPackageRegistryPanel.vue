@@ -65,6 +65,7 @@
         <template #default="{ row }">
           <el-button
               :loading="uninstallingId === row.pluginId"
+              icon="Delete"
               link
               size="small"
               type="danger"

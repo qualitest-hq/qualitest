@@ -62,6 +62,7 @@
         <template #default="scope">
           <el-button
               v-hasPermi="['project:testProjectMemberRole:edit']"
+              icon="Edit"
               link
               type="primary"
               @click="handleUpdate(scope.row)"
@@ -69,8 +70,9 @@
           </el-button>
           <el-button
               v-hasPermi="['project:testProjectMemberRole:remove']"
+              icon="Delete"
               link
-              type="primary"
+              type="danger"
               @click="handleDelete(scope.row)"
           >删除
           </el-button>

@@ -1,6 +1,6 @@
 /**
  * 测谁：项目模板表单工具（templateForm.js）——解析、端鉴权块、预制接口 / 素材 / 提示词校验、登录骨架、提交组装。
- * 边界：纯函数，无 UI / HTTP；契约以「authProfiles 单项 + requestValue.auth + templateAssets{key}」为准。
+ * 边界：纯函数，无 UI / HTTP；契约以「authProfiles 可多端 + requestValue.auth + templateAssets{key}」为准。
  * 单跑：pnpm test templateForm
  */
 import { describe, expect, it } from 'vitest'
@@ -108,7 +108,7 @@ describe('replaceApiAtIndex', () => {
 })
 
 describe('端鉴权块 authProfiles ↔ 表单', () => {
-  it('库列单项解析为表单：路径前缀多行、托管头、业务响应约定四字段', () => {
+  it('库列单项解析为表单行：路径前缀多行、托管头、业务响应约定四字段', () => {
     // 前提：模板 authProfiles 含完整一条端配置
     const raw = JSON.stringify([
       {
@@ -120,10 +120,11 @@ describe('端鉴权块 authProfiles ↔ 表单', () => {
       },
     ])
 
-    const block = authProfilesToForm(raw)
+    const rows = authProfilesToForm(raw)
 
-    // 期望：字段一一落到表单块
-    expect(block).toMatchObject({
+    // 期望：字段一一落到首行
+    expect(rows).toHaveLength(1)
+    expect(rows[0]).toMatchObject({
       name: '管理端',
       pathPrefixText: '/system/\n/monitor/',
       headerName: 'Authorization',
@@ -135,22 +136,24 @@ describe('端鉴权块 authProfiles ↔ 表单', () => {
     })
   })
 
-  it('空列（null / []）给缺省表单块', () => {
+  it('空列（null / []）给一行缺省表单', () => {
     // 前提：老模板 authProfiles 为空
-    const block = authProfilesToForm('[]')
+    const rows = authProfilesToForm('[]')
 
-    // 期望：路径前缀与托管头为空，业务响应约定带缺省 code/200/msg/data
-    expect(block.pathPrefixText).toBe('')
-    expect(block.headerName).toBe('')
-    expect(block.codePath).toBe('code')
-    expect(block.successValuesText).toBe('200')
+    // 期望：恰好一行；路径前缀与托管头为空，业务响应约定带缺省 code/200/msg/data
+    expect(rows).toHaveLength(1)
+    expect(rows[0].pathPrefixText).toBe('')
+    expect(rows[0].headerName).toBe('')
+    expect(rows[0].codePath).toBe('code')
+    expect(rows[0].successValuesText).toBe('200')
   })
 
-  it('表单块写出恰好 1 条，端名称缺省取模板名，托管头留空时不写', () => {
+  it('单端表单写出 1 条，端名称缺省取模板名，托管头留空时不写', () => {
     // 前提：端名称留空、托管头留空，只填了路径前缀
-    const block = { ...authProfilesToForm(null), pathPrefixText: '/api/' }
+    const rows = authProfilesToForm(null)
+    rows[0].pathPrefixText = '/api/'
 
-    const list = formToAuthProfiles(block, '商城客户端')
+    const list = formToAuthProfiles(rows, '商城客户端')
 
     // 期望：一条；name 取模板名；无 headerName；responseConvention 始终写出
     expect(list).toHaveLength(1)
@@ -159,6 +162,36 @@ describe('端鉴权块 authProfiles ↔ 表单', () => {
       match: { pathPrefix: ['/api/'] },
       responseConvention: { codePath: 'code', successValues: [200], messagePath: 'msg', dataPath: 'data' },
     })
+  })
+
+  it('多端写出两条且须各有端名称', () => {
+    // 前提：两行都填了 name 与托管头
+    const rows = [
+      {
+        ...authProfilesToForm(null)[0],
+        name: '管理端 Bearer',
+        pathPrefixText: '/system/',
+        headerName: 'Authorization',
+        headerValueTemplate: 'Bearer {{asset.adminAuth.token}}',
+      },
+      {
+        ...authProfilesToForm(null)[0],
+        name: '客户端 Bearer',
+        pathPrefixText: '/api/',
+        headerName: 'Authorization',
+        headerValueTemplate: 'Bearer {{asset.clientAuth.token}}',
+      },
+    ]
+
+    const list = formToAuthProfiles(rows, '商城双端 Bearer')
+
+    expect(list).toHaveLength(2)
+    expect(list[0].name).toBe('管理端 Bearer')
+    expect(list[1].name).toBe('客户端 Bearer')
+    expect(() => formToAuthProfiles([
+      { ...rows[0], name: '' },
+      rows[1],
+    ], 't')).toThrow('多端时每条须填写端名称')
   })
 
   it('凭证捷径 credential 原样往返', () => {
@@ -180,19 +213,20 @@ describe('端鉴权块 authProfiles ↔ 表单', () => {
     },
   ])('$title', ({ patch, error }) => {
     // 前提：见 title
-    const block = { ...authProfilesToForm(null), ...patch }
+    const rows = authProfilesToForm(null)
+    Object.assign(rows[0], patch)
 
     // 期望：提交前抛可读错误
-    expect(() => formToAuthProfiles(block, 't')).toThrow(error)
+    expect(() => formToAuthProfiles(rows, 't')).toThrow(error)
   })
 
-  it('列表摘要与勾选副标题读 authProfiles[0].match', () => {
-    // 前提：模板行 authProfiles 为 JSON 字符串
-    const raw = '[{"match":{"pathPrefix":["/api/","/app/"]}}]'
+  it('列表摘要与勾选副标题汇总全部端 pathPrefix', () => {
+    // 前提：模板行 authProfiles 为 JSON 字符串（可多端）
+    const raw = '[{"match":{"pathPrefix":["/api/","/app/"]}},{"match":{"pathPrefix":["/system/"]}}]'
 
-    // 期望：摘要用顿号拼接；副标题加「匹配」；空列给占位
-    expect(formatPathPrefixSummary(raw)).toBe('/api/、/app/')
-    expect(formatPathPrefixHint(raw)).toBe('匹配 /api/、/app/')
+    // 期望：摘要用顿号拼接去重保序；副标题加「匹配」；空列给占位
+    expect(formatPathPrefixSummary(raw)).toBe('/api/、/app/、/system/')
+    expect(formatPathPrefixHint(raw)).toBe('匹配 /api/、/app/、/system/')
     expect(formatPathPrefixSummary(null)).toBe('—')
     expect(formatPathPrefixHint('[]')).toBe('')
   })
@@ -369,12 +403,13 @@ describe('synthesize / 画布绑定校验', () => {
 })
 
 describe('emptyTemplateForm', () => {
-  it('默认端鉴权块 + 各预制数组为空', () => {
+  it('默认一端鉴权行 + 各预制数组为空', () => {
     // 前提：新增模板
     const form = emptyTemplateForm()
 
     // 期望：由面板引导新增
-    expect(form.authProfile.pathPrefixText).toBe('')
+    expect(form.authProfiles).toHaveLength(1)
+    expect(form.authProfiles[0].pathPrefixText).toBe('')
     expect(form.templateApis).toEqual([])
     expect(form.templateAssets).toEqual([])
     expect(form.templateEnvs).toEqual([])
@@ -419,8 +454,8 @@ describe('templateToForm / formToPayload', () => {
     const form = templateToForm(row)
     const payload = formToPayload(form)
 
-    // 期望：表单块读出路径前缀；提交体含 authProfiles 与 templateAssets
-    expect(form.authProfile.pathPrefixText).toBe('/api/')
+    // 期望：表单行读出路径前缀；提交体含 authProfiles 与 templateAssets
+    expect(form.authProfiles[0].pathPrefixText).toBe('/api/')
     expect(form.templateApis).toHaveLength(1)
     expect(payload).toHaveProperty('authProfiles')
     expect(payload).toHaveProperty('templateAssets')
@@ -520,7 +555,7 @@ describe('templateToForm / formToPayload', () => {
   it('路径前缀为 / 时 formToPayload 失败', () => {
     // 前提：预制口合法但端鉴权路径前缀写了 /
     const form = templateToForm(buildTemplateRow())
-    form.authProfile.pathPrefixText = '/'
+    form.authProfiles[0].pathPrefixText = '/'
 
     // 期望：提交前抛错
     expect(() => formToPayload(form)).toThrow('路径前缀禁止使用 "/"')

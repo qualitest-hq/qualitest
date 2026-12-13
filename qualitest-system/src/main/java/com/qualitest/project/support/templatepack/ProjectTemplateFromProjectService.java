@@ -43,7 +43,8 @@ import java.util.Set;
  * 从已跑通鉴权的测试项目另存为自定义项目模板。
  * 以所选测试流为主轴：流内 HTTP 绑定的接口与引用到的素材必须打进包；
  * 还可经 extra 参数追加更多接口、素材、环境、提示词。
- * 所选项目端的路径匹配、托管头与响应约定写入模板 authProfiles，且只写恰好 1 条。
+ * 通过 profileIds 勾选一个或多个项目端：路径匹配、托管头与响应约定写入模板 authProfiles（可多条）；
+ * 多端时每个端必须已有非空 name，单端且 name 为空时用模板名作为端名称。
  */
 @Service
 public class ProjectTemplateFromProjectService {
@@ -78,7 +79,8 @@ public class ProjectTemplateFromProjectService {
 
     /**
      * 按请求从项目组装模板包并导入为自定义模板。
-     * dryRun 时不写库；流关联接口不可被 extra 剔除。
+     * 须提供 templateName 与至少一条 profileIds；先解析并校验端名称，再收集流绑定接口与素材；
+     * dryRun 时只预览不写库；流关联接口不可被 extra 剔除。
      */
     @Transactional(rollbackFor = Exception.class)
     public PackOpResult saveAsAuthTemplate(Long testProjectId, SaveAsAuthTemplateParams params) {
@@ -88,9 +90,6 @@ public class ProjectTemplateFromProjectService {
         if (params == null || StrUtil.isBlank(params.getTemplateName())) {
             throw new ServiceException("templateName 不能为空");
         }
-        if (StrUtil.isBlank(params.getProfileId())) {
-            throw new ServiceException("profileId 不能为空");
-        }
 
         TestProject project = testProjectService.selectTestProjectById(testProjectId);
         if (project == null || (project.getDelStatus() != null && project.getDelStatus() == 1)) {
@@ -98,9 +97,15 @@ public class ProjectTemplateFromProjectService {
         }
 
         ProjectAuthConfig authConfig = ProjectAuthConfigSupport.parse(project.getAuthProfiles());
-        ProjectAuthProfile profile = findProfile(authConfig, params.getProfileId().trim());
-        if (profile == null) {
-            throw new ServiceException("未找到 Auth Profile: " + params.getProfileId());
+        List<ProjectAuthProfile> profiles = resolveProfiles(authConfig, params);
+        if (profiles.isEmpty()) {
+            throw new ServiceException("须至少选择一个 Auth Profile（profileIds）");
+        }
+        String templateName = params.getTemplateName().trim();
+        // 先校验端名称：多端缺 name 立即失败，避免先凑接口再报错
+        for (ProjectAuthProfile selected : profiles) {
+            PrefabricatedTemplateExtrasSupport.resolveTemplateProfileName(
+                    selected.getName(), templateName, profiles.size());
         }
 
         List<String> warnings = new ArrayList<>();
@@ -177,7 +182,9 @@ public class ProjectTemplateFromProjectService {
                 collectAssetKeysFromApi(api, lockedAssetKeys);
             }
         }
-        PrefabricatedTemplateExtrasSupport.collectAssetKeys(profile.getHeaderValueTemplate(), lockedAssetKeys);
+        for (ProjectAuthProfile selected : profiles) {
+            PrefabricatedTemplateExtrasSupport.collectAssetKeys(selected.getHeaderValueTemplate(), lockedAssetKeys);
+        }
 
         Set<String> allAssetKeys = new LinkedHashSet<>(lockedAssetKeys);
         if (params.getExtraAssetKeys() != null) {
@@ -248,12 +255,18 @@ public class ProjectTemplateFromProjectService {
             }
         }
 
+        List<Map<String, Object>> authProfilesOut = new ArrayList<>();
+        for (ProjectAuthProfile selected : profiles) {
+            String profileName = PrefabricatedTemplateExtrasSupport.resolveTemplateProfileName(
+                    selected.getName(), templateName, profiles.size());
+            authProfilesOut.add(authProfileOf(profileName, selected));
+        }
+
         Map<String, Object> pack = new LinkedHashMap<>();
-        pack.put("formatVersion", ProjectTemplateFullPackCodec.CURRENT_FORMAT_VERSION);
-        pack.put("templateName", params.getTemplateName().trim());
+        pack.put("templateName", templateName);
         pack.put("enableStatus", 1);
         pack.put("sortNum", 0);
-        pack.put("authProfiles", List.of(authProfileOf(params.getTemplateName().trim(), profile)));
+        pack.put("authProfiles", authProfilesOut);
         pack.put("templateApis", templateApis);
         pack.put("templateAssets", templateAssets);
         pack.put("templateEnvs", templateEnvs);
@@ -287,20 +300,32 @@ public class ProjectTemplateFromProjectService {
         }
         summary.put("locked", lockedSummary);
         summary.put("sourceTestProjectId", String.valueOf(testProjectId));
-        summary.put("sourceProfileId", profile.getId());
+        summary.put("sourceProfileIds", profiles.stream().map(ProjectAuthProfile::getId).toList());
         return result;
     }
 
-    private static ProjectAuthProfile findProfile(ProjectAuthConfig config, String profileId) {
-        if (config == null || config.getAuthProfiles() == null) {
-            return null;
-        }
-        for (ProjectAuthProfile profile : config.getAuthProfiles()) {
-            if (profile != null && profileId.equals(profile.getId())) {
-                return profile;
+    /**
+     * 按 profileIds 请求顺序解析项目端（去重保序）；任一 id 找不到则抛业务异常。
+     * 未传或全空白时返回空列表，由调用方提示须至少选一端。
+     */
+    private static List<ProjectAuthProfile> resolveProfiles(ProjectAuthConfig config, SaveAsAuthTemplateParams params) {
+        LinkedHashSet<String> ids = new LinkedHashSet<>();
+        if (params.getProfileIds() != null) {
+            for (String id : params.getProfileIds()) {
+                if (StrUtil.isNotBlank(id)) {
+                    ids.add(id.trim());
+                }
             }
         }
-        return null;
+        List<ProjectAuthProfile> out = new ArrayList<>();
+        for (String id : ids) {
+            ProjectAuthProfile profile = ProjectAuthConfigSupport.findProfile(config, id);
+            if (profile == null) {
+                throw new ServiceException("未找到 Auth Profile: " + id);
+            }
+            out.add(profile);
+        }
+        return out;
     }
 
     private List<TestFlow> loadSelectedFlows(Long testProjectId, List<Long> flowIds, List<String> warnings) {
@@ -427,16 +452,17 @@ public class ProjectTemplateFromProjectService {
     }
 
     /**
-     * 把项目里选中的一端改写成模板 authProfiles 的唯一条目。
-     * 写出 name（用模板名）、match.pathPrefix、headerName、headerValueTemplate、responseConvention；
+     * 把项目里选中的一端改写成模板 authProfiles 条目。
+     * 写出 name、match.pathPrefix、headerName、headerValueTemplate、responseConvention；
      * 不带项目侧 Profile id。
      *
-     * @param templateName 模板名，写入条目 name
-     * @param profile      项目中被另存的那一端
+     * @param profileName 写入条目的端名称
+     * @param profile     项目中被另存的那一端
      */
-    private static Map<String, Object> authProfileOf(String templateName, ProjectAuthProfile profile) {
+    /** 项目端 → 模板 authProfiles 一条：只写 name / match / 托管头 / 响应约定，不写项目端 id 与 credential。 */
+    private static Map<String, Object> authProfileOf(String profileName, ProjectAuthProfile profile) {
         Map<String, Object> out = new LinkedHashMap<>();
-        out.put("name", templateName);
+        out.put("name", profileName);
         Match match = profile.getMatch();
         if (match != null && match.getPathPrefix() != null && !match.getPathPrefix().isEmpty()) {
             Map<String, Object> matchOut = new LinkedHashMap<>();

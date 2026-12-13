@@ -85,23 +85,27 @@
             <el-table-column align="center" label="操作" :width="readOnly ? 72 : 200">
               <template #default="scope">
                 <el-button
+                  :icon="readOnly ? 'View' : 'Edit'"
                   link
                   type="primary"
                   @click.stop="openDetail(scope.row._index)"
                 >{{ readOnly ? '查看' : '编辑' }}</el-button>
                 <template v-if="!readOnly">
                   <el-button
+                    icon="Delete"
                     link
                     type="danger"
                     @click.stop="handleRemove(scope.row._index)"
                   >删除</el-button>
                   <el-button
+                    icon="Top"
                     link
                     type="primary"
                     :disabled="scope.row._index <= 0"
                     @click.stop="handleMove(scope.row._index, -1)"
                   >上移</el-button>
                   <el-button
+                    icon="Bottom"
                     link
                     type="primary"
                     :disabled="scope.row._index >= apis.length - 1"

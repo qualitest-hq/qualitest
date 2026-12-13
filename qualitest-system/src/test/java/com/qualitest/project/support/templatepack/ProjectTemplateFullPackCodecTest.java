@@ -22,7 +22,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /**
  * 项目模板包编解码单测。
  * 覆盖：往返保留 flows / authProfiles / templateAssets、空 flows、根级未知字段拒收、
- * formatVersion 过大或缺省拒绝、authProfiles 缺失或非 1 条拒绝、素材缺 key 时 parseParams 跳过。
+ * authProfiles 缺失或空拒、多条合法、素材缺 key 时 parseParams 跳过。
  * 单跑：mvn test -DskipTests=false -pl qualitest-system -am -Dtest=ProjectTemplateFullPackCodecTest
  */
 @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
@@ -36,7 +36,7 @@ class ProjectTemplateFullPackCodecTest {
 
     /**
      * 前提：实体含非空 templateFlows、单条 authProfiles、按 key 的素材。
-     * 期望：导出写 authProfiles / templateAssets，导入后名称、流、Profile、素材都还在，formatVersion=1。
+     * 期望：导出写 authProfiles / templateAssets；导入后名称、流、Profile、素材都还在。
      */
     @Test
     @Order(1)
@@ -59,7 +59,6 @@ class ProjectTemplateFullPackCodecTest {
         JsonNode node = mapper.valueToTree(pack);
         TestProjectTemplate back = codec.fromPack(node);
 
-        assertEquals(1, pack.get("formatVersion"));
         assertTrue(pack.containsKey("authProfiles"));
         assertTrue(pack.containsKey("templateAssets"));
         assertEquals("Pack Demo", back.getTemplateName());
@@ -82,7 +81,6 @@ class ProjectTemplateFullPackCodecTest {
     void pack_emptyFlows_ok() throws Exception {
         String json = """
                 {
-                  "formatVersion": 1,
                   "templateName": "No Flow Pack",
                   %s,
                   "templateApis": [{"apiName":"登录","apiPath":"/login"}],
@@ -107,7 +105,6 @@ class ProjectTemplateFullPackCodecTest {
     void unknownRootKey_guard_rejects() throws Exception {
         String json = """
                 {
-                  "formatVersion": 1,
                   "templateName": "Bad Root",
                   "apis": [{"name":"登录","path":"/login"}],
                   "templateApis": [{"apiName":"登录","apiPath":"/login"}]
@@ -131,7 +128,6 @@ class ProjectTemplateFullPackCodecTest {
     void missingTemplateApis_fromPack_fails() throws Exception {
         String json = """
                 {
-                  "formatVersion": 1,
                   "templateName": "No Apis",
                   %s
                 }
@@ -143,67 +139,39 @@ class ProjectTemplateFullPackCodecTest {
     }
 
     /**
-     * 前提：formatVersion=99。
-     * 期望：校验与导入都抛业务异常。
+     * 前提：缺 authProfiles，或 authProfiles 为空数组。
+     * 期望：导入抛业务异常；两条对象则合法。
      */
     @Test
     @Order(5)
-    @DisplayName("formatVersion 过大则拒绝")
-    void formatVersion_tooHigh_fails() throws Exception {
-        String json = """
-                {
-                  "formatVersion": 99,
-                  "templateName": "Future",
-                  "templateApis": [{"apiName":"x","apiPath":"/x"}]
-                }
-                """;
-        JsonNode node = mapper.readTree(json);
-
-        assertThrows(ServiceException.class, () -> codec.assertFormatVersion(node));
-        assertThrows(ServiceException.class, () -> codec.fromPack(node));
-    }
-
-    /**
-     * 前提：无 formatVersion。
-     * 期望：校验与导入都抛业务异常。
-     */
-    @Test
-    @Order(6)
-    @DisplayName("缺 formatVersion 则拒绝")
-    void formatVersion_missing_fails() throws Exception {
-        String json = """
-                {
-                  "templateName": "No Version",
-                  "templateApis": [{"apiName":"登录","apiPath":"/login"}]
-                }
-                """;
-        JsonNode node = mapper.readTree(json);
-
-        assertThrows(ServiceException.class, () -> codec.assertFormatVersion(node));
-        assertThrows(ServiceException.class, () -> codec.fromPack(node));
-    }
-
-    /**
-     * 前提：缺 authProfiles，或 authProfiles 有 2 条。
-     * 期望：导入均抛业务异常；2 条时提示须恰好 1 条。
-     */
-    @Test
-    @Order(7)
-    @DisplayName("authProfiles 缺失或非 1 条则拒绝")
-    void authProfiles_notSingle_fails() throws Exception {
+    @DisplayName("authProfiles 缺失或空拒，多条合法")
+    void authProfiles_atLeastOne() throws Exception {
         JsonNode missing = mapper.readTree("""
-                {"formatVersion": 1, "templateName": "No Profile",
+                {"templateName": "No Profile",
+                 "templateApis": [{"apiName":"登录","apiPath":"/login"}]}
+                """);
+        JsonNode empty = mapper.readTree("""
+                {"templateName": "Empty Profile",
+                 "authProfiles": [],
                  "templateApis": [{"apiName":"登录","apiPath":"/login"}]}
                 """);
         JsonNode two = mapper.readTree("""
-                {"formatVersion": 1, "templateName": "Two Profiles",
-                 "authProfiles": [{"name":"a"},{"name":"b"}],
+                {"templateName": "Two Profiles",
+                 "authProfiles": [
+                   {"name":"管理端 Bearer","headerName":"Authorization",
+                    "headerValueTemplate":"Bearer {{asset.adminAuth.token}}"},
+                   {"name":"客户端 Bearer","headerName":"Authorization",
+                    "headerValueTemplate":"Bearer {{asset.clientAuth.token}}"}
+                 ],
                  "templateApis": [{"apiName":"登录","apiPath":"/login"}]}
                 """);
 
         assertThrows(ServiceException.class, () -> codec.fromPack(missing));
-        ServiceException ex = assertThrows(ServiceException.class, () -> codec.fromPack(two));
-        assertTrue(ex.getMessage().contains("须恰好 1 条"));
+        ServiceException emptyEx = assertThrows(ServiceException.class, () -> codec.fromPack(empty));
+        assertTrue(emptyEx.getMessage().contains("至少 1 条"));
+        TestProjectTemplate dual = codec.fromPack(two);
+        assertTrue(dual.getAuthProfiles().contains("管理端 Bearer"));
+        assertTrue(dual.getAuthProfiles().contains("客户端 Bearer"));
     }
 
     /**
@@ -211,12 +179,11 @@ class ProjectTemplateFullPackCodecTest {
      * 期望：fromPack 成功落库原文，parseParams 跳过该行。
      */
     @Test
-    @Order(8)
+    @Order(6)
     @DisplayName("templateAssets 缺 key 时 fromPack 成功且 parseParams 跳过")
     void templateAssets_missingKey_skippedOnParse() throws Exception {
         String json = """
                 {
-                  "formatVersion": 1,
                   "templateName": "Asset No Key",
                   %s,
                   "templateApis": [{"apiName":"登录","apiPath":"/login"}],

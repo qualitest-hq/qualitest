@@ -11,7 +11,8 @@ import java.util.List;
 
 /**
  * 从已有测试项目另存为鉴权项目模板的请求体。
- * 测试流为主轴：流内绑定的接口与引用素材由服务端强制打包；其余可通过 extra* / promptIds 追加。
+ * 须指定 templateName 与 profileIds（至少一个端）；测试流为主轴：流内绑定的接口与引用素材由服务端强制打包；
+ * 勾选多个端时写入多条 authProfiles；其余可通过 extra* / promptIds 追加。
  */
 @Getter
 @Setter
@@ -23,8 +24,11 @@ public class SaveAsAuthTemplateParams {
     /** 新模板名称；必填。 */
     private String templateName;
 
-    /** 要导出的 Auth Profile id。 */
-    private String profileId;
+    /**
+     * 要导出的项目端 id 列表（至少一条，保序）。
+     * 多端时每个端须已有非空名称；单端且名称为空时服务端用模板名作为端名称。
+     */
+    private List<String> profileIds;
 
     /** 要带走的测试流主键；可空（会 warning）。 */
     @JsonFormat(shape = JsonFormat.Shape.STRING)

@@ -139,7 +139,6 @@ public class TestProjectTemplateServiceImpl implements ITestProjectTemplateServi
         if (entity == null) {
             throw new ServiceException("模板不能为空");
         }
-        entity.setBuiltinStatus(0);
         if (entity.getEnableStatus() == null) {
             entity.setEnableStatus(1);
         }
@@ -173,12 +172,6 @@ public class TestProjectTemplateServiceImpl implements ITestProjectTemplateServi
             throw new ServiceException("模板不存在");
         }
         TestProjectTemplate existing = requireExisting(entity.getTestProjectTemplateId());
-        if (isBuiltin(existing)) {
-            throw new ServiceException("内置模板只读，请克隆后修改");
-        }
-        if (entity.getBuiltinStatus() != null && entity.getBuiltinStatus() == 1) {
-            throw new ServiceException("不可将自定义模板标记为内置");
-        }
         if (!allowFlows) {
             entity.setTemplateFlows(existing.getTemplateFlows());
         }
@@ -200,7 +193,6 @@ public class TestProjectTemplateServiceImpl implements ITestProjectTemplateServi
         if (testProjectTemplateIdList == null || testProjectTemplateIdList.isEmpty()) {
             return 0;
         }
-        assertCustomDeletable(testProjectTemplateIdList);
         return testProjectTemplateMapper.deleteTestProjectTemplateByIdList(testProjectTemplateIdList);
     }
 
@@ -216,7 +208,6 @@ public class TestProjectTemplateServiceImpl implements ITestProjectTemplateServi
         if (testProjectTemplateId == null) {
             return 0;
         }
-        assertCustomDeletable(testProjectTemplateId);
         return testProjectTemplateMapper.deleteTestProjectTemplateById(testProjectTemplateId);
     }
 
@@ -232,7 +223,6 @@ public class TestProjectTemplateServiceImpl implements ITestProjectTemplateServi
         if (testProjectTemplateId == null) {
             return 0;
         }
-        assertCustomDeletable(testProjectTemplateId);
         return testProjectTemplateMapper.logicDeleteTestProjectTemplateById(testProjectTemplateId);
     }
 
@@ -248,7 +238,6 @@ public class TestProjectTemplateServiceImpl implements ITestProjectTemplateServi
         if (testProjectTemplateIdList == null || testProjectTemplateIdList.isEmpty()) {
             return 0;
         }
-        assertCustomDeletable(testProjectTemplateIdList);
         return testProjectTemplateMapper.logicDeleteTestProjectTemplateByIdList(testProjectTemplateIdList);
     }
 
@@ -303,7 +292,6 @@ public class TestProjectTemplateServiceImpl implements ITestProjectTemplateServi
                 .templateEnvs(source.getTemplateEnvs())
                 .templateFlows(source.getTemplateFlows())
                 .templatePrompts(source.getTemplatePrompts())
-                .builtinStatus(0)
                 .enableStatus(1)
                 .sortNum(source.getSortNum() != null ? source.getSortNum() : 0)
                 .delStatus(0)
@@ -329,28 +317,6 @@ public class TestProjectTemplateServiceImpl implements ITestProjectTemplateServi
     }
 
     /**
-     * 断言可删除（内置不可删）
-     *
-     * @param id 项目模板主键
-     */
-    private void assertCustomDeletable(Long id) {
-        if (isBuiltin(requireExisting(id))) {
-            throw new ServiceException("内置模板不可删除");
-        }
-    }
-
-    /**
-     * 断言集合均可删除
-     *
-     * @param idList 项目模板主键集合
-     */
-    private void assertCustomDeletable(List<Long> idList) {
-        for (Long id : idList) {
-            assertCustomDeletable(id);
-        }
-    }
-
-    /**
      * 模板新增或修改写入前，把每条预制口参数行上的值和响应示例拆进该口的 requestValue。
      * 定义里只留参数名、类型、是否必填和 schema。
      */
@@ -362,8 +328,9 @@ public class TestProjectTemplateServiceImpl implements ITestProjectTemplateServi
     }
 
     /**
-     * 写入前校验：名称唯一、预制接口非空且每条含 requestValue.auth.mode、无废弃键；
-     * authProfiles 若填写须恰好 1 条；素材条目为 {key, value, remark}；空 JSON 列补 []
+     * 写入前校验：名称唯一、预制接口非空且每条含 requestValue.auth.mode、JSON 列无未允许键；
+     * authProfiles 空白则置 null，非空则须能解析为对象数组（空数组 [] 放行）；
+     * 素材条目为 {key, value, remark}；其余空 JSON 列补 []。
      *
      * @param entity    项目模板
      * @param excludeId 改名时排除自身主键，新增传 null
@@ -385,7 +352,7 @@ public class TestProjectTemplateServiceImpl implements ITestProjectTemplateServi
         } catch (Exception e) {
             throw new ServiceException(label + "预制接口不是合法 JSON 数组");
         }
-        PrefabricatedTemplateExtrasSupport.parseTemplateAuthProfile(entity.getAuthProfiles(), entity.getTemplateName());
+        PrefabricatedTemplateExtrasSupport.parseTemplateAuthProfiles(entity.getAuthProfiles(), entity.getTemplateName());
         if (StrUtil.isBlank(entity.getAuthProfiles())) {
             entity.setAuthProfiles(null);
         }
@@ -427,15 +394,5 @@ public class TestProjectTemplateServiceImpl implements ITestProjectTemplateServi
             }
         }
         return base + IdUtil.getSnowflakeNextIdStr();
-    }
-
-    /**
-     * 是否内置模板
-     *
-     * @param row 项目模板
-     * @return true 内置
-     */
-    private boolean isBuiltin(TestProjectTemplate row) {
-        return row != null && row.getBuiltinStatus() != null && row.getBuiltinStatus() == 1;
     }
 }

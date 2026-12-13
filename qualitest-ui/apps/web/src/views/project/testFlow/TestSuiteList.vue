@@ -53,6 +53,7 @@
           <el-button
               v-if="canRunSuite"
               v-hasPermi="['project:testProject:edit']"
+              icon="VideoPlay"
               link
               type="primary"
               @click="runSuite(row)"
@@ -60,6 +61,7 @@
           </el-button>
           <el-button
               v-if="canViewSuiteRun"
+              icon="Clock"
               link
               type="primary"
               @click="openHistory(row)"
@@ -68,6 +70,7 @@
           <el-button
               v-if="canEditSuite"
               v-hasPermi="['project:testProject:edit']"
+              icon="Edit"
               link
               type="primary"
               @click="openEdit(row)"
@@ -76,6 +79,7 @@
           <el-button
               v-if="canRemoveSuite"
               v-hasPermi="['project:testProject:remove']"
+              icon="Delete"
               link
               type="danger"
               @click="handleDelete(row)"

@@ -121,7 +121,7 @@ class ProjectTemplateFromProjectServiceTest {
 
         SaveAsAuthTemplateParams params = SaveAsAuthTemplateParams.builder()
                 .templateName("另存管理端")
-                .profileId(PROFILE_ID)
+                .profileIds(List.of(PROFILE_ID))
                 .flowIds(List.of(FLOW_ID))
                 .includeEnv(true)
                 .dryRun(true)
@@ -153,7 +153,7 @@ class ProjectTemplateFromProjectServiceTest {
         assertFalse(previewNode.get("templateAssets").get(0).has("kind"));
         JsonNode profiles = previewNode.get("authProfiles");
         assertEquals(1, profiles.size());
-        assertEquals("另存管理端", profiles.get(0).get("name").asText());
+        assertEquals("管理端 Bearer", profiles.get(0).get("name").asText());
         assertEquals("Authorization", profiles.get(0).get("headerName").asText());
         assertEquals("Bearer {{asset.adminAuth.token}}", profiles.get(0).get("headerValueTemplate").asText());
         assertEquals("/system/", profiles.get(0).get("match").get("pathPrefix").get(0).asText());
@@ -175,7 +175,7 @@ class ProjectTemplateFromProjectServiceTest {
 
         PackOpResult result = service.saveAsAuthTemplate(PROJECT_ID, SaveAsAuthTemplateParams.builder()
                 .templateName("带验证码")
-                .profileId(PROFILE_ID)
+                .profileIds(List.of(PROFILE_ID))
                 .flowIds(List.of(FLOW_ID))
                 .extraApiIds(List.of(CAPTCHA_API_ID))
                 .includeEnv(false)
@@ -202,7 +202,7 @@ class ProjectTemplateFromProjectServiceTest {
         ServiceException ex = assertThrows(ServiceException.class, () -> service.saveAsAuthTemplate(PROJECT_ID,
                 SaveAsAuthTemplateParams.builder()
                         .templateName("空")
-                        .profileId(PROFILE_ID)
+                        .profileIds(List.of(PROFILE_ID))
                         .dryRun(true)
                         .build()));
         assertTrue(ex.getMessage().contains("没有可打包的接口"));
@@ -210,6 +210,40 @@ class ProjectTemplateFromProjectServiceTest {
 
     @Test
     @Order(4)
+    @DisplayName("多端另存时缺 name 失败")
+    void save_multiProfiles_blankName_fails() {
+        String auth = """
+                [{
+                  "id":"p-admin",
+                  "name":"管理端 Bearer",
+                  "match":{"pathPrefix":["/system/"]},
+                  "headerName":"Authorization",
+                  "headerValueTemplate":"Bearer {{asset.adminAuth.token}}"
+                },{
+                  "id":"p-client",
+                  "name":"  ",
+                  "match":{"pathPrefix":["/api/"]},
+                  "headerName":"Authorization",
+                  "headerValueTemplate":"Bearer {{asset.clientAuth.token}}"
+                }]
+                """;
+        when(testProjectService.selectTestProjectById(PROJECT_ID)).thenReturn(TestProject.builder()
+                .testProjectId(PROJECT_ID)
+                .authProfiles(auth)
+                .delStatus(0)
+                .build());
+
+        ServiceException ex = assertThrows(ServiceException.class, () -> service.saveAsAuthTemplate(PROJECT_ID,
+                SaveAsAuthTemplateParams.builder()
+                        .templateName("双端另存")
+                        .profileIds(List.of("p-admin", "p-client"))
+                        .dryRun(true)
+                        .build()));
+        assertTrue(ex.getMessage().contains("须填写 name"));
+    }
+
+    @Test
+    @Order(5)
     @DisplayName("非 dryRun 会 insert 自定义模板")
     void save_write_insertsTemplate() {
         // 前提：dryRun=false；同名不存在；走可写流的 insertTemplatePack
@@ -227,7 +261,7 @@ class ProjectTemplateFromProjectServiceTest {
 
         PackOpResult result = service.saveAsAuthTemplate(PROJECT_ID, SaveAsAuthTemplateParams.builder()
                 .templateName("写入模板")
-                .profileId(PROFILE_ID)
+                .profileIds(List.of(PROFILE_ID))
                 .flowIds(List.of(FLOW_ID))
                 .includeEnv(false)
                 .dryRun(false)
@@ -238,7 +272,6 @@ class ProjectTemplateFromProjectServiceTest {
         ArgumentCaptor<TestProjectTemplate> captor = ArgumentCaptor.forClass(TestProjectTemplate.class);
         verify(templateService).insertTemplatePack(captor.capture());
         assertEquals("写入模板", captor.getValue().getTemplateName());
-        assertEquals(Integer.valueOf(0), captor.getValue().getBuiltinStatus());
         assertTrue(captor.getValue().getTemplateFlows().contains("登录"));
     }
 

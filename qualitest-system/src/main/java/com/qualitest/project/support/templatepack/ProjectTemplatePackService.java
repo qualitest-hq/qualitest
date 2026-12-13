@@ -19,8 +19,9 @@ import java.util.Map;
 
 /**
  * 项目模板包的导入、导出与校验。
- * 包根字段直接对应模板表 JSON 列：authProfiles（恰好 1 条）、templateApis、
- * templateAssets、templateEnvs、templateFlows、templatePrompts；另含 formatVersion、templateName 等元数据。
+ * 包根字段直接对应模板表 JSON 列：authProfiles（导入时至少 1 条，可多端）、templateApis、
+ * templateAssets、templateEnvs、templateFlows、templatePrompts；另含 templateName 等元数据。
+ * 导入前会拒绝根级或条目上的未允许键。
  */
 @Service
 public class ProjectTemplatePackService {
@@ -62,7 +63,7 @@ public class ProjectTemplatePackService {
     }
 
     /**
-     * 导入为自定义模板（builtinStatus=0）。
+     * 导入为项目模板并写库。
      * dryRun=true 只预览不写库；overwriteByName=true 时同名自定义模板做更新。
      * 写库走 insertTemplatePack / updateTemplatePack，templateFlows 可以落库。
      */
@@ -94,7 +95,7 @@ public class ProjectTemplatePackService {
     }
 
     /**
-     * 按模板 id 导出包 Map（含 formatVersion、接口、素材、环境、测试流、提示词等）。
+     * 按模板 id 导出包 Map（含接口、素材、环境、测试流、提示词等）。
      * 已删除或不存在的模板会失败。
      */
     public Map<String, Object> exportPack(Long testProjectTemplateId) {
@@ -130,8 +131,7 @@ public class ProjectTemplatePackService {
     }
 
     /**
-     * 按名称查找未删除的自定义模板 id（跳过内置）。
-     * 用于同名覆盖导入。
+     * 按名称查找未删除的模板 id，用于同名覆盖导入。
      */
     private Long findCustomIdByName(String name) {
         if (StrUtil.isBlank(name)) {
@@ -146,10 +146,7 @@ public class ProjectTemplatePackService {
             return null;
         }
         for (TestProjectTemplate row : list) {
-            if (row == null || (row.getBuiltinStatus() != null && row.getBuiltinStatus() == 1)) {
-                continue;
-            }
-            if (trimmed.equals(row.getTemplateName())) {
+            if (row != null && trimmed.equals(row.getTemplateName())) {
                 return row.getTestProjectTemplateId();
             }
         }

@@ -95,7 +95,7 @@
                      type="primary" @click="handleUpdate(scope.row)">修改
           </el-button>
           <el-button v-if="canRemoveMember && canDeleteMemberRow(scope.row)" v-hasPermi="['project:testProjectMember:remove']" icon="Delete" link
-                     type="primary" @click="handleDelete(scope.row)">删除
+                     type="danger" @click="handleDelete(scope.row)">删除
           </el-button>
         </template>
       </el-table-column>

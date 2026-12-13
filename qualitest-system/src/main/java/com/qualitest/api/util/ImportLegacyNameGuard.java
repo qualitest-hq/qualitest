@@ -15,7 +15,13 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * 导入契约校验：接口导入与项目模板包只认当前字段名，出现不支持的键则整批拒绝。
+ * 导入字段名校验：接口导入项与项目模板包只认当前允许的键名，出现未允许键则整批拒绝。
+ * <p>
+ * 模板包根级仅允许 templateName / remark / enableStatus / sortNum /
+ * authProfiles / templateApis / templateAssets / templateEnvs / templateFlows / templatePrompts；
+ * 根上出现其它键（例如历史 formatVersion）一律拒绝。
+ * authProfiles 每条只允许 name、match、headerName、headerValueTemplate、responseConvention、credential；
+ * match / responseConvention / credential 子对象也各自有允许键白名单。
  */
 public final class ImportLegacyNameGuard {
 
@@ -37,7 +43,6 @@ public final class ImportLegacyNameGuard {
 
     /** 项目模板包根级允许的键 */
     private static final Set<String> TEMPLATE_PACK_ALLOWED_ROOT = Set.of(
-            "formatVersion",
             "templateName",
             "remark",
             "enableStatus",
@@ -48,6 +53,34 @@ public final class ImportLegacyNameGuard {
             "templateEnvs",
             "templateFlows",
             "templatePrompts");
+
+    /** 模板 authProfiles 条目允许的键 */
+    private static final Set<String> TEMPLATE_AUTH_PROFILE_ALLOWED = Set.of(
+            "name",
+            "match",
+            "headerName",
+            "headerValueTemplate",
+            "responseConvention",
+            "credential");
+
+    /** authProfiles.credential 允许的键 */
+    private static final Set<String> TEMPLATE_AUTH_CREDENTIAL_ALLOWED = Set.of(
+            "asset",
+            "extract",
+            "tokenField",
+            "cookieName",
+            "headerName",
+            "headerValueTemplate");
+
+    /** authProfiles.match 允许的键 */
+    private static final Set<String> TEMPLATE_AUTH_MATCH_ALLOWED = Set.of("pathPrefix");
+
+    /** authProfiles.responseConvention 允许的键 */
+    private static final Set<String> TEMPLATE_AUTH_RESPONSE_CONVENTION_ALLOWED = Set.of(
+            "codePath",
+            "successValues",
+            "messagePath",
+            "dataPath");
 
     /** 预制接口条目允许的键 */
     private static final Set<String> TEMPLATE_API_ALLOWED = Set.of(
@@ -156,7 +189,7 @@ public final class ImportLegacyNameGuard {
     }
 
     /**
-     * 校验项目模板包 JSON 根节点：只认当前契约字段。
+     * 校验项目模板包 JSON：根级键白名单，并递归检查 authProfiles、预制接口、素材、流、提示词条目。
      */
     public static void assertNoLegacyTemplatePack(JsonNode root) {
         if (root == null || !root.isObject()) {
@@ -165,6 +198,10 @@ public final class ImportLegacyNameGuard {
         String unknownRoot = firstDisallowedObjectKey(root, TEMPLATE_PACK_ALLOWED_ROOT);
         if (unknownRoot != null) {
             throw unsupportedField(unknownRoot);
+        }
+        JsonNode authProfiles = root.get("authProfiles");
+        if (authProfiles != null && authProfiles.isArray()) {
+            scanAuthProfilesArray(authProfiles);
         }
         JsonNode templateApis = root.get("templateApis");
         if (templateApis != null && templateApis.isArray()) {
@@ -185,11 +222,16 @@ public final class ImportLegacyNameGuard {
     }
 
     /**
-     * 校验库内模板实体上的预制接口 / 素材 / 流 / 提示词 JSON。
+     * 校验库内模板实体各 JSON 列：authProfiles 条目与子对象、预制接口 / 素材 / 流 / 提示词。
+     * 列为空则跳过该列。
      */
     public static void assertNoLegacyTemplateEntity(TestProjectTemplate template) {
         if (template == null) {
             return;
+        }
+        if (StrUtil.isNotBlank(template.getAuthProfiles())) {
+            JsonNode profiles = parseJsonArrayOrThrow(template.getAuthProfiles(), "authProfiles");
+            scanAuthProfilesArray(profiles);
         }
         if (StrUtil.isNotBlank(template.getTemplateApis())) {
             JsonNode apis = parseJsonArrayOrThrow(template.getTemplateApis(), "templateApis");
@@ -227,6 +269,43 @@ public final class ImportLegacyNameGuard {
         String inResponse = findUnsupportedInConfigJsonString(item.getResponseConfig());
         if (inResponse != null) {
             throw unsupportedField(inResponse);
+        }
+    }
+
+    /** 扫描 authProfiles 数组：拒收条目上的未知键，以及 match / responseConvention / credential 子树未知键。 */
+    private static void scanAuthProfilesArray(JsonNode array) {
+        if (array == null || !array.isArray()) {
+            return;
+        }
+        for (JsonNode row : array) {
+            if (row == null || !row.isObject()) {
+                continue;
+            }
+            String unknown = firstDisallowedObjectKey(row, TEMPLATE_AUTH_PROFILE_ALLOWED);
+            if (unknown != null) {
+                throw unsupportedField(unknown);
+            }
+            JsonNode match = row.get("match");
+            if (match != null && match.isObject()) {
+                String bad = firstDisallowedObjectKey(match, TEMPLATE_AUTH_MATCH_ALLOWED);
+                if (bad != null) {
+                    throw unsupportedField(bad);
+                }
+            }
+            JsonNode convention = row.get("responseConvention");
+            if (convention != null && convention.isObject()) {
+                String bad = firstDisallowedObjectKey(convention, TEMPLATE_AUTH_RESPONSE_CONVENTION_ALLOWED);
+                if (bad != null) {
+                    throw unsupportedField(bad);
+                }
+            }
+            JsonNode credential = row.get("credential");
+            if (credential != null && credential.isObject()) {
+                String bad = firstDisallowedObjectKey(credential, TEMPLATE_AUTH_CREDENTIAL_ALLOWED);
+                if (bad != null) {
+                    throw unsupportedField(bad);
+                }
+            }
         }
     }
 

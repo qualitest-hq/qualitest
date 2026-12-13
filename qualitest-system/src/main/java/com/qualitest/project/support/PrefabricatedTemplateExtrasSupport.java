@@ -29,9 +29,11 @@ import java.util.Set;
 /**
  * 项目模板「鉴权 Profile / 预制素材 / 预制环境 / 预制测试流 / 预制提示词」解析，以及托管头的派生。
  * <p>
+ * 一份模板的 authProfiles 可含多条端配置；每条可带路径前缀、托管头、响应约定与可选 credential。
  * 预制素材条目为 {key, value, remark}。
- * 托管头：authProfiles[0] 已写全 headerName + headerValueTemplate 则直接用；
- * 否则优先预制测试流 extracts 完整路径（asset.… / flow.…），再读 authProfiles[0].credential。
+ * 托管头按端处理：该条已写全 headerName + headerValueTemplate 则直接用；
+ * 否则优先该条 credential 捷径，再按 credential.asset（单端无 asset 时回落）从预制测试流 extracts 派生。
+ * 端名称由 resolveTemplateProfileName 解析：单端可回落模板名，多端每条必须有 name。
  */
 public final class PrefabricatedTemplateExtrasSupport {
 
@@ -50,11 +52,34 @@ public final class PrefabricatedTemplateExtrasSupport {
     }
 
     /**
-     * 模板 auth_profiles 唯一一条的解析结果。
+     * 解析写入项目或模板包时使用的端名称。
+     * 条目 name 非空则直接用；仅一条且 name 为空时回落为模板名；多条时 name 为空则抛业务异常。
+     *
+     * @param entryName    条目上的 name；可空或空白
+     * @param templateName 模板名；单端回落时使用
+     * @param profileCount 本包（或本次勾选）端条数
+     * @return 非空端名称
+     */
+    public static String resolveTemplateProfileName(String entryName, String templateName, int profileCount) {
+        String name = StrUtil.trimToNull(entryName);
+        if (name != null) {
+            return name;
+        }
+        String tpl = StrUtil.trimToNull(templateName);
+        if (profileCount == 1 && tpl != null) {
+            return tpl;
+        }
+        throw new ServiceException("模板「" + StrUtil.blankToDefault(templateName, "") + "」多端时每条 authProfiles 须填写 name");
+    }
+
+    /**
+     * 模板 auth_profiles 一条的解析结果。
      */
     @Getter
     @Builder
     public static class TemplateAuthProfile {
+        /** 端名称；可空（单端时可回落模板名）。 */
+        private final String name;
         /** 路径匹配；未写为 null。 */
         private final Match match;
         /** 托管请求头名；可空。 */
@@ -221,15 +246,18 @@ public final class PrefabricatedTemplateExtrasSupport {
     }
 
     /**
-     * 解析模板 auth_profiles 列：须为恰好 1 条的数组；空白、null、[] 返回 null。
+     * 解析模板 authProfiles JSON 列。
+     * 空白、字面 null、空数组 [] 返回空列表；非空数组则逐条解析为对象（含 name、match、托管头、
+     * responseConvention、credential）；某下标不是对象则抛业务异常。
+     * 本方法不强制「至少 1 条」——勾选进项目或导入模板包时由调用方另行校验非空。
      *
-     * @param authProfilesJson 模板 auth_profiles JSON
-     * @param templateName     模板名，用于报错
-     * @return 唯一一条 Profile 的解析结果；未配置为 null
+     * @param authProfilesJson 模板 authProfiles JSON
+     * @param templateName     模板名，用于报错文案
+     * @return 端配置列表；未配置或空数组时为空列表
      */
-    public static TemplateAuthProfile parseTemplateAuthProfile(String authProfilesJson, String templateName) {
+    public static List<TemplateAuthProfile> parseTemplateAuthProfiles(String authProfilesJson, String templateName) {
         if (StrUtil.isBlank(authProfilesJson) || "null".equalsIgnoreCase(authProfilesJson.trim())) {
-            return null;
+            return List.of();
         }
         String label = "模板「" + StrUtil.blankToDefault(templateName, "") + "」authProfiles";
         JSONArray arr;
@@ -239,15 +267,21 @@ public final class PrefabricatedTemplateExtrasSupport {
             throw new ServiceException(label + " 须为 JSON 数组");
         }
         if (arr == null || arr.isEmpty()) {
-            return null;
+            return List.of();
         }
-        if (arr.size() != 1) {
-            throw new ServiceException(label + " 须恰好 1 条，当前 " + arr.size() + " 条");
+        List<TemplateAuthProfile> out = new ArrayList<>(arr.size());
+        for (int i = 0; i < arr.size(); i++) {
+            Object item = arr.get(i);
+            if (!(item instanceof JSONObject row)) {
+                throw new ServiceException(label + "[" + i + "] 须为对象");
+            }
+            out.add(parseOneTemplateAuthProfile(row));
         }
-        Object first = arr.get(0);
-        if (!(first instanceof JSONObject row)) {
-            throw new ServiceException(label + "[0] 须为对象");
-        }
+        return out;
+    }
+
+    /** 解析 authProfiles 一条：取出 name、pathPrefix、托管头、responseConvention、credential。 */
+    private static TemplateAuthProfile parseOneTemplateAuthProfile(JSONObject row) {
         Match match = null;
         JSONObject matchObj = row.getJSONObject("match");
         if (matchObj != null) {
@@ -259,6 +293,7 @@ public final class PrefabricatedTemplateExtrasSupport {
         JSONObject convention = row.getJSONObject("responseConvention");
         JSONObject credential = row.getJSONObject("credential");
         return TemplateAuthProfile.builder()
+                .name(StrUtil.trimToNull(row.getString("name")))
                 .match(match)
                 .headerName(StrUtil.trimToNull(row.getString("headerName")))
                 .headerValueTemplate(StrUtil.trimToNull(row.getString("headerValueTemplate")))
@@ -420,7 +455,7 @@ public final class PrefabricatedTemplateExtrasSupport {
     }
 
     /**
-     * 从 authProfiles[0].credential 凭证捷径派生托管头（模板无登录流时用）。
+     * 从 authProfiles 条目的 credential 凭证捷径派生托管头（模板无登录流时用）。
      * 读取字段：asset、extract、tokenField、headerName、headerValueTemplate、cookieName；
      * 据此拼出 headerName / headerValueTemplate。
      *
@@ -560,8 +595,22 @@ public final class PrefabricatedTemplateExtrasSupport {
      * 派生凭证规则与托管头。
      * 扫描预制测试流 HTTP 节点 extracts，取第一条可识别的凭证抽取（优先 asset，其次 flow），
      * 据此得到托管头模板；找不到则返回 null。
+     * 多端模板请优先 {@link #deriveCredentialForAsset}，避免串端。
      */
     public static DerivedCredential deriveCredential(String flowsJson) {
+        return deriveCredentialForAsset(flowsJson, null);
+    }
+
+    /**
+     * 按素材入口键从预制登录流 extracts 派生托管头。
+     * assetKey 非空时只接受 {@code asset.<assetKey>.*}；为空时行为同取第一条凭证（优先 asset）。
+     *
+     * @param flowsJson 预制测试流 JSON
+     * @param assetKey  素材入口，如 adminAuth / clientAuth；可空
+     * @return 派生结果；找不到则 null
+     */
+    public static DerivedCredential deriveCredentialForAsset(String flowsJson, String assetKey) {
+        String wantAsset = StrUtil.trimToNull(assetKey);
         for (PrefabFlow flow : parseFlows(flowsJson)) {
             JSONObject graph = JSON.parseObject(flow.getGraphJson());
             if (graph == null) {
@@ -580,12 +629,41 @@ public final class PrefabricatedTemplateExtrasSupport {
                 if (data == null) {
                     continue;
                 }
-                CredentialExtract extract = CredentialTargetSupport.firstCredentialExtract(data.getJSONArray("extracts"));
+                CredentialExtract extract = wantAsset == null
+                        ? CredentialTargetSupport.firstCredentialExtract(data.getJSONArray("extracts"))
+                        : firstAssetCredentialExtract(data.getJSONArray("extracts"), wantAsset);
                 if (extract == null) {
                     continue;
                 }
                 return buildDerived(extract);
             }
+        }
+        return null;
+    }
+
+    /** 从 extracts 取第一条目标为指定 asset 入口的凭证行。 */
+    private static CredentialExtract firstAssetCredentialExtract(JSONArray extracts, String assetKey) {
+        if (extracts == null || extracts.isEmpty() || StrUtil.isBlank(assetKey)) {
+            return null;
+        }
+        for (int i = 0; i < extracts.size(); i++) {
+            JSONObject row = extracts.getJSONObject(i);
+            if (row == null) {
+                continue;
+            }
+            String expr = StrUtil.trimToNull(row.getString("expr"));
+            if (expr == null) {
+                continue;
+            }
+            CredentialTargetSupport.CredentialTarget target = CredentialTargetSupport.targetFromExtractRow(row);
+            if (target == null || !target.isAsset()) {
+                continue;
+            }
+            if (!assetKey.equals(target.entryKey())) {
+                continue;
+            }
+            String from = StrUtil.blankToDefault(row.getString("from"), "body");
+            return new CredentialExtract(target, from, expr);
         }
         return null;
     }
@@ -856,7 +934,7 @@ public final class PrefabricatedTemplateExtrasSupport {
     }
 
     /**
-     * 组装内置模板用的「探活再登录」流 JSON 数组字符串。
+     * 组装项目模板种子用的「探活再登录」流 JSON 数组字符串。
      * 内置登录流图（简化参数版）：凭证已存在则探活，探活通过则结束，否则走登录 HTTP。
      * 默认探活 GET /getInfo；登录节点 extract 的 name 为 asset.入口.字段。
      */
@@ -873,7 +951,7 @@ public final class PrefabricatedTemplateExtrasSupport {
     }
 
     /**
-     * 组装内置模板用的「探活再登录」流 JSON 数组字符串。
+     * 组装项目模板种子用的「探活再登录」流 JSON 数组字符串。
      * 内置登录流图：凭证已存在则探活（状态白名单 200/401/403），
      * 探活 200 且响应形态符合期望则结束，否则执行登录 HTTP。
      * 登录 extract 写入完整路径 asset.入口.字段；
@@ -894,7 +972,7 @@ public final class PrefabricatedTemplateExtrasSupport {
     }
 
     /**
-     * 组装内置模板用的「探活再登录」流（可绑定预制登录/探活口 id 与展示名）。
+     * 组装项目模板种子用的「探活再登录」流（可绑定预制登录/探活口 id 与展示名）。
      *
      * @param loginApiId   预制登录口合成 id
      * @param probeApiId   预制探活口合成 id

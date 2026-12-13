@@ -250,7 +250,8 @@ public class TestProjectController extends BaseController {
     }
 
     /**
-     * 从项目模板追加鉴权 Profile，并种子尚未存在的预制接口；需编辑项目设置权限。
+     * 从项目模板追加鉴权端配置（一模板可含多端，按端名跳过已有端），
+     * 并种子尚未存在的预制接口 / 流 / 素材 / 提示词；需编辑项目设置权限。
      */
     @PreAuthorize("@ss.hasPermi('project:testProject:edit')")
     @Log(title = "测试项目模板", businessType = BusinessType.UPDATE)
@@ -265,7 +266,9 @@ public class TestProjectController extends BaseController {
     }
 
     /**
-     * 从本项目另存为自定义项目模板：所选测试流绑定的接口与引用素材必须打进包，其余资源可按参数追加。
+     * 从本项目另存为自定义项目模板。
+     * 请求体须含 templateName 与 profileIds（至少一个端，可多选写入多条 authProfiles）；
+     * 所选测试流绑定的接口与引用素材必须打进包，其余资源可按参数追加。
      */
     @PreAuthorize("@ss.hasPermi('project:testProjectTemplate:add')")
     @Log(title = "另存项目模板", businessType = BusinessType.INSERT)

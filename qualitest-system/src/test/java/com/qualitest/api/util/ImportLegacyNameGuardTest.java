@@ -153,7 +153,6 @@ class ImportLegacyNameGuardTest {
     void templateFlow_callMode_rejected() throws Exception {
         String json = """
                 {
-                  "formatVersion": 1,
                   "templateName": "t",
                   "templateApis": [{"apiName":"a","apiPath":"/a"}],
                   "templateFlows": [{
@@ -177,7 +176,6 @@ class ImportLegacyNameGuardTest {
     void templatePack_ok() throws Exception {
         String json = """
                 {
-                  "formatVersion": 1,
                   "templateName": "t",
                   "authProfiles": [{"name":"t","headerName":"Authorization","headerValueTemplate":"Bearer {{asset.a.t}}"}],
                   "templateApis": [{
@@ -213,10 +211,28 @@ class ImportLegacyNameGuardTest {
     @DisplayName("负例：模板包根级未知字段拒收")
     void templatePack_unknownRootKey_rejected() throws Exception {
         JsonNode node = MAPPER.readTree(
-                "{\"formatVersion\":1,\"templateName\":\"t\",\"apis\":[],\"templateApis\":[]}");
+                "{\"templateName\":\"t\",\"apis\":[],\"templateApis\":[]}");
         ServiceException ex = assertThrows(ServiceException.class,
                 () -> ImportLegacyNameGuard.assertNoLegacyTemplatePack(node));
         assertTrue(ex.getMessage().contains("apis"));
+        assertTrue(ex.getMessage().contains("不支持字段"));
+    }
+
+    /**
+     * 前提：模板包根级含 formatVersion。
+     * 期望：拒收。
+     */
+    @Test
+    @Order(12)
+    @DisplayName("负例：模板包 formatVersion 拒收")
+    void templatePack_formatVersion_rejected() throws Exception {
+        JsonNode node = MAPPER.readTree(
+                "{\"formatVersion\":1,\"templateName\":\"t\","
+                        + "\"authProfiles\":[{\"name\":\"t\"}],"
+                        + "\"templateApis\":[{\"apiName\":\"a\",\"apiPath\":\"/a\"}]}");
+        ServiceException ex = assertThrows(ServiceException.class,
+                () -> ImportLegacyNameGuard.assertNoLegacyTemplatePack(node));
+        assertTrue(ex.getMessage().contains("formatVersion"));
         assertTrue(ex.getMessage().contains("不支持字段"));
     }
 
@@ -225,11 +241,11 @@ class ImportLegacyNameGuardTest {
      * 期望：拒收。
      */
     @Test
-    @Order(12)
+    @Order(13)
     @DisplayName("负例：预制口未知字段拒收")
     void templateApi_unknownField_rejected() throws Exception {
         JsonNode pack = MAPPER.readTree(
-                "{\"formatVersion\":1,\"templateName\":\"t\","
+                "{\"templateName\":\"t\","
                         + "\"templateApis\":[{\"apiName\":\"a\",\"apiPath\":\"/a\",\"authConfig\":{\"mode\":\"none\"}}]}");
         ServiceException ex = assertThrows(ServiceException.class,
                 () -> ImportLegacyNameGuard.assertNoLegacyTemplatePack(pack));
@@ -241,11 +257,11 @@ class ImportLegacyNameGuardTest {
      * 期望：拒收。
      */
     @Test
-    @Order(13)
+    @Order(14)
     @DisplayName("负例：预制提示词未知字段拒收")
     void templatePrompts_unknownField_rejected() throws Exception {
         JsonNode pack = MAPPER.readTree(
-                "{\"formatVersion\":1,\"templateName\":\"t\","
+                "{\"templateName\":\"t\","
                         + "\"templateApis\":[{\"apiName\":\"a\",\"apiPath\":\"/a\","
                         + "\"requestValue\":{\"auth\":{\"mode\":\"none\"}}}],"
                         + "\"templatePrompts\":[{\"title\":\"x\",\"templateTitle\":\"t\",\"templateContent\":\"c\"}]}");
@@ -253,5 +269,47 @@ class ImportLegacyNameGuardTest {
         ServiceException ex = assertThrows(ServiceException.class,
                 () -> ImportLegacyNameGuard.assertNoLegacyTemplatePack(pack));
         assertTrue(ex.getMessage().contains("title"));
+    }
+
+    @Test
+    @Order(15)
+    @DisplayName("负例：authProfiles 条目未知字段拒收")
+    void templateAuthProfile_unknownField_rejected() throws Exception {
+        JsonNode pack = MAPPER.readTree(
+                "{\"templateName\":\"t\","
+                        + "\"authProfiles\":[{\"name\":\"t\",\"id\":\"p1\",\"headerName\":\"Authorization\","
+                        + "\"headerValueTemplate\":\"Bearer {{asset.a.t}}\"}],"
+                        + "\"templateApis\":[{\"apiName\":\"a\",\"apiPath\":\"/a\","
+                        + "\"requestValue\":{\"auth\":{\"mode\":\"none\"}}}]}");
+        ServiceException ex = assertThrows(ServiceException.class,
+                () -> ImportLegacyNameGuard.assertNoLegacyTemplatePack(pack));
+        assertTrue(ex.getMessage().contains("id"));
+    }
+
+    @Test
+    @Order(16)
+    @DisplayName("负例：authProfiles.credential 未知字段拒收")
+    void templateAuthCredential_unknownField_rejected() throws Exception {
+        JsonNode pack = MAPPER.readTree(
+                "{\"templateName\":\"t\","
+                        + "\"authProfiles\":[{\"name\":\"t\",\"credential\":{\"asset\":\"a\",\"secret\":\"x\"}}],"
+                        + "\"templateApis\":[{\"apiName\":\"a\",\"apiPath\":\"/a\","
+                        + "\"requestValue\":{\"auth\":{\"mode\":\"none\"}}}]}");
+        ServiceException ex = assertThrows(ServiceException.class,
+                () -> ImportLegacyNameGuard.assertNoLegacyTemplatePack(pack));
+        assertTrue(ex.getMessage().contains("secret"));
+    }
+
+    @Test
+    @Order(17)
+    @DisplayName("负例：库内模板 authProfiles 含未知字段拒收")
+    void templateEntity_authProfiles_unknownField_rejected() {
+        TestProjectTemplate tpl = TestProjectTemplate.builder()
+                .authProfiles("[{\"name\":\"t\",\"authConfig\":{}}]")
+                .templateApis("[]")
+                .build();
+        ServiceException ex = assertThrows(ServiceException.class,
+                () -> ImportLegacyNameGuard.assertNoLegacyTemplateEntity(tpl));
+        assertTrue(ex.getMessage().contains("authConfig"));
     }
 }

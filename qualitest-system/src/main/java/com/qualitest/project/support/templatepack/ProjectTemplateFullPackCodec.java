@@ -16,34 +16,13 @@ import java.util.Map;
 
 /**
  * 项目模板包与模板表实体之间的编解码。
- * 导出：把各 JSON 列解析成包内数组对象（authProfiles 仅 1 条，另有 templateApis / Assets / Envs / Flows / Prompts）。
- * 导入：把包内数组再写成可入库的 JSON 字符串，并校验 authProfiles 条数与素材条目结构。
+ * 导出：把库内各 JSON 列解析成包内数组（authProfiles、templateApis、Assets、Envs、Flows、Prompts）。
+ * 导入：把包内数组写成可入库的 JSON 字符串；authProfiles 须至少 1 条对象，
+ * 条目可含 name、match、headerName、headerValueTemplate、responseConvention、credential；
+ * 并校验素材条目结构。导出包根只含模板元数据与上述 JSON 列，不含 formatVersion。
  */
 @Component
 public class ProjectTemplateFullPackCodec {
-
-    /** 本服务支持的最高包版本号；更大则拒绝导入。 */
-    public static final int CURRENT_FORMAT_VERSION = 1;
-
-    /**
-     * 校验 formatVersion：必填，须为 1 到当前最高版本之间的整数。
-     */
-    public void assertFormatVersion(JsonNode node) {
-        if (node == null || !node.has("formatVersion") || node.get("formatVersion").isNull()) {
-            throw new ServiceException("formatVersion 必填");
-        }
-        JsonNode v = node.get("formatVersion");
-        if (!v.isNumber()) {
-            throw new ServiceException("formatVersion 必须是数字");
-        }
-        int ver = v.asInt();
-        if (ver < 1) {
-            throw new ServiceException("formatVersion 无效: " + ver);
-        }
-        if (ver > CURRENT_FORMAT_VERSION) {
-            throw new ServiceException("formatVersion=" + ver + " 不受支持，当前最高为 " + CURRENT_FORMAT_VERSION);
-        }
-    }
 
     /**
      * 实体 → 模板包 Map，供导出下载。
@@ -54,7 +33,6 @@ public class ProjectTemplateFullPackCodec {
         if (entity == null) {
             return pack;
         }
-        pack.put("formatVersion", CURRENT_FORMAT_VERSION);
         pack.put("templateName", entity.getTemplateName());
         if (StrUtil.isNotBlank(entity.getRemark())) {
             pack.put("remark", entity.getRemark());
@@ -77,13 +55,12 @@ public class ProjectTemplateFullPackCodec {
     /**
      * 包 JSON → 待入库实体。
      * 固定写成自定义模板；templateFlows 允许空数组；templateApis 不能缺或空；
-     * authProfiles 须为恰好 1 条对象的数组；templateAssets 条目须为 {key, value, remark}。
+     * authProfiles 须为至少 1 条对象的数组；templateAssets 条目须为 {key, value, remark}。
      */
     public TestProjectTemplate fromPack(JsonNode node) {
         if (node == null || node.isNull() || !node.isObject()) {
             throw new ServiceException("template 必须是 JSON 对象");
         }
-        assertFormatVersion(node);
         String templateName = textOrNull(node.get("templateName"));
         if (templateName == null) {
             throw new ServiceException("templateName 不能为空");
@@ -96,7 +73,7 @@ public class ProjectTemplateFullPackCodec {
         if ("[]".equals(templateApis.trim())) {
             throw new ServiceException("templateApis 不能为空数组");
         }
-        String authProfiles = requireSingleAuthProfile(node.get("authProfiles"));
+        String authProfiles = requireAuthProfiles(node.get("authProfiles"));
         String templateAssets = toJsonArrayString(node.get("templateAssets"), "templateAssets");
         PrefabricatedTemplateExtrasSupport.parseParams(templateAssets);
 
@@ -108,7 +85,6 @@ public class ProjectTemplateFullPackCodec {
                 .templateEnvs(toJsonArrayString(node.get("templateEnvs"), "templateEnvs"))
                 .templateFlows(toJsonArrayString(node.get("templateFlows"), "templateFlows"))
                 .templatePrompts(toJsonArrayString(node.get("templatePrompts"), "templatePrompts"))
-                .builtinStatus(0)
                 .enableStatus(intOrDefault(node.get("enableStatus"), 1))
                 .sortNum(intOrDefault(node.get("sortNum"), 0))
                 .delStatus(0)
@@ -129,30 +105,30 @@ public class ProjectTemplateFullPackCodec {
     }
 
     /**
-     * 导入预览用字段快照：去掉 formatVersion。
+     * 导入预览用字段快照。
      */
     public Map<String, Object> previewOf(TestProjectTemplate entity) {
-        Map<String, Object> preview = toPack(entity);
-        preview.remove("formatVersion");
-        return preview;
+        return toPack(entity);
     }
 
     /**
-     * 导入 authProfiles：须为数组且恰好 1 条对象，返回入库 JSON 字符串。
-     * 条目字段为 name、match、headerName、headerValueTemplate、responseConvention。
+     * 导入 authProfiles：须为数组且至少 1 条对象，返回入库 JSON 字符串。
+     * 条目常见字段：name、match、headerName、headerValueTemplate、responseConvention、credential。
      */
-    private static String requireSingleAuthProfile(JsonNode node) {
+    private static String requireAuthProfiles(JsonNode node) {
         if (node == null || node.isNull()) {
-            throw new ServiceException("authProfiles 必填，且须恰好 1 条");
+            throw new ServiceException("authProfiles 必填，且须至少 1 条");
         }
         if (!node.isArray()) {
             throw new ServiceException("authProfiles 必须是 JSON 数组");
         }
-        if (node.size() != 1) {
-            throw new ServiceException("authProfiles 须恰好 1 条，当前 " + node.size() + " 条");
+        if (node.isEmpty()) {
+            throw new ServiceException("authProfiles 须至少 1 条，当前 0 条");
         }
-        if (!node.get(0).isObject()) {
-            throw new ServiceException("authProfiles[0] 须为对象");
+        for (int i = 0; i < node.size(); i++) {
+            if (!node.get(i).isObject()) {
+                throw new ServiceException("authProfiles[" + i + "] 须为对象");
+            }
         }
         return node.toString();
     }

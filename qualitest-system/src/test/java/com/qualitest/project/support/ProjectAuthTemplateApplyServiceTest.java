@@ -89,12 +89,12 @@ class ProjectAuthTemplateApplyServiceTest {
     }
 
     /**
-     * 前提：项目已有同名 Profile。
-     * 期望：整份跳过；不种子接口。
+     * 前提：项目已有同名 Profile；接口库为空。
+     * 期望：不追加同名端；仍可按 method+path 种子接口。
      */
     @Test
     @Order(1)
-    @DisplayName("同名 Profile 整份跳过")
+    @DisplayName("同名 Profile 跳过仍可种子接口")
     void apply_skipsSameNameProfile() {
         TestProject project = new TestProject();
         project.setTestProjectId(PROJECT_ID);
@@ -103,6 +103,9 @@ class ProjectAuthTemplateApplyServiceTest {
         when(testProjectMapper.selectTestProjectById(PROJECT_ID)).thenReturn(project);
         when(templateService.selectTestProjectTemplateById(TPL_DEFAULT)).thenReturn(
                 template(TPL_DEFAULT, "RuoYi Bearer", loginAndCaptchaApis()));
+        when(testProjectApiService.selectTestProjectApiList(any())).thenReturn(List.of());
+        when(testProjectApiService.batchInsertTestProjectApi(any())).thenReturn(1);
+        stubGroupCreate();
 
         service.apply(PROJECT_ID, List.of(TPL_DEFAULT));
 
@@ -111,7 +114,7 @@ class ProjectAuthTemplateApplyServiceTest {
         ProjectAuthConfig stored = ProjectAuthConfigSupport.parse(update.getValue().getAuthProfiles());
         assertEquals(1, stored.getAuthProfiles().size());
         assertEquals("RuoYi Bearer", stored.getAuthProfiles().get(0).getName());
-        verify(testProjectApiService, never()).batchInsertTestProjectApi(any());
+        verify(testProjectApiService).batchInsertTestProjectApi(any());
     }
 
     /**
@@ -242,7 +245,7 @@ class ProjectAuthTemplateApplyServiceTest {
     }
 
     /**
-     * 前提：authProfiles[0] 仅有 match，无托管头、credential，且无 templateFlows。
+     * 前提：authProfiles 仅有 match，无托管头、credential，且无 templateFlows。
      * 期望：拒绝 Apply，不写项目。
      */
     @Test
@@ -268,7 +271,7 @@ class ProjectAuthTemplateApplyServiceTest {
     }
 
     /**
-     * 前提：空 flows，authProfiles[0].credential 为客户端 header token。
+     * 前提：空 flows，authProfiles 条目 credential 为客户端 header token。
      * 期望：Profile 头为 token + {{asset.clientAuth.data}}。
      */
     @Test
@@ -363,7 +366,7 @@ class ProjectAuthTemplateApplyServiceTest {
     }
 
     /**
-     * 前提：authProfiles[0] 带完整 responseConvention。
+     * 前提：authProfiles 条目带完整 responseConvention。
      * 期望：写入项目的 Profile 保留约定四字段中的自定义值。
      */
     @Test
@@ -473,7 +476,6 @@ class ProjectAuthTemplateApplyServiceTest {
         assertEquals("S01 购物车", row.getTemplateTitle());
         assertEquals("test_flow_design", row.getSessionScene());
         assertTrue(row.getTemplateContent().contains("勿再登录"));
-        verify(testProjectApiService, never()).batchInsertTestProjectApi(any());
     }
 
     /**
@@ -527,7 +529,6 @@ class ProjectAuthTemplateApplyServiceTest {
         verify(testProjectMapper).updateAssetVariables(patch.capture());
         assertTrue(patch.getValue().getAssetVariables().contains("adminAuth"));
         assertTrue(patch.getValue().getAssetVariables().contains("admin123"));
-        verify(testProjectApiService, never()).batchInsertTestProjectApi(any());
     }
 
     /**
@@ -659,7 +660,6 @@ class ProjectAuthTemplateApplyServiceTest {
         ArgumentCaptor<TestProjectEnv> patch = ArgumentCaptor.forClass(TestProjectEnv.class);
         verify(testProjectEnvService).updateTestProjectEnv(patch.capture());
         assertEquals("http://localhost:8801", patch.getValue().getEnvUrl());
-        verify(testProjectApiService, never()).batchInsertTestProjectApi(any());
     }
 
     /**
@@ -713,6 +713,47 @@ class ProjectAuthTemplateApplyServiceTest {
         verify(testProjectEnvService, never()).updateTestProjectEnv(any());
     }
 
+    /**
+     * 前提：一模板含管理端+客户端两条 authProfiles（头写全）；项目已有「管理端 Bearer」。
+     * 期望：只追加客户端；托管头各绑 adminAuth / clientAuth。
+     */
+    @Test
+    @Order(22)
+    @DisplayName("一模板多端：按 Profile 名跳过并追加另一端")
+    void apply_oneTemplateTwoProfiles_skipsExistingName() {
+        TestProject project = new TestProject();
+        project.setTestProjectId(PROJECT_ID);
+        ProjectAuthConfig existing = ProjectAuthConfig.builder()
+                .authProfiles(List.of(ProjectAuthConfig.ProjectAuthProfile.builder()
+                        .id("adminBearer")
+                        .name("管理端 Bearer")
+                        .headerName("Authorization")
+                        .headerValueTemplate("Bearer {{asset.adminAuth.token}}")
+                        .build()))
+                .build();
+        project.setAuthProfiles(ProjectAuthConfigSupport.toJson(existing));
+        when(testProjectMapper.selectTestProjectById(PROJECT_ID)).thenReturn(project);
+        when(testProjectApiService.selectTestProjectApiList(any())).thenReturn(List.of());
+        when(testProjectApiService.batchInsertTestProjectApi(any())).thenReturn(1);
+        stubGroupCreate();
+        TestProjectTemplate dual = templateWithAuthProfiles(
+                TPL_DEFAULT,
+                "商城双端 Bearer",
+                loginApisJson(),
+                dualAuthProfilesJson());
+        when(templateService.selectTestProjectTemplateById(TPL_DEFAULT)).thenReturn(dual);
+
+        service.apply(PROJECT_ID, List.of(TPL_DEFAULT));
+
+        ArgumentCaptor<TestProject> update = ArgumentCaptor.forClass(TestProject.class);
+        verify(testProjectMapper).updateTestProject(update.capture());
+        ProjectAuthConfig stored = ProjectAuthConfigSupport.parse(update.getValue().getAuthProfiles());
+        assertEquals(2, stored.getAuthProfiles().size());
+        assertEquals("管理端 Bearer", stored.getAuthProfiles().get(0).getName());
+        assertEquals("客户端 Bearer", stored.getAuthProfiles().get(1).getName());
+        assertTrue(stored.getAuthProfiles().get(1).getHeaderValueTemplate().contains("clientAuth"));
+    }
+
     private void stubEmptyProject() {
         TestProject project = new TestProject();
         project.setTestProjectId(PROJECT_ID);
@@ -747,6 +788,17 @@ class ProjectAuthTemplateApplyServiceTest {
         return "[{\"credential\":{\"asset\":\"adminAuth\",\"extract\":\"$.token\","
                 + "\"headerName\":\"Authorization\","
                 + "\"headerValueTemplate\":\"Bearer {{asset.adminAuth.token}}\"}}]";
+    }
+
+    private static String dualAuthProfilesJson() {
+        return "["
+                + "{\"name\":\"管理端 Bearer\",\"match\":{\"pathPrefix\":[\"/system/\"]},"
+                + "\"headerName\":\"Authorization\","
+                + "\"headerValueTemplate\":\"Bearer {{asset.adminAuth.token}}\"},"
+                + "{\"name\":\"客户端 Bearer\",\"match\":{\"pathPrefix\":[\"/api/\"]},"
+                + "\"headerName\":\"Authorization\","
+                + "\"headerValueTemplate\":\"Bearer {{asset.clientAuth.token}}\"}"
+                + "]";
     }
 
     private static TestProjectTemplate template(Long id, String name, String apis) {

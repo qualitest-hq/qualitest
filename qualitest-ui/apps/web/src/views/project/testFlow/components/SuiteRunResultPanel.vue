@@ -20,6 +20,7 @@
         <template #default="{ row }">
           <el-button
               :disabled="!row.runId"
+              icon="View"
               link
               type="primary"
               @click="openRun(row)"

@@ -116,7 +116,7 @@
           <el-button v-hasPermi="['project:testProject:edit']" icon="Edit" link type="primary"
                      @click="handleUpdate(scope.row)">修改
           </el-button>
-          <el-button v-hasPermi="['project:testProject:remove']" icon="Delete" link type="primary"
+          <el-button v-hasPermi="['project:testProject:remove']" icon="Delete" link type="danger"
                      @click="handleDelete(scope.row)">删除
           </el-button>
         </template>
@@ -140,7 +140,7 @@
         <el-form-item v-if="!form.testProjectId" label="项目模板">
           <div class="test-project-template-field">
             <p class="test-project-template-tip">
-              可选。勾选后可预置登录口免登与凭证抽取；也可稍后在项目设置中添加。商城双端建议先勾「管理端 Bearer」，再勾「客户端 Bearer」。
+              可选。勾选后可预置登录口免登与凭证抽取；也可稍后在项目设置中添加。商城双端勾「商城双端 Bearer」一套即可。
             </p>
             <AuthTemplateCheckboxList
                 v-model="form.templateIds"
@@ -210,6 +210,7 @@ const {
   handleRefreshToken,
 } = useProjectSettingDrawer(() => proxy)
 
+/** 新建项目时可选的启用中模板；商城双端勾「商城双端 Bearer」一套即可带上两端鉴权 */
 const {
   templateLoading,
   enabledTemplates,

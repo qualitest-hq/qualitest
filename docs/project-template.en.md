@@ -11,29 +11,29 @@ Project templates hold **auth-related APIs only** (login / probe / captcha, etc.
 
 ## 1. What it is
 
-One template row ≈ one **Auth Profile** seed pack (`authProfiles` with exactly one entry). After you check it into a test project, Apply writes:
+One template pack may hold **multiple** Auth Profiles (`authProfiles` length ≥ 1). After you check it into a test project, Apply writes:
 
 | Content | Result |
 |---------|--------|
-| `authProfiles` (exactly 1 entry) | Append one profile: path prefixes, managed header, response convention |
+| `authProfiles` (≥ 1 entries) | Append each profile by **name** (skip existing names); path prefixes, managed header, response convention |
 | Prefab APIs `templateApis` | Seed project API rows (skip existing method+path); each row needs `requestValue.auth.mode` (login APIs usually `none`) |
 | Prefab assets `templateAssets` | Entries `{ key, value, remark }` → asset library (e.g. `adminAuth` / `clientAuth`) |
 | Prefab env | Fill create-project placeholder `baseUrl`, merge env vars (customized URLs are not overwritten); **only the first env** applies when multiple exist |
 | Prefab flows | Login flows, etc.; extracts can derive managed headers |
 | Prefab prompts | Optional; fields `templateTitle` / `templateDescription` / `templateContent` |
 
-Managed-header derivation order on Apply:
+Managed-header derivation order on Apply (per profile):
 
-1. `authProfiles[0]` already has full `headerName` + `headerValueTemplate` → use as-is  
-2. Else derive from login HTTP `extracts` in prefab flows (`templateFlows`)  
-3. Else **`authProfiles[0].credential`** shortcut (`asset`, `extract`, `tokenField`, `headerName`, `headerValueTemplate`, `cookieName`; short placeholders like `{{token}}` expand to `{{asset.<entry>.<field>}}`)  
-4. Still missing a full managed header → **reject the row** (no weak default `Bearer {{asset.adminAuth.token}}`)
+1. Full `headerName` + `headerValueTemplate` → use as-is  
+2. Else **`credential`** shortcut on that profile  
+3. Else derive from login HTTP `extracts` in prefab flows, matched by `credential.asset` (single-profile packs may fall back to the first extract)  
+4. Still missing a full managed header → **reject that profile** (no weak default)
 
 Empty “Add Profile” rows in project settings no longer prefill `adminAuth` Bearer — set the managed header by hand, Apply, or AI.
 
 **Broken existing Profiles** (e.g. client bound to `adminAuth`): edit in project settings; or delete the same-named Profile then **Add from project template** and Apply; or AI `upsert_auth_profile` (semi-auto confirm). Existing project libraries are **not** rewritten automatically.
 
-Built-in read-only samples: `RuoYi Bearer` / `RuoYi Session` / `Client Bearer` / `Admin Bearer` (clone before editing).
+Seed samples: `RuoYi Bearer` / `RuoYi Session` / **`Mall Dual Bearer`** (editable/deletable like any custom template). Dual-side mall projects check the dual pack only.
 
 ---
 
@@ -41,7 +41,7 @@ Built-in read-only samples: `RuoYi Bearer` / `RuoYi Session` / `Client Bearer` /
 
 ### 2.1 New project — pick templates
 
-1. When creating a test project, check **at least one** template (dual mall: **Admin Bearer** + **Client Bearer**).  
+1. When creating a test project, check **at least one** template (dual mall: **Mall Dual Bearer**).  
 2. After create, verify env `baseUrl` (demo target is usually `http://localhost:8801`).  
 3. Prefab login flows expose both a **scenario entry** (smoke-run) and **subflow entry**; hang the subflow on the main flow and ingest business APIs via plugin / MCP / Web.
 
@@ -49,7 +49,7 @@ Existing projects: project settings → **Add from project template**. **Same-na
 
 ### 2.2 Admin CRUD
 
-Menu **Project templates**: list, enable, clone, edit drawer. Prefab APIs / assets / envs are editable here; **prefab flows are view-only** on the canvas — you cannot add or edit graphs in the template admin. Node dialogs can write **shared API structure** back to the draft; **node test values and graph edits are not persisted**. For login flows, configure them in a test project then **Save as project template**, or import a pack that includes flows. Built-in rows are read-only — clone first to change content.
+Menu **Project templates**: list, enable, clone, edit drawer. Prefab APIs / assets / envs are editable here; **prefab flows are view-only** on the canvas — you cannot add or edit graphs in the template admin. Node dialogs can write **shared API structure** back to the draft; **node test values and graph edits are not persisted**. For login flows, configure them in a test project then **Save as project template**, or import a pack that includes flows. Seed templates are editable and deletable like custom ones.
 
 ---
 
@@ -57,7 +57,7 @@ Menu **Project templates**: list, enable, clone, edit drawer. Prefab APIs / asse
 
 Entry: project-template list → **Import** / row **Export**.
 
-Import JSON matches DB columns (`test_project_template`): require `templateName`, `authProfiles` (exactly one entry), and `templateApis`; `templateAssets` / `templateEnvs` / `templateFlows` / `templatePrompts` may be omitted or `[]`. Cold-start can leave `templateFlows` / `templatePrompts` empty; export and save-as produce the same full-pack shape. When flows are present you can Apply directly.
+Import JSON matches DB columns (`test_project_template`): require `templateName`, `authProfiles` (≥ 1 entries), and `templateApis`; `templateAssets` / `templateEnvs` / `templateFlows` / `templatePrompts` may be omitted or `[]`. Cold-start can leave `templateFlows` / `templatePrompts` empty; export and save-as produce the same full-pack shape. When flows are present you can Apply directly.
 
 Import steps:
 

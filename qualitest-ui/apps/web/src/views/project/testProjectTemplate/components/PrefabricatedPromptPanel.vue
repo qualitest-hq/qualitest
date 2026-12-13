@@ -4,7 +4,7 @@
       <span class="tpl-prefab-section__title">预制 AI 提示词</span>
       <div v-if="!readOnly" class="tpl-prefab-section__actions">
         <el-button icon="Plus" size="small" type="primary" @click="handleAdd">新增</el-button>
-        <el-button :disabled="selectedIndex < 0" icon="Delete" size="small" @click="handleRemove">删除</el-button>
+        <el-button :disabled="selectedIndex < 0" icon="Delete" size="small" type="danger" @click="handleRemove">删除</el-button>
       </div>
     </div>
     <div class="tpl-prefab-section__body">
@@ -84,13 +84,13 @@
 <script setup>
 /**
  * 预制 AI 提示词面板：编辑 templatePrompts。
- * Apply 时写入项目级 ai_prompt_template；内置模板只读。
+ * Apply 时写入项目级 ai_prompt_template；查看模式只读。
  */
 import { computed, ref, watch } from 'vue'
 import { emptyPrefabPrompt, parsePrompts } from '../utils/templateForm'
 
 const props = defineProps({
-  /** 内置模板查看时只读。 */
+  /** 查看模式只读。 */
   readOnly: { type: Boolean, default: false },
 })
 

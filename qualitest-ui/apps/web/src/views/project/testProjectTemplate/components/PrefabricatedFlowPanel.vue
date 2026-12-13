@@ -27,7 +27,7 @@
         </el-table-column>
         <el-table-column align="center" label="操作" width="100">
           <template #default="scope">
-            <el-button link type="primary" @click.stop="openCanvas(scope.row._index)">
+            <el-button icon="View" link type="primary" @click.stop="openCanvas(scope.row._index)">
               查看画布
             </el-button>
           </template>
@@ -58,7 +58,7 @@ import { parseFlows } from '../utils/templateForm'
 
 defineProps({
   /**
-   * 整份模板抽屉是否只读（例如内置模板「查看」）。
+   * 整份模板抽屉是否只读（查看模式）。
    * 只影响空态样式；流列表本身无论是否只读都不能改。
    */
   readOnly: { type: Boolean, default: false },

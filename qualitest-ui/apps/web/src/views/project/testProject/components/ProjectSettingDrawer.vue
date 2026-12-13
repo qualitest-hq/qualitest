@@ -230,7 +230,7 @@
         <el-dialog v-model="templatePickerVisible" append-to-body title="从项目模板添加" width="520px">
           <div class="project-setting__template-picker">
             <p class="project-setting__hint">
-              勾选后追加到当前项目；同名端整份跳过，接口库已有同方法同路径的接口不会覆盖。
+              勾选后追加到当前项目；同名端按名称跳过，接口库已有同方法同路径的接口不会覆盖。
             </p>
             <AuthTemplateCheckboxList
                 v-model="selectedTemplateIds"
@@ -378,6 +378,7 @@
 /**
  * 项目设置侧栏。
  * 多端鉴权：按端维护路径前缀、托管头与业务响应约定（接口在接口库维护）；
+ * 可从项目模板追加端（同名跳过）或另存为多端模板包；
  * API 调试传输、项目 Token、Cursor MCP 导出；canEditProject / canUseToken 由 props.capabilities 判定。
  */
 import { computed, getCurrentInstance, reactive, ref, watch } from 'vue'

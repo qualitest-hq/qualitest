@@ -138,9 +138,9 @@ flowchart TB
 
 | 概念                      | 要点                                                                          |
 | ----------------------- | --------------------------------------------------------------------------- |
-| `test_project_template` | 一行模板 = 一条 Profile；内置 RuoYi Bearer / Session、客户端 Bearer、管理端 Bearer           |
-| Apply                   | 勾选后拷入项目 `authProfiles`（**新生成 id**）；按 `templateApis[]` 插入预制接口（已有 method+path **跳过**；作者期 `testProjectApiId` 为雪花字符串，种子时换新主键）；可选种子 `templateEnvs`（填建项占位环境 URL，已定制不覆盖；`envVariables` 同 key 不覆盖；**Profile 同名跳过仍补**）与 `templateAssets`（条目 `{key,value,remark}`→素材库，**Profile 同名跳过仍补素材**；内置管理端 `adminAuth`、客户端 `clientAuth`；含 `name`/`kind` 旧写法导入即报错）与 `templateFlows`（同名流跳过；HTTP 作者期雪花 id **remap** 为项目 apiId；登录 HTTP body 引用 `{{asset.*}}`）；Profile 取 `authProfiles[0]` 的 match / 托管头 / 响应约定（Profile 不含接口列表）；托管头不完整时依次从登录流 extracts、`authProfiles[0].credential` 派生，仍无法派生则拒绝该条 |
-| 新建项目                    | **至少勾一套**；商城双端建议先「管理端 Bearer」再「客户端 Bearer」                                  |
+| `test_project_template` | 一份模板可含多条 Profile；内置 RuoYi Bearer / Session、商城双端 Bearer           |
+| Apply                   | 勾选后按条拷入项目 `authProfiles`（**新生成 id**；按 **Profile 名** 逐条跳过）；按 `templateApis[]` 插入预制接口（已有 method+path **跳过**；作者期 `testProjectApiId` 为雪花字符串，种子时换新主键）；可选种子 `templateEnvs`（填建项占位环境 URL，已定制不覆盖；`envVariables` 同 key 不覆盖；**同名端跳过仍补**）与 `templateAssets`（条目 `{key,value,remark}`→素材库，**同名端跳过仍补素材**；内置管理端 `adminAuth`、客户端 `clientAuth`；含 `name`/`kind` 旧写法导入即报错）与 `templateFlows`（同名流跳过；HTTP 作者期雪花 id **remap** 为项目 apiId；登录 HTTP body 引用 `{{asset.*}}`）；Profile 取模板 `authProfiles[]` 各条的 match / 托管头 / 响应约定（Profile 不含接口列表）；托管头不完整时按该条 `credential`、再按 asset 对齐登录流 extracts 派生，仍无法派生则拒绝该条 |
+| 新建项目                    | **至少勾一套**；商城双端勾「商城双端 Bearer」一套即可                                  |
 | 免登                      | **运行期只认接口** `auth.mode=none`；预制 `apis[]` 仅建项种子（缺 mode 拒收），不当第二本花名册 |
 | 空配置                     | 空 Profile 时**无**免登兜底；非法 auth JSON **硬拒**；有 Profile 但 apis 空 → 设置页黄条提示补模板 |
 
@@ -159,7 +159,7 @@ flowchart TB
 
 **匹配**：接口指定 `authProfileId` 优先；否则最长 `pathPrefix`；无人命中则不加托管头。**禁止** `pathPrefix="/"`。
 
-**登录抽凭证**：登录流 HTTP `extracts` 的 `name` 写完整路径（如 `asset.adminAuth.token`）进素材库；Profile 托管头引用 `{{asset.adminAuth.token}}` 等。**补头只认接口 `auth.mode`**（`none` 不加；`inherit`→Profile；`override`→接口头），不按预制口 / extracts 跳过。缺凭证来源不硬拦补头，真跑占位失败；由人/AI 后补来源。上传改接口行须带 mode；接口可选 **上传保护**（`sync_protected` / `syncProtected` 为 `0/1`），`1` 则导入整条跳过（**内置模板预制口默认 `1`**），`0` 后可覆盖。
+**登录抽凭证**：登录流 HTTP `extracts` 的 `name` 写完整路径（如 `asset.adminAuth.token`）进素材库；Profile 托管头引用 `{{asset.adminAuth.token}}` 等。**补头只认接口 `auth.mode`**（`none` 不加；`inherit`→Profile；`override`→接口头），不按预制口 / extracts 跳过。缺凭证来源不硬拦补头，真跑占位失败；由人/AI 后补来源。上传改接口行须带 mode；接口可选 **上传保护**（`sync_protected` / `syncProtected` 为 `0/1`），`1` 则导入整条跳过（**项目模板种子预制口默认 `1`**），`0` 后可覆盖。
 
 ### 5.3 双端与门禁
 

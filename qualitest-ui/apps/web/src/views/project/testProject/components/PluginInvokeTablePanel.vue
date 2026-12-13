@@ -27,6 +27,7 @@
           <el-button
               :disabled="!row[idField]"
               :loading="deletingId === String(row[idField])"
+              icon="Delete"
               link
               type="danger"
               @click="removeRow(row)"

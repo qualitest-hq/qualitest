@@ -1,8 +1,9 @@
 /**
  * 项目模板表单工具：解析、校验并组装提交体。
- * 覆盖端鉴权（authProfiles 恰好 1 条）、预制接口、素材、环境、测试流、提示词。
- * 端鉴权字段含路径前缀、托管头名称与值模板、业务响应约定；托管头可留空，
- * 勾选进项目时若仍缺头，再由登录流 extracts 或 credential 捷径派生。
+ * 端鉴权 authProfiles 至少 1 行、可多行：路径前缀、托管头名称与值模板、业务响应约定；
+ * 多行时每行必须填端名称，单行且名称为空时提交时用模板名。
+ * 托管头可留空；勾选进项目时若仍缺头，再由登录流 extracts 或 credential 捷径派生。
+ * 另覆盖预制接口、素材、环境、测试流、提示词的解析与校验。
  */
 
 import {
@@ -28,21 +29,30 @@ function cloneJson(value) {
   return JSON.parse(JSON.stringify(value))
 }
 
-/** 读模板 authProfiles JSON 的第一条对象；空或非数组返回 null。 */
-function firstAuthProfile(authProfiles) {
+/** 读模板 authProfiles 为对象数组；空或非数组返回 []。 */
+function listAuthProfileObjects(authProfiles) {
   const list = parseJsonMaybe(authProfiles)
-  if (!Array.isArray(list) || !list.length) return null
-  const first = list[0]
-  return first && typeof first === 'object' ? first : null
+  if (!Array.isArray(list)) return []
+  return list.filter((p) => p && typeof p === 'object' && !Array.isArray(p))
 }
 
-/** 从 authProfiles[0].match 取出路径前缀列表。 */
+/** 汇总全部端的路径前缀（保序去重）。 */
 function listPathPrefixes(authProfiles) {
-  const list = firstAuthProfile(authProfiles)?.match?.pathPrefix
-  return (Array.isArray(list) ? list : []).map((s) => String(s).trim()).filter(Boolean)
+  const seen = new Set()
+  const out = []
+  for (const p of listAuthProfileObjects(authProfiles)) {
+    const prefixes = Array.isArray(p.match?.pathPrefix) ? p.match.pathPrefix : []
+    for (const raw of prefixes) {
+      const s = String(raw || '').trim()
+      if (!s || seen.has(s)) continue
+      seen.add(s)
+      out.push(s)
+    }
+  }
+  return out
 }
 
-/** 空端鉴权表单块（新建模板默认值）。 */
+/** 空端鉴权表单块（新建模板默认一行）。 */
 export function emptyTemplateAuthProfileForm() {
   return {
     name: '',
@@ -53,13 +63,9 @@ export function emptyTemplateAuthProfileForm() {
   }
 }
 
-/**
- * 模板 authProfiles 数组 → 端鉴权表单块（只取第一条）。
- * credential 捷径不在界面编辑，有则原样挂在表单上随提交带回。
- */
-export function authProfilesToForm(authProfiles) {
-  const p = firstAuthProfile(authProfiles)
-  if (!p) return emptyTemplateAuthProfileForm()
+/** 单条 authProfiles 对象 → 表单行。 */
+function authProfileObjectToForm(p) {
+  if (!p || typeof p !== 'object') return emptyTemplateAuthProfileForm()
   const form = {
     name: p.name != null ? String(p.name) : '',
     pathPrefixText: joinPathLines(p.match?.pathPrefix),
@@ -74,34 +80,58 @@ export function authProfilesToForm(authProfiles) {
 }
 
 /**
- * 端鉴权表单块 → authProfiles 数组（恰好 1 条）。
- * 路径前缀禁止单独 "/"；托管头名称与值模板须同时填写或同时留空（留空则勾选进项目时由登录流派生）。
- * @param {object} block 端鉴权表单块
- * @param {string} templateName 端名称缺省时取模板名
+ * 模板 authProfiles 数组 → 端鉴权表单行数组。
+ * credential 捷径不在界面编辑，有则原样挂在表单上随提交带回。
  */
-export function formToAuthProfiles(block, templateName = '') {
-  const src = block || emptyTemplateAuthProfileForm()
-  const prefixErr = validatePathPrefixText(src.pathPrefixText)
+export function authProfilesToForm(authProfiles) {
+  const list = listAuthProfileObjects(authProfiles).map(authProfileObjectToForm)
+  return list.length ? list : [emptyTemplateAuthProfileForm()]
+}
+
+/**
+ * 单行表单 → 一条 authProfiles 对象。
+ * 路径前缀禁止单独 "/"；托管头名称与值模板须同时填写或同时留空。
+ */
+function formRowToAuthProfile(src, templateName = '', requireName = false) {
+  const row = src || emptyTemplateAuthProfileForm()
+  const prefixErr = validatePathPrefixText(row.pathPrefixText)
   if (prefixErr) throw new Error(prefixErr)
-  const headerName = String(src.headerName || '').trim()
-  const headerValueTemplate = String(src.headerValueTemplate || '').trim()
+  const headerName = String(row.headerName || '').trim()
+  const headerValueTemplate = String(row.headerValueTemplate || '').trim()
   if (!!headerName !== !!headerValueTemplate) {
     throw new Error('托管头名称与托管头值模板须同时填写或同时留空')
   }
   const profile = {}
-  const name = String(src.name || '').trim() || String(templateName || '').trim()
+  const name = String(row.name || '').trim() || (!requireName ? String(templateName || '').trim() : '')
+  if (requireName && !name) {
+    throw new Error('多端时每条须填写端名称')
+  }
   if (name) profile.name = name
-  const prefixes = splitPathLines(src.pathPrefixText)
+  const prefixes = splitPathLines(row.pathPrefixText)
   if (prefixes.length) profile.match = { pathPrefix: prefixes }
   if (headerName) {
     profile.headerName = headerName
     profile.headerValueTemplate = headerValueTemplate
   }
-  profile.responseConvention = conventionFieldsToObject(src)
-  if (src.credential && typeof src.credential === 'object') {
-    profile.credential = cloneJson(src.credential)
+  profile.responseConvention = conventionFieldsToObject(row)
+  if (row.credential && typeof row.credential === 'object') {
+    profile.credential = cloneJson(row.credential)
   }
-  return [profile]
+  return profile
+}
+
+/**
+ * 端鉴权表单行数组 → authProfiles 数组（至少 1 条；多行时每行强制端名称）。
+ * @param {object[]} rows 表单行数组
+ * @param {string} templateName 仅一行且端名称缺省时用作 name
+ */
+export function formToAuthProfiles(rows, templateName = '') {
+  const list = Array.isArray(rows) ? rows : []
+  if (!list.length) {
+    throw new Error('须至少配置一个端')
+  }
+  const requireName = list.length > 1
+  return list.map((row) => formRowToAuthProfile(row, templateName, requireName))
 }
 
 /**
@@ -553,7 +583,7 @@ export function apisToPreviewRows(apis) {
   })
 }
 
-/** 模板列表：路径前缀摘要（读 authProfiles[0].match）；过长截断。 */
+/** 模板列表：路径前缀摘要（汇总全部端）；过长截断。 */
 export function formatPathPrefixSummary(authProfiles) {
   const list = listPathPrefixes(authProfiles)
   if (!list.length) return '—'
@@ -561,7 +591,7 @@ export function formatPathPrefixSummary(authProfiles) {
   return text.length > 48 ? text.slice(0, 48) + '…' : text
 }
 
-/** 勾选列表副标题：有路径前缀时显示「匹配 xxx」（读 authProfiles[0].match）。 */
+/** 勾选列表副标题：有路径前缀时显示「匹配 xxx」（汇总全部端）。 */
 export function formatPathPrefixHint(authProfiles) {
   const list = listPathPrefixes(authProfiles)
   if (!list.length) return ''
@@ -573,7 +603,7 @@ export function emptyTemplateForm() {
   return {
     testProjectTemplateId: undefined,
     templateName: '',
-    authProfile: emptyTemplateAuthProfileForm(),
+    authProfiles: [emptyTemplateAuthProfileForm()],
     templateApis: [],
     templateAssets: [],
     templateEnvs: [],
@@ -582,7 +612,6 @@ export function emptyTemplateForm() {
     enableStatus: 1,
     sortNum: 0,
     remark: '',
-    builtinStatus: 0,
   }
 }
 
@@ -597,7 +626,7 @@ export function templateToForm(row) {
   return {
     testProjectTemplateId: row?.testProjectTemplateId,
     templateName: row?.templateName || '',
-    authProfile: authProfilesToForm(row?.authProfiles),
+    authProfiles: authProfilesToForm(row?.authProfiles),
     templateApis: apis,
     templateAssets: parseAssets(row?.templateAssets),
     templateEnvs: parseEnvs(row?.templateEnvs),
@@ -606,7 +635,6 @@ export function templateToForm(row) {
     enableStatus: row?.enableStatus ?? 1,
     sortNum: row?.sortNum ?? 0,
     remark: row?.remark || '',
-    builtinStatus: row?.builtinStatus ?? 0,
   }
 }
 
@@ -645,7 +673,7 @@ export function formToPayload(form) {
   const templateName = String(form.templateName || '').trim()
   const payload = {
     templateName,
-    authProfiles: JSON.stringify(formToAuthProfiles(form.authProfile, templateName)),
+    authProfiles: JSON.stringify(formToAuthProfiles(form.authProfiles, templateName)),
     templateApis: JSON.stringify(validateApis(form.templateApis)),
     templateAssets: JSON.stringify(validateAssets(form.templateAssets)),
     templateEnvs: JSON.stringify(validateEnvs(form.templateEnvs)),

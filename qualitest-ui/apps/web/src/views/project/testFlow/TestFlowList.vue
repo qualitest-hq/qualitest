@@ -109,11 +109,12 @@
         <el-table-column align="center" label="更新时间" prop="updateTime" width="180"/>
         <el-table-column align="center" label="操作" width="260">
           <template #default="scope">
-            <el-button link type="primary" @click.stop="openCanvas(scope.row)">打开</el-button>
-            <el-button link type="primary" @click.stop="openEntryDoc(scope.row)">说明</el-button>
+            <el-button icon="FolderOpened" link type="primary" @click.stop="openCanvas(scope.row)">打开</el-button>
+            <el-button icon="Document" link type="primary" @click.stop="openEntryDoc(scope.row)">说明</el-button>
             <el-button
                 v-if="canEditFlowMeta"
                 v-hasPermi="['project:testProject:edit']"
+                icon="Edit"
                 link
                 type="primary"
                 @click.stop="handleEdit(scope.row)"
@@ -122,6 +123,7 @@
             <el-button
                 v-if="canRemoveFlow"
                 v-hasPermi="['project:testProject:remove']"
+                icon="Delete"
                 link
                 type="danger"
                 @click.stop="handleDeleteRow(scope.row)"

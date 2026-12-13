@@ -28,7 +28,7 @@ import static org.mockito.Mockito.when;
 /**
  * 测 TestProjectTemplateServiceImpl 写库：templateFlows 的两种策略与写入结构校验。
  * 边界：管理端 CRUD 新增清空流、修改保留库内流；包导入/另存允许写入或覆盖流；
- * 预制口须含 requestValue.auth.mode 且无 authConfig、authProfiles 填写时恰好 1 条、素材按 key。
+ * 预制口须含 requestValue.auth.mode 且无 authConfig、authProfiles 可多条、素材按 key。
  * 单跑：mvn test -DskipTests=false -pl qualitest-system -am -Dtest=TestProjectTemplateServiceImplTest
  */
 @ExtendWith(MockitoExtension.class)
@@ -144,27 +144,48 @@ class TestProjectTemplateServiceImplTest {
     }
 
     /**
-     * 前提：管理端新增，预制口缺 requestValue.auth.mode / 带契约外字段 / authProfiles 两条 / 素材用未知键。
-     * 期望：均抛业务异常，不落库。
+     * 前提：管理端新增，预制口缺 requestValue.auth.mode / 带契约外字段 / 素材用未知键。
+     * 期望：均抛业务异常，不落库。authProfiles 两条合法（另测）。
      */
     @Test
     @Order(5)
-    @DisplayName("写入校验：预制口鉴权、authProfiles 条数、素材字段")
+    @DisplayName("写入校验：预制口鉴权、素材字段")
     void insert_rejectsInvalidStructure() {
         TestProjectTemplate noAuth = baseEntity();
         noAuth.setTemplateApis("[{\"apiName\":\"登录\",\"apiPath\":\"/login\",\"requestConfig\":{\"method\":\"POST\"}}]");
         TestProjectTemplate unknownApiField = baseEntity();
         unknownApiField.setTemplateApis("[{\"apiName\":\"登录\",\"apiPath\":\"/login\",\"requestConfig\":{\"method\":\"POST\"},"
                 + "\"requestValue\":{\"auth\":{\"mode\":\"none\"}},\"authConfig\":{\"mode\":\"none\"}}]");
-        TestProjectTemplate twoProfiles = baseEntity();
-        twoProfiles.setAuthProfiles("[{\"name\":\"a\"},{\"name\":\"b\"}]");
         TestProjectTemplate unknownAssetField = baseEntity();
         unknownAssetField.setTemplateAssets("[{\"name\":\"adminAuth\",\"value\":{}}]");
 
-        for (TestProjectTemplate entity : List.of(noAuth, unknownApiField, twoProfiles, unknownAssetField)) {
+        for (TestProjectTemplate entity : List.of(noAuth, unknownApiField, unknownAssetField)) {
             assertThrows(ServiceException.class, () -> service.insertTestProjectTemplate(entity));
         }
         verify(mapper, never()).insertTestProjectTemplate(any());
+    }
+
+    /**
+     * 前提：authProfiles 两条均带 name 与托管头。
+     * 期望：写入成功。
+     */
+    @Test
+    @Order(6)
+    @DisplayName("写入允许 authProfiles 多条")
+    void insert_allowsMultipleAuthProfiles() {
+        when(mapper.countByTemplateName(any(), isNull())).thenReturn(0);
+        when(mapper.insertTestProjectTemplate(any())).thenReturn(1);
+        TestProjectTemplate dual = baseEntity();
+        dual.setAuthProfiles("["
+                + "{\"name\":\"管理端 Bearer\",\"headerName\":\"Authorization\","
+                + "\"headerValueTemplate\":\"Bearer {{asset.adminAuth.token}}\"},"
+                + "{\"name\":\"客户端 Bearer\",\"headerName\":\"Authorization\","
+                + "\"headerValueTemplate\":\"Bearer {{asset.clientAuth.token}}\"}"
+                + "]");
+
+        service.insertTestProjectTemplate(dual);
+
+        verify(mapper).insertTestProjectTemplate(any());
     }
 
     /** 最小可写模板实体（含必填预制接口，鉴权写在 requestValue.auth） */

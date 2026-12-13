@@ -38,9 +38,10 @@ public class TestProjectTemplate extends BaseEntity {
     private String templateName;
 
     /**
-     * 鉴权 Profile JSON 数组，恰好 1 条：
-     * [{name, match:{pathPrefix}, headerName, headerValueTemplate, responseConvention}]；
-     * 勾选进项目时据此生成项目 Profile。
+     * 鉴权端配置 JSON 数组（导入/种子包至少 1 条）：
+     * [{name, match:{pathPrefix}, headerName, headerValueTemplate, responseConvention, credential?}]；
+     * 可含多端；勾选进项目时按条追加到项目 auth_profiles，已有同名端则跳过该条。
+     * credential 仅作托管头缺省时的捷径，不会写入项目 auth_profiles。
      */
     private String authProfiles;
 
@@ -73,9 +74,6 @@ public class TestProjectTemplate extends BaseEntity {
      * 勾选进项目时种子为项目级 ai_prompt_template（同 sessionScene+title 跳过）。
      */
     private String templatePrompts;
-
-    /** 内置标记：0 自定义（可改可删），1 内置（只读，可克隆为自定义）。 */
-    private Integer builtinStatus;
 
     /** 启用标记：0 禁用（不可勾选进项目），1 启用。 */
     private Integer enableStatus;

@@ -33,12 +33,11 @@ export interface TemplateFlowDraft {
   form: {
     testProjectTemplateId?: string | number | null
     templateName?: string
-    /** 单端鉴权表单块（端名称 / 路径前缀 / 托管头 / 业务响应约定） */
-    authProfile?: Record<string, unknown>
+    /** 端鉴权表单行（可多端：端名称 / 路径前缀 / 托管头 / 业务响应约定） */
+    authProfiles?: Array<Record<string, unknown>>
     enableStatus?: number
     sortNum?: number
     remark?: string
-    builtinStatus?: number
     templateApis: unknown[]
     templateAssets: unknown[]
     templateEnvs?: unknown[]

@@ -44,7 +44,7 @@ import {
 } from '../utils/templateParamUtils'
 
 const props = defineProps({
-  /** 内置模板查看时只读。 */
+  /** 查看模式只读。 */
   readOnly: { type: Boolean, default: false },
 })
 

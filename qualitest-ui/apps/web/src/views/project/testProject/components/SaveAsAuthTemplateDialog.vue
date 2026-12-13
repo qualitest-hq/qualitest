@@ -10,19 +10,19 @@
     <div v-loading="loading" class="save-as-tpl">
       <el-form label-position="top" @submit.prevent>
         <el-form-item label="模板名称" required>
-          <el-input v-model="form.templateName" maxlength="100" placeholder="如 管理端 Bearer" />
+          <el-input v-model="form.templateName" maxlength="100" placeholder="如 商城双端 Bearer" />
         </el-form-item>
 
         <el-form-item label="端" required>
-          <el-radio-group v-model="form.profileId" class="save-as-tpl__profiles">
-            <el-radio
+          <el-checkbox-group v-model="form.profileIds" class="save-as-tpl__profiles">
+            <el-checkbox
               v-for="p in profiles"
               :key="p.id"
-              :value="p.id"
+              :label="String(p.id)"
             >
               {{ p.name || p.id }}
-            </el-radio>
-          </el-radio-group>
+            </el-checkbox>
+          </el-checkbox-group>
           <p v-if="!profiles.length" class="save-as-tpl__hint">当前项目尚未配置端</p>
         </el-form-item>
 
@@ -55,7 +55,7 @@
         <div class="save-as-tpl__section">
           <div class="save-as-tpl__section-title">可追加</div>
 
-          <el-form-item label="接口（该端免登且流未引用）">
+          <el-form-item label="接口（所选端免登且流未引用）">
             <el-checkbox-group v-model="form.extraApiIds" class="save-as-tpl__checks">
               <el-checkbox
                 v-for="api in extraApiCandidates"
@@ -114,7 +114,9 @@
 
 <script setup>
 /**
- * 从当前测试项目另存完整鉴权模板：测试流为主轴，流关联接口/素材必带，其余可追加。
+ * 从当前测试项目另存为自定义项目模板。
+ * 须填写模板名并勾选至少一个端（可多选，写入多条 authProfiles）；多端时每个端须已有名称。
+ * 测试流为主轴：流内绑定接口与引用素材必带；可追加更多接口/素材/提示词，并可携带首环境。
  */
 import { computed, getCurrentInstance, reactive, ref, watch } from 'vue'
 import { listAiPromptTemplate } from '@/api/ai/aiPromptTemplate'
@@ -156,7 +158,7 @@ const prompts = ref([])
 
 const form = reactive({
   templateName: '',
-  profileId: '',
+  profileIds: [],
   flowIds: [],
   extraApiIds: [],
   extraAssetKeys: [],
@@ -165,9 +167,10 @@ const form = reactive({
   overwriteByName: false,
 })
 
-const selectedProfile = computed(() =>
-  (props.profiles || []).find((p) => String(p.id) === String(form.profileId)) || null,
-)
+const selectedProfiles = computed(() => {
+  const set = new Set((form.profileIds || []).map(String))
+  return (props.profiles || []).filter((p) => set.has(String(p.id)))
+})
 
 const lockedApiIds = computed(() => {
   const set = new Set()
@@ -204,23 +207,25 @@ const lockedAssetKeys = computed(() => {
     collectAssetKeysFromText(api.headers, keys)
     collectAssetKeysFromText(api.requestValue, keys)
   }
-  const profile = selectedProfile.value
-  const headerTpl = profile?.headerValueTemplate || profile?.valueTemplate
-  if (headerTpl) {
-    collectAssetKeysFromText(headerTpl, keys)
+  for (const profile of selectedProfiles.value) {
+    const headerTpl = profile?.headerValueTemplate || profile?.valueTemplate
+    if (headerTpl) {
+      collectAssetKeysFromText(headerTpl, keys)
+    }
   }
   return [...keys]
 })
 
 /** 按路径前缀归属所选端的免登接口（登录 / 验证码 / 注册等） */
 const profilePublicApis = computed(() => {
-  const profileId = String(form.profileId || '')
-  if (!profileId) return []
+  const selected = new Set((form.profileIds || []).map(String))
+  if (!selected.size) return []
   const profileList = props.profiles || []
   return apis.value.filter((api) => {
     if (apiAuthModeOf(api) !== 'none') return false
     const owner = matchProfileIdByPath(api.apiPath, profileList)
-    return owner === profileId || (owner == null && profileList.length === 1)
+    if (owner != null) return selected.has(String(owner))
+    return profileList.length === 1 && selected.has(String(profileList[0].id))
   })
 })
 
@@ -238,11 +243,10 @@ const extraAssetCandidates = computed(() => {
 })
 
 watch(
-  () => form.profileId,
+  () => [...form.profileIds],
   () => {
-    const profile = selectedProfile.value
-    if (profile?.name && !form.templateName) {
-      form.templateName = profile.name
+    if (!form.templateName && selectedProfiles.value.length === 1) {
+      form.templateName = selectedProfiles.value[0]?.name || ''
     }
     preselectFlowsForProfile()
     preselectExtraApis()
@@ -283,6 +287,7 @@ function preselectExtraApis() {
     .filter((id) => !locked.has(id))
 }
 
+/** 打开对话框：默认全选端；单端用该端名作模板名，多端默认「商城双端 Bearer」；再拉流/接口/素材并预勾 */
 async function onOpened() {
   loading.value = true
   try {
@@ -292,8 +297,10 @@ async function onOpened() {
     form.extraAssetKeys = []
 
     const profileList = props.profiles || []
-    form.profileId = profileList[0]?.id ? String(profileList[0].id) : ''
-    form.templateName = profileList[0]?.name || ''
+    form.profileIds = profileList.map((p) => String(p.id)).filter(Boolean)
+    form.templateName = profileList.length === 1
+      ? (profileList[0]?.name || '')
+      : (profileList.length > 1 ? '商城双端 Bearer' : '')
 
     const pid = props.testProjectId
     const [flowRes, apiRes, assetRes, promptRes] = await Promise.all([
@@ -328,15 +335,15 @@ async function submit() {
     proxy?.$modal?.msgWarning?.('请填写模板名称')
     return
   }
-  if (!form.profileId) {
-    proxy?.$modal?.msgWarning?.('请选择端')
+  if (!form.profileIds?.length) {
+    proxy?.$modal?.msgWarning?.('请至少选择一个端')
     return
   }
   saving.value = true
   try {
     const res = await saveAsAuthTemplate(props.testProjectId, {
       templateName: String(form.templateName).trim(),
-      profileId: form.profileId,
+      profileIds: form.profileIds,
       flowIds: form.flowIds,
       extraApiIds: form.extraApiIds,
       extraAssetKeys: form.extraAssetKeys,

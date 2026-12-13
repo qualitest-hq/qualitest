@@ -33,7 +33,6 @@ export function buildTemplateRow(overrides: Record<string, unknown> = {}) {
     enableStatus: 1,
     sortNum: 10,
     remark: '',
-    builtinStatus: 0,
     ...overrides,
     authProfiles: asJsonField(overrides.authProfiles, [
       { name: '测试模板', match: { pathPrefix: ['/api/'] } },

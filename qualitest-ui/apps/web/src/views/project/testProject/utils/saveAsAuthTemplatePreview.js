@@ -1,6 +1,10 @@
 /**
- * 另存项目模板对话框：本地预览用的流图 / 素材引用解析（与后端规则对齐，不写库）。
+ * 另存项目模板对话框的本地预览工具（不写库）。
+ * 从流图收集 HTTP 绑定接口 id、{{asset.key}} 素材入口；
+ * 按端的路径前缀最长命中判断接口归属哪一端，用于勾选端后筛选免登口与流。
  */
+
+import { splitPathLines } from './projectAuthProfiles.js'
 
 const ASSET_KEY_RE = /\{\{\s*asset\.([a-zA-Z0-9_]+)/g
 
@@ -58,18 +62,15 @@ export function apiAuthModeOf(api) {
 }
 
 /**
- * 按路径前缀最长命中判断接口归属哪个端。
- * profiles 为设置页端行（pathPrefixText 多行文本）；都不命中时返回 null。
+ * 按路径前缀最长命中判断接口归属哪个端，返回该端 id。
+ * profiles 为设置页端行（pathPrefixText 支持换行或逗号分隔）；都不命中时返回 null。
  */
 export function matchProfileIdByPath(apiPath, profiles) {
   const path = String(apiPath || '').trim()
   let best = null
   let bestLen = -1
   for (const p of profiles || []) {
-    const prefixes = String(p?.pathPrefixText || '')
-      .split(/[\n,，]+/)
-      .map((s) => s.trim())
-      .filter(Boolean)
+    const prefixes = splitPathLines(p?.pathPrefixText)
     for (const prefix of prefixes) {
       if (path.startsWith(prefix) && prefix.length > bestLen) {
         best = String(p.id)

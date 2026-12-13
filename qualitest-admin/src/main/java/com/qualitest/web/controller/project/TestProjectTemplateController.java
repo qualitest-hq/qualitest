@@ -104,7 +104,8 @@ public class TestProjectTemplateController extends BaseController {
     }
 
     /**
-     * 把模板包导入为自定义项目模板（可新建或按同名覆盖策略写库）。
+     * 把模板包导入为自定义项目模板（可新建或按同名覆盖写库）。
+     * 包内 authProfiles 须至少 1 条（可多端）；根级与条目上的未允许键会拒绝。
      */
     @PreAuthorize("@ss.hasPermi('project:testProjectTemplate:add')")
     @Log(title = "测试项目模板导入", businessType = BusinessType.INSERT)
@@ -114,7 +115,8 @@ public class TestProjectTemplateController extends BaseController {
     }
 
     /**
-     * 按模板主键导出完整模板包 JSON（含 authProfiles、预制接口、素材、环境、测试流、提示词）。
+     * 按模板主键导出完整模板包 JSON：
+     * authProfiles（可多端）、预制接口、素材、环境、测试流、提示词；不含 formatVersion。
      */
     @PreAuthorize("@ss.hasPermi('project:testProjectTemplate:query')")
     @GetMapping("/{testProjectTemplateId}/export")

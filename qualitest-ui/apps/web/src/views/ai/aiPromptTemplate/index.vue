@@ -238,7 +238,7 @@
             v-hasPermi="['ai:aiPromptTemplate:remove']"
             icon="Delete"
             link
-            type="primary"
+            type="danger"
             @click="handleDelete(scope.row)"
           >删除</el-button>
         </template>

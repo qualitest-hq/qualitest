@@ -36,7 +36,7 @@ public class TestProjectTemplateResult implements Serializable {
     @Excel(name = "模板名称")
     private String templateName;
 
-    /** 鉴权 Profile JSON 数组（恰好 1 条）。 */
+    /** 鉴权端配置 JSON 数组；可多条，字段含 name / match / 托管头 / responseConvention / credential。 */
     private String authProfiles;
 
     /** 预制接口 JSON 数组。 */
@@ -53,10 +53,6 @@ public class TestProjectTemplateResult implements Serializable {
 
     /** 预制 AI 提示词 JSON 数组。 */
     private String templatePrompts;
-
-    /** 内置标记：0 自定义，1 内置。 */
-    @Excel(name = "内置状态", readConverterExp = "0=自定义,1=内置")
-    private Integer builtinStatus;
 
     /** 启用标记：0 禁用，1 启用。 */
     @Excel(name = "启用状态", readConverterExp = "0=禁用,1=启用")

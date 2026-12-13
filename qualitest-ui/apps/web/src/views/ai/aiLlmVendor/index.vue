@@ -113,7 +113,7 @@
           <el-button
             v-if="scope.row.builtinStatus !== 1"
             link
-            type="primary"
+            type="danger"
             icon="Delete"
             @click="handleDelete(scope.row)"
             v-hasPermi="['ai:aiLlmVendor:remove']"

@@ -23,8 +23,8 @@
 
 <script setup>
 /**
- * 启用中的项目模板勾选列表。
- * 副标题展示 pathPrefix 与预制测试流条数；无匹配信息时提示托管头由登录流生成。
+ * 启用中的项目模板勾选列表（新建项目 / 项目设置追加模板共用）。
+ * 副标题汇总该模板全部端的路径前缀，并显示预制测试流条数；无路径前缀时提示托管头可由登录流生成。
  */
 import { formatPathPrefixHint, parseFlows } from '../../testProjectTemplate/utils/templateForm'
 

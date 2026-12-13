@@ -28,7 +28,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /**
  * PrefabricatedTemplateExtrasSupport：凭证派生、画布绑接口、flow/asset/env 合并、模板 authProfiles 解析。
  * 覆盖：流 extracts 派生、非完整路径 extracts 不派生、credential 快捷写法派生、setCookie→Cookie、无来源返回 null、
- * authProfiles 须恰好 1 条、内置登录流 HTTP 节点与正式节点同形。
+ * authProfiles 可多条、内置登录流 HTTP 节点与正式节点同形。
  * 单跑：mvn test -DskipTests=false -pl qualitest-system -am -Dtest=PrefabricatedTemplateExtrasSupportTest
  */
 @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
@@ -168,16 +168,17 @@ class PrefabricatedTemplateExtrasSupportTest {
      */
     @Test
     @Order(6)
-    @DisplayName("parseTemplateAuthProfile 解析单条")
-    void parseTemplateAuthProfile_single() {
-        TemplateAuthProfile profile = PrefabricatedTemplateExtrasSupport.parseTemplateAuthProfile(
+    @DisplayName("parseTemplateAuthProfiles 解析单条")
+    void parseTemplateAuthProfiles_single() {
+        var list = PrefabricatedTemplateExtrasSupport.parseTemplateAuthProfiles(
                 "[{\"name\":\"客户端\",\"match\":{\"pathPrefix\":[\"/api/\"]},\"headerName\":\"Authorization\","
                         + "\"headerValueTemplate\":\"Bearer {{asset.clientAuth.token}}\","
                         + "\"responseConvention\":{\"codePath\":\"code\",\"successValues\":[0]},"
                         + "\"credential\":{\"asset\":\"clientAuth\"}}]",
                 "客户端");
 
-        assertNotNull(profile);
+        assertEquals(1, list.size());
+        TemplateAuthProfile profile = list.get(0);
         assertEquals(List.of("/api/"), profile.getMatch().getPathPrefix());
         assertTrue(profile.hasCompleteHeader());
         assertEquals("code", profile.getResponseConvention().get("codePath"));
@@ -186,17 +187,31 @@ class PrefabricatedTemplateExtrasSupportTest {
 
     /**
      * 前提：authProfiles 为空串 / 空数组 / 2 条。
-     * 期望：空串与空数组返回 null；2 条抛错提示须恰好 1 条。
+     * 期望：空串与空数组返回空列表；2 条合法且带 name。
      */
     @Test
-    @Order(6)
-    @DisplayName("parseTemplateAuthProfile 空值放行、多条拒绝")
-    void parseTemplateAuthProfile_emptyAndMulti() {
-        assertNull(PrefabricatedTemplateExtrasSupport.parseTemplateAuthProfile("", "t"));
-        assertNull(PrefabricatedTemplateExtrasSupport.parseTemplateAuthProfile("[]", "t"));
-        ServiceException error = assertThrows(ServiceException.class,
-                () -> PrefabricatedTemplateExtrasSupport.parseTemplateAuthProfile("[{},{}]", "t"));
-        assertTrue(error.getMessage().contains("须恰好 1 条"));
+    @Order(7)
+    @DisplayName("parseTemplateAuthProfiles 空值放行、多条合法")
+    void parseTemplateAuthProfiles_emptyAndMulti() {
+        assertTrue(PrefabricatedTemplateExtrasSupport.parseTemplateAuthProfiles("", "t").isEmpty());
+        assertTrue(PrefabricatedTemplateExtrasSupport.parseTemplateAuthProfiles("[]", "t").isEmpty());
+        var list = PrefabricatedTemplateExtrasSupport.parseTemplateAuthProfiles(
+                "[{\"name\":\"管理端 Bearer\"},{\"name\":\"客户端 Bearer\"}]", "t");
+        assertEquals(2, list.size());
+        assertEquals("管理端 Bearer", list.get(0).getName());
+        assertEquals("客户端 Bearer", list.get(1).getName());
+    }
+
+    @Test
+    @Order(7)
+    @DisplayName("resolveTemplateProfileName 单端回落、多端缺 name 抛")
+    void resolveTemplateProfileName_singleFallback_multiRequiresName() {
+        assertEquals("商城双端", PrefabricatedTemplateExtrasSupport.resolveTemplateProfileName(null, "商城双端", 1));
+        assertEquals("管理端 Bearer", PrefabricatedTemplateExtrasSupport.resolveTemplateProfileName(
+                "管理端 Bearer", "商城双端", 2));
+        ServiceException ex = assertThrows(ServiceException.class,
+                () -> PrefabricatedTemplateExtrasSupport.resolveTemplateProfileName(null, "商城双端", 2));
+        assertTrue(ex.getMessage().contains("须填写 name"));
     }
 
     /** 合成 id 优先 remap，不再依赖 path（薄节点可无 apiPath）。 */

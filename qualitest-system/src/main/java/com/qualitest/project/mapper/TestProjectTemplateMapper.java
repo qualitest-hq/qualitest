@@ -36,7 +36,7 @@ public interface TestProjectTemplateMapper {
     /**
      * 查询未删除模板 Result 列表。
      *
-     * @param params 名称、内置状态、启用状态等筛选条件
+     * @param params 名称、启用状态等筛选条件
      * @return 模板结果列表
      */
     List<TestProjectTemplateResult> selectTestProjectTemplateResultList(TestProjectTemplateParams params);
@@ -100,7 +100,7 @@ public interface TestProjectTemplateMapper {
     /**
      * 查询模板数量。
      *
-     * @param params 名称、内置状态、启用状态等筛选条件
+     * @param params 名称、启用状态等筛选条件
      * @return 模板数量
      */
     int selectTestProjectTemplateCount(TestProjectTemplateParams params);
@@ -108,7 +108,7 @@ public interface TestProjectTemplateMapper {
     /**
      * 按条件查询单条模板实体。
      *
-     * @param params 名称、内置状态、启用状态等筛选条件
+     * @param params 名称、启用状态等筛选条件
      * @return 模板实体
      */
     TestProjectTemplate selectTestProjectTemplateOne(TestProjectTemplateParams params);

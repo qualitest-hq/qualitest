@@ -5,7 +5,7 @@
 > Schema / 样例：[project-template/](./project-template/) · AI 提示词：`qualitest-system/.../project-template/AI_PROMPT.md`  
 > 接口与测值同形见 [http-config-and-values.md](./http-config-and-values.md)；节点方言见 [test-flow-nodes.md](./test-flow-nodes.md)。
 
-一行模板 = **一端**（`authProfiles` 恰好 1 条）。只收鉴权相关口，全量业务 API 走 IDEA / MCP `import_apis` / Web 接口库。平台插件须在项目插件页另行挂载。
+一份模板可含 **多端**（`authProfiles` 至少 1 条）。只收鉴权相关口，全量业务 API 走 IDEA / MCP `import_apis` / Web 接口库。平台插件须在项目插件页另行挂载。
 
 业务载荷与项目同形；不写项目主键、`testProjectId`、`delStatus`、流分组 id 等生命周期字段。
 
@@ -17,17 +17,16 @@
 
 ```jsonc
 {
-  "formatVersion": 1,                     // 包版本
   "templateName": "Demo Bearer",          // 必填
   "remark": null,
   "enableStatus": 1,
   "sortNum": 0,
 
-  // 与项目 test_project.auth_profiles[] 决策字段同形；入库强制 length=1
+  // 与项目 test_project.auth_profiles[] 决策字段同形；至少 1 条，多端写多条
   "authProfiles": [
     {
-      "name": "Demo Bearer",              // 端名称；可与 templateName 相同
-      "match": { "pathPrefix": ["/api/"] }, // 禁止单独 "/"
+      "name": "管理端 Bearer",            // 端名称；多端时必填且互异
+      "match": { "pathPrefix": ["/system/", "/web/"] }, // 禁止单独 "/"
       "headerName": "Authorization",      // 托管头名称；可暂空，由登录流 / credential 补全
       "headerValueTemplate": "Bearer {{asset.adminAuth.token}}",
       "responseConvention": {             // 业务响应约定；Apply 原样带入项目端
@@ -55,12 +54,11 @@
 | 字段 | 缺省 |
 |---|---|
 | `templateAssets` / `templateEnvs` / `templateFlows` / `templatePrompts` | `[]` |
-| `authProfiles` | 必填且恰好 1 条 |
-| `authProfiles[0].responseConvention` | 可省略；Apply / normalize 补缺省四字段 |
-| `authProfiles[0].headerName` / `headerValueTemplate` | 可暂空：登录流 extracts → `credential`；仍不全则拒收 |
-| `formatVersion` | 建议写 `1` |
+| `authProfiles` | 必填且至少 1 条 |
+| `authProfiles[].responseConvention` | 可省略；Apply / normalize 补缺省四字段 |
+| `authProfiles[].headerName` / `headerValueTemplate` | 可暂空：该条 `credential` → 按 asset 对齐登录流 extracts；仍不全则拒收 |
 
-托管头取值顺序（Apply）：已写完整头模板 → 登录流 extracts 派生 → `credential` 捷径 → 仍不全则拒收。
+托管头取值顺序（Apply，按条）：已写完整头模板 → 该条 `credential` 捷径 → 按 `credential.asset` 从登录流 extracts 派生（单端无 asset 时回落首条）→ 仍不全则拒收。
 
 ### 1.2 预制接口 `templateApis[]`
 
@@ -313,15 +311,15 @@
 
 ### 2.1 新建项目勾模板
 
-1. 新建测试项目时**至少勾一套**（双端商城建议「管理端 Bearer」+「客户端 Bearer」）。
+1. 新建测试项目时**至少勾一套**（双端商城勾「商城双端 Bearer」一套即可）。
 2. 核对环境 `baseUrl`（联调 demo 一般为 `http://localhost:8801`）。
 3. 预制登录流带场景入口与子流入口；业务 API 再经插件 / MCP / Web 入库。
 
-存量项目：项目设置 →「从项目模板添加」。**同名端整份跳过**。
+存量项目：项目设置 →「从项目模板添加」。**同名端按 Profile 名逐条跳过**（一模板多端时未同名的端仍会追加）。
 
 ### 2.2 管理页
 
-菜单「项目模板」：列表、启用、克隆、编辑抽屉。预制接口 / 素材 / 环境可维护；**预制测试流仅查看画布**（流图只读；节点弹窗可写回接口共享结构，节点测值不落盘）。改登录流请在项目画布改完后另存。内置行只读，改内容请先克隆。
+菜单「项目模板」：列表、启用、克隆、编辑抽屉。预制接口 / 素材 / 环境可维护；**预制测试流仅查看画布**（流图只读；节点弹窗可写回接口共享结构，节点测值不落盘）。改登录流请在项目画布改完后另存。种子模板与自定义模板同等可改可删。
 
 ---
 

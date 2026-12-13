@@ -1,15 +1,26 @@
 {
-  "formatVersion": 1,
   "templateName": "Demo Full Pack",
-  "remark": "模板包示例：字段与库内一致；冷启动可把 templateFlows / templatePrompts 留空数组",
+  "remark": "模板包示例：字段与库内一致；可含多端 authProfiles；冷启动可把 templateFlows / templatePrompts 留空数组",
   "enableStatus": 1,
   "sortNum": 100,
   "authProfiles": [
     {
-      "name": "Demo Full Pack",
-      "match": { "pathPrefix": ["/api/"] },
+      "name": "管理端 Bearer",
+      "match": { "pathPrefix": ["/system/", "/web/"] },
       "headerName": "Authorization",
       "headerValueTemplate": "Bearer {{asset.adminAuth.token}}",
+      "responseConvention": {
+        "codePath": "code",
+        "successValues": [200],
+        "messagePath": "msg",
+        "dataPath": "data"
+      }
+    },
+    {
+      "name": "客户端 Bearer",
+      "match": { "pathPrefix": ["/api/"] },
+      "headerName": "Authorization",
+      "headerValueTemplate": "Bearer {{asset.clientAuth.token}}",
       "responseConvention": {
         "codePath": "code",
         "successValues": [200],
@@ -53,6 +64,11 @@
     {
       "key": "adminAuth",
       "value": { "username": "admin", "password": "admin123" },
+      "remark": ""
+    },
+    {
+      "key": "clientAuth",
+      "value": { "mobile": "13800000001", "password": "Test@123456" },
       "remark": ""
     }
   ],
