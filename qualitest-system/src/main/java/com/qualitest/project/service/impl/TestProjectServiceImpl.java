@@ -2,6 +2,7 @@ package com.qualitest.project.service.impl;
 
 import cn.hutool.core.util.IdUtil;
 import cn.hutool.core.util.StrUtil;
+import com.qualitest.common.exception.ServiceException;
 import com.qualitest.common.utils.DateUtils;
 import com.qualitest.project.auth.ProjectAuthConfigSupport;
 import com.qualitest.flow.sync.FlowExternalChangePublisher;
@@ -125,12 +126,32 @@ public class TestProjectServiceImpl implements ITestProjectService {
     public int updateTestProject(TestProject testProject) {
         // 素材库另有接口维护，此处不更新 asset_variables
         testProject.setAssetVariables(null);
-        // 本次提交含 authConfig（含空串清空）时规范化后写入；未提交（null）则不改动该列
+        // 本次提交含 authProfiles（含空串清空）时规范化后写入；未提交（null）则不改动该列
         if (testProject.getAuthProfiles() != null) {
             testProject.setAuthProfiles(ProjectAuthConfigSupport.normalizeToJson(testProject.getAuthProfiles()));
         }
+        normalizeDebugHttpTransportOrThrow(testProject);
         testProject.setUpdateTime(DateUtils.getNowDate());
         return testProjectMapper.updateTestProject(testProject);
+    }
+
+    /**
+     * 校验接口调试发送方式：仅 browser / browser-java-forward；空串当未提交。
+     */
+    private static void normalizeDebugHttpTransportOrThrow(TestProject testProject) {
+        String raw = testProject.getDebugHttpTransport();
+        if (raw == null) {
+            return;
+        }
+        String mode = raw.trim();
+        if (mode.isEmpty()) {
+            testProject.setDebugHttpTransport(null);
+            return;
+        }
+        if (!"browser".equals(mode) && !"browser-java-forward".equals(mode)) {
+            throw new ServiceException("接口调试发送方式仅支持 browser 或 browser-java-forward");
+        }
+        testProject.setDebugHttpTransport(mode);
     }
 
     /**

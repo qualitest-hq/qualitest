@@ -9,10 +9,12 @@
       @opened="$emit('opened')"
   >
     <div v-loading="settingLoading" class="project-setting">
-      <section v-if="showHttpTransportSetting" class="project-setting__card">
+      <section v-if="showHttpTransportSetting && settingContext !== null" class="project-setting__card">
         <header class="project-setting__card-head">
           <h3 class="project-setting__card-title">API 调试发送</h3>
-          <p class="project-setting__card-desc">接口调试页请求走浏览器或经质衡后端转发</p>
+          <p class="project-setting__card-desc">
+            本项目接口调试台走浏览器直连或经质衡后端转发（团队共享）。
+          </p>
         </header>
         <el-tooltip
             :disabled="forwardAvailable"
@@ -21,32 +23,16 @@
         >
           <el-segmented
               v-model="httpTransport"
+              :disabled="!canEditProject || transportSaving"
               :options="transportOptions"
               block
               class="project-setting__segmented"
+              @change="saveDebugHttpTransport"
           />
         </el-tooltip>
         <p class="project-setting__hint">
           服务端代理适用于规避浏览器 CORS；未配置转发接口时仅可使用浏览器直连。
         </p>
-      </section>
-
-      <!-- 装包在侧栏总管；本项目挂载在项目内页 -->
-      <section v-if="settingContext !== null" class="project-setting__card">
-        <header class="project-setting__card-head">
-          <h3 class="project-setting__card-title">平台插件</h3>
-          <p class="project-setting__card-desc">
-            装包 / 发现：侧栏「插件管理」（全站）。本项目挂载：下方按钮。启用：环境管理 → 平台插件。
-          </p>
-        </header>
-        <div class="project-setting__auth-toolbar">
-          <el-button size="small" type="primary" plain @click="goPluginMount">
-            本项目挂载
-          </el-button>
-          <el-button size="small" plain @click="goHostPluginManage">
-            侧栏插件总管
-          </el-button>
-        </div>
       </section>
 
       <!-- 流检查：按码配置 ERROR / WARNING / OFF；ERROR 拦 Run -->
@@ -382,7 +368,6 @@
  * API 调试传输、项目 Token、Cursor MCP 导出；canEditProject / canUseToken 由 props.capabilities 判定。
  */
 import { computed, getCurrentInstance, reactive, ref, watch } from 'vue'
-import { useRouter } from 'vue-router'
 import { buildCursorMcpConfig } from '../utils/mcpClientConfig'
 import {
   buildAuthProfilesPayload,
@@ -392,6 +377,7 @@ import {
   parseAuthProfiles,
 } from '../utils/projectAuthProfiles'
 import { applyAuthTemplates, getTestProject, updateTestProject } from '@/api/project/testProject'
+import { normalizeDebugHttpTransport } from '../utils/debugHttpTransport'
 import {
   listFlowInspections,
   saveFlowInspectionProfile,
@@ -404,7 +390,6 @@ const visible = defineModel('visible', { type: Boolean, default: false })
 const httpTransport = defineModel('httpTransport', { type: String, default: 'browser' })
 
 const { proxy } = getCurrentInstance()
-const router = useRouter()
 
 const props = defineProps({
   settingLoading: {
@@ -475,6 +460,9 @@ const openHttpAllowExternal = ref(false)
 /** 跑流策略两开关任一保存中，避免连点 */
 const runPolicySaving = ref(false)
 const concurrencySaving = ref(false)
+const transportSaving = ref(false)
+/** 上次成功落库的调试发送方式，供保存失败回滚 */
+const lastSavedTransport = ref('browser')
 const concurrencyOptions = [
   { label: '按环境串行', value: 'serial_by_env' },
   { label: '并行', value: 'parallel' },
@@ -629,6 +617,42 @@ function saveConcurrencyMode(mode) {
     })
 }
 
+/** 保存接口调试发送方式到项目字段 debugHttpTransport */
+function saveDebugHttpTransport(mode) {
+  if (!canEditProject.value) {
+    httpTransport.value = lastSavedTransport.value
+    return
+  }
+  const pid = resolveProjectId()
+  if (!pid) {
+    return
+  }
+  const next = normalizeDebugHttpTransport(mode)
+  const prev = lastSavedTransport.value
+  if (next === prev) {
+    return
+  }
+  transportSaving.value = true
+  updateTestProject({ testProjectId: pid, debugHttpTransport: next })
+    .then((res) => {
+      if (res.code === 200) {
+        httpTransport.value = next
+        lastSavedTransport.value = next
+        proxy?.$modal?.msgSuccess?.('调试发送方式已保存')
+      } else {
+        httpTransport.value = prev
+        proxy?.$modal?.msgError?.(res.msg || '保存失败')
+      }
+    })
+    .catch((err) => {
+      httpTransport.value = prev
+      proxy?.$modal?.msgError?.(err?.message || err?.msg || '保存失败')
+    })
+    .finally(() => {
+      transportSaving.value = false
+    })
+}
+
 function syncAuthCollapse() {
   authCollapseNames.value = authForm.profiles.map((_, i) => String(i))
 }
@@ -637,23 +661,6 @@ function applyAuthForm(next) {
   authForm.profiles = Array.isArray(next.profiles) ? next.profiles.map((p) => ({ ...p })) : []
   authForm.needsAuthTemplateHint = !!next.needsAuthTemplateHint
   syncAuthCollapse()
-}
-
-/** 跳转本项目挂载页 */
-function goPluginMount() {
-  const pid = resolveProjectId()
-  if (!pid) {
-    proxy?.$modal?.msgError?.('缺少项目 ID')
-    return
-  }
-  visible.value = false
-  router.push(`/project/testProject/plugins/${pid}`)
-}
-
-/** 跳转侧栏插件总管（宿主装包） */
-function goHostPluginManage() {
-  visible.value = false
-  router.push('/testManages/pluginHost')
 }
 
 /** 打开抽屉后：流检查、多端鉴权等一并拉取 */
@@ -674,12 +681,17 @@ function loadProjectSettings() {
       // 跑流策略：缺省允许暂停；开放入站外联缺省关
       allowPause.value = res.data?.allowPause !== false
       openHttpAllowExternal.value = res.data?.openHttpAllowExternal === true
+      const transport = normalizeDebugHttpTransport(res.data?.debugHttpTransport)
+      httpTransport.value = transport
+      lastSavedTransport.value = transport
     })
     .catch(() => {
       applyAuthForm(emptyAuthForm())
       runConcurrencyMode.value = 'serial_by_env'
       allowPause.value = true
       openHttpAllowExternal.value = false
+      httpTransport.value = 'browser'
+      lastSavedTransport.value = 'browser'
     })
 }
 

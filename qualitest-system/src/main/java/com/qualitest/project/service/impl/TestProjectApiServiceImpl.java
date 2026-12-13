@@ -2,8 +2,11 @@ package com.qualitest.project.service.impl;
 
 import cn.hutool.core.util.IdUtil;
 import cn.hutool.core.util.StrUtil;
-import com.qualitest.project.auth.ApiAuthConfigSupport;
+import cn.hutool.json.JSONUtil;
+import com.alibaba.fastjson2.JSONObject;
 import com.qualitest.api.util.ApiTestValuePeelSupport;
+import com.qualitest.flow.http.RequestValueSupport;
+import com.qualitest.project.auth.ApiAuthConfigSupport;
 import com.qualitest.project.auth.ManagedAuthHeaderSupport;
 import com.qualitest.common.utils.DateUtils;
 import com.qualitest.flow.diagnose.ApiFlowHealthPersistService;
@@ -101,6 +104,7 @@ public class TestProjectApiServiceImpl implements ITestProjectApiService {
             testProjectApi.setTestProjectApiId(IdUtil.getSnowflakeNextId());
         }
         peelStructureTestValues(testProjectApi, null);
+        normalizeRequestValueAuth(testProjectApi);
         testProjectApi.setCreateTime(DateUtils.getNowDate());
         int rows = testProjectApiMapper.insertTestProjectApi(testProjectApi);
         refreshProjectApiCount(testProjectApi.getTestProjectId());
@@ -126,6 +130,7 @@ public class TestProjectApiServiceImpl implements ITestProjectApiService {
                 api.setCreateTime(now);
             }
             peelStructureTestValues(api, null);
+            normalizeRequestValueAuth(api);
         }
         int total = 0;
         for (int i = 0; i < testProjectApiList.size(); i += INSERT_BATCH_SIZE) {
@@ -152,6 +157,7 @@ public class TestProjectApiServiceImpl implements ITestProjectApiService {
             existing = testProjectApiMapper.selectTestProjectApiById(testProjectApi.getTestProjectApiId());
         }
         peelStructureTestValues(testProjectApi, existing);
+        normalizeRequestValueAuth(testProjectApi);
         testProjectApi.setUpdateTime(DateUtils.getNowDate());
         return testProjectApiMapper.updateTestProjectApi(testProjectApi);
     }
@@ -185,6 +191,35 @@ public class TestProjectApiServiceImpl implements ITestProjectApiService {
             api.setResponseConfig(peeled.getResponseConfig());
             api.setResponseValue(peeled.getResponseValue());
         }
+    }
+
+    /**
+     * 本次写入带了 {@code requestValue.auth} 时，用 {@link ApiAuthConfigSupport#toStorageJson}
+     * 校验并规范化（none 落成干净 {@code {"mode":"none"}}）；非法 mode 抛业务异常。
+     */
+    static void normalizeRequestValueAuth(TestProjectApi api) {
+        if (api == null || StrUtil.isBlank(api.getRequestValue())) {
+            return;
+        }
+        JSONObject rv;
+        try {
+            rv = JSONObject.parseObject(api.getRequestValue());
+        } catch (Exception e) {
+            return;
+        }
+        if (rv == null || !rv.containsKey(RequestValueSupport.KEY_AUTH)) {
+            return;
+        }
+        Object authRaw = rv.get(RequestValueSupport.KEY_AUTH);
+        if (authRaw == null) {
+            return;
+        }
+        String authJson = authRaw instanceof String
+                ? (String) authRaw
+                : JSONUtil.toJsonStr(authRaw);
+        String normalized = ApiAuthConfigSupport.normalizeToJson(authJson);
+        rv.put(RequestValueSupport.KEY_AUTH, JSONObject.parseObject(normalized));
+        api.setRequestValue(rv.toJSONString());
     }
 
     /**
@@ -311,10 +346,15 @@ public class TestProjectApiServiceImpl implements ITestProjectApiService {
 
     /**
      * 接口详情读路径附上托管鉴权头，供调试台展示。
-     * 测值 {@code requestValue.auth} 非空且 mode≠none 时按其解析；否则不展示托管头模板。
+     * 是否展示由 {@link ManagedAuthHeaderSupport} 裁决（none / 缺失 / 非法 → null）。
      */
     private void fillManagedAuthHeader(TestProjectApiResult result) {
         if (result == null) {
+            return;
+        }
+        String authJson = authJsonFromRequestValue(result);
+        if (StrUtil.isBlank(authJson)) {
+            result.setManagedAuthHeader(null);
             return;
         }
         String projectAuthJson = null;
@@ -324,31 +364,27 @@ public class TestProjectApiServiceImpl implements ITestProjectApiService {
                 projectAuthJson = project.getAuthProfiles();
             }
         }
-        String authJson = authJsonForManagedHeaderTemplate(result);
         result.setManagedAuthHeader(ManagedAuthHeaderSupport.resolve(
                 authJson, projectAuthJson, result.getApiPath()));
     }
 
     /**
-     * 调试台托管头模板用的鉴权 JSON。
-     * {@code requestValue.auth} 非空且 mode≠none → 返回该 auth 对象；否则 null。
+     * 从 requestValue 取出 auth 桶 JSON；无桶则 null。是否展示托管行由 ManagedAuthHeaderSupport 决定。
      */
-    static String authJsonForManagedHeaderTemplate(TestProjectApiResult result) {
+    static String authJsonFromRequestValue(TestProjectApiResult result) {
         if (result == null) {
             return null;
         }
-        var rv = com.qualitest.flow.http.RequestValueSupport.fromApiRequestValue(
+        var rv = RequestValueSupport.fromApiRequestValue(
                 TestProjectApi.builder()
                         .requestValue(result.getRequestValue())
                         .requestConfig(result.getRequestConfig())
                         .build());
-        var auth = rv.getJSONObject(com.qualitest.flow.http.RequestValueSupport.KEY_AUTH);
-        if (auth != null && !auth.isEmpty()) {
-            String mode = auth.getString("mode");
-            if (mode == null || !"none".equalsIgnoreCase(mode.trim())) {
-                return auth.toJSONString();
-            }
+        var auth = rv.getJSONObject(RequestValueSupport.KEY_AUTH);
+        if (auth == null || auth.isEmpty()) {
+            return null;
         }
-        return null;
+        return auth.toJSONString();
     }
 }
+

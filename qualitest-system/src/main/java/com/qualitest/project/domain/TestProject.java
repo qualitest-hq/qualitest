@@ -73,6 +73,12 @@ public class TestProject extends BaseEntity {
     private Boolean openHttpAllowExternal;
 
     /**
+     * 接口调试台 HTTP 发送方式，对应列 debug_http_transport。
+     * browser：浏览器直连；browser-java-forward：经质衡后端转发。库缺省 browser。
+     */
+    private String debugHttpTransport;
+
+    /**
      * 开跑前解析「允许暂停」：字段为 null 或 true 时允许；false 时禁止。
      */
     public boolean isPauseAllowed() {
@@ -95,7 +101,7 @@ public class TestProject extends BaseEntity {
 
     /**
      * 新建项目时勾选的模板主键列表。
-     * 仅请求入参、不落库；创建时据此写入 authConfig 并种子预制资产。
+     * 仅请求入参、不落库；创建时据此写入 authProfiles 并种子预制资产。
      */
     @JsonFormat(shape = JsonFormat.Shape.STRING)
     private List<Long> templateIds;

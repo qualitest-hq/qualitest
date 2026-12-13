@@ -1,18 +1,15 @@
 /**
- * 项目设置抽屉逻辑：拉取用户项目上下文、Token 与 HTTP 调试传输偏好。
+ * 项目设置抽屉逻辑：拉取用户项目上下文、Token 与项目级 HTTP 调试传输。
  * 抽屉内多端鉴权、Token、MCP 区块是否可写/可见由 capabilities 控制；
  * MCP 工具范围由成员角色的 mcp:* 权限决定。
  */
-import { computed, reactive, ref, watch } from 'vue'
+import { computed, reactive, ref } from 'vue'
 
-import { myProjectContext, getTestProject } from '@/api/project/testProject'
+import { myProjectContext } from '@/api/project/testProject'
 import { refreshProjectTokenByProjectId } from '@/api/project/testProjectUserSetting'
 import { getHttpForwardAvailability, isWebDebugTransportSwitchable } from '@/transport/runtime'
 
-import {
-  readDebugHttpTransportPref,
-  writeDebugHttpTransportPref,
-} from '../utils/apiDebugUiPrefs'
+import { loadProjectDebugHttpTransport } from '../utils/debugHttpTransport'
 import { parseProjectCapabilities } from '../utils/projectCapabilities'
 
 const TOOLBAR_NO_ENV_ID = '0'
@@ -42,21 +39,23 @@ export function useProjectSettingDrawer(getProxy) {
     return name ? `${name} · 项目设置` : '项目设置'
   })
 
-  function loadHttpTransportPref() {
-    const pid = activeTestProjectId.value
-    if (!pid) {
+  function loadHttpTransportFromProject(testProjectId) {
+    if (!testProjectId) {
       projectHttpTransport.value = 'browser'
-      return
+      return Promise.resolve()
     }
-    projectHttpTransport.value = readDebugHttpTransportPref(pid) || 'browser'
+    return loadProjectDebugHttpTransport(testProjectId, {
+      forwardAvailable: forwardAvail.value.available,
+    }).then(({ mode, projectName }) => {
+      if (String(activeTestProjectId.value) !== String(testProjectId)) {
+        return
+      }
+      projectHttpTransport.value = mode
+      if (!activeProjectName.value && projectName) {
+        activeProjectName.value = projectName
+      }
+    })
   }
-
-  watch(projectHttpTransport, (mode) => {
-    const pid = activeTestProjectId.value
-    if (pid && (mode === 'browser' || mode === 'browser-java-forward')) {
-      writeDebugHttpTransportPref(pid, mode)
-    }
-  })
 
   function applySettingFromContext(setting) {
     if (setting) {
@@ -107,14 +106,7 @@ export function useProjectSettingDrawer(getProxy) {
   function openProjectSettingById(testProjectId, projectName = '') {
     activeTestProjectId.value = testProjectId
     activeProjectName.value = projectName || ''
-    if (!projectName && testProjectId) {
-      void getTestProject(testProjectId).then((res) => {
-        if (String(activeTestProjectId.value) === String(testProjectId)) {
-          activeProjectName.value = res.data?.projectName || ''
-        }
-      })
-    }
-    loadHttpTransportPref()
+    void loadHttpTransportFromProject(testProjectId)
     projectSettingDrawerVisible.value = true
   }
 

@@ -13,8 +13,8 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 
 /**
  * 测详情接口附带的托管鉴权头。
- * 覆盖：inherit 命中客户端 Profile、override 自定义头、mode=none 返回 null、
- * 预制列表标 none 时 inherit 接口仍返回托管头。
+ * 覆盖：inherit 命中客户端 Profile、override 自定义头、mode=none / 空白 / 非法 mode 返回 null、
+ * pathPrefix 命中登录口时 inherit 仍返回托管头（免登只认接口 mode）。
  * 单跑：{@code mvn test -DskipTests=false -pl qualitest-system -am -Dtest=ManagedAuthHeaderSupportTest}
  */
 @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
@@ -80,20 +80,46 @@ class ManagedAuthHeaderSupportTest {
     }
 
     /**
-     * 前提：预制列表把 /login 标成 none，接口 auth.mode=inherit，且 pathPrefix 命中。
-     * 期望：仍返回托管头；免登只看接口 mode。
+     * 前提：apiAuthJson 为 null 或空白（读详情对 mode=none / 无桶收成 null）。
+     * 期望：不抛错，返回 null。
      */
     @Test
     @Order(4)
-    @DisplayName("预制 none 不旁路 inherit")
-    void resolve_prefabricatedNone_stillReturnsHeader() {
+    @DisplayName("空白 authJson 返回 null")
+    void resolve_blankAuthJson_null() {
+        assertNull(ManagedAuthHeaderSupport.resolve(null, PROJECT_AUTH, "/api/orders"));
+        assertNull(ManagedAuthHeaderSupport.resolve("  ", PROJECT_AUTH, "/register"));
+    }
+
+    /**
+     * 前提：auth 有对象但缺 mode，或 mode 非法。
+     * 期望：不抛错，返回 null（读路径宽松分类）。
+     */
+    @Test
+    @Order(5)
+    @DisplayName("非法 / 缺 mode 返回 null")
+    void resolve_invalidOrMissingMode_null() {
+        assertNull(ManagedAuthHeaderSupport.resolve(
+                "{\"authProfileId\":\"x\"}", PROJECT_AUTH, "/api/orders"));
+        assertNull(ManagedAuthHeaderSupport.resolve(
+                "{\"mode\":\"bearer\"}", PROJECT_AUTH, "/api/orders"));
+        assertNull(ManagedAuthHeaderSupport.resolve(
+                "{\"mode\":\"\"}", PROJECT_AUTH, "/api/orders"));
+    }
+
+    /**
+     * 前提：接口 auth.mode=inherit，pathPrefix 命中 /login。
+     * 期望：仍返回托管头；免登只看接口 mode，与 Profile 内是否曾有预制口无关。
+     */
+    @Test
+    @Order(6)
+    @DisplayName("pathPrefix 命中登录口时 inherit 仍出头")
+    void resolve_inherit_loginPathPrefix_returnsHeader() {
         String projectAuth = """
                 [{
                   "id":"defaultBearer","name":"Bearer",
                   "match":{"pathPrefix":["/login"]},
-                  "headerName":"Authorization","headerValueTemplate":"Bearer {{asset.adminAuth.token}}",
-                  "apis":[{"apiPath":"/login","authConfig":{"mode":"none"},
-                    "requestConfig":{"method":"POST"}}]
+                  "headerName":"Authorization","headerValueTemplate":"Bearer {{asset.adminAuth.token}}"
                 }]
                 """;
         String apiAuth = ApiAuthConfigSupport.toStorageJson(

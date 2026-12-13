@@ -14,8 +14,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * 测造流摘要里的 auth / headerHint 拼装。
- * 覆盖：mode=none 只有 auth；inherit 按 path 命中客户端/管理端 Profile；
- * override 用接口自定义头；compactAuth 回填 profileId。
+ * 覆盖：mode=none 只有 auth；缺 auth 桶标 modeMissing；非法 mode 标 modeInvalid；
+ * inherit 按 path 命中客户端/管理端 Profile；override 用接口自定义头；compactAuth 回填 profileId。
  * 单跑：mvn test -DskipTests=false -pl qualitest-system -am -Dtest=AuthHeaderHintSupportTest
  */
 @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
@@ -101,11 +101,50 @@ class AuthHeaderHintSupportTest {
     }
 
     /**
+     * 前提：apiAuthJson 为 null / 空白（接口缺 requestValue.auth）。
+     * 期望：不抛错；auth.modeMissing=true；无 headerHint。
+     */
+    @Test
+    @Order(5)
+    @DisplayName("缺 auth 桶标 modeMissing")
+    void putAuthFields_blankAuth_modeMissing() {
+        JSONObject target = new JSONObject();
+        AuthHeaderHintSupport.putAuthFields(target, null, PROJECT_AUTH, "/api/orders");
+        assertTrue(target.getJSONObject("auth").getBooleanValue("modeMissing"));
+        assertNull(target.get("headerHint"));
+
+        JSONObject compact = AuthHeaderHintSupport.compactAuth("  ", PROJECT_AUTH, "/api/orders");
+        assertTrue(compact.getBooleanValue("modeMissing"));
+    }
+
+    /**
+     * 前提：auth 缺 mode 或 mode 非法。
+     * 期望：不抛错；auth.modeInvalid=true；无 headerHint。
+     */
+    @Test
+    @Order(6)
+    @DisplayName("非法 mode 标 modeInvalid")
+    void putAuthFields_invalidMode_modeInvalid() {
+        JSONObject target = new JSONObject();
+        AuthHeaderHintSupport.putAuthFields(
+                target, "{\"mode\":\"bearer\"}", PROJECT_AUTH, "/api/orders");
+        assertTrue(target.getJSONObject("auth").getBooleanValue("modeInvalid"));
+        assertEquals("bearer", target.getJSONObject("auth").getString("mode"));
+        assertNull(target.get("headerHint"));
+
+        JSONObject missingMode = new JSONObject();
+        AuthHeaderHintSupport.putAuthFields(
+                missingMode, "{\"authProfileId\":\"x\"}", PROJECT_AUTH, "/api/orders");
+        assertTrue(missingMode.getJSONObject("auth").getBooleanValue("modeInvalid"));
+        assertNull(missingMode.get("headerHint"));
+    }
+
+    /**
      * 前提：mode=override 自定义无效 Bearer。
      * 期望：headerHint 用接口模板；auth 含 header；无 profileId/credentialTarget。
      */
     @Test
-    @Order(5)
+    @Order(7)
     @DisplayName("override 回传自定义 headerHint")
     void putAuthFields_override_returnsCustomHeader() {
         String apiAuth = """

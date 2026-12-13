@@ -4,6 +4,9 @@ import cn.hutool.core.util.StrUtil;
 import com.alibaba.fastjson2.JSONArray;
 import com.alibaba.fastjson2.JSONObject;
 import com.qualitest.api.model.ApiAuthConfig;
+import com.qualitest.flow.context.MustacheScan;
+import com.qualitest.project.auth.ApiAuthConfigSupport.ClassifyKind;
+import com.qualitest.project.auth.ApiAuthConfigSupport.ClassifyResult;
 import com.qualitest.project.auth.AuthHeaderResolver.ResolvedAuthHeader;
 
 import java.util.ArrayList;
@@ -14,6 +17,8 @@ import java.util.List;
  * <p>
  * 写入 {@code auth}（mode 等）；需要加托管头时再写 {@code headerHint}
  * （头名、值模板、profileId、模板内占位路径）。是否免登只看接口 auth.mode。
+ * 缺 {@code requestValue.auth} 时写出 {@code modeMissing=true}；mode 非法时写出
+ * {@code modeInvalid=true}，均不抛错。
  */
 public final class AuthHeaderHintSupport {
 
@@ -21,16 +26,21 @@ public final class AuthHeaderHintSupport {
 
     /**
      * 向目标对象写入 auth；解析后需要加托管头时再写 headerHint。
-     * 接口 mode=none 时只有 auth、没有 headerHint。
+     * 接口 mode=none、auth 缺失或非法时只有 auth、没有 headerHint。
      */
     public static void putAuthFields(
             JSONObject target, String apiAuthJson, String projectAuthJson, String apiPath) {
         if (target == null) {
             return;
         }
-        target.put("auth", buildAuthObject(apiAuthJson, projectAuthJson, apiPath, false));
+        ClassifyResult classified = ApiAuthConfigSupport.tryClassify(apiAuthJson);
+        target.put("auth", buildAuthObject(classified, projectAuthJson, apiPath, false));
+        if (!classified.isOk()) {
+            return;
+        }
 
-        ResolvedAuthHeader resolved = AuthHeaderResolver.resolve(apiAuthJson, projectAuthJson, apiPath);
+        ResolvedAuthHeader resolved = AuthHeaderResolver.resolve(
+                classified.config(), projectAuthJson, apiPath);
         if (resolved == null || resolved.skipped()) {
             return;
         }
@@ -42,7 +52,7 @@ public final class AuthHeaderHintSupport {
         }
         // 展示用保留模板原文大小写；比对用的小写集合在 ManagedAuthHeaderApplier 内
         List<String> displayPaths = new ArrayList<>();
-        for (String inner : com.qualitest.flow.context.MustacheScan.listInners(resolved.valueTemplate())) {
+        for (String inner : MustacheScan.listInners(resolved.valueTemplate())) {
             if (StrUtil.isNotBlank(inner)) {
                 displayPaths.add(inner.trim());
             }
@@ -63,19 +73,33 @@ public final class AuthHeaderHintSupport {
      * 只返回摘要 auth（mode，以及解析出的 authProfileId 或 override 头），给接口搜索用。
      */
     public static JSONObject compactAuth(String apiAuthJson, String projectAuthJson, String apiPath) {
-        return buildAuthObject(apiAuthJson, projectAuthJson, apiPath, true);
+        return buildAuthObject(
+                ApiAuthConfigSupport.tryClassify(apiAuthJson), projectAuthJson, apiPath, true);
     }
 
     private static JSONObject buildAuthObject(
-            String apiAuthJson,
+            ClassifyResult classified,
             String projectAuthJson,
             String apiPath,
             boolean fillResolvedProfileId) {
-        ApiAuthConfig apiAuth = ApiAuthConfigSupport.parse(apiAuthJson);
+        if (classified.kind() == ClassifyKind.MISSING) {
+            JSONObject missing = new JSONObject();
+            missing.put("modeMissing", true);
+            return missing;
+        }
+        if (classified.kind() == ClassifyKind.INVALID) {
+            JSONObject invalid = new JSONObject();
+            invalid.put("modeInvalid", true);
+            if (classified.rawMode() != null) {
+                invalid.put("mode", classified.rawMode());
+            }
+            return invalid;
+        }
+        ApiAuthConfig apiAuth = classified.config();
         JSONObject auth = new JSONObject();
-        String mode = StrUtil.blankToDefault(StrUtil.trim(apiAuth.getMode()), ApiAuthConfig.MODE_INHERIT);
+        String mode = apiAuth.getMode();
         auth.put("mode", mode);
-        if (ApiAuthConfig.MODE_OVERRIDE.equalsIgnoreCase(mode) && apiAuth.getHeader() != null) {
+        if (ApiAuthConfig.MODE_OVERRIDE.equals(mode) && apiAuth.getHeader() != null) {
             String name = StrUtil.trimToNull(apiAuth.getHeader().getName());
             String valueTemplate = StrUtil.trimToNull(apiAuth.getHeader().getValueTemplate());
             if (name != null && valueTemplate != null) {
@@ -88,7 +112,7 @@ public final class AuthHeaderHintSupport {
         }
         String profileId = StrUtil.trimToNull(apiAuth.getAuthProfileId());
         if (profileId == null && fillResolvedProfileId) {
-            ResolvedAuthHeader resolved = AuthHeaderResolver.resolve(apiAuthJson, projectAuthJson, apiPath);
+            ResolvedAuthHeader resolved = AuthHeaderResolver.resolve(apiAuth, projectAuthJson, apiPath);
             if (resolved != null && !resolved.skipped()) {
                 profileId = StrUtil.trimToNull(resolved.profileId());
             }

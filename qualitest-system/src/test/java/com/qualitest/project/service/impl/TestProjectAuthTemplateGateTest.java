@@ -48,8 +48,8 @@ class TestProjectAuthTemplateGateTest {
     private ITestProjectService testProjectService;
 
     /**
-     * 前提：新建未勾模板且 auth 空 / {}。
-     * 期望：允许落库，authConfig 为 null。
+     * 前提：新建未勾模板且 authProfiles 空 / []。
+     * 期望：允许落库，authProfiles 为 null。
      */
     @Test
     @Order(1)
@@ -72,7 +72,7 @@ class TestProjectAuthTemplateGateTest {
     }
 
     /**
-     * 前提：项目级上传，当前 auth_config 为空。
+     * 前提：项目级上传，当前 authProfiles 为空。
      * 期望：写入 RuoYi Bearer Profile（不含 apis），并把 RuoYi 四口（登录/注册/验证码/探活）交给种子进接口表。
      */
     @Test

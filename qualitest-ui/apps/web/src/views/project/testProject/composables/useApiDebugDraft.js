@@ -167,6 +167,7 @@ export function useApiDebugDraft(props) {
     writeDebugUiPrefs(d.testProjectId, all)
   }
 
+  /** mode=none 时后端不返回 managedAuthHeader（无托管行）；若同会话仍有行则默认不勾选。 */
   function resolveManagedAuthEnabled(detail) {
     const auth = parseRequestValueAuth(detail?.requestValue)
     if (auth && String(auth.mode || '').trim().toLowerCase() === 'none') {

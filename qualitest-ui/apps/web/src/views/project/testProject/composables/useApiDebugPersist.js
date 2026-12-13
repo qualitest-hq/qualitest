@@ -99,31 +99,37 @@ export function useApiDebugPersist(props, emit, draft, proxy) {
   }
 
   /**
-   * 按托管鉴权行勾选同步 requestValue.auth：
-   * - 取消勾选：mode 改为 none，保留已有的 authProfileId / header 不清空；
-   * - 勾选：若已有 header 则恢复 override，否则恢复 inherit，保留 authProfileId。
-   * 无托管行时不主动改 auth 桶。
+   * 按托管鉴权行勾选同步 requestValue.auth（产品 B：none 不展示托管行，刷新后不勾回）：
+   * - 取消勾选：写成干净 { mode: 'none' }；
+   * - 勾选（同会话托管行还在）：按行 source 恢复 override（头名/值模板）或 inherit（可带 authProfileId）。
+   * 要改 mode 请用设计页。
    */
-  function buildRequestValueForPersist() {
+  function buildRequestValueForPersist(managed) {
     const rc = draftRequestConfig.value
     const rv = fromApiRequestValue(props.apiDetail?.requestValue, rc)
-    const managed = (draftHeaderRows.value || []).find((r) => r?._managed)
-    if (!managed) {
-      return toPersistRequestValue(rv)
-    }
-    const prevAuth = rv.auth && typeof rv.auth === 'object' ? { ...rv.auth } : {}
     if (managed._enabled === false) {
-      rv.auth = { ...prevAuth, mode: 'none' }
+      rv.auth = { mode: 'none' }
+    } else if (managed.source === 'override') {
+      const name = String(managed.name || '').trim()
+      const valueTemplate = managed.value != null ? String(managed.value) : ''
+      rv.auth = {
+        mode: 'override',
+        header: { name, valueTemplate }
+      }
     } else {
-      const nextMode = prevAuth.header && typeof prevAuth.header === 'object' ? 'override' : 'inherit'
-      rv.auth = { ...prevAuth, mode: nextMode }
+      const auth = { mode: 'inherit' }
+      const profileId = String(managed.authProfileId || '').trim()
+      if (profileId) {
+        auth.authProfileId = profileId
+      }
+      rv.auth = auth
     }
     return toPersistRequestValue(rv)
   }
 
   /**
    * 收集当前调试草稿。参数行上的值和 JSON 示例原样提交；服务端再拆进 request_value。
-   * 有托管鉴权行时额外传 requestValue，同步 auth 测值桶（取消勾选写 mode=none，勾选写 inherit 或 override）。
+   * 有托管鉴权行时额外传 requestValue，同步 auth（取消勾选写干净 none；勾选按托管行恢复）。
    * @param responseConfigOverride 可选；设计页或预制口传入当前响应稿，否则用详情里的 responseConfig
    */
   function buildPersistPayload(responseConfigOverride) {
@@ -136,9 +142,8 @@ export function useApiDebugPersist(props, emit, draft, proxy) {
     const responseRaw = responseConfigOverride !== undefined
         ? responseConfigOverride
         : props.apiDetail?.responseConfig
-    const hasManagedAuth = (draftHeaderRows.value || []).some((r) => r?._managed)
-    const requestValue = hasManagedAuth ? buildRequestValueForPersist() : undefined
-    return {
+    const managed = (draftHeaderRows.value || []).find((r) => r?._managed)
+    const payload = {
       apiPath: draftApiPath.value,
       requestConfig: JSON.stringify(rc),
       responseConfig: responseRaw == null
@@ -147,11 +152,12 @@ export function useApiDebugPersist(props, emit, draft, proxy) {
       headers: JSON.stringify(rowsToKeyValueObject(draftHeaderRows.value)),
       cookies: JSON.stringify(rowsToKeyValueObject(draftCookieRows.value)),
       preRequestScript: draftPreRequestScript.value ?? '',
-      postRequestScript: draftPostRequestScript.value ?? '',
-      ...(hasManagedAuth
-          ? {requestValue: requestValue ? JSON.stringify(requestValue) : '{}'}
-          : {})
+      postRequestScript: draftPostRequestScript.value ?? ''
     }
+    if (managed) {
+      payload.requestValue = JSON.stringify(buildRequestValueForPersist(managed))
+    }
+    return payload
   }
 
   function handleSaveApiDebug() {

@@ -3,7 +3,7 @@
     "type": "function",
     "function": {
       "name": "search_apis",
-      "description": "按关键词搜索当前测试项目下的 API 接口，返回 id、method、path、name、精简 auth（mode/authProfileId）；keyword 可省略，将列举 scopeApiIds 或项目接口",
+      "description": "按关键词搜索当前测试项目下的 API 接口，返回 id、method、path、name、精简 auth（mode/authProfileId；modeMissing/modeInvalid 时须显式选定 mode，勿当免登）；keyword 可省略，将列举 scopeApiIds 或项目接口",
       "parameters": {
         "type": "object",
         "properties": {
@@ -24,7 +24,7 @@
     "type": "function",
     "function": {
       "name": "get_api_details",
-      "description": "批量获取 API 造流摘要（单条也用本工具）。每条含 path/query/header/body 参数摘要、body 示例、响应 schema 摘要、responseConvention、鉴权 auth/headerHint。一次传入本流关键 testProjectApiId（去重后最多 5 条）；不够再调第二次。超字节会从尾部暂缓部分 id（deferredIds），不会整包清空",
+      "description": "批量获取 API 造流摘要（单条也用本工具）。每条含 path/query/header/body 参数摘要、body 示例、响应 schema 摘要、responseConvention、鉴权 auth/headerHint。auth.modeMissing 或 auth.modeInvalid 时须由造流方为节点显式选定 mode（none/inherit/override），勿当作免登。一次传入本流关键 testProjectApiId（去重后最多 5 条）；不够再调第二次。超字节会从尾部暂缓部分 id（deferredIds），不会整包清空",
       "parameters": {
         "type": "object",
         "properties": {

@@ -13,7 +13,7 @@
 
 <script setup>
 /**
- * 侧栏「插件管理」：宿主级包登记总管（不绑具体测试项目）。
+ * 侧栏「平台配置 → 插件管理」：宿主级包登记总管（不绑具体测试项目）。
  */
 import { computed } from 'vue'
 import { checkPermi } from '@/utils/permission'

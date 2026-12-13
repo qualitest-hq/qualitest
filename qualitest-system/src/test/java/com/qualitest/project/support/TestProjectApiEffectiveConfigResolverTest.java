@@ -242,7 +242,7 @@ class TestProjectApiEffectiveConfigResolverTest {
 
     /**
      * 前提：源 API 含身份字段、鉴权标签 none 与 requestValue 默认值。
-     * 期望：toApiView 保留 id/path/headers/authConfig，requestConfig 为有效配置（含 hello）。
+     * 期望：toApiView 保留 id/path/headers，requestConfig 为有效配置（含 hello）。
      */
     @Test
     @Order(7)

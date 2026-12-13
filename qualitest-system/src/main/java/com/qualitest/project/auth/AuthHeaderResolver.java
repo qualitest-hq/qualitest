@@ -6,6 +6,7 @@ import com.qualitest.api.model.ProjectAuthConfig;
 import com.qualitest.api.model.ProjectAuthConfig.ProjectAuthProfile;
 
 import java.util.Map;
+import java.util.Objects;
 
 /**
  * 按接口鉴权标签和项目配置，决定要不要加托管鉴权头。
@@ -34,15 +35,24 @@ public final class AuthHeaderResolver {
     }
 
     /**
-     * 解析应使用的鉴权头（唯一解析函数）。
+     * 解析应使用的鉴权头（字符串入口，内部 {@link ApiAuthConfigSupport#parse}）。
      * {@code skipped=true} 时 {@code skipReason} 说明原因。
      */
     public static ResolvedAuthHeader resolve(String apiAuthJson, String projectAuthJson, String apiPath) {
-        ApiAuthConfig apiAuth = ApiAuthConfigSupport.parse(apiAuthJson);
-        if (ApiAuthConfig.MODE_NONE.equalsIgnoreCase(StrUtil.trim(apiAuth.getMode()))) {
+        return resolve(ApiAuthConfigSupport.parse(apiAuthJson), projectAuthJson, apiPath);
+    }
+
+    /**
+     * 解析应使用的鉴权头（已分类/已 parse 的配置，避免重复解析）。
+     * {@code apiAuth} 的 mode 须已规范为小写。
+     */
+    public static ResolvedAuthHeader resolve(ApiAuthConfig apiAuth, String projectAuthJson, String apiPath) {
+        Objects.requireNonNull(apiAuth, "apiAuth");
+        String mode = apiAuth.getMode();
+        if (ApiAuthConfig.MODE_NONE.equals(mode)) {
             return ResolvedAuthHeader.skip(SkipReason.MODE_NONE);
         }
-        if (ApiAuthConfig.MODE_OVERRIDE.equalsIgnoreCase(StrUtil.trim(apiAuth.getMode()))) {
+        if (ApiAuthConfig.MODE_OVERRIDE.equals(mode)) {
             return resolveOverride(apiAuth);
         }
 

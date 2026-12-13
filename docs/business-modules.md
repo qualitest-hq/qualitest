@@ -16,7 +16,7 @@
 | `qualitest-common` | 基类、`ProjectController`（项目 Token） |
 | `qualitest-quartz` / `qualitest-generator` | 定时任务 / 代码生成（非测试产品核心，本文不展开） |
 
-**侧边栏（种子菜单）**：测试管理（项目 / 成员 / 模板 / 角色 / 插件）、AI 管理、首页；系统管理/监控/工具不在本文范围。
+**侧边栏（种子菜单）**：测试管理（项目 / 模板 / 角色）、平台配置（插件管理 / AI 配置 / AI 模型·会话·提示词等）、首页；系统管理/监控/工具不在本文范围。
 
 **项目内隐藏路由**：项目详情、流列表、套件、插件挂载、画布、模板画布 —— 见 `qualitest-ui/apps/web/src/router/index.js`。
 
@@ -172,8 +172,8 @@
 
 - **职责**：调试台单发请求、脚本试跑；与跑流 HTTP 构建共享模型。
 - **后端**：`test/TestHttpForwardController`、`test/TestApiScriptController`；`api/service/impl/DebugHttpForwardServiceImpl`
-- **前端**：`useApiDebugSend.js`、`apiDetailRequestWorkbench.js`；`api/test/httpWire.js`
-- **拥有的事实**：不持久化 Run；临时 wire 结果。
+- **前端**：`useApiDebugSend.js`、`apiDetailRequestWorkbench.js`；`api/test/httpWire.js`；项目设置「API 调试发送」
+- **拥有的事实**：发送方式落在 `test_project.debug_http_transport`（browser / browser-java-forward）；单次 wire 结果不持久化。
 
 ### U. 文件对象存储（支撑素材上传）
 

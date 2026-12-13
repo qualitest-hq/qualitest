@@ -405,10 +405,7 @@ import ProjectDetailDocTabs from './components/ProjectDetailDocTabs.vue'
 import ProjectSettingDrawer from './components/ProjectSettingDrawer.vue'
 import ProjectRunHubEntry from './components/ProjectRunHubEntry.vue'
 import {pickContrastForegroundForBg, resolveEnvSwatchBackground, softenEnvUiSurface} from '@/views/project/testProject/utils/envConfigUtils'
-import {
-  readDebugHttpTransportPref,
-  writeDebugHttpTransportPref
-} from '@/views/project/testProject/utils/apiDebugUiPrefs'
+import {loadProjectDebugHttpTransport} from '@/views/project/testProject/utils/debugHttpTransport'
 import {getHttpForwardAvailability, isWebDebugTransportSwitchable} from '@/transport/runtime'
 import {API_AI_DOCK_KEY} from './constants/apiAiDock'
 import ApiAiChatPanel from './panels/ApiAiChatPanel.vue'
@@ -946,32 +943,28 @@ const showHttpTransportSetting = computed(() => isWebDebugTransportSwitchable())
 const projectHttpTransport = ref('browser')
 let httpTransportPrefWarned = false
 
-function loadProjectHttpTransportPref() {
+/** 从项目字段加载调试传输（含本机旧偏好软迁移与无转发回落） */
+function loadProjectHttpTransport() {
   const pid = testProjectId.value
   if (pid == null || pid === '') {
     projectHttpTransport.value = 'browser'
     return
   }
-  let mode = readDebugHttpTransportPref(pid)
-  if (mode === 'browser-java-forward' && !forwardAvail.value.available) {
-    mode = 'browser'
-    if (!httpTransportPrefWarned) {
-      httpTransportPrefWarned = true
-      proxy?.$modal?.msgWarning?.('服务端代理未配置，已切换为浏览器直连')
-    }
-  }
-  projectHttpTransport.value = mode
+  loadProjectDebugHttpTransport(pid, {forwardAvailable: forwardAvail.value.available})
+    .then(({mode, fellBackFromForward}) => {
+      if (String(testProjectId.value) !== String(pid)) {
+        return
+      }
+      if (fellBackFromForward && !httpTransportPrefWarned) {
+        httpTransportPrefWarned = true
+        proxy?.$modal?.msgWarning?.('服务端代理未配置，已切换为浏览器直连')
+      }
+      projectHttpTransport.value = mode
+    })
 }
 
-watch(projectHttpTransport, (mode) => {
-  const pid = testProjectId.value
-  if (pid != null && pid !== '' && (mode === 'browser' || mode === 'browser-java-forward')) {
-    writeDebugHttpTransportPref(pid, mode)
-  }
-})
-
 watch(testProjectId, () => {
-  loadProjectHttpTransportPref()
+  loadProjectHttpTransport()
 }, {immediate: true})
 
 const selectedToolbarEnv = computed(() => {

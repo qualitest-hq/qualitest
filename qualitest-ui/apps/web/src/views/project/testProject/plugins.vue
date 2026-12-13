@@ -11,7 +11,7 @@
             type="primary"
             @click="goHostPlugins"
         >
-          侧栏插件总管
+          插件管理
         </el-button>
       </el-col>
       <el-col :span="12">
@@ -24,7 +24,7 @@
         class="plugins-page__alert"
         show-icon
         type="info"
-        title="本页只改本项目的挂载。装包到侧栏「插件管理」；启用到环境管理 · 平台插件。"
+        title="本页只改本项目的挂载。装包到侧栏「平台配置 → 插件管理」；启用到环境管理 · 平台插件。"
     />
 
     <PluginProjectMountPanel
@@ -40,7 +40,7 @@
 
 <script setup>
 /**
- * 项目内插件挂载页：只编本项目挂载；装包走侧栏插件总管。
+ * 项目内插件挂载页：只编本项目挂载；装包走侧栏「平台配置 → 插件管理」。
  */
 import { computed, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
@@ -68,7 +68,7 @@ function goBack() {
 }
 
 function goHostPlugins() {
-  router.push('/testManages/pluginHost')
+  router.push('/platformConfig/pluginHost')
 }
 
 onMounted(() => {

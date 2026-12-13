@@ -66,6 +66,12 @@ public class TestProjectResult implements Serializable {
     private Boolean openHttpAllowExternal;
 
     /**
+     * 接口调试台 HTTP 发送方式：browser / browser-java-forward。
+     * 前端项目设置读写此字段；缺省按 browser 展示。
+     */
+    private String debugHttpTransport;
+
+    /**
      * 已有端配置但项目尚无接口时为 true，前端提示从项目模板添加。
      */
     private Boolean needsAuthTemplateHint;

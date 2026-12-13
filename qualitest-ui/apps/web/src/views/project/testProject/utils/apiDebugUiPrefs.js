@@ -9,26 +9,19 @@ export const VALID_RESP_TABS = ['body', 'headers', 'tests']
 export const VALID_HTTP_TRANSPORTS = ['browser', 'browser-java-forward']
 
 /**
+ * 一次性读出并清除旧版本机调试传输偏好（已迁到项目 debugHttpTransport）。
  * @param {string|number|null|undefined} testProjectId
- * @returns {DebugHttpTransportPref}
+ * @returns {DebugHttpTransportPref|null}
  */
-export function readDebugHttpTransportPref(testProjectId) {
+export function takeLegacyDebugHttpTransportPref(testProjectId) {
   const map = readAllDebugUiPrefs(testProjectId)
   const v = map.httpTransport
-  return VALID_HTTP_TRANSPORTS.includes(v) ? v : 'browser'
-}
-
-/**
- * @param {string|number|null|undefined} testProjectId
- * @param {DebugHttpTransportPref} transport
- */
-export function writeDebugHttpTransportPref(testProjectId, transport) {
-  if (!VALID_HTTP_TRANSPORTS.includes(transport)) {
-    return
+  if (!VALID_HTTP_TRANSPORTS.includes(v)) {
+    return null
   }
-  const map = readAllDebugUiPrefs(testProjectId)
-  map.httpTransport = transport
+  delete map.httpTransport
   writeDebugUiPrefs(testProjectId, map)
+  return v
 }
 
 export function debugUiPrefsStorageKey(testProjectId) {

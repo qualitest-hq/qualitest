@@ -384,7 +384,7 @@ Prepare/Finalize 按 `hooks.order` 调度。**禁止**环境 `prepareOrder`。
 
 ### 2.5.1 项目级挂载
 
-Web 入口：**项目详情 → 插件挂载**（`/project/testProject/plugins/:testProjectId`）；说明书 `projectMount` 声明字段与 `inject`（**禁止**继承其它插件）；缺必填 → `PROJECT_MOUNT_REQUIRED`。环境**禁止**覆盖只读注入键。各插件挂载行按本包 `pluginId` 独立存放。包 zip 登记在侧栏 **插件管理**（宿主级共享，非按项目各装一份）。
+Web 入口：**项目详情 → 插件挂载**（`/project/testProject/plugins/:testProjectId`）；说明书 `projectMount` 声明字段与 `inject`（**禁止**继承其它插件）；缺必填 → `PROJECT_MOUNT_REQUIRED`。环境**禁止**覆盖只读注入键。各插件挂载行按本包 `pluginId` 独立存放。包 zip 登记在侧栏 **平台配置 → 插件管理**（宿主级共享，非按项目各装一份）。
 
 ### 2.6 包 JSON vs 平台落库
 
@@ -405,7 +405,7 @@ Web 入口：**项目详情 → 插件挂载**（`/project/testProject/plugins/:
 
 | 端 | 安装 |
 | --- | --- |
-| 质衡侧 | zip → `POST /project/pluginHost/install`；卸包 → `POST /project/pluginHost/uninstall`（可勾选环境卸被测 CLI）；插件目录 `qualitest.plugin.discovery-dirs`（只取第一项，环境变量 `QUALITEST_PLUGIN_DIR`）支持相对/绝对路径，默认相对工作目录下的 `plugins`；Web：侧栏 **测试管理 → 插件管理** |
+| 质衡侧 | zip → `POST /project/pluginHost/install`；卸包 → `POST /project/pluginHost/uninstall`（可勾选环境卸被测 CLI）；插件目录 `qualitest.plugin.discovery-dirs`（只取第一项，环境变量 `QUALITEST_PLUGIN_DIR`）支持相对/绝对路径，默认相对工作目录下的 `plugins`；Web：侧栏 **平台配置 → 插件管理** |
 | 被测 CLI | 推送安装 / `cli/install.sh`；卸包对话框勾选经代理卸，或被测机自行 `uninstall.sh` |
 
 - Web **不写**被测盘；有 `exec-agent` 时可编排 `sut-push` 装 CLI / 写 bind。
@@ -415,7 +415,7 @@ Web 入口：**项目详情 → 插件挂载**（`/project/testProject/plugins/:
 
 | 层级 | 入口 | 说明 |
 | --- | --- | --- |
-| 宿主包登记 | 侧栏 **测试管理 → 插件管理**（`/testManages/pluginHost`） | 全站装包 / 卸包 / 发现 / 兼容；总管入口 |
+| 宿主包登记 | 侧栏 **平台配置 → 插件管理**（`/platformConfig/pluginHost`） | 全站装包 / 卸包 / 发现 / 兼容；总管入口 |
 | 项目挂载 | 项目详情 → **插件挂载** | 仅本项目 |
 | 环境启用 | 环境管理 → **平台插件** | 启用 / config / Invoke / sut-push |
 

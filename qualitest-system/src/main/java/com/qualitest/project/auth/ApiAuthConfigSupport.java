@@ -18,29 +18,78 @@ public final class ApiAuthConfigSupport {
 
     private ApiAuthConfigSupport() {}
 
+    /** 读路径宽松分类：缺失 / 非法 / 合法（含 none）。永不抛异常。 */
+    public enum ClassifyKind {
+        MISSING,
+        INVALID,
+        OK
+    }
+
     /**
-     * 解析接口鉴权 JSON。空白、缺 mode 或非法 JSON 抛业务异常。
+     * 读路径分类结果。{@code OK} 时 {@link #config()} 非空且 mode 已规范为小写；
+     * {@code INVALID} 时 {@link #rawMode()} 可能带上原始 mode 串（缺省则为 null）。
      */
-    public static ApiAuthConfig parse(String json) {
+    public record ClassifyResult(ClassifyKind kind, ApiAuthConfig config, String rawMode) {
+        public static ClassifyResult missing() {
+            return new ClassifyResult(ClassifyKind.MISSING, null, null);
+        }
+
+        public static ClassifyResult invalid(String rawMode) {
+            return new ClassifyResult(ClassifyKind.INVALID, null, StrUtil.trimToNull(rawMode));
+        }
+
+        public static ClassifyResult ok(ApiAuthConfig config) {
+            return new ClassifyResult(ClassifyKind.OK, config, null);
+        }
+
+        public boolean isOk() {
+            return kind == ClassifyKind.OK;
+        }
+    }
+
+    /**
+     * 读路径宽松分类：空白 → {@link ClassifyKind#MISSING}；缺 mode / 非法 mode / 非 JSON →
+     * {@link ClassifyKind#INVALID}；否则 {@link ClassifyKind#OK} 并带已规范 mode 的配置。永不抛。
+     */
+    public static ClassifyResult tryClassify(String json) {
         if (StrUtil.isBlank(json)) {
-            throw new ServiceException("接口鉴权配置不能为空，须含 auth.mode（none/inherit/override）");
+            return ClassifyResult.missing();
         }
         try {
             ApiAuthConfig cfg = JSONUtil.toBean(json, ApiAuthConfig.class);
             if (cfg == null || StrUtil.isBlank(cfg.getMode())) {
-                throw new ServiceException("接口鉴权配置须含 auth.mode（none/inherit/override）");
+                return ClassifyResult.invalid(cfg != null ? cfg.getMode() : null);
             }
-            String mode = canonicalizeMode(cfg.getMode());
+            String rawMode = cfg.getMode();
+            String mode = canonicalizeMode(rawMode);
             if (mode == null) {
-                throw new ServiceException("不支持的 auth.mode: " + cfg.getMode() + "（允许 none/inherit/override）");
+                return ClassifyResult.invalid(rawMode);
             }
             cfg.setMode(mode);
-            return cfg;
-        } catch (ServiceException e) {
-            throw e;
+            return ClassifyResult.ok(cfg);
         } catch (Exception e) {
-            throw new ServiceException("接口鉴权配置不是合法 JSON");
+            return ClassifyResult.invalid(null);
         }
+    }
+
+    /**
+     * 解析接口鉴权 JSON。空白、缺 mode 或非法 JSON 抛业务异常。
+     * 合法判定与 {@link #tryClassify} 共用一处。
+     */
+    public static ApiAuthConfig parse(String json) {
+        ClassifyResult classified = tryClassify(json);
+        return switch (classified.kind()) {
+            case OK -> classified.config();
+            case MISSING -> throw new ServiceException(
+                    "接口鉴权配置不能为空，须含 auth.mode（none/inherit/override）");
+            case INVALID -> {
+                if (classified.rawMode() != null) {
+                    throw new ServiceException("不支持的 auth.mode: " + classified.rawMode()
+                            + "（允许 none/inherit/override）");
+                }
+                throw new ServiceException("接口鉴权配置须含 auth.mode（none/inherit/override）");
+            }
+        };
     }
 
     /**
@@ -60,7 +109,7 @@ public final class ApiAuthConfigSupport {
     }
 
     /**
-     * 转成可写入接口 auth_config 列的 JSON。
+     * 转成可写入接口 {@code requestValue.auth} 的 JSON。
      * auth 或 mode 为空、非法 mode、override 缺头时抛业务异常。
      */
     public static String toStorageJson(ApiAuthConfig auth) {
@@ -93,23 +142,13 @@ public final class ApiAuthConfigSupport {
         return Header.builder().name(name).valueTemplate(valueTemplate).build();
     }
 
-    /** 落库用的 {"mode":"none"}。 */
-    public static String noneStorageJson() {
-        return JSONUtil.toJsonStr(ApiAuthConfig.builder().mode(ApiAuthConfig.MODE_NONE).build());
-    }
-
-    /** 落库用的 {"mode":"inherit"}。 */
-    public static String inheritStorageJson() {
-        return JSONUtil.toJsonStr(ApiAuthConfig.builder().mode(ApiAuthConfig.MODE_INHERIT).build());
-    }
-
     /**
      * 导入时写入接口鉴权：上传包必须带 mode，按上传值落库，不会因预制列表改成 none。
      * inherit 且上传未带 authProfileId 时，用 inheritProfileId 回填；none 时清空 profileId。
      *
      * @param incoming         上传包中的鉴权对象，须含 mode
      * @param inheritProfileId inherit 且上传未指定 profile 时回填的 Profile id
-     * @return 可写入接口 auth_config 的 JSON
+     * @return 可写入接口 {@code requestValue.auth} 的 JSON
      */
     public static String applyOnImport(ApiAuthConfig incoming, String inheritProfileId) {
         if (incoming == null || StrUtil.isBlank(incoming.getMode())) {
@@ -146,13 +185,8 @@ public final class ApiAuthConfigSupport {
         return isSupportedMode(normalized) ? normalized : null;
     }
 
-    /**
-     * 是否为已支持的鉴权模式（须已是小写规范值）。
-     */
-    public static boolean isSupportedMode(String mode) {
-        if (mode == null) {
-            return false;
-        }
+    /** 是否为已支持的鉴权模式（须已是小写规范值）。 */
+    private static boolean isSupportedMode(String mode) {
         return ApiAuthConfig.MODE_NONE.equals(mode)
                 || ApiAuthConfig.MODE_INHERIT.equals(mode)
                 || ApiAuthConfig.MODE_OVERRIDE.equals(mode);

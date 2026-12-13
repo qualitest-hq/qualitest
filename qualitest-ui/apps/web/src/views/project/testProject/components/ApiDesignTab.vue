@@ -190,7 +190,7 @@ const meta = reactive({
   syncProtected: false
 })
 
-/** 接口薄鉴权标签（落库 auth_config） */
+/** 接口薄鉴权标签（落库 requestValue.auth） */
 const auth = reactive({
   mode: 'inherit',
   authProfileId: '',
@@ -245,7 +245,7 @@ function emptyAuthParsed() {
 }
 
 /**
- * 解析接口 auth_config 到表单。
+ * 解析接口 requestValue.auth 到表单。
  * raw 为空：用新建默认 inherit。
  * 已有 JSON：mode 只认 none/inherit/override，缺或非法保持空串，不改写成 inherit。
  */

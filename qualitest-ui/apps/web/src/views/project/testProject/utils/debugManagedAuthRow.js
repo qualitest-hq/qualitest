@@ -13,6 +13,9 @@ export function buildManagedRow(managedAuthHeader, enabled = true) {
     name: String(managedAuthHeader.name).trim(),
     value: managedAuthHeader.valueTemplate != null ? String(managedAuthHeader.valueTemplate) : '',
     profileName: managedAuthHeader.profileName != null ? String(managedAuthHeader.profileName) : '',
+    authProfileId: managedAuthHeader.authProfileId != null
+        ? String(managedAuthHeader.authProfileId).trim()
+        : '',
     source: managedAuthHeader.source === 'override' ? 'override' : 'profile',
     type: 'string'
   }
