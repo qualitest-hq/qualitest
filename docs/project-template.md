@@ -189,6 +189,8 @@
 | 项目模板 `templatePluginMounts` | **不级联清理**；编辑页可标「包未登记」 |
 | 再 Apply / 重装同 `pluginId` | 可重新插入挂载；模板种子无需改 |
 
+另存若勾选含 `pluginAction` 的流：图内插件步骤会进 `templateFlows`（只 remap 接口 id，**不剥**插件节点）；他机 Apply 后节点可能灰显。完整清扫矩阵与缺口见 [plugin-system-gaps.md §3](./plugin-system-gaps.md)。
+
 ### 1.4 预制登录流 HTTP 节点（与正式 `http` 同形）
 
 `templateFlows[].graphJson` 内 `type=http` 与项目画布同一套节点方言；`testProjectApiId` 为作者期合成雪花，Apply 时 remap。

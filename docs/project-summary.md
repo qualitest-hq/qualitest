@@ -226,6 +226,7 @@ HTTP 节点可配 **重试直到通过**（`retryUntil`）：最多请求 N 次�
 | [assets.md](./assets.md) | 素材库与测参文件 |
 | [project-template.md](./project-template.md) | 模板勾选 / 导入导出 / 另存 |
 | [platform-plugins.md](./platform-plugins.md) | 平台插件契约；Invoke 信封 |
+| [plugin-system-gaps.md](./plugin-system-gaps.md) | 插件完备性缺口、拟增口子与补强优先级 |
 | [platform-ops-exec-channel.md](./platform-ops-exec-channel.md) | 执行通道协议（代理 HTTP 权威） |
 | [mcp.md](./mcp.md) | MCP 权限与人话场景（形状见 mcp-tool-io） |
 | [faq.md](./faq.md) | 日常使用疑问 |

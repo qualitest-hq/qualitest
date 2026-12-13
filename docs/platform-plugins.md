@@ -3,8 +3,9 @@
 > **状态**：与产品 **2.0.0** 同发（见 [flow-contract-2.0.md](./flow-contract-2.0.md)）。运行靠说明书 `runtime.cli`；通道由平台推断。  
 
 > **实现**：已落地——zip/本机目录登记、环境启用、项目挂载、破坏性总闸、CLI + `local-exec` / `exec-agent`、Prepare/Finalize、存档点 Checkpoint、环境徽章/横幅/调色板与模板占位。官方包**不**内嵌主仓 jar。检查表见 **§10.8**。  
+> **完备性缺口与拟增口子**：见 [plugin-system-gaps.md](./plugin-system-gaps.md)。  
 > **不含**：JetBrains Helper、Cursor MCP（接入通道 ≠ 平台插件）。  
-> **已定结论**：§9 · **实现对照**：§10。  
+> **已定结论**：§9 · **实现对照**：§10 · **扩展哲学**：§7。  
 > **各插件数据结构 JSONC**：写在对应插件仓 `docs/design.md`（说明书与挂载 / config / args / `--config` 等）。
 
 ## 三分钟看懂
@@ -102,9 +103,11 @@
 1. 对勾选且执行代理可达的环境，经代理 `POST /uninstall` 删被测侧业务二进制（失败记入 `cliUninstallFailed`，**不回滚**质衡侧）。
 2. 扫测试流图：删除该 `pluginId` 的 `pluginAction` 节点及相连边；若本包声明 `onCheckpoint` 且卸后无其它仍启用的存档挂点包，则清除 http/script/assign 上的 `snapshotBefore`。
 3. 软删该插件的项目挂载与环境绑定；软删登记；删除**插件目录**下该包文件夹（插件目录是唯一来源，重启发现不会让已卸载的包复活）。
-4. **不**清理项目模板中的 `templatePluginMounts`（模板是共享种子包；编辑页可标「包未登记」）。
+4. **不**清理项目模板中的 `templatePluginMounts`（模板是共享种子包；编辑页可标「包未登记」）。**也不**改写模板 `templateFlows` 内可能残留的 `pluginAction`。
 
 候选环境见 `GET /project/pluginHost/uninstall-candidates?pluginId=`（仍有未软删绑定的环境）。不建 CLI 安装账；未勾选 / 代理不通 / 未绑定的机器卸后不再追，需自行跑 `uninstall.sh`。
+
+停用 vs 卸包、模板 Apply「包未登记仍写挂载」、另存带插件步骤等关联面与缺口：见 [plugin-system-gaps.md §3](./plugin-system-gaps.md)。
 
 ### 刻意不做
 
@@ -560,9 +563,43 @@ Web 入口：**项目详情 → 插件挂载**（`/project/testProject/plugins/:
 
 ---
 
-## 7. 非目标
+## 7. 非目标与扩展哲学
 
-公网热装商店；无限 `FlowNodeType`；维护开放能力名录；改质衡服务器时钟；DSH 式无特权内核。
+### 7.1 非目标
+
+公网热装商店；无限 `FlowNodeType`；维护开放能力名录；改质衡服务器时钟；DSH 式无特权内核；第三方 JAR 热装进质衡 JVM；插件间 `requires` / `inheritFrom`；插件任意 SQL / 任意质衡写 API；平台级「通用被测查数 ORM」。
+
+### 7.2 沟通模型（为何是子进程）
+
+| 模型 | 沟通 | 质衡用法 |
+| --- | --- | --- |
+| 同进程 JAR（IDEA / Jenkins） | 方法调用、可传宿主对象 | **不用**于第三方；深改内核走主仓模块 |
+| HTTP 常驻代理 | 网络请求 | `exec-agent`：质衡与被测**分机** |
+| 子进程 `local-exec` | argv / 临时 `--config` / stdout / exit | **默认**：质衡本机起短命 CLI |
+
+「本机」相对质衡 JVM；同机靶场走 `local-exec`，分机再启用执行代理。通道由平台推断，说明书**无**「强制某通道」字段（细节见 [platform-ops-exec-channel.md](./platform-ops-exec-channel.md)）。
+
+与 IDEA 对齐的是**开口子哲学**（具名、默认拒绝、槽互斥、口子版本化），**不是**同进程 Extension Point。「插件长在宿主上」vs「宿主雇佣外包进程」——方向不同，勿学歪。
+
+### 7.3 出站集成（Jira / 企微等）
+
+- **不要**往被测装 CLI，**不要**经 exec-agent 推到靶场。  
+- 推荐：说明书 + **质衡侧**短命 worker；Invoke 仍可 `local-exec`（起质衡机上的二进制）。  
+- 契约拟增：`runtime.placement: host | sut`（见 [plugin-system-gaps.md](./plugin-system-gaps.md)），避免误推被测。  
+- 跑后通知优先挂 `onRunFinalize`（看 `runOutcome`），或平台 Webhook——不为每个 IM 单开挂点。
+
+### 7.4 为何继续禁止 JAR 热装
+
+JAR 真能放大的是「改写质衡自己的深度」（引擎热路径、鉴权 Filter、换存储 SPI），不是存档/拨钟/出站。当前主线（第三方不可信 + 被测面 + CLI）下，缺能力优先**加扩展点 / Host placement**，不是先上热装。「不开口子、让插件翻内部类」会把私有实现逼成未声明公共 API，比好好设计口子更贵。
+
+### 7.5 口子不够时怎么办
+
+1. 收进契约（新挂点 / UI 槽 / Host 投影 / 报告槽等）→ 必要时升 `hostVersion`。  
+2. 真深改内核且官方自用 → **主仓模块**，不是第三方热装。  
+3. 私有化强定制 → 定制分支 / 官方交付，勿用「翻内脏」冒充插件生态。  
+4. 受控逃逸：只读投影、Webhook、质衡侧 worker（仍优于翻 Bean）。  
+
+有些需求根本不是插件（换整套存储/鉴权 = 产品能力）。拟增排队与优先级见 [plugin-system-gaps.md](./plugin-system-gaps.md)。
 
 ---
 
@@ -570,6 +607,7 @@ Web 入口：**项目详情 → 插件挂载**（`/project/testProject/plugins/:
 
 - [flow-contract-2.0.md](./flow-contract-2.0.md)
 - [platform-ops-exec-channel.md](./platform-ops-exec-channel.md)（`local-exec` / `exec-agent`）
+- [plugin-system-gaps.md](./plugin-system-gaps.md)（完备性缺口与拟增口子）
 - 各官方仓 `docs/design.md`
 - 运维金库（非本插件）：`qualitest-demo-host` `data/golden`
 
