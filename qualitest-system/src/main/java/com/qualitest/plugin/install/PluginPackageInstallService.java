@@ -4,6 +4,7 @@ import com.qualitest.plugin.PluginErrorCode;
 import com.qualitest.plugin.PluginException;
 import com.qualitest.plugin.audit.PluginAuditRecorder;
 import com.qualitest.plugin.audit.PluginAuditSupport;
+import com.qualitest.plugin.checksum.PluginSha256SumsVerifier;
 import com.qualitest.plugin.config.PluginPaths;
 import com.qualitest.plugin.discovery.PluginDiscoveryService;
 import com.qualitest.plugin.manifest.PluginManifest;
@@ -32,6 +33,7 @@ import java.util.zip.ZipInputStream;
  * 质衡本机插件包安装：接收上传的 zip，解压到插件目录，并写入插件包登记表。
  * <p>
  * 只负责质衡服务器本机落盘与登记，不向被测机安装 CLI、不写被测机 bind 文件。
+ * 解压并解析说明书后，按包根目录中的 SHA256SUMS 核对每个文件摘要；校验失败则拒绝安装。
  * 同 pluginId 再次安装时覆盖原目录内容并重新登记。
  * 安装成功或失败都记一条安装审计。
  */
@@ -45,8 +47,11 @@ public class PluginPackageInstallService {
     /** 同上限，用于错误提示中的兆字节数 */
     private static final long MAX_ZIP_MB = MAX_ZIP_BYTES / (1024 * 1024);
 
+    /** 解析本机唯一插件目录及包内路径 */
     private final PluginPaths pluginPaths;
+    /** 解析包内说明书 */
     private final PluginManifestParser manifestParser;
+    /** 把已校验的包目录写入登记表 */
     private final PluginDiscoveryService discoveryService;
     /** 安装成功或失败时追加审计 */
     private final PluginAuditRecorder auditRecorder;
@@ -55,7 +60,9 @@ public class PluginPackageInstallService {
      * 安装上传的插件 zip。
      * <p>
      * 流程：校验扩展名与大小 → 解压到临时目录 → 定位含说明书的包根 → 解析说明书取插件 id →
-     * 复制到插件目录下以插件 id 命名的子目录（已存在则先删）→ 按说明书登记到库表 → 清理临时目录。
+     * 按包内 SHA256SUMS 核对每个文件摘要 → 复制到插件目录下以插件 id 命名的子目录（已存在则先删）→
+     * 按说明书登记到库表 → 清理临时目录。
+     * 清单缺失或摘要不符时在覆盖已装目录之前失败。
      * 成功或失败都记一条安装审计；失败时插件标识可能尚未解析出来。
      *
      * @param file 表单字段名为 file 的 multipart 文件，须为 zip
@@ -76,6 +83,12 @@ public class PluginPackageInstallService {
         });
     }
 
+    /**
+     * 执行 zip 安装的主体步骤：校验上传、解压、解析说明书、核对包内清单、落盘并登记。
+     *
+     * @param file 上传的 zip
+     * @return 含插件 id、版本、展示名、落盘路径、登记主键、内容指纹的结果
+     */
     private Map<String, Object> installZipInternal(MultipartFile file) throws IOException {
         if (file == null || file.isEmpty()) {
             throw new PluginException(PluginErrorCode.MANIFEST_INVALID, "请选择插件 zip");
@@ -96,9 +109,12 @@ public class PluginPackageInstallService {
             Path manifestPath = packageRoot.resolve(PluginDiscoveryService.MANIFEST_FILE);
             String manifestText = Files.readString(manifestPath, StandardCharsets.UTF_8);
             PluginManifest manifest = manifestParser.parse(manifestText);
+            // 在临时解压目录核对包内清单，失败时还不删除已安装的旧目录
+            PluginSha256SumsVerifier.verify(packageRoot);
 
             Files.createDirectories(pluginPaths.resolvePluginRoot());
             Path target = pluginPaths.resolvePackageDir(manifest.getPluginId());
+            // 校验通过后再覆盖同 pluginId 的旧包目录
             PluginInstallDirs.deleteRecursive(target);
             Files.createDirectories(target.getParent());
             copyDirectory(packageRoot, target);

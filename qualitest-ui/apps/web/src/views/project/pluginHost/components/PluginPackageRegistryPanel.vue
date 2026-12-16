@@ -14,6 +14,8 @@
         drag
     >
       <div class="el-upload__text">将插件 zip 拖到此处，或<em>点击选择</em></div>
+      <!-- 提示：安装时按包内 SHA256SUMS 核对文件摘要，不向包外查找哈希 -->
+      <div class="el-upload__tip">zip 根目录须含说明书与 SHA256SUMS，装包只核对本包清单</div>
     </el-upload>
     <div class="plugin-panel__toolbar">
       <el-button
@@ -131,6 +133,7 @@
 <script setup>
 /**
  * 宿主级插件包登记面板：上传 zip、发现、卸载（可勾选卸被测 CLI）、刷新列表。
+ * 上传安装时服务端按包内 SHA256SUMS 核对文件摘要，清单缺失或摘要不符会安装失败。
  * 归属 pluginHost（全站包总管），不依赖具体测试项目。
  */
 import { getCurrentInstance, onMounted, ref, watch } from 'vue'

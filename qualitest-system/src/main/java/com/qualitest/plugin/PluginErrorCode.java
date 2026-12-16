@@ -7,6 +7,12 @@ public enum PluginErrorCode {
 
     /** 说明书缺失、格式或字段不合法 */
     MANIFEST_INVALID("MANIFEST_INVALID", "说明书无效"),
+    /**
+     * 插件包完整性校验失败。
+     * 包括：缺少 SHA256SUMS、清单格式错误、路径越界、清单文件缺失、
+     * 包内多出未列入清单的文件、或文件内容的摘要和清单记录不同。
+     */
+    PACKAGE_CHECKSUM_INVALID("PACKAGE_CHECKSUM_INVALID", "插件包校验失败"),
     /** 项目未配置插件所需挂载（如 bindAlias） */
     PROJECT_MOUNT_REQUIRED("PROJECT_MOUNT_REQUIRED", "缺少项目挂载"),
     /** 请求的能力名不在说明书 capabilities 中 */

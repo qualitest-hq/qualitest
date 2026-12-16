@@ -6,7 +6,7 @@ import com.qualitest.plugin.PluginException;
 /**
  * 插件原因码到跑流错误码的唯一映射。
  * <p>
- * 「不可用」= 跑之前就能确定调不了（未启用、未登记、版本不兼容、缺挂载、总闸、配置无效等）；
+ * 「不可用」= 跑之前就能确定调不了（未启用、未登记、版本不兼容、缺挂载、总闸、配置无效、插件包校验失败等）；
  * 其余（CLI 不可达、调用失败）为「执行失败」。
  */
 public final class PluginFlowErrorMapper {
@@ -20,9 +20,10 @@ public final class PluginFlowErrorMapper {
             return false;
         }
         return switch (code) {
+            // 包校验失败表示登记侧包不完整，按不可用处理
             case PROVIDER_NOT_FOUND, PACKAGE_NOT_FOUND, PROJECT_MOUNT_REQUIRED, GATE_DENIED,
-                 HOST_VERSION_MISMATCH, UNKNOWN_CAPABILITY, MANIFEST_INVALID, UI_SLOT_MUTEX,
-                 CONFIG_SCHEMA_INVALID -> true;
+                 HOST_VERSION_MISMATCH, UNKNOWN_CAPABILITY, MANIFEST_INVALID, PACKAGE_CHECKSUM_INVALID,
+                 UI_SLOT_MUTEX, CONFIG_SCHEMA_INVALID -> true;
             case CLI_UNREACHABLE, INVOKE_FAILED -> false;
         };
     }

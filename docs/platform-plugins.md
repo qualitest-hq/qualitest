@@ -135,7 +135,7 @@
 
 | 形态 | 规则 |
 | --- | --- |
-| zip 包 | 根目录**必须**含说明书；可选 `cli/`、`ui/`、`assets/`、`SHA256SUMS` |
+| zip 包 | 根目录**必须**含说明书与 `SHA256SUMS`；可选 `cli/`、`ui/`、`assets/`。装包与发现只对照包内清单核对完整性，不另找外部哈希 |
 | 本机插件目录 | `qualitest.plugin.discovery-dirs` **只取第一项**（默认 `plugins`）：上传解压、启动扫描、卸载删除都在这一个目录 |
 
 官方包：**一插件一仓**；主仓不塞 classpath 虚包。
@@ -211,6 +211,7 @@ min ≤ CURRENT 且（未声明 max 或 CURRENT ≤ max）
 | 状态 | 行为 |
 | --- | --- |
 | 未安装的本地 zip | **不管**；装包时再验 |
+| 装包 / 发现 | 缺 `SHA256SUMS` 或文件与包内清单不一致 → `PACKAGE_CHECKSUM_INVALID` |
 | 装包 / 发现 / 启用 | 不兼容 → `HOST_VERSION_MISMATCH` |
 | 库内已启用但声明范围不接纳新 `CURRENT` | **不**自动把 `enabled` 置 0（配置保留）；视为**运行期无效**：显式 Invoke → `HOST_VERSION_MISMATCH`；挂点收集跳过；`providesExecChannel` 不参与通道推断 |
 | 恢复 | 安装声明覆盖新 `CURRENT` 的包后，再启用或继续用原绑定 |
@@ -413,6 +414,7 @@ Web 入口：**项目详情 → 插件挂载**（`/project/testProject/plugins/:
 | 质衡侧 | zip → `POST /project/pluginHost/install`；卸包 → `POST /project/pluginHost/uninstall`（可勾选环境卸被测 CLI）；插件目录 `qualitest.plugin.discovery-dirs`（只取第一项，环境变量 `QUALITEST_PLUGIN_DIR`）支持相对/绝对路径，默认相对工作目录下的 `plugins`；Web：侧栏 **平台配置 → 插件管理** |
 | 被测 CLI | 推送安装 / `cli/install.sh`；卸包对话框勾选经代理卸，或被测机自行 `uninstall.sh` |
 
+- 装包与启动/手动发现：**必须**用包根 `SHA256SUMS`（GNU `sha256sum` 文本：64 位十六进制、两空格、相对路径）核对除清单自身外的全部常规文件。缺清单、漏列、多文件、摘要不符 → `PACKAGE_CHECKSUM_INVALID`，不登记。只验包内自洽，**不**拉外部哈希，也**不**用登记表 `contentHash` 代替本门。签名 / 发布者信任后置。
 - Web **不写**被测盘；有 `exec-agent` 时可编排 `sut-push` 装 CLI / 写 bind。
 - MCP / 本机 Agent：配质衡侧 + 返回安装说明；**不**假装远程改盘。
 
@@ -523,6 +525,7 @@ Web 入口：**项目详情 → 插件挂载**（`/project/testProject/plugins/:
 | 原因码 | 含义 |
 | --- | --- |
 | `MANIFEST_INVALID` | 说明书不合法 |
+| `PACKAGE_CHECKSUM_INVALID` | 缺 `SHA256SUMS` 或包内文件与清单不一致 |
 | `HOST_VERSION_MISMATCH` | 插件 `hostVersion` 与宿主 `CURRENT` 不兼容 |
 | `PROJECT_MOUNT_REQUIRED` | 缺项目挂载 |
 | `UNKNOWN_CAPABILITY` | 能力不属于该 pluginId |
@@ -734,6 +737,7 @@ Prepare/Finalize：**§4.2** 排序。
 - [x] JSONC 解析 + §10.2
 - [x] §10.3 启用序（关键路径）
 - [x] 包登记 + 环境绑定
+- [x] 装包 / 发现强制校验包内 `SHA256SUMS`
 - [x] 卸包（清图上插件步骤 / 条件清 snapshotBefore + 软删挂载与绑定 + 勾选卸被测 CLI + 删插件目录中的包）
 - [x] Invoker + `runtime.cli` + 通道推断
 - [x] `gate.destructive`

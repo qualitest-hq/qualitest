@@ -132,6 +132,7 @@ public class PluginHostController extends BaseController {
     /**
      * 上传插件 zip 到质衡本机插件目录并登记。
      * 表单字段名为 file；成功返回插件 id、版本、落盘路径与内容指纹等。
+     * 解压后按包根目录的 SHA256SUMS 核对每个文件摘要，缺少清单或摘要不符则安装失败。
      * 仅安装质衡宿主侧包，不会向被测机写入 CLI。
      */
     @PreAuthorize("@ss.hasPermi('project:testPluginPackage:edit')")
@@ -164,7 +165,7 @@ public class PluginHostController extends BaseController {
     }
 
     /**
-     * 手动再跑一遍插件发现（扫描本机插件目录并 upsert 登记表）。
+     * 手动再跑一遍插件发现：扫描本机插件目录，按各包内 SHA256SUMS 核对后写入或更新登记表。
      */
     @PreAuthorize("@ss.hasPermi('project:testPluginPackage:edit')")
     @Log(title = "插件发现", businessType = BusinessType.UPDATE)
