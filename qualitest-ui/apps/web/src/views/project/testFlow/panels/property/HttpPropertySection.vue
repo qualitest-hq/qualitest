@@ -78,7 +78,7 @@ const boundApi = computed(() => {
   const id = props.node?.data?.testProjectApiId
   if (!id) return null
   if (store.canvasMode === 'template') {
-    const api = findTemplateApiDetail(store.templateApiCatalog, id) as Record<string, unknown> | null
+    const api = findTemplateApiDetail(store.templateApiCatalog, id)
     if (!api) return null
     return {
       httpMethod: String(api.httpMethod || ''),
