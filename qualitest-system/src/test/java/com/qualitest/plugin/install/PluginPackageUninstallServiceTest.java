@@ -2,6 +2,7 @@ package com.qualitest.plugin.install;
 
 import com.qualitest.plugin.PluginErrorCode;
 import com.qualitest.plugin.PluginException;
+import com.qualitest.plugin.audit.PluginAuditRecorder;
 import com.qualitest.plugin.config.PluginPaths;
 import com.qualitest.plugin.config.PluginProperties;
 import com.qualitest.plugin.enable.PluginEnableService;
@@ -40,6 +41,7 @@ import static org.mockito.Mockito.when;
  * 测 PluginPackageUninstallService.uninstall：CLI 卸载、库残留清理、删插件目录中包文件夹的编排。
  *
  * 边界：未登记抛 PACKAGE_NOT_FOUND；CLI 失败不阻断质衡侧清理；同目录其它包不动。
+ * 审计落库入口在本测试中用 mock 注入，卸包流程本身不依赖真实写库。
  *
  * 单跑：mvn test -DskipTests=false -pl qualitest-system -am -Dtest=PluginPackageUninstallServiceTest
  */
@@ -57,6 +59,8 @@ class PluginPackageUninstallServiceTest {
     private ITestProjectService projectService;
     @Mock
     private PluginResidueCleaner residueCleaner;
+    @Mock
+    private PluginAuditRecorder auditRecorder;
 
     @TempDir
     Path tempDir;
@@ -65,7 +69,7 @@ class PluginPackageUninstallServiceTest {
         PluginProperties props = new PluginProperties();
         props.setDiscoveryDirs(List.of(installRoot.toString()));
         return new PluginPackageUninstallService(new PluginPaths(props),
-                enableService, sutPushService, envService, projectService, residueCleaner);
+                enableService, sutPushService, envService, projectService, residueCleaner, auditRecorder);
     }
 
     private static TestPluginPackage pkg(String pluginId) {

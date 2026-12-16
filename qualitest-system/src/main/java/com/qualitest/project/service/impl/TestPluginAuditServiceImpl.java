@@ -1,25 +1,22 @@
 package com.qualitest.project.service.impl;
 
 import cn.hutool.core.util.IdUtil;
-import cn.hutool.core.util.StrUtil;
-import com.qualitest.common.utils.SecurityUtils;
-import java.util.List;
-import java.util.Objects;
 import com.qualitest.common.utils.DateUtils;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.stereotype.Service;
-import com.qualitest.project.mapper.TestPluginAuditMapper;
 import com.qualitest.project.domain.TestPluginAudit;
+import com.qualitest.project.mapper.TestPluginAuditMapper;
 import com.qualitest.project.params.TestPluginAuditParams;
 import com.qualitest.project.result.TestPluginAuditResult;
 import com.qualitest.project.service.ITestPluginAuditService;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.List;
+import java.util.Objects;
+
 /**
- * 平台插件审计Service业务层处理
- * 
- * @author qualitest
- * @date 2026-12-16
+ * 平台插件审计服务实现。
+ * 列表和详情走查询；插入时若没有主键则生成雪花 ID，并写入创建时间。
  */
 @Service
 public class TestPluginAuditServiceImpl implements ITestPluginAuditService {
@@ -27,32 +24,10 @@ public class TestPluginAuditServiceImpl implements ITestPluginAuditService {
     private TestPluginAuditMapper testPluginAuditMapper;
 
     /**
-     * 查询平台插件审计列表
+     * 按筛选条件查询审计列表。
      *
-     * @param testPluginAudit 平台插件审计
-     * @return 平台插件审计
-     */
-    @Override
-    public List<TestPluginAudit> selectTestPluginAuditList(TestPluginAudit testPluginAudit) {
-        return testPluginAuditMapper.selectTestPluginAuditList(testPluginAudit);
-    }
-
-    /**
-     * 查询平台插件审计
-     *
-     * @param testPluginAuditId 平台插件审计主键
-     * @return 平台插件审计
-     */
-    @Override
-    public TestPluginAudit selectTestPluginAuditById(Long testPluginAuditId) {
-        return testPluginAuditMapper.selectTestPluginAuditById(testPluginAuditId);
-    }
-
-    /**
-     * 查询平台插件审计Result列表
-     *
-     * @param params 平台插件审计Params
-     * @return 平台插件审计Result集合
+     * @param params 种类、范围、插件、环境、能力、成败、时间窗等条件
+     * @return 审计结果集合
      */
     @Override
     public List<TestPluginAuditResult> selectTestPluginAuditResultList(TestPluginAuditParams params) {
@@ -60,10 +35,10 @@ public class TestPluginAuditServiceImpl implements ITestPluginAuditService {
     }
 
     /**
-     * 获取平台插件审计详细信息
+     * 按主键取一条审计详情。
      *
-     * @param testPluginAuditId 平台插件审计主键
-     * @return 平台插件审计Result
+     * @param testPluginAuditId 审计主键
+     * @return 审计详情
      */
     @Override
     public TestPluginAuditResult selectTestPluginAuditResult(Long testPluginAuditId) {
@@ -71,10 +46,10 @@ public class TestPluginAuditServiceImpl implements ITestPluginAuditService {
     }
 
     /**
-     * 新增平台插件审计
+     * 追加一条审计。没有主键时生成雪花 ID，并写入当前时间。
      *
-     * @param testPluginAudit 平台插件审计
-     * @return 结果
+     * @param testPluginAudit 待插入的审计行
+     * @return 插入行数
      */
     @Transactional(rollbackFor = Exception.class)
     @Override
@@ -84,61 +59,5 @@ public class TestPluginAuditServiceImpl implements ITestPluginAuditService {
         }
         testPluginAudit.setCreateTime(DateUtils.getNowDate());
         return testPluginAuditMapper.insertTestPluginAudit(testPluginAudit);
-    }
-
-    /**
-     * 修改平台插件审计
-     *
-     * @param testPluginAudit 平台插件审计
-     * @return 结果
-     */
-    @Transactional(rollbackFor = Exception.class)
-    @Override
-    public int updateTestPluginAudit(TestPluginAudit testPluginAudit) {
-        return testPluginAuditMapper.updateTestPluginAudit(testPluginAudit);
-    }
-
-    /**
-     * 批量删除平台插件审计
-     * 
-     * @param testPluginAuditIdList 需要删除的平台插件审计主键集合
-     * @return 结果
-     */
-    @Override
-    public int deleteTestPluginAuditByIdList(List<Long> testPluginAuditIdList) {
-        return testPluginAuditMapper.deleteTestPluginAuditByIdList(testPluginAuditIdList);
-    }
-
-    /**
-     * 删除平台插件审计信息
-     * 
-     * @param testPluginAuditId 平台插件审计主键
-     * @return 结果
-     */
-    @Override
-    public int deleteTestPluginAuditById(Long testPluginAuditId) {
-        return testPluginAuditMapper.deleteTestPluginAuditById(testPluginAuditId);
-    }
-
-    /**
-     * 查询平台插件审计数量
-     *
-     * @param params 平台插件审计Params
-     * @return 数量
-     */
-    @Override
-    public int selectTestPluginAuditCount(TestPluginAuditParams params) {
-        return testPluginAuditMapper.selectTestPluginAuditCount(params);
-    }
-
-    /**
-     * 按条件查询单条平台插件审计
-     *
-     * @param params 平台插件审计Params
-     * @return 平台插件审计
-     */
-    @Override
-    public TestPluginAudit selectTestPluginAuditOne(TestPluginAuditParams params) {
-        return testPluginAuditMapper.selectTestPluginAuditOne(params);
     }
 }

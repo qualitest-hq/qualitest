@@ -135,6 +135,11 @@ public class PluginManifest {
         private final String effect;
         /** 总闸：省略或 none / destructive；空视为 none */
         private final String gate;
+        /**
+         * 可选的审计列表主句模板，只允许 {{args.x}} / {{stdout.x}} / {{config.x}} 占位。
+         * 未声明时，主句改用 CLI 回包里的摘要，或平台默认句。
+         */
+        private final String auditTemplate;
 
         /** 解析后的总闸名；未声明时按 none。 */
         public String resolvedGate() {

@@ -223,7 +223,8 @@ min ≤ CURRENT 且（未声明 max 或 CURRENT ≤ max）
 {
   "name": "archive.restore",
   "effect": "write",           // read | write
-  "gate": "destructive"        // 可选；仅 destructive
+  "gate": "destructive",       // 可选；仅 destructive
+  "auditTemplate": "还原存档 {{args.saveId}}"  // 可选；只允许 {{args.x}} / {{stdout.x}} / {{config.x}}
 }
 ```
 
@@ -420,6 +421,7 @@ Web 入口：**项目详情 → 插件挂载**（`/project/testProject/plugins/:
 | 层级 | 入口 | 说明 |
 | --- | --- | --- |
 | 宿主包登记 | 侧栏 **平台配置 → 插件管理**（`/platformConfig/pluginHost`） | 全站装包 / 卸包 / 发现 / 兼容；总管入口 |
+| 插件审计 | 侧栏 **平台配置 → 插件审计** | 写操作与 Invoke 的人话列表；权限复用 `project:testPluginPackage:list` |
 | 项目挂载 | 项目详情 → **插件挂载** | 仅本项目 |
 | 环境启用 | 环境管理 → **平台插件** | 启用 / config / Invoke / sut-push |
 
@@ -537,9 +539,20 @@ Web 入口：**项目详情 → 插件挂载**（`/project/testProject/plugins/:
 ### 4.3 安全
 
 1. 只动配置的被测/代理；**禁止**改质衡系统时间/库。
-2. 破坏性能力**必须**审计。
+2. 破坏性 Invoke **必须**审计；其它 Invoke 与生命周期写操作同样落插件审计表（见下）。
 3. 密钥进环境 config，**禁止**进流程图。
 4. 第三方包不可信；**禁止** JAR 进质衡进程。
+
+#### 插件审计（给人看）
+
+专用表 `test_plugin_audit`，只追加。查询：侧栏 **平台配置 → 插件审计**。
+
+| 记 | 不记 |
+| --- | --- |
+| Invoke（挂点 / 图步骤 / 环境页 / 横幅 / AI / MCP），含失败；跑流内带 `runId` | 点跑、暂停、HTTP/断言等非插件步骤；整次 Run 时间线仍看跑流详情 |
+| 装包、发现、卸包、启用、停用、保存挂载、推送安装、推送 bind | 列表、ping、打开页面等只读 |
+
+列表主句生成顺序：CLI 可选 `audit.summary` → 说明书 `auditTemplate` 填空 → 平台默认句。禁止插件 JS/JAR 转换器。stdout/stderr 由系统截取脱敏；能解析则详情展示「CLI 回包」。插件不能往审计表插行，也不能改壳上的成败与操作者。写库失败不阻断业务。
 
 ---
 
@@ -687,7 +700,7 @@ invoke(envId, pluginId, capability, args, source) → Result | Error(code)
 4. 能力 `gate` → `GATE_DENIED`。
 5. `runtime.cli`：`ping` → `CLI_UNREACHABLE`。
 6. 解析通道 → `local-exec` 或 `exec-agent` → 起 CLI → 失败 `INVOKE_FAILED`。
-7. 写审计。
+7. 写审计（成功与全部失败路径都落 `test_plugin_audit`；写库失败不阻断）。
 8. 同环境 `effect: write` 串行（实现内锁）。
 
 **「可用」唯一口径**（`PluginEnableService.listActive` / `requireActive`）：绑定未软删且 `enabled=1`、包已登记未软删、说明书可解析、`hostVersion` 兼容。挂点调度、通道推断、Invoke、AI 工具目录、流检查、环境 UI 投影都只认这一口径；不可用的绑定 **跳过**（不改 `enabled`）。
@@ -727,6 +740,7 @@ Prepare/Finalize：**§4.2** 排序。
 - [x] 已启用包 hostVersion 运行期再验（Invoke / 挂点跳过 / 通道跳过）
 - [x] Prepare/Finalize 全挂点调度
 - [x] Host/Context 边界测试
+- [x] 插件审计落库 + 人话列表（Invoke 与生命周期写操作）
 
 **前端**
 

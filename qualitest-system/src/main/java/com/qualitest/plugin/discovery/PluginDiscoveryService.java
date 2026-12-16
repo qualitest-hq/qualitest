@@ -4,6 +4,7 @@ import cn.hutool.core.util.IdUtil;
 import com.qualitest.common.utils.DateUtils;
 import com.qualitest.plugin.PluginErrorCode;
 import com.qualitest.plugin.PluginException;
+import com.qualitest.plugin.audit.PluginAuditRecorder;
 import com.qualitest.plugin.PluginHostVersion;
 import com.qualitest.plugin.config.PluginPaths;
 import com.qualitest.plugin.manifest.PluginManifest;
@@ -24,6 +25,7 @@ import java.nio.file.Path;
 import java.security.MessageDigest;
 import java.util.HexFormat;
 import java.util.List;
+import java.util.Map;
 import java.util.stream.Stream;
 
 /**
@@ -32,6 +34,7 @@ import java.util.stream.Stream;
  * 同一插件 id 只保留一条有效登记；版本或整包指纹变化时覆盖更新，软删行可恢复为正常。
  * 卸载会删除插件目录里的包文件夹，因此重启扫描不会让已卸载的包复活。
  * 官方被测旁 CLI 包不内嵌主仓 classpath，须 zip 安装或放入插件目录。
+ * 扫描登记成功或失败都记一条发现审计。
  */
 @Slf4j
 @Service
@@ -44,6 +47,8 @@ public class PluginDiscoveryService {
     private final PluginManifestParser manifestParser;
     private final ITestPluginPackageService packageService;
     private final PluginPaths pluginPaths;
+    /** 发现登记成功或失败时追加审计 */
+    private final PluginAuditRecorder auditRecorder;
 
     /**
      * 应用启动完成后自动执行一次发现并登记；失败只打日志，不阻断启动。
@@ -61,29 +66,36 @@ public class PluginDiscoveryService {
      * 扫描并登记插件包。
      * <p>
      * 扫描插件目录下各一级子目录中的说明书。
+     * 成功或失败都记一条发现登记审计；成功主句带上本次更新的包数量。
      *
      * @return 本次新插入或内容有更新的包数量（内容未变的不计）
      */
     @Transactional(rollbackFor = Exception.class)
     public int discoverAndRegister() throws IOException {
-        int count = 0;
-        Path base = pluginPaths.resolvePluginRoot();
-        if (Files.isDirectory(base)) {
-            try (Stream<Path> stream = Files.list(base)) {
-                for (Path child : stream.filter(Files::isDirectory).toList()) {
-                    Path manifest = child.resolve(MANIFEST_FILE);
-                    if (!Files.isRegularFile(manifest)) {
-                        continue;
-                    }
-                    String text = Files.readString(manifest, StandardCharsets.UTF_8);
-                    if (upsertOne(manifestParser.parse(text), child) != null) {
-                        count++;
+        PluginAuditRecorder.LifecycleTicket ticket =
+                new PluginAuditRecorder.LifecycleTicket("discover", "MANIFEST_INVALID");
+        return PluginAuditRecorder.aroundIo(auditRecorder, ticket, () -> {
+            int count = 0;
+            Path base = pluginPaths.resolvePluginRoot();
+            if (Files.isDirectory(base)) {
+                try (Stream<Path> stream = Files.list(base)) {
+                    for (Path child : stream.filter(Files::isDirectory).toList()) {
+                        Path manifest = child.resolve(MANIFEST_FILE);
+                        if (!Files.isRegularFile(manifest)) {
+                            continue;
+                        }
+                        String text = Files.readString(manifest, StandardCharsets.UTF_8);
+                        if (upsertOne(manifestParser.parse(text), child) != null) {
+                            count++;
+                        }
                     }
                 }
             }
-        }
-        log.info("插件发现完成，更新/登记 {} 个包", count);
-        return count;
+            log.info("插件发现完成，更新/登记 {} 个包", count);
+            ticket.displayName = count + " 个包";
+            ticket.detail = Map.of("updated", count);
+            return count;
+        });
     }
 
     /**

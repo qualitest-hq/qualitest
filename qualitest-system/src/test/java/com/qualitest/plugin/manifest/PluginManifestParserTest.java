@@ -348,4 +348,48 @@ class PluginManifestParserTest {
         assertEquals(PluginErrorCode.MANIFEST_INVALID, ex.getErrorCode());
         assertTrue(ex.getMessage().contains("hooks[].name"));
     }
+
+    /**
+     * 前提：能力声明 auditTemplate 为合法占位。
+     * 期望：解析后能读到模板原文。
+     */
+    @Test
+    @Order(15)
+    @DisplayName("解析能力审计模板")
+    void parse_readsAuditTemplate() {
+        String json = """
+                {
+                  "pluginId": "qualitest.x",
+                  "pluginVersion": "1.0.0",
+                  "hostVersion": { "min": 1 },
+                  "displayName": "x",
+                  "capabilities": [{ "name": "archive.create", "effect": "write", "auditTemplate": "打存档 {{args.saveId}}" }],
+                  "runtime": { "cli": { "bin": "x" } }
+                }
+                """;
+        assertEquals("打存档 {{args.saveId}}", parser.parse(json).findCapability("archive.create").getAuditTemplate());
+    }
+
+    /**
+     * 前提：auditTemplate 含 ${} 脚本痕迹。
+     * 期望：说明书无效。
+     */
+    @Test
+    @Order(16)
+    @DisplayName("拒收不安全的审计模板")
+    void parse_rejectsUnsafeAuditTemplate() {
+        String json = """
+                {
+                  "pluginId": "qualitest.x",
+                  "pluginVersion": "1.0.0",
+                  "hostVersion": { "min": 1 },
+                  "displayName": "x",
+                  "capabilities": [{ "name": "a.read", "effect": "read", "auditTemplate": "${x}" }],
+                  "runtime": { "cli": { "bin": "x" } }
+                }
+                """;
+        PluginException ex = assertThrows(PluginException.class, () -> parser.parse(json));
+        assertEquals(PluginErrorCode.MANIFEST_INVALID, ex.getErrorCode());
+        assertTrue(ex.getMessage().contains("auditTemplate"));
+    }
 }

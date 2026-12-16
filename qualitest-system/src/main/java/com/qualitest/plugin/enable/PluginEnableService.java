@@ -7,6 +7,8 @@ import com.qualitest.common.utils.DateUtils;
 import com.qualitest.plugin.PluginDestructiveGate;
 import com.qualitest.plugin.PluginErrorCode;
 import com.qualitest.plugin.PluginException;
+import com.qualitest.plugin.audit.PluginAuditRecorder;
+import com.qualitest.plugin.audit.PluginAuditSupport;
 import com.qualitest.plugin.PluginHostVersion;
 import com.qualitest.plugin.channel.EnvExecChannelSupport;
 import com.qualitest.plugin.channel.ExecAgentChannel;
@@ -44,6 +46,7 @@ import java.util.Optional;
  * <p>
  * 可用（active）= 绑定未软删且 enabled=1、包已登记且未软删、说明书可解析、hostVersion 接纳当前宿主。
  * 挂点调度、通道推断、能力调用、AI 工具目录、流检查、环境 UI 投影都以此为准。
+ * 启用和停用成功或失败都记审计。
  */
 @Slf4j
 @Service
@@ -57,6 +60,8 @@ public class PluginEnableService {
     private final PluginManifestParser manifestParser;
     private final PluginConfigSchemaValidator configSchemaValidator;
     private final ExecAgentChannel execAgentChannel;
+    /** 启用、停用成功或失败时追加审计 */
+    private final PluginAuditRecorder auditRecorder;
 
     /**
      * 环境里可用的一个插件：绑定行与已解析说明书。
@@ -108,67 +113,104 @@ public class PluginEnableService {
     /**
      * 启用插件并写入环境绑定。
      * hostVersion 不接纳当前宿主时抛 HOST_VERSION_MISMATCH；同一环境只允许一个执行通道插件。
+     * 成功或失败都记一条启用审计；失败时外层事务回滚，审计行仍单独落库。
      *
      * @param configJson 环境侧附加配置 JSON，可为 null 或空对象字符串
      * @return 启用后的绑定行
      */
     @Transactional(rollbackFor = Exception.class)
     public TestPluginEnvBinding enable(Long testProjectEnvId, String pluginId, String configJson) {
-        TestProjectEnv env = requireEnv(testProjectEnvId);
-        PluginManifest manifest = requireManifest(pluginId);
-        PluginHostVersion.requireCompatible(manifest);
-
-        List<ActivePlugin> others = listActive(testProjectEnvId).stream()
-                .filter(a -> !a.pluginId().equals(pluginId))
-                .toList();
-        requireUiSlotFree(manifest, others);
-        requireSingleExecChannel(manifest, others);
-
-        JSONObject config = PluginConfigJson.parseStrict(configJson);
-        mergeMountIntoConfig(env.getTestProjectId(), manifest, config);
-        configSchemaValidator.validate(manifest.getConfigSchema(), config);
-        requireGates(env, manifest);
-
-        if (manifest.isProvidesExecChannel()) {
-            probeChannelProvider(config);
+        PluginAuditRecorder.LifecycleTicket ticket = new PluginAuditRecorder.LifecycleTicket("enable", "INVOKE_FAILED");
+        ticket.envId = testProjectEnvId;
+        ticket.pluginId = pluginId;
+        ticket.displayName = pluginId;
+        Map<String, Object> detail = new HashMap<>();
+        // 配置尚未解析成功时，失败审计先保留原始 JSON
+        if (configJson != null && !configJson.isBlank()) {
+            detail.put("configJson", configJson);
         }
+        ticket.detail = detail;
+        return PluginAuditRecorder.aroundUnchecked(auditRecorder, ticket, () -> {
+            TestProjectEnv env = requireEnv(testProjectEnvId);
+            ticket.projectId = env.getTestProjectId();
+            PluginManifest manifest = requireManifest(pluginId);
+            ticket.displayName = PluginAuditSupport.displayNameOf(manifest.getDisplayName(), pluginId);
+            PluginHostVersion.requireCompatible(manifest);
 
-        String normalizedConfig = config.isEmpty() ? "{}" : config.toJSONString();
-        TestPluginEnvBinding existing = findBinding(testProjectEnvId, pluginId);
-        if (existing == null) {
-            TestPluginEnvBinding row = TestPluginEnvBinding.builder()
-                    .testPluginEnvBindingId(IdUtil.getSnowflakeNextId())
-                    .testProjectId(env.getTestProjectId())
-                    .testProjectEnvId(testProjectEnvId)
-                    .pluginId(pluginId)
-                    .enabled(1)
-                    .configJson(normalizedConfig)
-                    .delStatus(0)
-                    .build();
-            row.setCreateTime(DateUtils.getNowDate());
-            bindingService.insertTestPluginEnvBinding(row);
+            List<ActivePlugin> others = listActive(testProjectEnvId).stream()
+                    .filter(a -> !a.pluginId().equals(pluginId))
+                    .toList();
+            requireUiSlotFree(manifest, others);
+            requireSingleExecChannel(manifest, others);
+
+            JSONObject config = PluginConfigJson.parseStrict(configJson);
+            mergeMountIntoConfig(env.getTestProjectId(), manifest, config);
+            configSchemaValidator.validate(manifest.getConfigSchema(), config);
+            requireGates(env, manifest);
+
+            if (manifest.isProvidesExecChannel()) {
+                probeChannelProvider(config);
+            }
+
+            String normalizedConfig = config.isEmpty() ? "{}" : config.toJSONString();
+            // 启用成功后详情改为解析并合并挂载后的配置
+            detail.remove("configJson");
+            detail.put("config", config);
+            TestPluginEnvBinding existing = findBinding(testProjectEnvId, pluginId);
+            TestPluginEnvBinding row;
+            if (existing == null) {
+                row = TestPluginEnvBinding.builder()
+                        .testPluginEnvBindingId(IdUtil.getSnowflakeNextId())
+                        .testProjectId(env.getTestProjectId())
+                        .testProjectEnvId(testProjectEnvId)
+                        .pluginId(pluginId)
+                        .enabled(1)
+                        .configJson(normalizedConfig)
+                        .delStatus(0)
+                        .build();
+                row.setCreateTime(DateUtils.getNowDate());
+                bindingService.insertTestPluginEnvBinding(row);
+            } else {
+                existing.setEnabled(1);
+                existing.setConfigJson(normalizedConfig);
+                existing.setDelStatus(0);
+                existing.setUpdateTime(DateUtils.getNowDate());
+                bindingService.updateTestPluginEnvBinding(existing);
+                row = existing;
+            }
             return row;
-        }
-        existing.setEnabled(1);
-        existing.setConfigJson(normalizedConfig);
-        existing.setDelStatus(0);
-        existing.setUpdateTime(DateUtils.getNowDate());
-        bindingService.updateTestPluginEnvBinding(existing);
-        return existing;
+        });
     }
 
     /**
      * 停用插件：将绑定行 enabled 置 0，保留配置便于再次启用。
+     * 包已卸载时仍允许停用残留绑定。成功或失败都记一条停用审计。
      */
     @Transactional(rollbackFor = Exception.class)
     public void disable(Long testProjectEnvId, String pluginId) {
-        TestPluginEnvBinding existing = findBinding(testProjectEnvId, pluginId);
-        if (existing == null) {
-            return;
-        }
-        existing.setEnabled(0);
-        existing.setUpdateTime(DateUtils.getNowDate());
-        bindingService.updateTestPluginEnvBinding(existing);
+        PluginAuditRecorder.LifecycleTicket ticket = new PluginAuditRecorder.LifecycleTicket("disable", "INVOKE_FAILED");
+        ticket.envId = testProjectEnvId;
+        ticket.pluginId = pluginId;
+        ticket.displayName = pluginId;
+        PluginAuditRecorder.aroundUnchecked(auditRecorder, ticket, () -> {
+            TestProjectEnv env = envService.selectTestProjectEnvById(testProjectEnvId);
+            if (env != null) {
+                ticket.projectId = env.getTestProjectId();
+            }
+            try {
+                PluginManifest manifest = requireManifest(pluginId);
+                ticket.displayName = PluginAuditSupport.displayNameOf(manifest.getDisplayName(), pluginId);
+            } catch (RuntimeException ignored) {
+                // 包已卸时仍允许停用残留绑定
+            }
+            TestPluginEnvBinding existing = findBinding(testProjectEnvId, pluginId);
+            if (existing != null) {
+                existing.setEnabled(0);
+                existing.setUpdateTime(DateUtils.getNowDate());
+                bindingService.updateTestPluginEnvBinding(existing);
+            }
+            return null;
+        });
     }
 
     /**

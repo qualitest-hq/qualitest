@@ -1,5 +1,6 @@
 package com.qualitest.plugin.enable;
 
+import com.qualitest.plugin.audit.PluginAuditRecorder;
 import com.qualitest.plugin.channel.ExecAgentChannel;
 import com.qualitest.plugin.manifest.PluginConfigSchemaValidator;
 import com.qualitest.plugin.manifest.PluginManifestParser;
@@ -53,6 +54,8 @@ class PluginEnableServiceSoftDeleteTest {
     private PluginConfigSchemaValidator configSchemaValidator;
     @Mock
     private ExecAgentChannel execAgentChannel;
+    @Mock
+    private PluginAuditRecorder auditRecorder;
 
     @InjectMocks
     private PluginEnableService enableService;

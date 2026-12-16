@@ -5,6 +5,7 @@ import com.alibaba.fastjson2.JSONArray;
 import com.alibaba.fastjson2.JSONObject;
 import com.qualitest.plugin.PluginErrorCode;
 import com.qualitest.plugin.PluginException;
+import com.qualitest.plugin.audit.PluginAuditSupport;
 import org.springframework.stereotype.Component;
 
 import java.util.ArrayList;
@@ -185,10 +186,21 @@ public class PluginManifestParser {
             if (gate != null && (gate.isBlank() || "none".equalsIgnoreCase(gate.trim()))) {
                 gate = null;
             }
+            // 读取能力上的审计主句模板；空白当未声明
+            String auditTemplate = o.getString("auditTemplate");
+            if (auditTemplate != null && auditTemplate.isBlank()) {
+                auditTemplate = null;
+            }
+            // 拒绝脚本痕迹和非允许占位，避免模板被当成可执行内容
+            if (auditTemplate != null && !PluginAuditSupport.isSafeAuditTemplate(auditTemplate)) {
+                throw new PluginException(PluginErrorCode.MANIFEST_INVALID,
+                        "capability.auditTemplate 只允许 {{args.x}} / {{stdout.x}} / {{config.x}} 占位: " + name);
+            }
             list.add(PluginManifest.Capability.builder()
                     .name(name)
                     .effect(o.getString("effect"))
                     .gate(gate)
+                    .auditTemplate(auditTemplate)
                     .build());
         }
         return list;

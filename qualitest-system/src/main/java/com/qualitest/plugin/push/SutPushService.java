@@ -3,6 +3,7 @@ package com.qualitest.plugin.push;
 import com.alibaba.fastjson2.JSONObject;
 import com.qualitest.plugin.PluginErrorCode;
 import com.qualitest.plugin.PluginException;
+import com.qualitest.plugin.audit.PluginAuditRecorder;
 import com.qualitest.plugin.channel.EnvExecChannelSupport;
 import com.qualitest.plugin.channel.ExecAgentChannel;
 import com.qualitest.plugin.channel.ExecChannelKind;
@@ -29,6 +30,7 @@ import java.util.function.BiFunction;
  * Web 控制台对被测旁执行代理的推送编排。
  * 解析各登记包说明书中的 push.products，签发短时制品下载地址，经代理完成安装或写 bind；
  * 也可探活当前环境通道是本机还是执行代理。
+ * 推送安装和推送 bind 成功或失败都记审计。
  */
 @Service
 @RequiredArgsConstructor
@@ -41,37 +43,49 @@ public class SutPushService {
     private final ArtifactTokenStore artifactTokenStore;
     private final ITestProjectEnvService envService;
     private final PluginEnableService enableService;
+    /** 推送安装、推送 bind 成功或失败时追加审计 */
+    private final PluginAuditRecorder auditRecorder;
 
     /**
      * 经执行代理安装被测端产品二进制。
      * productId 须出现在某一登记包的 push.products；返回含哈希与代理原始响应。
+     * 成功或失败都记一条推送安装审计。
      */
     public Map<String, Object> pushInstall(Long envId, String productId, String publicBaseUrl) {
-        if (productId == null || productId.isBlank()) {
-            throw new PluginException(PluginErrorCode.CONFIG_SCHEMA_INVALID, "productId 必填");
-        }
-        EnvExecChannelSupport.ChannelEndpoint ep = requireReachableExecAgent(envId);
+        PluginAuditRecorder.LifecycleTicket ticket =
+                new PluginAuditRecorder.LifecycleTicket("push_install", "INVOKE_FAILED");
+        ticket.projectId = projectIdOf(envId);
+        ticket.envId = envId;
+        ticket.displayName = productId;
+        return PluginAuditRecorder.aroundUnchecked(auditRecorder, ticket, () -> {
+            if (productId == null || productId.isBlank()) {
+                throw new PluginException(PluginErrorCode.CONFIG_SCHEMA_INVALID, "productId 必填");
+            }
+            EnvExecChannelSupport.ChannelEndpoint ep = requireReachableExecAgent(envId);
 
-        ProductArtifact artifact = resolveArtifact(productId.trim());
-        String base = resolvePublicBase(publicBaseUrl);
-        String token = artifactTokenStore.issue(artifact.path(), "application/octet-stream",
-                pluginProperties.getArtifactTokenTtlMs());
-        String artifactUrl = base + "/project/pluginHost/artifact/" + token;
+            ProductArtifact artifact = resolveArtifact(productId.trim());
+            String base = resolvePublicBase(publicBaseUrl);
+            String token = artifactTokenStore.issue(artifact.path(), "application/octet-stream",
+                    pluginProperties.getArtifactTokenTtlMs());
+            String artifactUrl = base + "/project/pluginHost/artifact/" + token;
 
-        Map<String, Object> payload = new LinkedHashMap<>();
-        payload.put("productId", productId.trim());
-        payload.put("version", artifact.version());
-        payload.put("artifactUrl", artifactUrl);
-        payload.put("sha256", artifact.sha256());
+            Map<String, Object> payload = new LinkedHashMap<>();
+            payload.put("productId", productId.trim());
+            payload.put("version", artifact.version());
+            payload.put("artifactUrl", artifactUrl);
+            payload.put("sha256", artifact.sha256());
 
-        JSONObject resp = execAgentChannel.install(ep.getBaseUrl(), ep.getToken(), payload);
-        Map<String, Object> out = new LinkedHashMap<>();
-        out.put("ok", true);
-        out.put("productId", productId.trim());
-        out.put("version", artifact.version());
-        out.put("sha256", artifact.sha256());
-        out.put("execAgent", resp);
-        return out;
+            JSONObject resp = execAgentChannel.install(ep.getBaseUrl(), ep.getToken(), payload);
+            Map<String, Object> out = new LinkedHashMap<>();
+            out.put("ok", true);
+            out.put("productId", productId.trim());
+            out.put("version", artifact.version());
+            out.put("sha256", artifact.sha256());
+            out.put("execAgent", resp);
+            ticket.displayName = productId.trim();
+            ticket.detail = out;
+            return out;
+        });
     }
 
     /**
@@ -120,47 +134,72 @@ public class SutPushService {
      * 经执行代理写入 bind。
      * 未传 bindAlias 时从项目挂载里找 bindAlias；未传 body 时用最小骨架；
      * 未传 productId 时取登记包中第一个 push 制品 id。
+     * 成功或失败都记一条推送 bind 审计。
      */
     public Map<String, Object> pushBind(Long envId, String productId, String bindAlias, Object body) {
-        EnvExecChannelSupport.ChannelEndpoint ep = requireReachableExecAgent(envId);
+        PluginAuditRecorder.LifecycleTicket ticket =
+                new PluginAuditRecorder.LifecycleTicket("push_bind", "INVOKE_FAILED");
+        ticket.projectId = projectIdOf(envId);
+        ticket.envId = envId;
+        ticket.displayName = bindAlias;
+        Map<String, Object> failDetail = new LinkedHashMap<>();
+        if (body != null) {
+            failDetail.put("body", body);
+        }
+        ticket.detail = failDetail;
+        return PluginAuditRecorder.aroundUnchecked(auditRecorder, ticket, () -> {
+            EnvExecChannelSupport.ChannelEndpoint ep = requireReachableExecAgent(envId);
 
+            TestProjectEnv env = envService.selectTestProjectEnvById(envId);
+            if (env == null) {
+                throw new PluginException(PluginErrorCode.CONFIG_SCHEMA_INVALID, "环境不存在");
+            }
+            ticket.projectId = env.getTestProjectId();
+            String alias = bindAlias;
+            if (alias == null || alias.isBlank()) {
+                alias = loadDefaultBindAlias(env.getTestProjectId());
+            }
+            alias = alias.trim();
+            ticket.displayName = alias;
+            if (alias.isBlank()) {
+                throw new PluginException(PluginErrorCode.PROJECT_MOUNT_REQUIRED, "请先在项目设置挂载 bindAlias");
+            }
+
+            Object bindBody = body;
+            if (bindBody == null) {
+                JSONObject skeleton = new JSONObject();
+                skeleton.put("bindAlias", alias);
+                skeleton.put("projectId", String.valueOf(env.getTestProjectId()));
+                skeleton.put("targets", new JSONObject());
+                bindBody = skeleton;
+            }
+
+            String resolvedProduct = productId == null || productId.isBlank()
+                    ? resolveDefaultProductId()
+                    : productId.trim();
+
+            Map<String, Object> payload = new LinkedHashMap<>();
+            payload.put("productId", resolvedProduct);
+            payload.put("bindAlias", alias);
+            payload.put("body", bindBody);
+
+            JSONObject resp = execAgentChannel.bindWrite(ep.getBaseUrl(), ep.getToken(), payload);
+            Map<String, Object> out = new LinkedHashMap<>();
+            out.put("ok", true);
+            out.put("bindAlias", alias);
+            out.put("execAgent", resp);
+            ticket.detail = new LinkedHashMap<>(payload);
+            return out;
+        });
+    }
+
+    /** 按环境查出所属项目，供推送审计填写项目 ID；环境不存在时返回空。 */
+    private Long projectIdOf(Long envId) {
+        if (envId == null) {
+            return null;
+        }
         TestProjectEnv env = envService.selectTestProjectEnvById(envId);
-        if (env == null) {
-            throw new PluginException(PluginErrorCode.CONFIG_SCHEMA_INVALID, "环境不存在");
-        }
-        String alias = bindAlias;
-        if (alias == null || alias.isBlank()) {
-            alias = loadDefaultBindAlias(env.getTestProjectId());
-        }
-        alias = alias.trim();
-        if (alias.isBlank()) {
-            throw new PluginException(PluginErrorCode.PROJECT_MOUNT_REQUIRED, "请先在项目设置挂载 bindAlias");
-        }
-
-        Object bindBody = body;
-        if (bindBody == null) {
-            JSONObject skeleton = new JSONObject();
-            skeleton.put("bindAlias", alias);
-            skeleton.put("projectId", String.valueOf(env.getTestProjectId()));
-            skeleton.put("targets", new JSONObject());
-            bindBody = skeleton;
-        }
-
-        String resolvedProduct = productId == null || productId.isBlank()
-                ? resolveDefaultProductId()
-                : productId.trim();
-
-        Map<String, Object> payload = new LinkedHashMap<>();
-        payload.put("productId", resolvedProduct);
-        payload.put("bindAlias", alias);
-        payload.put("body", bindBody);
-
-        JSONObject resp = execAgentChannel.bindWrite(ep.getBaseUrl(), ep.getToken(), payload);
-        Map<String, Object> out = new LinkedHashMap<>();
-        out.put("ok", true);
-        out.put("bindAlias", alias);
-        out.put("execAgent", resp);
-        return out;
+        return env == null ? null : env.getTestProjectId();
     }
 
     /**

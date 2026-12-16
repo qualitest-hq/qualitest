@@ -4,42 +4,7 @@
         "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.qualitest.project.mapper.TestPluginAuditMapper">
 
-    <resultMap type="TestPluginAudit" id="TestPluginAuditResult">
-        <result property="testPluginAuditId" column="test_plugin_audit_id"/>
-        <result property="kind" column="kind"/>
-        <result property="testProjectId" column="test_project_id"/>
-        <result property="testProjectEnvId" column="test_project_env_id"/>
-        <result property="testFlowRunId" column="test_flow_run_id"/>
-        <result property="pluginId" column="plugin_id"/>
-        <result property="capability" column="capability"/>
-        <result property="effect" column="effect"/>
-        <result property="destructive" column="destructive"/>
-        <result property="source" column="source"/>
-        <result property="channel" column="channel"/>
-        <result property="ok" column="ok"/>
-        <result property="exitCode" column="exit_code"/>
-        <result property="errorCode" column="error_code"/>
-        <result property="errorMessage" column="error_message"/>
-        <result property="headline" column="headline"/>
-        <result property="operName" column="oper_name"/>
-        <result property="durationMs" column="duration_ms"/>
-        <result property="argsSummary" column="args_summary"/>
-        <result property="detailJson" column="detail_json"/>
-        <result property="stdoutTail" column="stdout_tail"/>
-        <result property="stderrTail" column="stderr_tail"/>
-        <result property="stdoutJson" column="stdout_json"/>
-        <result property="pluginSummary" column="plugin_summary"/>
-        <result property="pluginDetailJson" column="plugin_detail_json"/>
-        <result property="createTime" column="create_time"/>
-    </resultMap>
-
-    <sql id="selectTestPluginAuditVo">
-        select test_plugin_audit_id, kind, test_project_id, test_project_env_id, test_flow_run_id, plugin_id,
-        capability, effect, destructive, source, channel, ok, exit_code, error_code, error_message, headline, oper_name,
-        duration_ms, args_summary, detail_json, stdout_tail, stderr_tail, stdout_json, plugin_summary,
-        plugin_detail_json, create_time from test_plugin_audit
-    </sql>
-
+    <!-- 审计行投影：库列转成列表/详情用的驼峰字段 -->
     <sql id="selectTestPluginAuditAliasVo">
         select tpa.test_plugin_audit_id as testPluginAuditId, tpa.kind as kind, tpa.test_project_id as testProjectId,
         tpa.test_project_env_id as testProjectEnvId, tpa.test_flow_run_id as testFlowRunId, tpa.plugin_id as pluginId,
@@ -51,80 +16,8 @@
         pluginDetailJson, tpa.create_time as createTime from test_plugin_audit tpa
     </sql>
 
-    <select id="selectTestPluginAuditList" parameterType="TestPluginAudit" resultMap="TestPluginAuditResult">
-        <include refid="selectTestPluginAuditVo"/>
-        <where>
-            <if test="kind != null and kind != ''">
-                and kind = #{kind}
-            </if>
-            <if test="testProjectId != null ">
-                and test_project_id = #{testProjectId}
-            </if>
-            <if test="testProjectEnvId != null ">
-                and test_project_env_id = #{testProjectEnvId}
-            </if>
-            <if test="testFlowRunId != null ">
-                and test_flow_run_id = #{testFlowRunId}
-            </if>
-            <if test="pluginId != null and pluginId != ''">
-                and plugin_id = #{pluginId}
-            </if>
-            <if test="capability != null and capability != ''">
-                and capability = #{capability}
-            </if>
-            <if test="effect != null and effect != ''">
-                and effect = #{effect}
-            </if>
-            <if test="destructive != null ">
-                and destructive = #{destructive}
-            </if>
-            <if test="source != null and source != ''">
-                and source = #{source}
-            </if>
-            <if test="channel != null and channel != ''">
-                and channel = #{channel}
-            </if>
-            <if test="ok != null ">
-                and ok = #{ok}
-            </if>
-        </where>
-    </select>
-
-    <select id="selectTestPluginAuditById" parameterType="Long" resultMap="TestPluginAuditResult">
-        <include refid="selectTestPluginAuditVo"/>
-        where test_plugin_audit_id = #{testPluginAuditId}
-    </select>
-
-    <select id="selectTestPluginAuditResultList" parameterType="TestPluginAuditParams"
-            resultType="TestPluginAuditResult">
-        select
-        tpa.test_plugin_audit_id as testPluginAuditId,
-        tpa.kind as kind,
-        tpa.test_project_id as testProjectId,
-        tpa.test_project_env_id as testProjectEnvId,
-        tpa.test_flow_run_id as testFlowRunId,
-        tpa.plugin_id as pluginId,
-        tpa.capability as capability,
-        tpa.effect as effect,
-        tpa.destructive as destructive,
-        tpa.source as source,
-        tpa.channel as channel,
-        tpa.ok as ok,
-        tpa.exit_code as exitCode,
-        tpa.error_code as errorCode,
-        tpa.error_message as errorMessage,
-        tpa.headline as headline,
-        tpa.oper_name as operName,
-        tpa.duration_ms as durationMs,
-        tpa.args_summary as argsSummary,
-        tpa.detail_json as detailJson,
-        tpa.stdout_tail as stdoutTail,
-        tpa.stderr_tail as stderrTail,
-        tpa.stdout_json as stdoutJson,
-        tpa.plugin_summary as pluginSummary,
-        tpa.plugin_detail_json as pluginDetailJson,
-        tpa.create_time as createTime
-        from test_plugin_audit tpa
+    <!-- 列表筛选：种类、项目、环境、运行、插件、能力、成败、范围、时间窗 -->
+    <sql id="testPluginAuditListWhere">
         <where>
             <if test="kind != null and kind != ''">
                 and tpa.kind = #{kind}
@@ -159,152 +52,38 @@
             <if test="ok != null">
                 and tpa.ok = #{ok}
             </if>
+            <!-- invoke 只看能力调用；config 只看装包启停等配置变更 -->
+            <if test="scope != null and scope == 'invoke'">
+                and tpa.kind = 'invoke'
+            </if>
+            <if test="scope != null and scope == 'config'">
+                and tpa.kind != 'invoke'
+            </if>
+            <if test="params != null and params.beginTime != null and params.beginTime != ''">
+                and tpa.create_time &gt;= #{params.beginTime}
+            </if>
+            <if test="params != null and params.endTime != null and params.endTime != ''">
+                and tpa.create_time &lt;= #{params.endTime}
+            </if>
         </where>
+    </sql>
+
+    <!-- 分页列表，按审计主键倒序，新记录在前 -->
+    <select id="selectTestPluginAuditResultList" parameterType="TestPluginAuditParams"
+            resultType="TestPluginAuditResult">
+        <include refid="selectTestPluginAuditAliasVo"/>
+        <include refid="testPluginAuditListWhere"/>
         order by tpa.test_plugin_audit_id desc
     </select>
 
+    <!-- 按主键取一条审计详情 -->
     <select id="selectTestPluginAuditResult" parameterType="Long" resultType="TestPluginAuditResult">
-        select
-        tpa.test_plugin_audit_id as testPluginAuditId,
-        tpa.kind as kind,
-        tpa.test_project_id as testProjectId,
-        tpa.test_project_env_id as testProjectEnvId,
-        tpa.test_flow_run_id as testFlowRunId,
-        tpa.plugin_id as pluginId,
-        tpa.capability as capability,
-        tpa.effect as effect,
-        tpa.destructive as destructive,
-        tpa.source as source,
-        tpa.channel as channel,
-        tpa.ok as ok,
-        tpa.exit_code as exitCode,
-        tpa.error_code as errorCode,
-        tpa.error_message as errorMessage,
-        tpa.headline as headline,
-        tpa.oper_name as operName,
-        tpa.duration_ms as durationMs,
-        tpa.args_summary as argsSummary,
-        tpa.detail_json as detailJson,
-        tpa.stdout_tail as stdoutTail,
-        tpa.stderr_tail as stderrTail,
-        tpa.stdout_json as stdoutJson,
-        tpa.plugin_summary as pluginSummary,
-        tpa.plugin_detail_json as pluginDetailJson,
-        tpa.create_time as createTime
-        from test_plugin_audit tpa
-        where
-        tpa.test_plugin_audit_id = #{testPluginAuditId}
+        <include refid="selectTestPluginAuditAliasVo"/>
+        where tpa.test_plugin_audit_id = #{testPluginAuditId}
         limit 1
     </select>
 
-    <select id="selectTestPluginAuditCount" parameterType="TestPluginAuditParams" resultType="int">
-        select count(1)
-        from test_plugin_audit tpa
-        <where>
-            <if test="kind != null  and kind != ''">
-                and tpa.kind = #{kind}
-            </if>
-            <if test="testProjectId != null ">
-                and tpa.test_project_id = #{testProjectId}
-            </if>
-            <if test="testProjectEnvId != null ">
-                and tpa.test_project_env_id = #{testProjectEnvId}
-            </if>
-            <if test="testFlowRunId != null ">
-                and tpa.test_flow_run_id = #{testFlowRunId}
-            </if>
-            <if test="pluginId != null  and pluginId != ''">
-                and tpa.plugin_id = #{pluginId}
-            </if>
-            <if test="capability != null  and capability != ''">
-                and tpa.capability = #{capability}
-            </if>
-            <if test="effect != null  and effect != ''">
-                and tpa.effect = #{effect}
-            </if>
-            <if test="destructive != null ">
-                and tpa.destructive = #{destructive}
-            </if>
-            <if test="source != null  and source != ''">
-                and tpa.source = #{source}
-            </if>
-            <if test="channel != null  and channel != ''">
-                and tpa.channel = #{channel}
-            </if>
-            <if test="ok != null ">
-                and tpa.ok = #{ok}
-            </if>
-        </where>
-    </select>
-
-    <select id="selectTestPluginAuditOne" parameterType="TestPluginAuditParams" resultMap="TestPluginAuditResult">
-        select
-        tpa.test_plugin_audit_id,
-        tpa.kind,
-        tpa.test_project_id,
-        tpa.test_project_env_id,
-        tpa.test_flow_run_id,
-        tpa.plugin_id,
-        tpa.capability,
-        tpa.effect,
-        tpa.destructive,
-        tpa.source,
-        tpa.channel,
-        tpa.ok,
-        tpa.exit_code,
-        tpa.error_code,
-        tpa.error_message,
-        tpa.headline,
-        tpa.oper_name,
-        tpa.duration_ms,
-        tpa.args_summary,
-        tpa.detail_json,
-        tpa.stdout_tail,
-        tpa.stderr_tail,
-        tpa.stdout_json,
-        tpa.plugin_summary,
-        tpa.plugin_detail_json,
-        tpa.create_time
-        from test_plugin_audit tpa
-        <where>
-            <if test="kind != null  and kind != ''">
-                and tpa.kind = #{kind}
-            </if>
-            <if test="testProjectId != null ">
-                and tpa.test_project_id = #{testProjectId}
-            </if>
-            <if test="testProjectEnvId != null ">
-                and tpa.test_project_env_id = #{testProjectEnvId}
-            </if>
-            <if test="testFlowRunId != null ">
-                and tpa.test_flow_run_id = #{testFlowRunId}
-            </if>
-            <if test="pluginId != null  and pluginId != ''">
-                and tpa.plugin_id = #{pluginId}
-            </if>
-            <if test="capability != null  and capability != ''">
-                and tpa.capability = #{capability}
-            </if>
-            <if test="effect != null  and effect != ''">
-                and tpa.effect = #{effect}
-            </if>
-            <if test="destructive != null ">
-                and tpa.destructive = #{destructive}
-            </if>
-            <if test="source != null  and source != ''">
-                and tpa.source = #{source}
-            </if>
-            <if test="channel != null  and channel != ''">
-                and tpa.channel = #{channel}
-            </if>
-            <if test="ok != null ">
-                and tpa.ok = #{ok}
-            </if>
-        </where>
-        order by tpa.test_plugin_audit_id desc
-        limit 1
-    </select>
-
+    <!-- 追加一行审计，只插入有值的列 -->
     <insert id="insertTestPluginAudit" parameterType="TestPluginAudit">
         insert into test_plugin_audit
         <trim prefix="(" suffix=")" suffixOverrides=",">
@@ -468,97 +247,4 @@
             </if>
         </trim>
     </insert>
-
-    <update id="updateTestPluginAudit" parameterType="TestPluginAudit">
-        update test_plugin_audit
-        <trim prefix="SET" suffixOverrides=",">
-            <if test="kind != null and kind != ''">
-                kind = #{kind},
-            </if>
-            <if test="testProjectId != null">
-                test_project_id = #{testProjectId},
-            </if>
-            <if test="testProjectEnvId != null">
-                test_project_env_id = #{testProjectEnvId},
-            </if>
-            <if test="testFlowRunId != null">
-                test_flow_run_id = #{testFlowRunId},
-            </if>
-            <if test="pluginId != null">
-                plugin_id = #{pluginId},
-            </if>
-            <if test="capability != null">
-                capability = #{capability},
-            </if>
-            <if test="effect != null">
-                effect = #{effect},
-            </if>
-            <if test="destructive != null">
-                destructive = #{destructive},
-            </if>
-            <if test="source != null">
-                source = #{source},
-            </if>
-            <if test="channel != null">
-                channel = #{channel},
-            </if>
-            <if test="ok != null">
-                ok = #{ok},
-            </if>
-            <if test="exitCode != null">
-                exit_code = #{exitCode},
-            </if>
-            <if test="errorCode != null">
-                error_code = #{errorCode},
-            </if>
-            <if test="errorMessage != null">
-                error_message = #{errorMessage},
-            </if>
-            <if test="headline != null and headline != ''">
-                headline = #{headline},
-            </if>
-            <if test="operName != null">
-                oper_name = #{operName},
-            </if>
-            <if test="durationMs != null">
-                duration_ms = #{durationMs},
-            </if>
-            <if test="argsSummary != null">
-                args_summary = #{argsSummary},
-            </if>
-            <if test="detailJson != null">
-                detail_json = #{detailJson},
-            </if>
-            <if test="stdoutTail != null">
-                stdout_tail = #{stdoutTail},
-            </if>
-            <if test="stderrTail != null">
-                stderr_tail = #{stderrTail},
-            </if>
-            <if test="stdoutJson != null">
-                stdout_json = #{stdoutJson},
-            </if>
-            <if test="pluginSummary != null">
-                plugin_summary = #{pluginSummary},
-            </if>
-            <if test="pluginDetailJson != null">
-                plugin_detail_json = #{pluginDetailJson},
-            </if>
-            <if test="createTime != null">
-                create_time = #{createTime},
-            </if>
-        </trim>
-        where test_plugin_audit_id = #{testPluginAuditId}
-    </update>
-
-    <delete id="deleteTestPluginAuditById" parameterType="Long">
-        delete from test_plugin_audit where test_plugin_audit_id = #{testPluginAuditId}
-    </delete>
-
-    <delete id="deleteTestPluginAuditByIdList" parameterType="java.util.List">
-        delete from test_plugin_audit where test_plugin_audit_id in
-        <foreach item="testPluginAuditId" collection="list" open="(" separator="," close=")">
-            #{testPluginAuditId}
-        </foreach>
-    </delete>
 </mapper>

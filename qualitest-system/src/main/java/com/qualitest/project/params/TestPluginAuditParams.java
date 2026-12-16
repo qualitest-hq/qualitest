@@ -7,10 +7,9 @@ import org.apache.ibatis.type.Alias;
 import java.io.Serializable;
 
 /**
- * 平台插件审计 Params 对象
- *
- * @author qualitest
- * @since 2026-12-16
+ * 平台插件审计列表查询条件。
+ * 可按种类、项目、环境、运行、插件、能力、成败、调用或配置范围、时间窗筛选。
+ * 时间窗沿用 BaseEntity.params 里的 beginTime / endTime。
  */
 @Getter
 @Setter
@@ -75,5 +74,10 @@ public class TestPluginAuditParams extends BaseEntity implements Serializable {
      * 是否成功（0否 1是）
      */
     private Integer ok;
+
+    /**
+     * 列表范围：invoke 仅调用；config 仅生命周期配置变更（非 invoke）。
+     */
+    private String scope;
 
 }

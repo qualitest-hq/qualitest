@@ -4,6 +4,7 @@ import com.alibaba.fastjson2.JSON;
 import com.alibaba.fastjson2.JSONObject;
 import com.qualitest.plugin.PluginErrorCode;
 import com.qualitest.plugin.PluginException;
+import com.qualitest.plugin.audit.PluginAuditRecorder;
 import com.qualitest.plugin.channel.EnvExecChannelSupport;
 import com.qualitest.plugin.channel.ExecAgentChannel;
 import com.qualitest.plugin.channel.LocalExecChannel;
@@ -44,10 +45,11 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
- * 测 PluginInvoker：不可用插件拒绝调用、挂载不合格直接失败、临时 config 字段边界、跑后挂点写入 runOutcome。
+ * 测 PluginInvoker：不可用插件拒绝调用、挂载不合格直接失败、临时 config 字段边界、跑后挂点写入 runOutcome、成败都记审计。
  *
  * 边界：可用性由 requireActive 统一判定；临时 config 不含 args / envConfig / projectMount / audit；
  * 只有 hookName 为 onRunFinalize 时才写入 runOutcome（source 字面量不参与判断）。
+ * 调用失败时也会写入失败审计。
  *
  * 单跑：mvn test -DskipTests=false -pl qualitest-system -am -Dtest=PluginInvokerTest
  */
@@ -67,6 +69,8 @@ class PluginInvokerTest {
     private EnvExecChannelSupport channelSupport;
     @Mock
     private PluginProperties pluginProperties;
+    @Mock
+    private PluginAuditRecorder auditRecorder;
 
     @InjectMocks
     private PluginInvoker invoker;
@@ -91,6 +95,7 @@ class PluginInvokerTest {
 
         assertEquals(PluginErrorCode.HOST_VERSION_MISMATCH, ex.getErrorCode());
         verify(localExecChannel, never()).exec(anyString(), any(), any(), anyLong());
+        verify(auditRecorder).recordInvoke(any(), eq(false), eq(ex), eq(null));
     }
 
     /**
@@ -201,6 +206,47 @@ class PluginInvokerTest {
 
         assertEquals(PluginErrorCode.CONFIG_SCHEMA_INVALID, ex.getErrorCode());
         verify(localExecChannel, never()).exec(anyString(), any(), any(), anyLong());
+        verify(auditRecorder).recordInvoke(any(), eq(false), eq(ex), eq(null));
+    }
+
+    /**
+     * 前提：能力声明 destructive，环境未开破坏性总闸。
+     * 期望：GATE_DENIED，不起 CLI，并记下失败审计。
+     */
+    @Test
+    @Order(6)
+    @DisplayName("总闸未开拒绝破坏性 Invoke 并落审计")
+    void invoke_gateDeniedRecordsAudit() {
+        Long envId = 15L;
+        String pluginId = "qualitest.clock";
+        when(envService.selectTestProjectEnvById(envId)).thenReturn(TestProjectEnv.builder()
+                .testProjectEnvId(envId).testProjectId(6L).allowDestructiveReset(0).build());
+        when(enableService.requireActive(envId, pluginId)).thenReturn(active(pluginId, "{}"));
+
+        PluginException ex = assertThrows(PluginException.class, () -> invoker.invoke(request(envId, pluginId)
+                .capability("clock.reset").source("test").build()));
+
+        assertEquals(PluginErrorCode.GATE_DENIED, ex.getErrorCode());
+        verify(localExecChannel, never()).exec(anyString(), any(), any(), anyLong());
+        verify(auditRecorder).recordInvoke(any(), eq(false), eq(ex), eq(null));
+    }
+
+    /**
+     * 前提：普通读能力 Invoke 成功。
+     * 期望：返回结果，并记下成功审计。
+     */
+    @Test
+    @Order(7)
+    @DisplayName("Invoke 成功也落审计")
+    void invoke_successRecordsAudit() {
+        Long envId = 16L;
+        Long projectId = 7L;
+        String pluginId = "qualitest.clock";
+        stubSuccessfulInvoke(envId, projectId, pluginId, "{}");
+
+        invoker.invoke(request(envId, pluginId).capability("clock.read").source("test").build());
+
+        verify(auditRecorder).recordInvoke(any(), eq(true), eq(null), eq(null));
     }
 
     private static PluginInvokeRequest.PluginInvokeRequestBuilder request(Long envId, String pluginId) {

@@ -5,6 +5,7 @@ import com.alibaba.fastjson2.JSONObject;
 import com.qualitest.plugin.PluginDestructiveGate;
 import com.qualitest.plugin.PluginErrorCode;
 import com.qualitest.plugin.PluginException;
+import com.qualitest.plugin.audit.PluginAuditRecorder;
 import com.qualitest.plugin.channel.EnvExecChannelSupport;
 import com.qualitest.plugin.channel.ExecAgentChannel;
 import com.qualitest.plugin.channel.ExecChannelKind;
@@ -30,6 +31,7 @@ import java.util.concurrent.ConcurrentHashMap;
  * 校验插件在环境里可用、能力归属、破坏性总闸后，要求说明书声明 runtime.cli；
  * 组装临时 config，先 ping 再按能力起 CLI；通道由环境推断为本机或执行代理。
  * 写效应同一环境串行，避免并发改被测状态。成功返回结果，失败一律抛 PluginException。
+ * 成功与失败都写入插件审计表；写库失败不阻断调用。
  */
 @Slf4j
 @Service
@@ -42,6 +44,8 @@ public class PluginInvoker {
     private final ExecAgentChannel execAgentChannel;
     private final EnvExecChannelSupport channelSupport;
     private final PluginProperties pluginProperties;
+    /** 能力调用成功或失败时追加审计 */
+    private final PluginAuditRecorder auditRecorder;
 
     /** 同环境写能力互斥锁，键为环境 id */
     private final ConcurrentHashMap<Long, Object> envWriteLocks = new ConcurrentHashMap<>();
@@ -49,8 +53,37 @@ public class PluginInvoker {
     /**
      * 调用环境里可用插件的某项能力。
      * 未启用、未登记、hostVersion 不兼容、能力不属于本包、总闸未开、未声明 runtime.cli 时直接失败。
+     * 无论成败都记一条 kind=invoke 审计。
      */
     public PluginInvokeResult invoke(PluginInvokeRequest request) {
+        long started = System.currentTimeMillis();
+        PluginAuditRecorder.InvokeScratch scratch = new PluginAuditRecorder.InvokeScratch();
+        scratch.request = request;
+        boolean ok = false;
+        PluginException pluginError = null;
+        RuntimeException otherError = null;
+        try {
+            PluginInvokeResult result = invokeInternal(request, scratch);
+            ok = true;
+            return result;
+        } catch (PluginException e) {
+            pluginError = e;
+            throw e;
+        } catch (RuntimeException e) {
+            otherError = e;
+            throw e;
+        } finally {
+            // 无论校验失败、CLI 失败还是成功，都按当时底稿记一条调用审计
+            scratch.durationMs = System.currentTimeMillis() - started;
+            auditRecorder.recordInvoke(scratch, ok, pluginError, otherError);
+        }
+    }
+
+    /**
+     * 执行调用主体：校验环境、插件可用性和能力后真正跑 CLI。
+     * 过程中把已确认的环境、说明书、能力写入 scratch，失败时审计仍能带上这些字段。
+     */
+    private PluginInvokeResult invokeInternal(PluginInvokeRequest request, PluginAuditRecorder.InvokeScratch scratch) {
         if (request == null || request.getEnvId() == null || request.getPluginId() == null
                 || request.getCapability() == null) {
             throw new PluginException(PluginErrorCode.INVOKE_FAILED, "invoke 参数不完整");
@@ -59,13 +92,16 @@ public class PluginInvoker {
         if (env == null || !PluginEnableService.isLive(env.getDelStatus())) {
             throw new PluginException(PluginErrorCode.PROVIDER_NOT_FOUND, "环境不存在");
         }
+        scratch.env = env;
         PluginEnableService.ActivePlugin active = enableService.requireActive(request.getEnvId(), request.getPluginId());
         PluginManifest manifest = active.manifest();
+        scratch.manifest = manifest;
         PluginManifest.Capability capability = manifest.findCapability(request.getCapability());
         if (capability == null) {
             throw new PluginException(PluginErrorCode.UNKNOWN_CAPABILITY,
                     "能力不属于插件 " + request.getPluginId() + ": " + request.getCapability());
         }
+        scratch.capability = capability;
         if (capability.isDestructive() && !PluginDestructiveGate.isAllowed(env)) {
             throw new PluginException(PluginErrorCode.GATE_DENIED, "破坏性总闸未开");
         }
@@ -76,10 +112,10 @@ public class PluginInvoker {
         if ("write".equalsIgnoreCase(capability.getEffect())) {
             Object lock = envWriteLocks.computeIfAbsent(request.getEnvId(), id -> new Object());
             synchronized (lock) {
-                return doInvoke(request, env, active);
+                return doInvoke(request, env, active, scratch);
             }
         }
-        return doInvoke(request, env, active);
+        return doInvoke(request, env, active, scratch);
     }
 
     /**
@@ -88,16 +124,27 @@ public class PluginInvoker {
     private PluginInvokeResult doInvoke(
             PluginInvokeRequest request,
             TestProjectEnv env,
-            PluginEnableService.ActivePlugin active
+            PluginEnableService.ActivePlugin active,
+            PluginAuditRecorder.InvokeScratch scratch
     ) {
         PluginManifest manifest = active.manifest();
         PluginManifest.CliSpec cli = manifest.getRuntime().getCli();
         String configText = buildConfig(request, active, env);
+        try {
+            scratch.config = JSON.parseObject(configText);
+        } catch (RuntimeException ignored) {
+            scratch.config = null;
+        }
         EnvExecChannelSupport.ChannelEndpoint channel = channelSupport.resolve(request.getEnvId());
+        scratch.channel = channel.getKind().getWire();
 
         List<String> pingArgs = new ArrayList<>(cli.getPingArgs() == null ? List.of("ping") : cli.getPingArgs());
         LocalExecChannel.ExecResult ping = execViaChannel(channel, cli.getBin(), pingArgs, configText,
                 pluginProperties.getPingTimeoutMs());
+        // ping 结果写入底稿：能力尚未执行就失败时，审计仍能看到 ping 输出
+        scratch.pingExit = ping.getExitCode();
+        scratch.pingStdout = ping.getStdout();
+        scratch.pingStderr = ping.getStderr();
         if (ping.getExitCode() != 0) {
             throw new PluginException(PluginErrorCode.CLI_UNREACHABLE,
                     "CLI ping 失败: " + trim(ping.getStdout(), ping.getStderr()));
@@ -107,6 +154,8 @@ public class PluginInvoker {
         List<String> args = buildCapabilityArgs(request, cli);
         LocalExecChannel.ExecResult result = execViaChannel(channel, cli.getBin(), args, configText,
                 pluginProperties.getExecTimeoutMs());
+        // 能力 CLI 输出写入底稿，成功和失败审计都用这份证据
+        scratch.exec = result;
         boolean ok = result.getExitCode() == 0;
         // 手工 Invoke 与挂点共用的审计日志行
         log.info("plugin.audit pluginId={} capability={} channel={} source={} ok={} exit={} runId={} envId={} summary={}",

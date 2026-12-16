@@ -2,6 +2,8 @@ package com.qualitest.plugin.install;
 
 import com.qualitest.plugin.PluginErrorCode;
 import com.qualitest.plugin.PluginException;
+import com.qualitest.plugin.audit.PluginAuditRecorder;
+import com.qualitest.plugin.audit.PluginAuditSupport;
 import com.qualitest.plugin.config.PluginPaths;
 import com.qualitest.plugin.discovery.PluginDiscoveryService;
 import com.qualitest.plugin.manifest.PluginManifest;
@@ -31,6 +33,7 @@ import java.util.zip.ZipInputStream;
  * <p>
  * 只负责质衡服务器本机落盘与登记，不向被测机安装 CLI、不写被测机 bind 文件。
  * 同 pluginId 再次安装时覆盖原目录内容并重新登记。
+ * 安装成功或失败都记一条安装审计。
  */
 @Slf4j
 @Service
@@ -45,17 +48,35 @@ public class PluginPackageInstallService {
     private final PluginPaths pluginPaths;
     private final PluginManifestParser manifestParser;
     private final PluginDiscoveryService discoveryService;
+    /** 安装成功或失败时追加审计 */
+    private final PluginAuditRecorder auditRecorder;
 
     /**
      * 安装上传的插件 zip。
      * <p>
      * 流程：校验扩展名与大小 → 解压到临时目录 → 定位含说明书的包根 → 解析说明书取插件 id →
      * 复制到插件目录下以插件 id 命名的子目录（已存在则先删）→ 按说明书登记到库表 → 清理临时目录。
+     * 成功或失败都记一条安装审计；失败时插件标识可能尚未解析出来。
      *
      * @param file 表单字段名为 file 的 multipart 文件，须为 zip
      * @return 含插件 id、版本、展示名、落盘路径、登记主键、内容指纹的结果
      */
     public Map<String, Object> installZip(MultipartFile file) throws IOException {
+        // 解析出插件前，主句先用上传文件名
+        PluginAuditRecorder.LifecycleTicket ticket = new PluginAuditRecorder.LifecycleTicket("install", "MANIFEST_INVALID");
+        ticket.displayName = file == null ? null : file.getOriginalFilename();
+        return PluginAuditRecorder.aroundIo(auditRecorder, ticket, () -> {
+            Map<String, Object> result = installZipInternal(file);
+            ticket.pluginId = String.valueOf(result.get("pluginId"));
+            ticket.displayName = PluginAuditSupport.displayNameOf(
+                    result.get("displayName") == null ? null : String.valueOf(result.get("displayName")),
+                    ticket.pluginId);
+            ticket.detail = result;
+            return result;
+        });
+    }
+
+    private Map<String, Object> installZipInternal(MultipartFile file) throws IOException {
         if (file == null || file.isEmpty()) {
             throw new PluginException(PluginErrorCode.MANIFEST_INVALID, "请选择插件 zip");
         }

@@ -21,7 +21,7 @@ import com.qualitest.plugin.manifest.PluginChromeSupport;
 import com.qualitest.plugin.manifest.PluginManifest;
 import com.qualitest.plugin.manifest.PluginPaletteNode;
 import com.qualitest.plugin.manifest.PluginPaletteSupport;
-import com.qualitest.plugin.mount.ProjectMountSupport;
+import com.qualitest.plugin.mount.PluginProjectMountSaveService;
 import com.qualitest.plugin.push.ArtifactTokenStore;
 import com.qualitest.plugin.push.SutPushService;
 import com.qualitest.project.domain.TestPluginEnvBinding;
@@ -30,7 +30,6 @@ import com.qualitest.project.domain.TestPluginProjectMount;
 import com.qualitest.project.domain.TestProjectEnv;
 import com.qualitest.project.enums.TestProjectMemberPerm;
 import com.qualitest.project.params.TestPluginPackageParams;
-import com.qualitest.project.params.TestPluginProjectMountParams;
 import com.qualitest.project.result.TestPluginPackageResult;
 import com.qualitest.project.service.ITestPluginEnvBindingService;
 import com.qualitest.project.service.ITestPluginPackageService;
@@ -83,6 +82,8 @@ public class PluginHostController extends BaseController {
     private final ITestPluginPackageService packageService;
     private final ITestPluginEnvBindingService bindingService;
     private final ITestPluginProjectMountService mountService;
+    /** 项目插件挂载写入，含字段校验与保存挂载审计 */
+    private final PluginProjectMountSaveService mountSaveService;
     private final ITestProjectEnvService envService;
     private final ITestProjectMemberService memberService;
 
@@ -227,43 +228,14 @@ public class PluginHostController extends BaseController {
     }
 
     /**
-     * 保存项目插件挂载：按说明书 projectMount.fields 校验后写入 mountJson。
+     * 保存项目插件挂载。先检查当前用户是否有该项目的挂载编辑权限，再交给挂载写入服务校验并落库。
      */
     @PreAuthorize("@ss.hasPermi('project:testPluginProjectMount:edit')")
     @Log(title = "项目插件挂载", businessType = BusinessType.UPDATE)
     @PutMapping("/project/{projectId}/mount")
     public R<TestPluginProjectMount> saveMount(@PathVariable Long projectId, @RequestBody MountBody body) {
         memberService.requireCapability(projectId, TestProjectMemberPerm.PLUGIN_MOUNT_EDIT);
-        if (body.getPluginId() == null || body.getPluginId().isBlank()) {
-            return R.fail("pluginId 必填");
-        }
-        String pluginId = body.getPluginId().trim();
-        PluginManifest manifest = enableService.requireManifest(pluginId);
-        JSONObject mountJson = body.getMountJson() != null
-                ? new JSONObject(body.getMountJson())
-                : new JSONObject();
-        if (body.getStoreKeys() != null) {
-            mountJson.put("storeKeys", body.getStoreKeys());
-        }
-        if (manifest.getProjectMount() != null) {
-            mountJson = ProjectMountSupport.requireValidMount(manifest.getProjectMount(), mountJson);
-        }
-        TestPluginProjectMount existing = mountService.selectTestPluginProjectMountOne(
-                TestPluginProjectMountParams.builder().testProjectId(projectId).pluginId(pluginId).build());
-        if (existing == null) {
-            TestPluginProjectMount row = TestPluginProjectMount.builder()
-                    .testProjectId(projectId)
-                    .pluginId(pluginId)
-                    .mountJson(mountJson.toJSONString())
-                    .delStatus(0)
-                    .build();
-            mountService.insertTestPluginProjectMount(row);
-            return R.ok(row);
-        }
-        existing.setMountJson(mountJson.toJSONString());
-        existing.setDelStatus(0);
-        mountService.updateTestPluginProjectMount(existing);
-        return R.ok(existing);
+        return R.ok(mountSaveService.save(projectId, body.getPluginId(), body.getMountJson(), body.getStoreKeys()));
     }
 
     /**

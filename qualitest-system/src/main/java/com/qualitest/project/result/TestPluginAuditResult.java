@@ -10,10 +10,8 @@ import com.qualitest.common.annotation.Excel;
 import java.io.Serializable;
 
 /**
- * 平台插件审计 Result 对象
- *
- * @author qualitest
- * @since 2026-12-16
+ * 平台插件审计查询结果。
+ * 给列表和详情接口返回：主句、成败、操作者，以及底稿字段。
  */
 @Getter
 @Setter

@@ -12,10 +12,9 @@ import com.fasterxml.jackson.annotation.JsonFormat;
 import java.io.Serial;
 
 /**
- * 平台插件审计对象 test_plugin_audit
- * 
- * @author qualitest
- * @date 2026-12-16
+ * 平台插件审计行。
+ * 记录一次能力调用或一次生命周期写操作。只追加，不在业务里改删。
+ * 列表看 headline；详情保留脱敏后的入参、配置、CLI 输出和插件自己给出的说明。
  */
 @Getter
 @Setter

@@ -3,6 +3,7 @@ package com.qualitest.plugin.enable;
 import com.qualitest.plugin.PluginErrorCode;
 import com.qualitest.plugin.PluginException;
 import com.qualitest.plugin.PluginHostVersion;
+import com.qualitest.plugin.audit.PluginAuditRecorder;
 import com.qualitest.plugin.channel.ExecAgentChannel;
 import com.qualitest.plugin.manifest.PluginConfigSchemaValidator;
 import com.qualitest.plugin.manifest.PluginManifest;
@@ -37,7 +38,10 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
@@ -71,6 +75,8 @@ class PluginEnableServiceActiveTest {
     private PluginConfigSchemaValidator configSchemaValidator;
     @Mock
     private ExecAgentChannel execAgentChannel;
+    @Mock
+    private PluginAuditRecorder auditRecorder;
 
     @InjectMocks
     private PluginEnableService enableService;
@@ -194,7 +200,7 @@ class PluginEnableServiceActiveTest {
 
     /**
      * 前提：环境已启用执行通道插件 p.agent1，再启用另一个执行通道插件 p.agent2。
-     * 期望：启用被拒（CONFIG_SCHEMA_INVALID），提示先停用 p.agent1。
+     * 期望：启用被拒（CONFIG_SCHEMA_INVALID），提示先停用 p.agent1，并记下失败的启用审计。
      */
     @Test
     @Order(6)
@@ -210,6 +216,8 @@ class PluginEnableServiceActiveTest {
                 () -> enableService.enable(ENV_ID, "p.agent2", "{\"baseUrl\":\"http://x\"}"));
         assertEquals(PluginErrorCode.CONFIG_SCHEMA_INVALID, ex.getErrorCode());
         assertTrue(ex.getMessage().contains("p.agent1"));
+        verify(auditRecorder).recordLifecycle(eq("enable"), eq(PROJECT_ID), eq(ENV_ID), eq("p.agent2"),
+                any(), eq(false), eq("CONFIG_SCHEMA_INVALID"), any(), any(), anyLong());
     }
 
     private void register(String pluginId, int hostMin, int delStatus) {
