@@ -710,7 +710,7 @@ Local: `cd site && pnpm install && pnpm build && pnpm preview` → `http://127.0
 | Rule | Detail |
 |------|--------|
 | Naming | `V{n}__short_desc.sql` (double underscore), e.g. `V2__add_api_group_index.sql` |
-| Empty DB | Compose creates empty `qualitest` → app runs `V1`…`Vn` |
+| Empty DB | Compose creates empty `qualitest` → app runs `V1__baseline` then later `V{n}` |
 | New features | **Only add** new `V{n}`; never edit applied files; **do not** use a full local mysqldump as the upgrade path |
 | Config | With Druid master, set explicit `spring.flyway.url` / `user` / `password` (see `application-*.yml`) |
 | Production | No `clean`; roll forward with a new version or restore from backup (Community has no auto down) |
