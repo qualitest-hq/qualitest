@@ -1,6 +1,6 @@
 # 执行通道
 
-> **一句话**：质衡怎么「够到」被测机上的业务 CLI（`sdap` / `sdss` 等）。  
+> **一句话**：质衡怎么「够到」被测机上的业务 CLI（`sdap` / `sdss` / `qt-sut-sys-clock-dial` 等）。  
 > **状态**：**已落地** `local-exec`、`exec-agent`；通道由平台**推断**。  
 > **总览**：[platform-plugins.md](./platform-plugins.md) · **执行代理专文**：[design.md](https://github.com/qualitest-hq/qualitest-plugin-sut-exec-agent/blob/main/docs/design.md)  
 > **协议 JSONC**：本文 §3 为通道权威；插件仓 design 说明书 + 指针，勿另起第二套协议正文。
@@ -91,7 +91,7 @@
 }
 ```
 
-规则：`bin` 白名单；禁止 `bash -c` 拼串；超时杀进程组；内网 + token。
+规则：`bin` 须为合法产品 id，且只起该产品约定安装目录 `{opt}/bin/{bin}`（不回退 PATH）；禁止 `bash -c` 拼串；超时杀进程组；内网 + token。插件作者**不必**在说明书登记代理名单。
 
 ### `install`（推送装业务 CLI）
 
@@ -107,7 +107,7 @@
 { "ok": true, "productId": "sdap", "binPath": "/usr/local/lib/sdap/bin/sdap" }
 ```
 
-`productId` 默认取业务说明书 `runtime.cli.bin`（`push.products[]` 可显式覆盖）。代理拉制品、校验哈希、落到约定目录。非白名单或哈希不符 → 失败。
+`productId` 默认取业务说明书 `runtime.cli.bin`（`push.products[]` 可显式覆盖）。代理拉制品、校验哈希、落到该产品约定目录（默认公式与插件 install 脚本对齐，可用 `{PREFIX}_OPT` 等覆盖）。非法产品 id 或哈希不符 → 失败。
 
 ### `bind-write`（只写绑定文件）
 
@@ -133,7 +133,7 @@
 { "ok": true, "productId": "sdap", "binPath": "/usr/local/lib/sdap/bin/sdap", "removed": true }
 ```
 
-按白名单产品删除 `opt/bin` 下二进制；文件不存在视为成功。宿主卸包勾选环境时调用。
+按合法产品 id 删除 `opt/bin` 下二进制；文件不存在视为成功。宿主卸包勾选环境时调用。
 
 Host API（需项目权限）：
 
@@ -150,6 +150,6 @@ Host API（需项目权限）：
 - [x] 同机：不启用执行代理，业务 CLI + `local-exec` 可跑通（存档点主路径）
 - [x] 环境可启用「执行代理」插件行
 - [ ] 分机：`exec-agent` 转发一次业务 `ping` / `archive.create`
-- [ ] 非白名单 `bin` 拒绝
-- [ ] 经 `/install` + `/bind-write` 后业务可通；坏 token / 非白名单 product 明确失败
+- [ ] 非法 `bin` 拒绝；合法 id 只从约定产品目录起进程
+- [ ] 经 `/install` + `/bind-write` 后业务可通；坏 token / 非法 product 明确失败
 - [ ] `ssh` 通道（后置）

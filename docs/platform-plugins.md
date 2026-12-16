@@ -293,7 +293,7 @@ CLI 要求：`cli/install.sh`、`uninstall.sh` 可装可卸；Invoke 合并环�
 | --- | --- | --- |
 | `qualitest.sut-db-archive-point` | [design.md](https://github.com/qualitest-hq/qualitest-plugin-sut-db-archive-point/blob/main/docs/design.md) | CLI `sdap` / `archive.*` |
 | `qualitest.sut-db-scenario-seed` | [design.md](https://github.com/qualitest-hq/qualitest-plugin-sut-db-scenario-seed/blob/main/docs/design.md) | CLI `sdss` / `seed.*` |
-| `qualitest.sut-sys-clock-dial` | [design.md](https://github.com/qualitest-hq/qualitest-plugin-sut-sys-clock-dial/blob/main/docs/design.md) | 拨钟 CLI |
+| `qualitest.sut-sys-clock-dial` | [design.md](https://github.com/qualitest-hq/qualitest-plugin-sut-sys-clock-dial/blob/main/docs/design.md) | CLI `qt-sut-sys-clock-dial` / `clock.*` |
 | `qualitest.sut-exec-agent` | [design.md](https://github.com/qualitest-hq/qualitest-plugin-sut-exec-agent/blob/main/docs/design.md) | 分机代跑；`providesExecChannel` |
 | `qualitest.sut-net-chaos` | [design.md](https://github.com/qualitest-hq/qualitest-plugin-sut-net-chaos/blob/main/docs/design.md) | 后置示意 |
 
@@ -321,10 +321,10 @@ CLI 要求：`cli/install.sh`、`uninstall.sh` 可装可卸；Invoke 合并环�
 ```
 
 ```jsonc
-// 拨钟骨架（样本尚未完全落地）
+// 拨钟（CLI 已落地；完整说明书以插件仓为准）
 {
   "pluginId": "qualitest.sut-sys-clock-dial",
-  "pluginVersion": "1.0.0",
+  "pluginVersion": "0.1.0",
   "hostVersion": { "min": 1 },
   "displayName": "被测系统拨钟",
   "capabilities": [
@@ -339,7 +339,11 @@ CLI 要求：`cli/install.sh`、`uninstall.sh` 可装可卸；Invoke 合并环�
     { "name": "onRunFinalize", "order": 20, "invoke": ["clock.reset"] }
   ],
   "runtime": {
-    "cli": { "bin": "qt-sut-sys-clock-dial", "pingArgs": ["ping"] }
+    "cli": {
+      "bin": "qt-sut-sys-clock-dial",
+      "pingArgs": ["ping"],
+      "argMap": { "at": "--at", "by": "--by" }
+    }
   }
 }
 ```
@@ -486,7 +490,7 @@ Web 入口：**项目详情 → 插件挂载**（`/project/testProject/plugins/:
 | --- | --- | --- |
 | `qualitest.sut-db-archive-point` | `archive.*` | CLI `sdap` |
 | `qualitest.sut-db-scenario-seed` | `seed.*` | CLI `sdss` |
-| `qualitest.sut-sys-clock-dial` | `clock.*` | CLI |
+| `qualitest.sut-sys-clock-dial` | `clock.*` | CLI `qt-sut-sys-clock-dial` |
 | `qualitest.sut-exec-agent` | `agent.*` | 代理进程 + `providesExecChannel` |
 | `qualitest.sut-net-chaos` | `net.*` | CLI（后置） |
 
@@ -757,5 +761,5 @@ Prepare/Finalize：**§4.2** 排序。
 **官方包**
 
 - [x] 存档点 CLI + 徽章
-- [x] 拨钟样本（说明书含 Prepare/Finalize；宿主已调度 Finalize + `runOutcome`）
+- [x] 拨钟 CLI + Prepare/`prepareAt` + Finalize 复位
 - [x] 分机 `exec-agent` 全链路验收（通道推断单测 + `providesExecChannel` 启用探活；实机代理未起时仍走本机）

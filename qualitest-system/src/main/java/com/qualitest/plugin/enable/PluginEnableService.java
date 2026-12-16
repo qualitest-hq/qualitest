@@ -146,6 +146,8 @@ public class PluginEnableService {
             JSONObject config = PluginConfigJson.parseStrict(configJson);
             mergeMountIntoConfig(env.getTestProjectId(), manifest, config);
             configSchemaValidator.validate(manifest.getConfigSchema(), config);
+            // 跑前挂点若会设钟，环境必须给出绝对时间 prepareAt
+            requirePrepareAtIfNeeded(manifest, config);
             requireGates(env, manifest);
 
             if (manifest.isProvidesExecChannel()) {
@@ -556,6 +558,24 @@ public class PluginEnableService {
             throw new PluginException(PluginErrorCode.CONFIG_SCHEMA_INVALID, "环境不存在");
         }
         return env;
+    }
+
+    /**
+     * 跑前挂点若包含 clock.set，则环境配置必须提供非空白的 prepareAt。
+     * prepareAt 是否必填取决于挂点是否设钟，不能只靠配置 schema 的 required 列表判断。
+     */
+    private void requirePrepareAtIfNeeded(PluginManifest manifest, JSONObject config) {
+        // 只有跑前挂点声明了 clock.set 时，才把 prepareAt 当作启用必填项
+        boolean prepareSet = manifest.hooksOf(PluginHookName.ON_RUN_PREPARE).stream()
+                .anyMatch(h -> h.getInvoke().contains("clock.set"));
+        if (!prepareSet) {
+            return;
+        }
+        String prepareAt = config == null ? null : config.getString("prepareAt");
+        if (prepareAt == null || prepareAt.isBlank()) {
+            throw new PluginException(PluginErrorCode.CONFIG_SCHEMA_INVALID,
+                    "启用本插件须配置 prepareAt（Prepare 将按该绝对时间设钟）");
+        }
     }
 
     /**

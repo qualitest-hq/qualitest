@@ -46,7 +46,7 @@ import static org.mockito.Mockito.when;
 
 /**
  * 测 PluginEnableService「插件在环境里是否可用」的唯一口径：listActive / listActiveOnProject / requireActive，
- * 以及启用时拒绝第二个执行通道插件。
+ * 以及启用时拒绝第二个执行通道插件、Prepare 设钟缺 prepareAt。
  *
  * 边界：可用 = 绑定未删且 enabled=1、包已登记未删、说明书可解析、hostVersion 兼容；
  * 任一不满足时 listActive 静默跳过，requireActive 按原因码抛出。
@@ -220,6 +220,25 @@ class PluginEnableServiceActiveTest {
                 any(), eq(false), eq("CONFIG_SCHEMA_INVALID"), any(), any(), anyLong());
     }
 
+    /**
+     * 前提：说明书 Prepare 挂点 Invoke clock.set，环境已开破坏性总闸，config 无 prepareAt。
+     * 期望：启用失败 CONFIG_SCHEMA_INVALID。
+     */
+    @Test
+    @Order(7)
+    @DisplayName("Prepare 设钟缺 prepareAt 拒绝启用")
+    void enable_clockPrepareRequiresPrepareAt() {
+        registerClock("p.clock");
+        when(envService.selectTestProjectEnvById(ENV_ID)).thenReturn(TestProjectEnv.builder()
+                .testProjectEnvId(ENV_ID).testProjectId(PROJECT_ID).delStatus(0).allowDestructiveReset(1).build());
+        when(bindingService.selectTestPluginEnvBindingList(any())).thenReturn(List.of());
+
+        PluginException ex = assertThrows(PluginException.class,
+                () -> enableService.enable(ENV_ID, "p.clock", "{\"resetPolicy\":\"restore\"}"));
+        assertEquals(PluginErrorCode.CONFIG_SCHEMA_INVALID, ex.getErrorCode());
+        assertTrue(ex.getMessage().contains("prepareAt"));
+    }
+
     private void register(String pluginId, int hostMin, int delStatus) {
         String json = "{\"id\":\"" + pluginId + "\"}";
         packages.put(pluginId, TestPluginPackage.builder().pluginId(pluginId).manifestJson(json).delStatus(delStatus).build());
@@ -227,6 +246,27 @@ class PluginEnableServiceActiveTest {
                 .pluginId(pluginId)
                 .pluginVersion("0.1.0")
                 .hostVersion(PluginManifest.HostVersionSpec.builder().min(hostMin).build())
+                .build());
+    }
+
+    /** 登记一个跑前会调用 clock.set 的拨钟说明书，供启用缺 prepareAt 用例使用。 */
+    private void registerClock(String pluginId) {
+        String json = "{\"id\":\"" + pluginId + "\",\"clock\":true}";
+        packages.put(pluginId, TestPluginPackage.builder().pluginId(pluginId).manifestJson(json).delStatus(0).build());
+        manifests.put(json, PluginManifest.builder()
+                .pluginId(pluginId)
+                .pluginVersion("0.1.0")
+                .hostVersion(PluginManifest.HostVersionSpec.builder().min(1).build())
+                .hooks(List.of(PluginManifest.Hook.builder()
+                        .name("onRunPrepare")
+                        .order(80)
+                        .invoke(List.of("clock.set"))
+                        .build()))
+                .capabilities(List.of(PluginManifest.Capability.builder()
+                        .name("clock.set")
+                        .effect("write")
+                        .gate("destructive")
+                        .build()))
                 .build());
     }
 

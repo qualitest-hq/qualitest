@@ -29,8 +29,8 @@ import static org.mockito.Mockito.verify;
 /**
  * 测 PluginRunHookService：跑前参数生成与跑后结局透传。
  *
- * 边界：seed.apply 缺 scenarioId 拒跑；其它能力缺 scenarioId 传空参数；autoReset=false 传 noReset；
- * 跑前不传 runOutcome，跑后透传 runOutcome 且无参数工厂。
+ * 边界：seed.apply 缺 scenarioId 拒跑；clock.set 缺 prepareAt 拒跑；其它能力缺 scenarioId 传空参数；
+ * autoReset=false 传 noReset；跑前不传 runOutcome，跑后透传 runOutcome 且无参数工厂。
  *
  * 单跑：mvn test -DskipTests=false -pl qualitest-system -am -Dtest=PluginRunHookServiceTest
  */
@@ -43,6 +43,7 @@ class PluginRunHookServiceTest {
 
     private final TestProjectEnv env = TestProjectEnv.builder().testProjectEnvId(1L).testProjectId(2L).build();
 
+    /** 触发一次跑前调度，截获实际使用的参数工厂，便于单测直接喂 config。 */
     private PluginHookRunner.ArgsFactory capturePrepareArgs() {
         new PluginRunHookService(hookRunner, new StepResultWriter()).runPrepare(env, 9L, s -> { });
         ArgumentCaptor<PluginHookRunner.ArgsFactory> cap = ArgumentCaptor.forClass(PluginHookRunner.ArgsFactory.class);
@@ -80,11 +81,38 @@ class PluginRunHookServiceTest {
     }
 
     /**
+     * 前提：config 含 prepareAt（两侧空白）。
+     * 期望：clock.set 参数 at 为去空白后的绝对时间。
+     */
+    @Test
+    @Order(3)
+    @DisplayName("跑前参数：clock.set 取 prepareAt 为 at")
+    void prepareArgs_clockSetUsesPrepareAt() {
+        Map<String, Object> args = capturePrepareArgs().build("p.clock", "clock.set",
+                JSONObject.of("prepareAt", " 2030-01-01T00:00:00+08:00 "));
+        assertEquals("2030-01-01T00:00:00+08:00", args.get("at"));
+    }
+
+    /**
+     * 前提：config 无 prepareAt。
+     * 期望：clock.set 抛 CONFIG_SCHEMA_INVALID。
+     */
+    @Test
+    @Order(4)
+    @DisplayName("跑前参数：clock.set 缺 prepareAt 拒跑")
+    void prepareArgs_clockSetRequiresPrepareAt() {
+        PluginHookRunner.ArgsFactory factory = capturePrepareArgs();
+        PluginException ex = assertThrows(PluginException.class,
+                () -> factory.build("p.clock", "clock.set", new JSONObject()));
+        assertEquals(PluginErrorCode.CONFIG_SCHEMA_INVALID, ex.getErrorCode());
+    }
+
+    /**
      * 前提：跑后挂点，结局 aborted。
      * 期望：透传 runOutcome，无参数工厂。
      */
     @Test
-    @Order(3)
+    @Order(5)
     @DisplayName("跑后透传 runOutcome")
     void finalize_passesOutcome() {
         new PluginRunHookService(hookRunner, new StepResultWriter()).runFinalize(env, 9L, "aborted", s -> { });
