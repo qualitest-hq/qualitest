@@ -19,6 +19,8 @@
           </div>
           <p class="plugin-env-card__hint">
             <code>{{ item.pluginId }}</code>
+            <!-- 卡片直接展示已登记插件包的版本，便于和后面的 CLI 检查结果对照 -->
+            <span> · 包版本 {{ item.version || '-' }}</span>
             <span v-if="item.remarks"> · {{ item.remarks }}</span>
           </p>
           <p v-if="isHostIncompatible(item)" class="env-prod-warn plugin-env-card__host-warn">
@@ -64,6 +66,26 @@
         </template>
       </div>
 
+      <!-- 声明了 CLI 的插件才显示版本检查；未启用时也可以检查 -->
+      <div v-if="item.hasCli" class="plugin-env-card__version">
+        <el-button size="small" :loading="!!versionBusy[item.pluginId]" @click="onCheckVersion(item)">
+          检查 CLI 版本
+        </el-button>
+        <el-alert
+            v-if="versionResults[item.pluginId]"
+            :closable="false"
+            show-icon
+            :type="cliVersionAlertType(versionResults[item.pluginId].status)"
+            class="plugin-env-card__version-result"
+        >
+          <template #title>
+            <!-- 主句列出两个版本；版本不一致时在后面接升级引导 -->
+            <span>{{ cliVersionSummary(versionResults[item.pluginId]) }}</span>
+            <span v-if="upgradeGuide(item)" class="plugin-env-card__upgrade"> {{ upgradeGuide(item) }}</span>
+          </template>
+        </el-alert>
+      </div>
+
       <p v-if="itemErrors[item.pluginId]" class="env-prod-warn">{{ itemErrors[item.pluginId] }}</p>
 
       <PluginEnvRemotePanel
@@ -91,13 +113,15 @@
 <script setup>
 /**
  * 环境管理里的平台插件通用壳。
- * 拉取该环境下的插件列表后，统一画启用开关、configSchema 配置表单、能力按钮、远程面板等；
+ * 拉取该环境下的插件列表后，统一画启用开关、配置表单、能力按钮和远程面板。
+ * 卡片同时显示插件包版本；声明了 CLI 的插件可以手动检查被测端 CLI 版本，并在不一致时给出升级引导。
  * 具体字段与按钮由各插件返回数据驱动，本组件不写死某一插件的表单项。
- * hostCompatible 为 false 时展示「宿主不兼容」、禁止新启用、隐藏能力操作区；已启用仍可停用。
+ * 宿主不兼容时展示提示、禁止新启用并隐藏能力操作区；已经启用的插件仍可停用。
  */
 import { getCurrentInstance, reactive, ref, watch } from 'vue'
 import { checkPermi } from '@/utils/permission'
 import {
+  checkPluginCliVersion,
   disableEnvPlugin,
   enableEnvPlugin,
   invokeEnvPlugin,
@@ -106,6 +130,11 @@ import {
   sutPushInstall,
 } from '@/api/project/pluginHost'
 import { usePluginEnvUi } from '@/utils/plugin/pluginEnvUi'
+import {
+  cliVersionAlertType,
+  cliVersionSummary,
+  cliVersionUpgradeGuide,
+} from '@/utils/plugin/pluginCliVersion'
 /** 环境 configSchema 表单：JSON Schema 原样渲染 */
 import PluginSchemaForm from './PluginSchemaForm.vue'
 import PluginEnvRemotePanel from './PluginEnvRemotePanel.vue'
@@ -133,6 +162,10 @@ const openPanels = reactive({})
 const pingBusy = ref('')
 const pushBusy = ref('')
 const bindBusy = ref(false)
+/** 各插件版本检查进行中：pluginId → true */
+const versionBusy = reactive({})
+/** 各插件最近一次 CLI 版本检查结果：pluginId → 接口返回 */
+const versionResults = reactive({})
 
 function toneToTag(tone) {
   if (tone === 'warning') return 'warning'
@@ -258,6 +291,10 @@ async function reload({ changed = false } = {}) {
       ? await pluginEnvUi.refresh(props.envId)
       : await pluginEnvUi.load(props.envId, { force: true })
     items.value = list
+    // 重新加载插件列表时清掉上次检查结果，避免继续显示已经过期的版本对照
+    for (const key of Object.keys(versionResults)) {
+      delete versionResults[key]
+    }
     for (const item of list) {
       // 服务端已存 config 灌入表单草稿，供编辑或只读展示
       draftConfigs[item.pluginId] = parseJson(item.configJson)
@@ -362,6 +399,10 @@ async function onPushInstall(item, productId) {
       return
     }
     proxy?.$modal?.msgSuccess?.(`已推送 ${productId}`)
+    // 推送成功后立刻再检查一次，确认被测端 CLI 是否已经升到当前包版本
+    if (item.hasCli) {
+      await onCheckVersion(item)
+    }
   } catch (e) {
     itemErrors[item.pluginId] = e?.message || '推送失败'
   } finally {
@@ -383,6 +424,46 @@ async function onPushBind(item) {
     itemErrors[item.pluginId] = e?.message || '写入 bind 失败'
   } finally {
     bindBusy.value = false
+  }
+}
+
+/** 插件已启用、宿主兼容，并且声明了推送制品时，卡片上才会出现推送安装按钮。 */
+function pushVisible(item) {
+  return isRuntimeActive(item) && Array.isArray(item.pushProducts) && item.pushProducts.length > 0
+}
+
+/** 根据最近一次检查结果，生成该卡片的升级引导；推送按钮是否可见会影响引导文字。 */
+function upgradeGuide(item) {
+  return cliVersionUpgradeGuide(versionResults[item.pluginId], {
+    pushVisible: pushVisible(item),
+    providesExecChannel: !!item.providesExecChannel,
+  })
+}
+
+/**
+ * 请求后端探活该插件的 CLI，并把对照结果写到这张卡片上。
+ * 每个插件单独记录检查中状态，同时检查多个插件时互不影响。
+ * 请求失败或没有返回数据时，卡片显示不可达及失败原因。
+ */
+async function onCheckVersion(item) {
+  if (!props.envId || !item?.pluginId) return
+  versionBusy[item.pluginId] = true
+  try {
+    const res = await checkPluginCliVersion(props.envId, item.pluginId)
+    versionResults[item.pluginId] = res?.data || unreachableVersion(item, '版本检查没有返回结果')
+  } catch (e) {
+    versionResults[item.pluginId] = unreachableVersion(item, formatPluginError(e?.message) || '版本检查失败')
+  } finally {
+    delete versionBusy[item.pluginId]
+  }
+}
+
+/** 构造检查失败时的卡片结果，保留包版本，状态固定为不可达。 */
+function unreachableVersion(item, message) {
+  return {
+    status: 'UNREACHABLE',
+    packageVersion: item.version,
+    message,
   }
 }
 
@@ -423,6 +504,23 @@ defineExpose({ reload })
 .plugin-env-card__host-warn {
   margin: 6px 0 0;
   font-size: 12px;
+}
+/* 版本检查按钮和结果提示排在同一行，空间不够时换行 */
+.plugin-env-card__version {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+}
+/* 检查结果提示占据按钮右侧剩余宽度 */
+.plugin-env-card__version-result {
+  flex: 1 1 320px;
+}
+/* 升级引导接在结果主句后面，字重与主句区分开 */
+.plugin-env-card__upgrade {
+  margin-left: 4px;
+  font-weight: 400;
 }
 .plugin-env-card__actions {
   display: flex;

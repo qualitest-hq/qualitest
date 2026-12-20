@@ -171,7 +171,7 @@ qualitest.sut-db-archive-point-1.0.0.zip
 
 | 字段 | 必填 | 规则 |
 | --- | --- | --- |
-| `pluginId` / `pluginVersion` / `displayName` | 必须 | 身份；`pluginVersion` semver（与 CLI ping 的 `version` 比对） |
+| `pluginId` / `pluginVersion` / `displayName` | 必须 | 身份；`pluginVersion` semver（与 CLI ping 的 `version` 比对）。环境页插件卡片显示包版本，可点「检查 CLI 版本」对照被测端 ping 回报的版本；不一致时按通道提示推送安装、同机安装脚本或人工升级 |
 | `hostVersion` | 必须 | 插件声明认哪些宿主契约代际；对象 `{min, max?}`（见下） |
 | `remarks` | 可选 | 仅展示 |
 | `capabilities` | 必须（可 `[]`） | 本包私有能力；**禁止** `ui.*` |
@@ -557,7 +557,7 @@ Web 入口：**项目详情 → 插件挂载**（`/project/testProject/plugins/:
 | 记 | 不记 |
 | --- | --- |
 | Invoke（挂点 / 图步骤 / 环境页 / 横幅 / AI / MCP），含失败；跑流内带 `runId` | 点跑、暂停、HTTP/断言等非插件步骤；整次 Run 时间线仍看跑流详情 |
-| 装包、发现、卸包、启用、停用、保存挂载、推送安装、推送 bind | 列表、ping、打开页面等只读 |
+| 装包、发现、卸包、启用、停用、保存挂载、推送安装、推送 bind | 列表、ping、打开页面、环境页 CLI 版本检查等只读 |
 
 列表主句生成顺序：CLI 可选 `audit.summary` → 说明书 `auditTemplate` 填空 → 平台默认句。禁止插件 JS/JAR 转换器。stdout/stderr 由系统截取脱敏；能解析则详情展示「CLI 回包」。插件不能往审计表插行，也不能改壳上的成败与操作者。写库失败不阻断业务。
 

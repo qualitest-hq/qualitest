@@ -15,6 +15,7 @@ import com.qualitest.plugin.manifest.PluginManifest;
 import com.qualitest.project.domain.TestPluginEnvBinding;
 import com.qualitest.project.domain.TestProjectEnv;
 import com.qualitest.project.service.ITestProjectEnvService;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.MethodOrderer;
 import org.junit.jupiter.api.Order;
@@ -22,7 +23,6 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestMethodOrder;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
@@ -72,8 +72,17 @@ class PluginInvokerTest {
     @Mock
     private PluginAuditRecorder auditRecorder;
 
-    @InjectMocks
     private PluginInvoker invoker;
+
+    /**
+     * 构造调用入口。CLI 探活和能力执行都经过通道执行支撑，再落到本机通道或执行代理通道。
+     */
+    @BeforeEach
+    void setUpInvoker() {
+        invoker = new PluginInvoker(enableService, envService,
+                new PluginCliExecSupport(localExecChannel, execAgentChannel),
+                channelSupport, pluginProperties, auditRecorder);
+    }
 
     /**
      * 前提：环境存在，requireActive 因 hostVersion 不兼容抛 HOST_VERSION_MISMATCH。
@@ -269,6 +278,10 @@ class PluginInvokerTest {
                         .build());
     }
 
+    /**
+     * 准备一次能够走通的本机调用。探活和能力执行都返回成功。
+     * 探活输出没有 version，因此调用不会因为版本比对被拦住。
+     */
     private void stubSuccessfulInvoke(Long envId, Long projectId, String pluginId, String configJson) {
         when(envService.selectTestProjectEnvById(envId)).thenReturn(TestProjectEnv.builder()
                 .testProjectEnvId(envId)

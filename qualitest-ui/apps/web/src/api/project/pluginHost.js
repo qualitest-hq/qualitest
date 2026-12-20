@@ -190,6 +190,24 @@ export function pingSutPushAgent(envId) {
 }
 
 /**
+ * 对照指定环境中某个插件的包版本和被测端 CLI 探活版本。
+ * 只读取版本，不执行插件能力。插件未启用时也可以检查。
+ * 返回对照状态、包版本、CLI 版本、通道种类、升级方式、可推送制品，以及配置或挂载提示。
+ * 请求超时 60 秒，给被测端或执行代理探活留出等待时间。
+ * 插件标识会编码后放入路径，避免标识中的特殊字符破坏地址。
+ *
+ * @param {string|number} envId 环境标识
+ * @param {string} pluginId 插件标识
+ */
+export function checkPluginCliVersion(envId, pluginId) {
+  return request({
+    url: `/project/pluginHost/env/${envId}/plugins/${encodeURIComponent(pluginId)}/cli-version`,
+    method: 'get',
+    timeout: 60000,
+  })
+}
+
+/**
  * 经执行代理推送安装业务 CLI（如 sdap）。
  *
  * @param {string|number} envId 环境 ID

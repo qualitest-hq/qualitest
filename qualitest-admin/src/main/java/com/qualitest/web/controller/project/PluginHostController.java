@@ -14,6 +14,7 @@ import com.qualitest.plugin.discovery.PluginDiscoveryService;
 import com.qualitest.plugin.enable.PluginEnableService;
 import com.qualitest.plugin.install.PluginPackageInstallService;
 import com.qualitest.plugin.install.PluginPackageUninstallService;
+import com.qualitest.plugin.invoke.PluginCliVersionCheckService;
 import com.qualitest.plugin.invoke.PluginInvokeRequest;
 import com.qualitest.plugin.invoke.PluginInvokeResult;
 import com.qualitest.plugin.invoke.PluginInvoker;
@@ -64,6 +65,7 @@ import java.util.Map;
 
 /**
  * 平台插件宿主 HTTP 接口：包登记查询、zip 安装/卸载、发现、环境启用/停用、能力调用、项目挂载、环境 UI 投影。
+ * 还提供环境页对照插件包版本和被测端 CLI 探活版本的只读检查。
  * 插件原因码异常统一由 {@link #handlePluginException} 转成「原因码: 文案」失败响应。
  */
 @RestController
@@ -76,6 +78,8 @@ public class PluginHostController extends BaseController {
     private final PluginPackageInstallService installService;
     private final PluginPackageUninstallService uninstallService;
     private final PluginInvoker pluginInvoker;
+    /** 环境页对照插件包版本与被测端 CLI 探活版本 */
+    private final PluginCliVersionCheckService cliVersionCheckService;
     private final SutPushService sutPushService;
     private final ArtifactTokenStore artifactTokenStore;
     private final PluginPaths pluginPaths;
@@ -251,6 +255,19 @@ public class PluginHostController extends BaseController {
     }
 
     /**
+     * 对照指定环境中某个已登记插件的包版本和被测端 CLI 探活版本。
+     * 需要环境查看权限。插件在该环境尚未启用时也可以检查。
+     * 返回包版本、CLI 版本、对照状态、通道种类、升级方式，以及配置或挂载不合格时的提示。
+     * 本接口只探活，不执行插件能力，也不写入插件审计。
+     */
+    @PreAuthorize("@ss.hasPermi('project:testPluginEnvBinding:list')")
+    @GetMapping("/env/{envId}/plugins/{pluginId}/cli-version")
+    public R<Map<String, Object>> cliVersion(@PathVariable Long envId, @PathVariable String pluginId) {
+        requireEnvCapability(envId, TestProjectMemberPerm.ENV_VIEW);
+        return R.ok(cliVersionCheckService.check(envId, pluginId));
+    }
+
+    /**
      * 经执行代理推送安装业务 CLI；productId 须在说明书 push.products 中。
      */
     @PreAuthorize("@ss.hasPermi('project:testPluginEnvBinding:edit')")
@@ -331,8 +348,9 @@ public class PluginHostController extends BaseController {
     /**
      * 汇总某环境下的插件 UI 投影。
      * 对本环境可用的包（与挂点、调用同一判定）：输出顶栏徽章 badges、横幅 banners、调色板节点 paletteNodes。
-     * 对全部已登记包：输出环境页行 env（启用状态、兼容标记、config、挂载、hooks、
+     * 对全部已登记包：输出环境页行 env（启用状态、兼容标记、包版本、是否声明可执行文件、config、挂载、hooks、
      * 以及该包全部 paletteNodes，供模板或可用性判断，不限是否启用）。
+     * 是否声明可执行文件决定环境页是否显示检查 CLI 版本按钮。
      */
     @PreAuthorize("@ss.hasPermi('project:testPluginEnvBinding:list')")
     @GetMapping("/env/{envId}/ui")
@@ -374,6 +392,8 @@ public class PluginHostController extends BaseController {
             row.put("configJson", binding == null ? null : binding.getConfigJson());
             row.put("configSchema", manifest.getConfigSchema());
             row.put("providesExecChannel", manifest.isProvidesExecChannel());
+            // 说明书声明了可执行文件时，环境页显示检查 CLI 版本按钮
+            row.put("hasCli", manifest.hasCliRuntime());
             row.put("projectMount", manifest.getProjectMount());
             row.put("hooks", manifest.getHooks());
             row.put("capabilities", manifest.getCapabilities());

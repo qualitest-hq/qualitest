@@ -141,7 +141,7 @@
                           :model-value="customColorPickerValue"
                           :predefine="ENV_COLOR_PRESETS.filter(Boolean)"
                           popper-class="env-manage-color-picker-popper"
-                          show-alpha="false"
+                          :show-alpha="false"
                           size="small"
                           @update:model-value="onCustomEnvColorChange"
                       />
