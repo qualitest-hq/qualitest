@@ -218,9 +218,7 @@ public class TestProjectServiceImpl implements ITestProjectService {
         }
         String source = FlowExternalChangeSourceHolder.getOrDefault();
         for (Long id : testProjectIdList) {
-            if (id != null) {
-                flowExternalChangePublisher.publishProjectDeleted(id, source);
-            }
+            flowExternalChangePublisher.publishProjectDeleted(id, source);
         }
     }
 

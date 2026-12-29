@@ -134,9 +134,7 @@ public class ProjectAuthTemplateApplyService {
             throw new ServiceException("项目不存在");
         }
         ProjectAuthConfig current = ProjectAuthConfigSupport.parse(project.getAuthProfiles());
-        current.setAuthProfiles(current.getAuthProfiles() == null
-                ? new ArrayList<>()
-                : new ArrayList<>(current.getAuthProfiles()));
+        current.setAuthProfiles(new ArrayList<>(current.getAuthProfiles()));
 
         List<ProjectAuthProfile> incomingProfiles = new ArrayList<>();
 
@@ -215,14 +213,12 @@ public class ProjectAuthTemplateApplyService {
             TestProjectTemplate template, TemplateAuthProfile source, String profileName) {
         String headerName;
         String headerValueTemplate;
-        if (source != null && source.hasCompleteHeader()) {
+        if (source.hasCompleteHeader()) {
             headerName = source.getHeaderName();
             headerValueTemplate = source.getHeaderValueTemplate();
         } else {
-            DerivedCredential derived = null;
-            if (source != null) {
-                derived = PrefabricatedTemplateExtrasSupport.deriveCredentialFromShortcut(source.getCredential());
-            }
+            DerivedCredential derived = PrefabricatedTemplateExtrasSupport.deriveCredentialFromShortcut(
+                    source.getCredential());
             if (derived == null) {
                 String assetKey = credentialAssetKey(source);
                 derived = PrefabricatedTemplateExtrasSupport.deriveCredentialForAsset(
@@ -244,22 +240,22 @@ public class ProjectAuthTemplateApplyService {
         return ProjectAuthProfile.builder()
                 .id(String.valueOf(IdUtil.getSnowflakeNextId()))
                 .name(profileName)
-                .match(source != null ? source.getMatch() : null)
+                .match(source.getMatch())
                 .headerName(headerName)
                 .headerValueTemplate(headerValueTemplate)
-                .responseConvention(source != null ? source.getResponseConvention() : null)
+                .responseConvention(source.getResponseConvention())
                 .build();
     }
 
     /** 取本条端在项目中落库用的名称（委托 resolveTemplateProfileName）。 */
     private static String resolveProfileName(TemplateAuthProfile source, String templateName, int profileCount) {
         return PrefabricatedTemplateExtrasSupport.resolveTemplateProfileName(
-                source != null ? source.getName() : null, templateName, profileCount);
+                source.getName(), templateName, profileCount);
     }
 
     /** 从 credential.asset 读素材入口；无则 null（单端回落取流中首条 extracts）。 */
     private static String credentialAssetKey(TemplateAuthProfile source) {
-        if (source == null || source.getCredential() == null) {
+        if (source.getCredential() == null) {
             return null;
         }
         return StrUtil.trimToNull(source.getCredential().getString("asset"));
@@ -281,24 +277,19 @@ public class ProjectAuthTemplateApplyService {
 
     /** 把预制接口插入项目接口表；已有相同 method+path 则整条跳过。 */
     private void seedApis(Long testProjectId, List<PrefabricatedApi> toSeed) {
-        if (toSeed == null || toSeed.isEmpty()) {
+        if (toSeed.isEmpty()) {
             return;
         }
         Map<String, TestProjectApi> existing = new HashMap<>();
         List<TestProjectApi> dbList = testProjectApiService.selectTestProjectApiList(
                 TestProjectApi.builder().testProjectId(testProjectId).delStatus(0).build());
-        if (dbList != null) {
-            for (TestProjectApi api : dbList) {
-                existing.putIfAbsent(ApiImportMatchSupport.buildIdentity(api), api);
-            }
+        for (TestProjectApi api : dbList) {
+            existing.putIfAbsent(ApiImportMatchSupport.buildIdentity(api), api);
         }
         Map<String, Long> groupCache = new HashMap<>();
         List<TestProjectApi> inserts = new ArrayList<>();
         Date now = DateUtils.getNowDate();
         for (PrefabricatedApi prefab : toSeed) {
-            if (prefab == null || StrUtil.isBlank(prefab.getApiPath())) {
-                continue;
-            }
             String requestJson = serializeRequestConfig(prefab);
             String identity = ApiImportMatchSupport.buildIdentity(requestJson, prefab.getApiPath());
             if (existing.containsKey(identity)) {
@@ -310,20 +301,20 @@ public class ProjectAuthTemplateApplyService {
                     .testProjectId(testProjectId)
                     .apiGroupId(TestProjectApiGroupResolveSupport.resolve(
                             testProjectApiGroupService, testProjectId, prefab.getApiGroup(), groupCache))
-                    .apiStatus(StrUtil.blankToDefault(prefab.getApiStatus(), "normal"))
+                    .apiStatus(prefab.getApiStatus())
                     .apiGroup(StrUtil.blankToDefault(prefab.getApiGroup(),
                             TestProjectApiGroupResolveSupport.DEFAULT_API_GROUP))
-                    .apiName(StrUtil.blankToDefault(prefab.getApiName(), prefab.getApiPath()))
-                    .apiDescription(StrUtil.trimToNull(prefab.getApiDescription()))
-                    .apiPath(ProjectAuthConfigSupport.normalizeApiPath(prefab.getApiPath()))
-                    .protocolType(StrUtil.blankToDefault(prefab.getProtocolType(), "http"))
+                    .apiName(prefab.getApiName())
+                    .apiDescription(prefab.getApiDescription())
+                    .apiPath(prefab.getApiPath())
+                    .protocolType(prefab.getProtocolType())
                     .requestConfig(requestJson)
                     .responseConfig(serializeJsonColumn(prefab.getResponseConfig(), EMPTY_RESPONSE_CONFIG))
                     .requestValue(serializeJsonObject(prefab.getRequestValue()))
                     .responseValue(serializeJsonObject(prefab.getResponseValue()))
                     .syncProtected(Integer.valueOf(1).equals(prefab.getSyncProtected()) ? 1 : 0)
-                    .preRequestScript(StrUtil.trimToNull(prefab.getPreRequestScript()))
-                    .postRequestScript(StrUtil.trimToNull(prefab.getPostRequestScript()))
+                    .preRequestScript(prefab.getPreRequestScript())
+                    .postRequestScript(prefab.getPostRequestScript())
                     .delStatus(0)
                     .build();
             api.setCreateTime(now);
@@ -348,11 +339,9 @@ public class ProjectAuthTemplateApplyService {
         Set<String> existingNames = new HashSet<>();
         List<TestFlow> existing = testFlowService.selectTestFlowList(
                 TestFlow.builder().testProjectId(testProjectId).delStatus(0).build());
-        if (existing != null) {
-            for (TestFlow flow : existing) {
-                if (flow != null && StrUtil.isNotBlank(flow.getFlowName())) {
-                    existingNames.add(flow.getFlowName().trim());
-                }
+        for (TestFlow flow : existing) {
+            if (StrUtil.isNotBlank(flow.getFlowName())) {
+                existingNames.add(flow.getFlowName().trim());
             }
         }
         Map<String, Long> apiIdByIdentity = loadApiIdIndex(testProjectId);
@@ -385,10 +374,7 @@ public class ProjectAuthTemplateApplyService {
     private Map<String, Long> buildSynthApiIdMap(TestProjectTemplate template, Map<String, Long> apiIdByIdentity) {
         Map<String, Long> map = new LinkedHashMap<>();
         for (PrefabricatedApi api : parseApis(template)) {
-            if (api == null || StrUtil.isBlank(api.getApiPath())) {
-                continue;
-            }
-            String synth = StrUtil.trimToNull(api.getTestProjectApiId());
+            String synth = api.getTestProjectApiId();
             if (synth == null) {
                 continue;
             }
@@ -408,10 +394,10 @@ public class ProjectAuthTemplateApplyService {
      */
     private void seedProjectEnvFromTemplate(Long testProjectId, TestProjectTemplate template) {
         List<PrefabEnv> prefabEnvs = PrefabricatedTemplateExtrasSupport.parseEnvs(template.getTemplateEnvs());
-        PrefabEnv prefab = prefabEnvs.isEmpty() ? null : prefabEnvs.get(0);
-        if (prefab == null) {
+        if (prefabEnvs.isEmpty()) {
             return;
         }
+        PrefabEnv prefab = prefabEnvs.get(0);
         TestProjectEnv target = firstProjectEnv(testProjectId);
         if (target == null) {
             log.warn("模板「{}」有预制环境但项目无环境，跳过（建项须先建默认环境再 Apply）",
@@ -463,7 +449,7 @@ public class ProjectAuthTemplateApplyService {
     private TestProjectEnv firstProjectEnv(Long testProjectId) {
         List<TestProjectEnv> envs = testProjectEnvService.selectTestProjectEnvList(
                 TestProjectEnv.builder().testProjectId(testProjectId).delStatus(0).build());
-        if (envs == null || envs.isEmpty()) {
+        if (envs.isEmpty()) {
             return null;
         }
         return envs.get(0);
@@ -506,27 +492,20 @@ public class ProjectAuthTemplateApplyService {
         if (mounts.isEmpty()) {
             return;
         }
-        String templateLabel = StrUtil.blankToDefault(template.getTemplateName(), String.valueOf(template.getTestProjectTemplateId()));
+        String templateLabel = template.getTemplateName();
         for (PrefabPluginMount mount : mounts) {
-            if (mount == null || StrUtil.isBlank(mount.getPluginId())) {
-                continue;
-            }
-            String pluginId = mount.getPluginId().trim();
+            String pluginId = mount.getPluginId();
             // 一次查出含软删：未删跳过；软删复活；无行新增
             List<TestPluginProjectMount> existingRows = pluginProjectMountService.selectTestPluginProjectMountList(
                     TestPluginProjectMount.builder()
                             .testProjectId(testProjectId)
                             .pluginId(pluginId)
                             .build());
-            TestPluginProjectMount existing = (existingRows == null || existingRows.isEmpty())
-                    ? null
-                    : existingRows.get(0);
+            TestPluginProjectMount existing = existingRows.isEmpty() ? null : existingRows.get(0);
             if (existing != null && (existing.getDelStatus() == null || existing.getDelStatus() == 0)) {
                 continue;
             }
-            JSONObject mountObj = mount.getMountJson() == null
-                    ? new JSONObject()
-                    : new JSONObject(mount.getMountJson());
+            JSONObject mountObj = new JSONObject(mount.getMountJson());
             var manifestOpt = pluginEnableService.findManifest(pluginId);
             if (manifestOpt.isPresent()) {
                 try {
@@ -566,13 +545,7 @@ public class ProjectAuthTemplateApplyService {
         Map<String, Long> index = new LinkedHashMap<>();
         List<TestProjectApi> dbList = testProjectApiService.selectTestProjectApiList(
                 TestProjectApi.builder().testProjectId(testProjectId).delStatus(0).build());
-        if (dbList == null) {
-            return index;
-        }
         for (TestProjectApi api : dbList) {
-            if (api == null) {
-                continue;
-            }
             String identity = ApiImportMatchSupport.buildIdentity(api);
             index.putIfAbsent(identity, api.getTestProjectApiId());
         }
@@ -612,8 +585,7 @@ public class ProjectAuthTemplateApplyService {
     /** 预制接口去重键：METHOD + 规范化路径；缺 method 按 GET。 */
     private String prefabricatedIdentity(PrefabricatedApi api) {
         String method = ProjectAuthConfigSupport.prefabricatedHttpMethod(api);
-        String path = ProjectAuthConfigSupport.normalizeApiPath(api.getApiPath());
-        return (method != null ? method : "GET") + " " + path;
+        return (method != null ? method : "GET") + " " + api.getApiPath();
     }
 
     /** 模板 id 去重并保持原顺序。 */

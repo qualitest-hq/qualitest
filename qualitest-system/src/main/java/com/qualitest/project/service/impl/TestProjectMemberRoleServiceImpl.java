@@ -21,7 +21,6 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Objects;
@@ -120,12 +119,6 @@ public class TestProjectMemberRoleServiceImpl implements ITestProjectMemberRoleS
         if (Objects.isNull(testProjectMemberRole.getTestProjectMemberRoleId())) {
             testProjectMemberRole.setTestProjectMemberRoleId(IdUtil.getSnowflakeNextId());
         }
-        if (testProjectMemberRole.getDelStatus() == null) {
-            testProjectMemberRole.setDelStatus(0L);
-        }
-        if (testProjectMemberRole.getEnableStatus() == null) {
-            testProjectMemberRole.setEnableStatus(1L);
-        }
         testProjectMemberRole.setCreateTime(DateUtils.getNowDate());
         return testProjectMemberRoleMapper.insertTestProjectMemberRole(testProjectMemberRole);
     }
@@ -175,9 +168,6 @@ public class TestProjectMemberRoleServiceImpl implements ITestProjectMemberRoleS
     public int logicDeleteTestProjectMemberRoleById(Long testProjectMemberRoleId) {
         assertRoleDeletable(testProjectMemberRoleId);
         TestProjectMemberRole existing = testProjectMemberRoleMapper.selectTestProjectMemberRoleById(testProjectMemberRoleId);
-        if (existing == null) {
-            return 0;
-        }
         // 软删前改写 role_key，避免 UNIQUE(role_key) 阻止重建同名角色
         String deletedKey = existing.getRoleKey() + "__deleted__" + testProjectMemberRoleId;
         TestProjectMemberRole keyRewrite = TestProjectMemberRole.builder()
@@ -264,7 +254,7 @@ public class TestProjectMemberRoleServiceImpl implements ITestProjectMemberRoleS
             return Collections.emptySet();
         }
         List<String> codes = testProjectMemberRolePermMapper.selectPermCodesByRoleId(role.getTestProjectMemberRoleId());
-        Set<String> set = codes == null ? new LinkedHashSet<>() : new LinkedHashSet<>(codes);
+        Set<String> set = new LinkedHashSet<>(codes);
         redisCache.setCacheObject(cacheKey, set, CACHE_HOURS, TimeUnit.HOURS);
         return set;
     }
@@ -284,10 +274,8 @@ public class TestProjectMemberRoleServiceImpl implements ITestProjectMemberRoleS
         }
         List<TestProjectMemberRoleResult> all = testProjectMemberRoleMapper.selectTestProjectMemberRoleResultList(
                 TestProjectMemberRoleParams.builder().delStatus(0L).build());
-        if (all != null) {
-            for (TestProjectMemberRoleResult row : all) {
-                evictPermCache(row.getRoleKey());
-            }
+        for (TestProjectMemberRoleResult row : all) {
+            evictPermCache(row.getRoleKey());
         }
     }
 
@@ -327,12 +315,9 @@ public class TestProjectMemberRoleServiceImpl implements ITestProjectMemberRoleS
     @Override
     public int updateRoleWithPerms(TestProjectMemberRoleSaveParams params) {
         validateSaveParams(params, false);
-        if (params.getTestProjectMemberRoleId() == null) {
-            throw new ServiceException("请指定角色");
-        }
         TestProjectMemberRole existing =
                 testProjectMemberRoleMapper.selectTestProjectMemberRoleById(params.getTestProjectMemberRoleId());
-        if (existing == null || (existing.getDelStatus() != null && existing.getDelStatus() == 1L)) {
+        if (existing == null || existing.getDelStatus() == 1L) {
             throw new ServiceException("角色不存在");
         }
         String newKey = params.getRoleKey().trim();

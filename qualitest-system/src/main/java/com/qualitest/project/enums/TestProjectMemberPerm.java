@@ -119,9 +119,6 @@ public enum TestProjectMemberPerm {
      * @return 枚举或 null
      */
     public static TestProjectMemberPerm getByCode(String code) {
-        if (code == null || code.isEmpty()) {
-            return null;
-        }
         for (TestProjectMemberPerm perm : values()) {
             if (perm.code.equals(code)) {
                 return perm;

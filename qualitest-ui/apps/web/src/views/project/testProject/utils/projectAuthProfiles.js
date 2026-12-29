@@ -225,9 +225,7 @@ export function buildAuthProfiles(form) {
   if (err) {
     throw new Error(err)
   }
-  const profiles = (form?.profiles || [])
-    .map(rowToProfile)
-    .filter((p) => p.id)
+  const profiles = (form?.profiles || []).map(rowToProfile)
 
   if (!profiles.length) {
     return null

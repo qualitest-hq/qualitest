@@ -38,9 +38,6 @@ public enum TestProjectMemberRole {
      * @return 匹配枚举或 null
      */
     public static TestProjectMemberRole getByCodeOrNull(String code) {
-        if (code == null) {
-            return null;
-        }
         for (TestProjectMemberRole memberRole : values()) {
             if (memberRole.code.equals(code)) {
                 return memberRole;

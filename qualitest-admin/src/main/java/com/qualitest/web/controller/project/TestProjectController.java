@@ -262,7 +262,7 @@ public class TestProjectController extends BaseController {
         testProjectMemberService.requireCapability(testProjectId, TestProjectMemberPerm.PROJECT_EDIT);
         List<String> warnings = projectAuthTemplateApplyService.apply(
                 testProjectId, params != null ? params.getTemplateIds() : null);
-        return R.ok(warnings == null ? List.of() : warnings);
+        return R.ok(warnings);
     }
 
     /**

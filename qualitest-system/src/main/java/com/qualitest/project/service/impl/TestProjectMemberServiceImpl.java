@@ -226,14 +226,14 @@ public class TestProjectMemberServiceImpl implements ITestProjectMemberService {
 
     /**
      * 将指定用户设为所有者：其余所有者降为管理员，并更新项目 owner_id。
-     * 目标角色非所有者或参数不完整时不处理。
+     * 目标角色非所有者时不处理。
      *
      * @param testProjectId 项目 id
      * @param newOwnerUserId 新所有者用户 id
      * @param memberRole 待写入的成员角色
      */
     private void transferProjectOwner(Long testProjectId, Long newOwnerUserId, String memberRole) {
-        if (!isOwnerRole(memberRole) || testProjectId == null || newOwnerUserId == null) {
+        if (!isOwnerRole(memberRole)) {
             return;
         }
         testProjectMemberMapper.demoteOtherOwnersToAdmin(testProjectId, newOwnerUserId);
@@ -258,7 +258,7 @@ public class TestProjectMemberServiceImpl implements ITestProjectMemberService {
      * @param member 目标成员
      */
     private void assertNotOwner(TestProjectMember member) {
-        if (member != null && isOwnerRole(member.getMemberRole())) {
+        if (isOwnerRole(member.getMemberRole())) {
             throw new ServiceException(KEEP_ONE_OWNER_MSG);
         }
     }

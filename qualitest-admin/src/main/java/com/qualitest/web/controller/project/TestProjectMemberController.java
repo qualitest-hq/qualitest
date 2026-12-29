@@ -93,7 +93,7 @@ public class TestProjectMemberController extends BaseController {
     @GetMapping(value = "/{testProjectMemberId}")
     public R<TestProjectMemberResult> getInfo(@PathVariable("testProjectMemberId") Long testProjectMemberId) {
         TestProjectMemberResult result = testProjectMemberService.selectTestProjectMemberResult(testProjectMemberId);
-        if (result != null && result.getTestProjectId() != null) {
+        if (result != null) {
             testProjectMemberService.requireCapability(result.getTestProjectId(), TestProjectMemberPerm.MEMBER_VIEW);
         }
         return ok(result);
