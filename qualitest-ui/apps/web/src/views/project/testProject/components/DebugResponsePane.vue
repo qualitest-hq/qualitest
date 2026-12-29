@@ -8,6 +8,8 @@
             {{ debugResponse.status }} {{ debugResponse.statusText }}
           </span>
           <span v-if="debugResponse.durationMs != null" class="debug-duration">{{ debugResponse.durationMs }} ms</span>
+          <!-- 调试台只看 HTTP 状态和正文，不套节点上的业务码判定 -->
+          <span class="debug-http-only-hint">仅 HTTP 层</span>
         </template>
       </div>
     </div>
@@ -172,7 +174,7 @@ const props = defineProps({
   activeRespTab: {type: String, default: 'body'},
   debugScriptTestsBadge: {type: Number, default: 0},
   formatResponseHeaders: {type: Function, required: true},
-  /** 当前接口 responseConfig JSON；用于对照期望响应形态是否与实际正文一致 */
+  /** 当前接口 responseConfig JSON；用于对照期望响应形态和实际正文 */
   responseConfigText: {type: String, default: ''}
 })
 
@@ -243,6 +245,11 @@ const expectedMismatchHint = computed(() => {
     background: #fef2f2;
     color: #b91c1c;
   }
+}
+
+.debug-http-only-hint {
+  color: var(--pd-text-muted);
+  font-size: 12px;
 }
 
 .debug-duration {

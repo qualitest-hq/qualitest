@@ -11,11 +11,14 @@ import com.qualitest.project.auth.ManagedAuthHeaderSupport;
 import com.qualitest.common.utils.DateUtils;
 import com.qualitest.flow.diagnose.ApiFlowHealthPersistService;
 import com.qualitest.project.domain.TestProjectApi;
+import com.qualitest.project.domain.TestProjectApiGroup;
+import com.qualitest.project.mapper.TestProjectApiGroupMapper;
 import com.qualitest.project.mapper.TestProjectApiMapper;
 import com.qualitest.project.params.TestProjectApiParams;
 import com.qualitest.project.result.TestProjectApiResult;
 import com.qualitest.project.service.ITestProjectApiService;
 import com.qualitest.project.service.ITestProjectService;
+import com.qualitest.project.support.ApiGroupPathSupport;
 import com.qualitest.project.support.TestProjectApiEffectiveConfigResolver;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
@@ -50,6 +53,9 @@ public class TestProjectApiServiceImpl implements ITestProjectApiService {
     @Autowired
     private ApiFlowHealthPersistService apiFlowHealthPersistService;
 
+    @Autowired
+    private TestProjectApiGroupMapper testProjectApiGroupMapper;
+
     /**
      * 查询测试项目API列表
      *
@@ -73,24 +79,31 @@ public class TestProjectApiServiceImpl implements ITestProjectApiService {
     }
 
     /**
-     * 查询测试项目APIResult列表
+     * 查询测试项目APIResult列表。
+     * 返回前按分组表回写各行 apiGroup 点号路径。
      *
      * @param params 测试项目APIParams
      * @return 测试项目APIResult集合
      */
     @Override
     public List<TestProjectApiResult> selectTestProjectApiResultList(TestProjectApiParams params) {
-        return testProjectApiMapper.selectTestProjectApiResultList(params);
+        List<TestProjectApiResult> list = testProjectApiMapper.selectTestProjectApiResultList(params);
+        fillApiGroupFromTree(list, params.getTestProjectId());
+        return list;
     }
 
     /**
      * 获取 API 详情；返回前将 request_value 叠加到 request/response，供调试/设计页直接展示有效配置。
+     * 同时按分组表回写 apiGroup 点号路径。
      */
     @Override
     public TestProjectApiResult selectTestProjectApiResult(Long testProjectApiId) {
         TestProjectApiResult result = testProjectApiMapper.selectTestProjectApiResult(testProjectApiId);
         result = applyEffectiveConfigForRead(result);
         fillManagedAuthHeader(result);
+        if (result != null) {
+            fillApiGroupFromTree(List.of(result), result.getTestProjectId());
+        }
         return result;
     }
 
@@ -369,8 +382,41 @@ public class TestProjectApiServiceImpl implements ITestProjectApiService {
     }
 
     /**
+     * 详情/列表展示分组名以分组表为准；无 apiGroupId 时保留行上文字列。
+     * 同一项目只查一次分组树。
+     */
+    private void fillApiGroupFromTree(List<TestProjectApiResult> rows, Long testProjectId) {
+        if (rows == null || rows.isEmpty()) {
+            return;
+        }
+        Map<Long, Map<Long, TestProjectApiGroup>> groupsByProject = new HashMap<>();
+        for (TestProjectApiResult result : rows) {
+            if (result.getApiGroupId() == null) {
+                continue;
+            }
+            Long projectId = testProjectId != null ? testProjectId : result.getTestProjectId();
+            if (projectId == null) {
+                continue;
+            }
+            Map<Long, TestProjectApiGroup> byId = groupsByProject.computeIfAbsent(projectId, this::loadGroupIndex);
+            String path = ApiGroupPathSupport.dottedPath(byId, result.getApiGroupId());
+            if (path != null) {
+                result.setApiGroup(path);
+            }
+        }
+    }
+
+    /** 加载项目未删除分组，并建成 id 到分组的索引，供拼点号路径。 */
+    private Map<Long, TestProjectApiGroup> loadGroupIndex(Long testProjectId) {
+        List<TestProjectApiGroup> groups = testProjectApiGroupMapper.selectTestProjectApiGroupList(
+                TestProjectApiGroup.builder().testProjectId(testProjectId).delStatus(0).build());
+        return ApiGroupPathSupport.indexById(groups);
+    }
+
+    /**
      * 从 requestValue 取出 auth 桶 JSON；无桶则 null。是否展示托管行由 ManagedAuthHeaderSupport 决定。
      */
+
     static String authJsonFromRequestValue(TestProjectApiResult result) {
         if (result == null) {
             return null;

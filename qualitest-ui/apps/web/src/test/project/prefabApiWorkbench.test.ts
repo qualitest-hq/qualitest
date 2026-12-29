@@ -1,6 +1,6 @@
 /**
  * 测谁：prefabApiWorkbench——预制接口 ↔ 工作台 detail、保存时结构 / 测值分仓、请求鉴权（requestValue.auth）补丁。
- * 边界：纯函数，无 UI / Pinia；请求鉴权写在 requestValue.auth；结构上不留参数值与示例。
+ * 边界：纯函数，无 UI / Pinia；请求鉴权写在 requestValue.auth；headers/cookies 也在 requestValue；结构上不留参数值与示例。
  * 单跑：pnpm test prefabApiWorkbench   （在 qualitest-ui 或 apps/web 下）
  */
 import { describe, expect, it } from 'vitest'
@@ -21,21 +21,20 @@ import {
 
 describe('prefabToWorkbenchDetail', () => {
   it('不造假项目主键，保留对象列与脚本', () => {
-    // 前提：一条带 headers / cookies 列的登录口
+    // 前提：一条带 requestValue.headers / cookies 的登录口
     const api = buildLoginApi({
-      headers: { 'X-Demo': '1' },
-      cookies: { sid: 'abc' },
+      requestValue: { auth: { mode: 'none' }, headers: { 'X-Demo': '1' }, cookies: { sid: 'abc' } },
       preRequestScript: 'console.log(1)',
     })
 
     const detail = prefabToWorkbenchDetail(api)
 
-    // 期望：无 testProjectId，配置仍为对象
+    // 期望：无 testProjectId，配置仍为对象；测值在 requestValue
     expect(detail.testProjectId).toBeUndefined()
     expect(detail.apiPath).toBe('/login')
     expect(detail.requestConfig.method).toBe('POST')
-    expect(detail.headers).toEqual({ 'X-Demo': '1' })
-    expect(detail.cookies).toEqual({ sid: 'abc' })
+    expect(detail.requestValue.headers).toEqual({ 'X-Demo': '1' })
+    expect(detail.requestValue.cookies).toEqual({ sid: 'abc' })
     expect(detail.preRequestScript).toBe('console.log(1)')
   })
 
@@ -62,11 +61,10 @@ describe('applyWorkbenchPersistToPrefab', () => {
       apiPath: '/api/login',
       requestConfig: JSON.stringify({
         method: 'PUT',
+        headerParams: [{ name: 'Authorization', value: 'Bearer x' }],
         body: { mode: 'json', json: { schema: { type: 'object' }, example: { a: 1 } } },
       }),
       responseConfig: JSON.stringify({ responses: [] }),
-      headers: JSON.stringify({ Authorization: 'Bearer x' }),
-      cookies: JSON.stringify({}),
       preRequestScript: '',
       postRequestScript: 'return true',
     }
@@ -79,9 +77,10 @@ describe('applyWorkbenchPersistToPrefab', () => {
       expect(result.api.apiPath).toBe('/api/login')
       expect(result.api.requestConfig.method).toBe('PUT')
       expect(result.api.requestConfig.body?.json?.example).toBeUndefined()
-      expect(result.api.requestValue).toEqual({ auth: { mode: 'none' }, body: { a: 1 } })
+      expect(result.api.requestValue.body).toEqual({ a: 1 })
+      expect(result.api.requestValue.headers).toEqual({ Authorization: 'Bearer x' })
       expect(result.api.requestValue.auth).toEqual({ mode: 'none' })
-      expect(result.api.headers).toEqual({ Authorization: 'Bearer x' })
+      expect(result.api).not.toHaveProperty('headers')
       expect(result.api.postRequestScript).toBe('return true')
       expect(result.api.apiName).toBe('登录')
     }
@@ -134,8 +133,6 @@ describe('applyWorkbenchPersistToPrefab', () => {
     // 前提：保存载荷没有请求结构
     const result = applyWorkbenchPersistToPrefab(buildLoginApi(), {
       apiPath: '/login',
-      headers: '{}',
-      cookies: '{}',
     })
 
     // 期望：不写回预制口
@@ -148,8 +145,6 @@ describe('applyWorkbenchPersistToPrefab', () => {
     const result = applyWorkbenchPersistToPrefab(buildLoginApi(), {
       apiPath: '/login',
       requestConfig: '{',
-      headers: '{}',
-      cookies: '{}',
       responseConfig: '{}',
     })
 
@@ -182,7 +177,7 @@ describe('peelPrefabResponseConfig / prefabResponseConfigForEdit', () => {
     const peeled = peelPrefabResponseConfig(edited, null)
     const back = prefabResponseConfigForEdit({ ...peeled })
 
-    // 期望：往返一致
+    // 期望：拆完再叠回，得到原来的编辑内容
     expect(back).toEqual(edited)
   })
 })

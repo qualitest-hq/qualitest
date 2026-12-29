@@ -299,7 +299,7 @@ class ProjectAuthConfigSupportTest {
     }
 
     /**
-     * 前提：预制口带描述、头、响应、测值、脚本；另有一条同 method+path 的重复口。
+     * 前提：预制口带描述、响应、测值、脚本；另有一条同 method+path 的重复口（path 写法不同）。
      * 期望：规范化后业务字段原样保留；重复口被去掉。
      */
     @Test
@@ -312,8 +312,6 @@ class ProjectAuthConfigSupportTest {
                 .apiGroup("管理端.系统.登录")
                 .apiDescription("管理端登录")
                 .requestConfig(Map.of("method", "POST"))
-                .headers(Map.of("X-Client", "qualitest"))
-                .cookies(Map.of("sid", "1"))
                 .responseConfig(Map.of("responses", List.of(Map.of("id", "ok"))))
                 .requestValue(requestValue("none", Map.of("username", "admin")))
                 .preRequestScript("pre()")
@@ -332,8 +330,6 @@ class ProjectAuthConfigSupportTest {
         assertEquals("管理端登录", api.getApiDescription());
         assertEquals("pre()", api.getPreRequestScript());
         assertEquals("post()", api.getPostRequestScript());
-        assertTrue(String.valueOf(api.getHeaders()).contains("X-Client"));
-        assertTrue(String.valueOf(api.getCookies()).contains("sid"));
         assertTrue(String.valueOf(api.getResponseConfig()).contains("ok"));
         assertTrue(String.valueOf(api.getRequestValue()).contains("admin"));
         assertEquals("none", ProjectAuthConfigSupport.prefabricatedAuthMode(api));

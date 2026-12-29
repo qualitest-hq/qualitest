@@ -307,8 +307,8 @@ function collectParamRowPools(draft: HttpWorkbenchDraft): KvRow[][] {
 }
 
 /**
- * 从草稿抽出节点试填值，按请求头、query、path、正文存放。
- * query、path 来自参数行；请求头合并声明头与 headerRows；
+ * 从草稿抽出节点试填值，按请求头、Cookie、query、path、正文存放。
+ * query、path 来自参数行；请求头合并声明头与 headerRows；Cookie 合并声明 Cookie 与 cookieRows；
  * 正文按 body.mode 取 urlencoded、formData 字段或 json.example。
  */
 export function buildRequestValueFromDraft(draft: HttpWorkbenchDraft): RequestValue {
@@ -327,7 +327,11 @@ export function buildRequestValueFromDraft(draft: HttpWorkbenchDraft): RequestVa
   const headers = { ...headerFromDeclared, ...headerFromRows };
   if (Object.keys(headers).length) rv.headers = headers;
 
-  const cookies = collectFilledParamDefaults(draft.cookieRows);
+  const cookieFromDeclared = collectFilledParamDefaults(
+    ((draft.requestConfig as Record<string, unknown>).cookieParams as KvRow[]) || [],
+  );
+  const cookieFromRows = collectFilledParamDefaults(draft.cookieRows);
+  const cookies = { ...cookieFromDeclared, ...cookieFromRows };
   if (Object.keys(cookies).length) rv.cookies = cookies;
 
   if (draft.auth && typeof draft.auth === 'object' && Object.keys(draft.auth).length) {

@@ -25,7 +25,7 @@ import java.util.function.Function;
  * 再由项目流检查 profile 定级（默认 API_MISSING=ERROR，其余 WARNING）。检查项：
  * <ul>
  *   <li>API 是否仍存在</li>
- *   <li>requestValue 的 headers/query/path 参数名是否还在 API 请求参数中</li>
+ *   <li>requestValue 的 headers/cookies/query/path 参数名是否还在 API 请求参数中</li>
  *   <li>body 类型 extracts 的路径是否还能在响应结构摘要里对上</li>
  * </ul>
  * 响应结构只做浅层摘要比对，深层字段可能漏报，属于粗检。
@@ -35,7 +35,7 @@ public class HttpNodeApiHealthChecker {
 
     /** 未绑定 API，或绑定的 API 查不到 */
     public static final String CODE_API_MISSING = "API_MISSING";
-    /** requestValue 的 headers/query/path 键名在 API 结构中已不存在（不自动删除测值） */
+    /** requestValue 的 headers/cookies/query/path 键名在 API 结构中已不存在（不自动删除测值） */
     public static final String CODE_ORPHAN_PARAM = "ORPHAN_PARAM";
     /** 抽取路径在响应结构摘要中找不到 */
     public static final String CODE_EXTRACT_PATH_MISSING = "EXTRACT_PATH_MISSING";
@@ -105,7 +105,7 @@ public class HttpNodeApiHealthChecker {
         // 结构 + 资产测值合成后的有效配置，作为参数名 / 响应路径的权威来源
         TestProjectApiEffectiveConfigResolver.EffectiveApiConfig effective =
                 TestProjectApiEffectiveConfigResolver.resolve(api);
-        Set<String> paramNames = collectParamNames(effective.getRequestConfig(), effective.getHeaders());
+        Set<String> paramNames = collectParamNames(effective.getRequestConfig());
         warnings.addAll(checkOrphanParams(nodeId, nodeName, apiId, data, paramNames));
 
         Set<String> schemaPaths = FlowDesignApiSummarizer.summarizeResponsePaths(effective.getResponseConfig());
@@ -114,7 +114,7 @@ public class HttpNodeApiHealthChecker {
     }
 
     /**
-     * 检查 requestValue 的 headers/query/path：
+     * 检查 requestValue 的 headers/cookies/query/path：
      * 键名若不在 API 参数集合中，记为孤儿测值告警。
      */
     private List<HttpNodeApiHealthWarning> checkOrphanParams(
@@ -128,7 +128,7 @@ public class HttpNodeApiHealthChecker {
         if (rv == null) {
             return warnings;
         }
-        for (String bucket : List.of("headers", "query", "path")) {
+        for (String bucket : List.of("headers", "cookies", "query", "path")) {
             JSONObject map = rv.getJSONObject(bucket);
             if (map == null || map.isEmpty()) {
                 continue;
@@ -327,14 +327,15 @@ public class HttpNodeApiHealthChecker {
     }
 
     /**
-     * 从有效请求配置收集参数名集合（query / path / header / body），忽略大小写。
+     * 从有效请求配置收集参数名集合（query / path / header / cookie / body），忽略大小写。
      */
-    static Set<String> collectParamNames(String requestConfig, String headersJson) {
+    static Set<String> collectParamNames(String requestConfig) {
         Set<String> names = new TreeSet<>(String.CASE_INSENSITIVE_ORDER);
-        JSONObject summary = FlowDesignApiSummarizer.summarizeRequest(requestConfig, headersJson);
+        JSONObject summary = FlowDesignApiSummarizer.summarizeRequest(requestConfig);
         appendParamNames(names, summary.getJSONArray("queryParams"));
         appendParamNames(names, summary.getJSONArray("pathParams"));
         appendParamNames(names, summary.getJSONArray("headerParams"));
+        appendParamNames(names, summary.getJSONArray("cookieParams"));
         appendParamNames(names, summary.getJSONArray("bodyParams"));
         return names;
     }

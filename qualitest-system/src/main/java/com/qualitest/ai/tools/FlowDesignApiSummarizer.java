@@ -58,33 +58,29 @@ public final class FlowDesignApiSummarizer {
     }
 
     /**
-     * 摘要请求结构侧：query/path/声明头/body 参数（含 type/约束）、
+     * 摘要请求结构侧：query/path/声明头/Cookie/body 参数（含 type/约束）、
      * 结构里 json.example 的正文预览（字段名 bodyExample）、body schema 叶节点。
-     * 接口测值请用 {@link #summarizeRequestValue}。
+     * 只读 requestConfig。接口试填值不在这里展开。
      */
-    public static JSONObject summarizeRequest(String requestConfig, String headersJson) {
+    public static JSONObject summarizeRequest(String requestConfig) {
         JSONObject out = new JSONObject();
         out.put("queryParams", new JSONArray());
         out.put("pathParams", new JSONArray());
         out.put("headerParams", new JSONArray());
+        out.put("cookieParams", new JSONArray());
         out.put("bodyParams", new JSONArray());
         // 结构层 body.json.example 的截断预览（非 request_value 测值）
         out.put("bodyExample", "");
         out.put("bodySchemaLeaves", new JSONArray());
         if (requestConfig == null || requestConfig.isBlank()) {
-            appendHeaderNames(out, headersJson);
             return out;
         }
         try {
             JSONObject rc = JSON.parseObject(requestConfig);
             out.put("queryParams", paramSummaries(rc.getJSONArray("queryParams"), true));
             out.put("pathParams", paramSummaries(rc.getJSONArray("pathParams"), true));
-            JSONArray headerParams = paramSummaries(rc.getJSONArray("headerParams"), true);
-            if (!headerParams.isEmpty()) {
-                out.put("headerParams", headerParams);
-            } else {
-                appendHeaderNames(out, headersJson);
-            }
+            out.put("headerParams", paramSummaries(rc.getJSONArray("headerParams"), true));
+            out.put("cookieParams", paramSummaries(rc.getJSONArray("cookieParams"), true));
             JSONObject body = rc.getJSONObject("body");
             if (body != null) {
                 String mode = body.getString("mode");
@@ -397,32 +393,6 @@ public final class FlowDesignApiSummarizer {
             return "array";
         }
         return "any";
-    }
-
-    private static void appendHeaderNames(JSONObject out, String headersJson) {
-        if (headersJson == null || headersJson.isBlank()) {
-            return;
-        }
-        try {
-            Object parsed = JSON.parse(headersJson);
-            if (parsed instanceof JSONObject obj) {
-                JSONArray summaries = new JSONArray();
-                for (String key : obj.keySet()) {
-                    if (key == null || key.isBlank()) {
-                        continue;
-                    }
-                    JSONObject summary = new JSONObject();
-                    summary.put("name", key.trim());
-                    summary.put("required", false);
-                    summaries.add(summary);
-                }
-                if (!summaries.isEmpty()) {
-                    out.put("headerParams", summaries);
-                }
-            }
-        } catch (Exception ignored) {
-            // ignore
-        }
     }
 
     /**

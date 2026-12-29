@@ -758,8 +758,6 @@ CREATE TABLE `test_project_api` (
   `api_path` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NOT NULL COMMENT 'API路径',
   `protocol_type` enum('http') CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NOT NULL COMMENT '协议类型',
   `request_config` json NOT NULL COMMENT '请求结构（method/参数定义/schema，不含调试测值）',
-  `headers` json NOT NULL COMMENT '调试发出的请求头 KV',
-  `cookies` json NOT NULL COMMENT '调试发出的 Cookie KV',
   `response_config` json NOT NULL COMMENT '响应结构（条目/schema，不含示例正文）',
   `request_value` json DEFAULT NULL COMMENT '请求测值（headers/cookies/auth/query/path/body），调试台使用',
   `response_value` json DEFAULT NULL COMMENT '响应测值（examples：响应条目 id → 示例正文）',

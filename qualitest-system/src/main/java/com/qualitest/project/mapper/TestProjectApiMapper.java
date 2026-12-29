@@ -128,4 +128,7 @@ public interface TestProjectApiMapper {
     List<TestProjectApi> searchApisByKeyword(@Param("testProjectId") Long testProjectId,
                                              @Param("keyword") String keyword,
                                              @Param("limit") int limit);
+
+    /** 按分组 id 回写接口行上的分组点号路径。 */
+    int updateApiGroupTextByGroupId(@Param("apiGroupId") Long apiGroupId, @Param("apiGroup") String apiGroup);
 }

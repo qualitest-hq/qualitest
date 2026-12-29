@@ -14,8 +14,8 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * 测 ApiImportUserConfigSupport：导入时用户覆盖层写入与「已配置」判定。
- * 边界：空 JSON/脚本；本地非空保留；双空写 "{}"；无 DB。
+ * 测 ApiImportUserConfigSupport：导入更新时前后置脚本的本地优先写入，以及 JSON/脚本是否已配置。
+ * 边界：空 JSON/脚本；本地脚本非空保留；无 DB。
  * 单跑：mvn test -DskipTests=false -pl qualitest-system -am -Dtest=ApiImportUserConfigSupportTest
  */
 @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
@@ -51,62 +51,11 @@ class ApiImportUserConfigSupportTest {
     }
 
     /**
-     * 前提：本地 JSON 非空，上传包也有内容。
-     * 期望：不调用 setter，保留本地值。
-     */
-    @Test
-    @Order(3)
-    @DisplayName("更新 JSON：本地非空时保留本地")
-    void applyJsonFieldOnUpdate_localNonEmpty_preserves() {
-        AtomicReference<String> written = new AtomicReference<>("unchanged");
-
-        ApiImportUserConfigSupport.applyJsonFieldOnUpdate(
-                "{\"token\":\"local\"}",
-                "{\"token\":\"incoming\"}",
-                written::set);
-
-        assertEquals("unchanged", written.get());
-    }
-
-    /**
-     * 前提：本地 JSON 为 {}，上传包含 X-Trace 头。
-     * 期望：写入上传包 JSON。
-     */
-    @Test
-    @Order(4)
-    @DisplayName("更新 JSON：本地为空时采用上传包")
-    void applyJsonFieldOnUpdate_localEmpty_usesIncoming() {
-        AtomicReference<String> written = new AtomicReference<>();
-
-        ApiImportUserConfigSupport.applyJsonFieldOnUpdate(
-                "{}",
-                "{\"X-Trace\":\"1\"}",
-                written::set);
-
-        assertEquals("{\"X-Trace\":\"1\"}", written.get());
-    }
-
-    /**
-     * 前提：本地与上传包 JSON 均为空。
-     * 期望：写入 "{}"。
-     */
-    @Test
-    @Order(5)
-    @DisplayName("更新 JSON：双方皆空时写入空对象")
-    void applyJsonFieldOnUpdate_bothEmpty_setsEmptyObject() {
-        AtomicReference<String> written = new AtomicReference<>();
-
-        ApiImportUserConfigSupport.applyJsonFieldOnUpdate(null, null, written::set);
-
-        assertEquals("{}", written.get());
-    }
-
-    /**
      * 前提：本地脚本非空，上传包脚本不同。
      * 期望：不覆盖，保留本地脚本。
      */
     @Test
-    @Order(6)
+    @Order(3)
     @DisplayName("更新脚本：本地非空时保留本地")
     void applyScriptFieldOnUpdate_localNonEmpty_preserves() {
         AtomicReference<String> written = new AtomicReference<>("local-script");
@@ -124,7 +73,7 @@ class ApiImportUserConfigSupportTest {
      * 期望：setter 收到 null。
      */
     @Test
-    @Order(7)
+    @Order(4)
     @DisplayName("更新脚本：本地为空时写入上传包（可为 null）")
     void applyScriptFieldOnUpdate_localEmpty_setsIncoming() {
         AtomicReference<String> written = new AtomicReference<>("placeholder");

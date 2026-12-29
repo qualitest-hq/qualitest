@@ -5,6 +5,7 @@ import com.alibaba.fastjson2.JSONObject;
 import com.qualitest.common.exception.ServiceException;
 import com.qualitest.project.result.TestProjectAssetResult;
 import com.qualitest.project.service.ITestProjectAssetService;
+import com.qualitest.project.support.AssetLibraryMergeSupport;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -39,7 +40,8 @@ public final class AssetUpsertSupport {
 
     /**
      * 把提案字段写入项目素材库。
-     * 当前库中无该 key 则新增，已有则按 id 更新；备注为空时更新保留原备注。
+     * 当前库中无该 key 则新增；已有则把 incoming 字段浅合并进原 value，未改字段保留。
+     * 备注为空时更新保留原备注。
      */
     public static void persistAsset(ITestProjectAssetService service,
                                     Long projectId,
@@ -59,8 +61,10 @@ public final class AssetUpsertSupport {
         if (existing == null) {
             service.insertTestProjectAsset(params.remark(remark).build());
         } else {
+            Object merged = AssetLibraryMergeSupport.mergeFieldMaps(existing.getValue(), fields);
             service.updateTestProjectAsset(params
                     .id(existing.getId())
+                    .value(merged)
                     .remark(remark != null ? remark : existing.getRemark())
                     .build());
         }

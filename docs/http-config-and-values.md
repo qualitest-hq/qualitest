@@ -18,7 +18,7 @@
   "id": 1001,
   "testProjectId": 1,
   "apiGroupId": 7,
-  "apiGroup": "auth",
+  "apiGroup": "auth",                     // 文字列副本；展示以 apiGroupId 对应分组表名为准，改分组名会回写
   "apiName": "登录",
   "apiPath": "/api/auth/login",
   "apiDescription": "",
@@ -154,16 +154,16 @@
 
 - 判定顺序：先 `status`，仅 2xx 通过后才判 `bizCode`；错误码 `TF_HTTP_STATUS` / `TF_BIZ_CODE`。
 - `until` 轮询未满足用 `TF_UNTIL_FAILED`（可重试）；后置脚本断言失败用 `TF_ASSERT_FAILED`（不重试）。
-- 非法 `mode` 抛 `TF_STEP_ERROR`，不静默回落。
+- 非法 `mode` 抛 `TF_STEP_ERROR`，不静默回落。`bizCode.mode` 只允许 `inherit` / `off`。
+- 调试台成功只表示 HTTP 层（通常 2xx）；跑流还会按节点 `successCheck` 判业务码。
 - 节点字段级写法见 [test-flow-nodes.md](./test-flow-nodes.md) 的 HTTP 节点章节。
 
 ---
 
-## 7. 遗留列 `headers` / `cookies`（导入边界）
+## 7. 接口资产不再有顶层 `headers` / `cookies`
 
-接口表 / IDEA `ApiImportItem` 仍可能带顶层 **`headers`**、**`cookies`** JSON 字符串列。  
-**测值与跑流权威只认** `requestValue.headers` / `requestValue.cookies`（及结构侧 `requestConfig.headerParams` / `cookieParams`）。
+接口表、详情、Web 保存、IDEA 导入项、模板预制口都**不再**出现顶层 `headers` / `cookies`。  
+测值只认 `requestValue.headers` / `requestValue.cookies`；声明只认 `requestConfig.headerParams` / `cookieParams`。
 
-- 新导入（MCP `import_apis`、现行 Web）：不要再往遗留列写业务测值。  
-- IDEA 旧包若仍传这两列：以现行导入服务是否拒收/忽略为准；对照表见 [mcp-tool-io.md §3.1](./mcp-tool-io.md)。  
-- 查阅与查冗余时：遗留列 ≠ 第二套 `requestValue`。
+- 导入包若仍带顶层 `headers` / `cookies`：不入库。测值只认 `requestValue`。  
+- 节点 `data.requestValue.headers` / `cookies`、HTTP 报文头不属于本条，形状不变。

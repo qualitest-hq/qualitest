@@ -38,6 +38,7 @@ export function collectGraphHttpApiIds(graphJson) {
   return ids
 }
 
+/** 从接口 requestConfig 读 HTTP 方法；缺省 GET，并转成大写。 */
 export function apiMethodOf(api) {
   try {
     const cfg = typeof api?.requestConfig === 'string' ? JSON.parse(api.requestConfig) : api?.requestConfig
@@ -47,6 +48,7 @@ export function apiMethodOf(api) {
   }
 }
 
+/** 接口身份键：方法 + 路径。 */
 export function apiIdentityOf(api) {
   return `${apiMethodOf(api)} ${String(api?.apiPath || '').trim()}`
 }
@@ -61,26 +63,51 @@ export function apiAuthModeOf(api) {
   }
 }
 
+/** 补前导斜杠，去掉末尾斜杠；空路径当成根路径 /。根路径保留。 */
+function normalizeApiPath(apiPath) {
+  let p = String(apiPath || '').trim()
+  if (!p) return '/'
+  if (!p.startsWith('/')) p = '/' + p
+  while (p.length > 1 && p.endsWith('/')) p = p.slice(0, -1)
+  return p
+}
+
+/**
+ * 把端上的 path 前缀收成匹配用前缀：空或根路径不参与匹配；
+ * 其余补前导斜杠和尾斜杠，避免 /api 误打到 /apix。
+ */
+function toMatchPrefix(rawPrefix) {
+  const raw = String(rawPrefix || '').trim()
+  if (!raw || raw === '/') return null
+  let p = raw.startsWith('/') ? raw : '/' + raw
+  if (!p.endsWith('/')) p = p + '/'
+  return p
+}
+
 /**
  * 按路径前缀最长命中判断接口归属哪个端，返回该端 id。
+ * 先把接口路径和各端前缀整理成可比较形态，再用「路径 + /」去匹配带尾斜杠的前缀。
  * profiles 为设置页端行（pathPrefixText 支持换行或逗号分隔）；都不命中时返回 null。
  */
 export function matchProfileIdByPath(apiPath, profiles) {
-  const path = String(apiPath || '').trim()
+  const path = normalizeApiPath(apiPath)
   let best = null
   let bestLen = -1
   for (const p of profiles || []) {
     const prefixes = splitPathLines(p?.pathPrefixText)
     for (const prefix of prefixes) {
-      if (path.startsWith(prefix) && prefix.length > bestLen) {
+      const matchPrefix = toMatchPrefix(prefix)
+      if (!matchPrefix) continue
+      if ((path + '/').startsWith(matchPrefix) && matchPrefix.length > bestLen) {
         best = String(p.id)
-        bestLen = prefix.length
+        bestLen = matchPrefix.length
       }
     }
   }
   return best
 }
 
+/** 下拉/列表展示用：方法、路径，有名称时再附上名称。 */
 export function apiLabelOf(api) {
   const method = apiMethodOf(api)
   const path = api?.apiPath || ''

@@ -4,14 +4,17 @@ import cn.hutool.core.util.IdUtil;
 import com.qualitest.common.utils.DateUtils;
 import com.qualitest.project.domain.TestProjectApiGroup;
 import com.qualitest.project.mapper.TestProjectApiGroupMapper;
+import com.qualitest.project.mapper.TestProjectApiMapper;
 import com.qualitest.project.params.TestProjectApiGroupParams;
 import com.qualitest.project.result.TestProjectApiGroupResult;
 import com.qualitest.project.service.ITestProjectApiGroupService;
+import com.qualitest.project.support.ApiGroupPathSupport;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 
 /**
@@ -24,6 +27,9 @@ import java.util.Objects;
 public class TestProjectApiGroupServiceImpl implements ITestProjectApiGroupService {
     @Autowired
     private TestProjectApiGroupMapper testProjectApiGroupMapper;
+
+    @Autowired
+    private TestProjectApiMapper testProjectApiMapper;
 
     /**
      * 查询测试项目API分组列表
@@ -95,7 +101,30 @@ public class TestProjectApiGroupServiceImpl implements ITestProjectApiGroupServi
     @Override
     public int updateTestProjectApiGroup(TestProjectApiGroup testProjectApiGroup) {
         testProjectApiGroup.setUpdateTime(DateUtils.getNowDate());
-        return testProjectApiGroupMapper.updateTestProjectApiGroup(testProjectApiGroup);
+        int rows = testProjectApiGroupMapper.updateTestProjectApiGroup(testProjectApiGroup);
+        // 改名后接口详情仍显示过期的分组文字，按树回写本分组及子孙
+        rewriteApiGroupText(testProjectApiGroup.getApiGroupId());
+        return rows;
+    }
+
+    /** 改分组名后，按分组树回写本分组及子孙接口行上的 api_group 文字。 */
+    private void rewriteApiGroupText(Long apiGroupId) {
+        if (apiGroupId == null) {
+            return;
+        }
+        TestProjectApiGroup current = testProjectApiGroupMapper.selectTestProjectApiGroupById(apiGroupId);
+        if (current == null || current.getTestProjectId() == null) {
+            return;
+        }
+        List<TestProjectApiGroup> groups = testProjectApiGroupMapper.selectTestProjectApiGroupList(
+                TestProjectApiGroup.builder().testProjectId(current.getTestProjectId()).delStatus(0).build());
+        Map<Long, TestProjectApiGroup> byId = ApiGroupPathSupport.indexById(groups);
+        for (Long id : ApiGroupPathSupport.selfAndDescendantIds(groups, apiGroupId)) {
+            String path = ApiGroupPathSupport.dottedPath(byId, id);
+            if (path != null) {
+                testProjectApiMapper.updateApiGroupTextByGroupId(id, path);
+            }
+        }
     }
 
     /**

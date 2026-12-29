@@ -2,9 +2,11 @@
  * API 详情页请求工作台工具。
  * <p>
  * 负责从 TestProjectApi 详情解析/组装调试与文档共用的草稿状态：
- * requestConfig（queryParams、pathParams、headerParams、body）、
- * 调试 headers/cookies（object 键值转 KV 行）、参数行规范化与 body 结构补齐。
+ * requestConfig（queryParams、pathParams、headerParams、cookieParams、body）、
+ * 调试 headers/cookies（从 requestValue 桶转 KV 行）、参数行规范化与 body 结构补齐。
  */
+
+import {applyRequestValueToStructure} from './applyRequestValueToStructure'
 
 const DISALLOWED_URLENC_TYPES = ['file', 'object', 'array', 'any', 'null']
 
@@ -173,7 +175,7 @@ export function parseFlexibleJson(raw) {
 }
 
 /**
- * 将表字段 headers/cookies 的 object JSON 转为 KV 行数组。
+ * 将 requestValue.headers / requestValue.cookies 的 object 转为 KV 行数组。
  * 非 object（含数组）时返回单行空模板。
  */
 export function headersCookiesToRows(raw) {
@@ -188,13 +190,14 @@ export function headersCookiesToRows(raw) {
   }))
 }
 
-/** 空 requestConfig 草稿：GET、空参数行、headerParams=[]、body.mode=none */
+/** 空 requestConfig 草稿：GET、空参数行、headerParams=[]、cookieParams=[]、body.mode=none */
 export function defaultDraftRequestConfig() {
   return {
     method: 'GET',
     queryParams: [emptyKVRow()],
     pathParams: [emptyKVRow()],
     headerParams: [],
+    cookieParams: [],
     body: ensureBodyShape(null)
   }
 }
@@ -221,7 +224,7 @@ export function extractHttpMethod(requestConfig) {
 
 /**
  * 用接口详情组装调试工作台草稿。
- * 详情接口已经把试填值填回参数行和示例，这里不再填第二次，只补空行并校正参数类型。
+ * 结构只存声明，测值在 requestValue；打开时把试填值叠回参数行和示例，再补空行、校正参数类型。
  *
  * @param {object|null|undefined} detail TestProjectApi 详情
  * @returns {{
@@ -246,13 +249,15 @@ export function buildRequestWorkbenchStateFromDetail(detail) {
   }
 
   const draftApiPath = detail.apiPath || ''
-  const rc = parseFlexibleJson(detail.requestConfig)
+  const requestValue = parseFlexibleJson(detail.requestValue) || {}
+  const rc = applyRequestValueToStructure(parseFlexibleJson(detail.requestConfig) || {}, requestValue)
   const methodRaw = rc?.method ?? extractHttpMethod(detail.requestConfig) ?? 'GET'
   const draftRequestConfig = {
     method: String(methodRaw).toUpperCase().trim() || 'GET',
     queryParams: Array.isArray(rc?.queryParams) ? rc.queryParams.map(normalizeParamRow) : [],
     pathParams: Array.isArray(rc?.pathParams) ? rc.pathParams.map(normalizeParamRow) : [],
     headerParams: Array.isArray(rc?.headerParams) ? rc.headerParams.map(normalizeParamRow) : [],
+    cookieParams: Array.isArray(rc?.cookieParams) ? rc.cookieParams.map(normalizeParamRow) : [],
     body: ensureBodyShape(rc?.body)
   }
   if (!draftRequestConfig.queryParams.length) draftRequestConfig.queryParams = [emptyKVRow()]
@@ -264,8 +269,8 @@ export function buildRequestWorkbenchStateFromDetail(detail) {
   coerceQueryPathRowTypes(draftRequestConfig.pathParams)
   coerceUrlencodedRowTypes(draftRequestConfig.body.urlencoded)
 
-  const draftHeaderRows = headersCookiesToRows(detail.headers)
-  const draftCookieRows = headersCookiesToRows(detail.cookies)
+  const draftHeaderRows = headersCookiesToRows(requestValue.headers)
+  const draftCookieRows = headersCookiesToRows(requestValue.cookies)
   ensureTrailingEmptyRow(draftHeaderRows)
   ensureTrailingEmptyRow(draftCookieRows)
   ensureTrailingEmptyRow(draftRequestConfig.body.formData)

@@ -14,7 +14,7 @@ By default MCP is **read-only** (list flows, inspect topology, inspect failed ru
 
 | Member permission | In plain terms | What the agent does |
 |:-------|:---------------|:--------------------|
-| **`mcp:flow:write`** | Let Cursor **build / edit a test flow** for you — no hand-dragging the canvas | `create_flow`, then unit `submit_*` for nodes, asserts, edges; **each success persists**; an open Web canvas syncs over SSE; use `upsert_project_env` when an env entity is missing |
+| **`mcp:flow:write`** | Let Cursor **build / edit a test flow** for you — no hand-dragging the canvas | `create_flow`, then unit `submit_*`; **each success persists**. Write permission also allows `upsert_asset_variables`, `upsert_auth_profile`, and `upsert_project_env` |
 | **`mcp:run`** | Let Cursor **hit Run** for you — no hopping back to the browser | `run_test_flow` on the latest graph in the DB; on failure, `get_run_failure` pulls the step back into the chat |
 | **`mcp:api:import`** | Let Cursor **ingest APIs from the business repo** | `import_apis` upserts into the project API library |
 
@@ -131,7 +131,7 @@ With run permission, `tools/list` also exposes `run_test_flow`. Missing env is a
 
 ### Import APIs (requires `mcp:api:import`)
 
-Exposes `import_apis`: structured `items[]` upsert by HTTP method + normalized path into the project API library; **`authSuggestion.mode` required** (`none`/`inherit`/`override`); missing mode is rejected. Legacy field names (`declaredHeaders`, `testValueConfig`, etc.) cause a whole-batch rejection — upgrade the IDEA plugin or re-export with the new contract. Persists immediately; returns created/updated/skipped/conflicts and `testProjectApiId`. **Any language stack**: have the AI extract from the business repo (controllers / routers / OpenAPI notes, etc.) — no IDEA / Java required. This permission does not control graph edits or runs. IDEA plugin uploads mode from anonymous annotations and is likewise rejected without mode.
+Exposes `import_apis`: structured `items[]` upsert by HTTP method + normalized path into the project API library; **`authSuggestion.mode` required** (`none`/`inherit`/`override`); missing mode is rejected. Persists immediately; returns created/updated/skipped/conflicts and `testProjectApiId`. **Any language stack**: have the AI extract from the business repo (controllers / routers / OpenAPI notes, etc.) — no IDEA / Java required. This permission does not control graph edits or runs. IDEA plugin uploads mode from anonymous annotations and is likewise rejected without mode.
 
 ---
 

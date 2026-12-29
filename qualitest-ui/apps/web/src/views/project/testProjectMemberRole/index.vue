@@ -109,6 +109,8 @@
           <el-input v-model="form.remark" type="textarea"/>
         </el-form-item>
         <el-form-item label="权限">
+          <!-- MCP 写流权限同时覆盖素材、登录配置和环境 -->
+          <p class="perm-mcp-hint">勾选「MCP 写流」后，该角色经 MCP 还能改素材、登录配置和环境，不只是改画布。</p>
           <div class="perm-tree-toolbar">
             <el-checkbox v-model="permExpand" @change="handlePermTreeExpand">展开/折叠</el-checkbox>
             <el-checkbox v-model="permNodeAll" @change="handlePermTreeNodeAll">全选/全不选</el-checkbox>
@@ -338,6 +340,13 @@ getList()
 </script>
 
 <style scoped>
+.perm-mcp-hint {
+  margin: 0 0 8px;
+  color: var(--el-text-color-secondary);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
 .perm-tree-toolbar {
   display: flex;
   flex-wrap: wrap;

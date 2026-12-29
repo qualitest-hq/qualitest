@@ -380,6 +380,10 @@ public class ProjectTemplateFromProjectService {
         return envs.get(0);
     }
 
+    /**
+     * 把项目接口收成模板预制口条目。
+     * 测值只写 requestValue，不另写 headers / cookies 列。
+     */
     private static Map<String, Object> toPrefabApiMap(TestProjectApi api, String synthId) {
         Map<String, Object> row = new LinkedHashMap<>();
         row.put("testProjectApiId", synthId);
@@ -393,8 +397,6 @@ public class ProjectTemplateFromProjectService {
             row.put("apiDescription", api.getApiDescription());
         }
         row.put("requestConfig", parseJsonOrRaw(api.getRequestConfig()));
-        row.put("headers", parseJsonOrRaw(api.getHeaders()));
-        row.put("cookies", parseJsonOrRaw(api.getCookies()));
         row.put("responseConfig", parseJsonOrRaw(api.getResponseConfig()));
         if (StrUtil.isNotBlank(api.getRequestValue())) {
             row.put("requestValue", parseJsonOrRaw(api.getRequestValue()));
@@ -494,12 +496,15 @@ public class ProjectTemplateFromProjectService {
         return out;
     }
 
+    /**
+     * 从接口结构、测值、响应示例和前后置脚本收集 {{asset.key}}。
+     * 头和 Cookie 测值从 requestValue 读取。
+     */
     private static void collectAssetKeysFromApi(TestProjectApi api, Set<String> keys) {
         if (api == null) {
             return;
         }
         PrefabricatedTemplateExtrasSupport.collectAssetKeys(api.getRequestConfig(), keys);
-        PrefabricatedTemplateExtrasSupport.collectAssetKeys(api.getHeaders(), keys);
         PrefabricatedTemplateExtrasSupport.collectAssetKeys(api.getRequestValue(), keys);
         PrefabricatedTemplateExtrasSupport.collectAssetKeys(api.getResponseValue(), keys);
         PrefabricatedTemplateExtrasSupport.collectAssetKeys(api.getPreRequestScript(), keys);

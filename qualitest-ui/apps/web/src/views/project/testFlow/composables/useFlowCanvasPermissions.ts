@@ -2,6 +2,7 @@
  * 画布编辑 / 跑流 / 导出 / 造流 AI 的门禁。
  *
  * 放行条件同时满足：非模板画布、系统菜单权限通过、项目 capabilities 已加载且包含对应能力。
+ * 跑流还须具备项目编辑权限。
  * 写锁只做顶栏占用提示，不在这里拦截本地编辑。
  * 项目权限未加载完时一律不放行，UI 用 permissionsReady 与 *DeniedReason 给出原因。
  */
@@ -39,9 +40,10 @@ export function useFlowCanvasPermissions() {
     return caps.value.has('flow:edit');
   });
 
-  /** 是否允许执行或停止场景跑流 */
+  /** 是否允许执行或停止场景跑流：模板画布禁止；菜单须有项目编辑权限，且具备 flow:run */
   const canRunFlow = computed(() => {
     if (isTemplateCanvas.value) return false;
+    if (!checkPermi(['project:testProject:edit'])) return false;
     if (!store.capabilitiesLoaded) return false;
     return caps.value.has('flow:run');
   });
@@ -65,6 +67,7 @@ export function useFlowCanvasPermissions() {
   /** 无法跑流时的原因文案；可跑时为空串 */
   const runDeniedReason = computed(() => {
     if (isTemplateCanvas.value) return '模板画布不可执行';
+    if (!checkPermi(['project:testProject:edit'])) return '当前账号无项目编辑权限，无法跑流';
     if (!store.capabilitiesLoaded) return '项目权限加载中…';
     if (!caps.value.has('flow:run')) return '当前账号无执行权限';
     return '';

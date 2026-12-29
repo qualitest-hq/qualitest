@@ -29,6 +29,7 @@
       },
       "data": {
         "callMode": "project",
+        "requestValue": { "auth": { "mode": "inherit" } },
         "testProjectApiId": "2020797886924791801"
       },
       "name": "废弃 callMode"

@@ -1017,7 +1017,7 @@ class FlowDesignToolExecutorTest {
                 .requestConfig("""
                         %s
                         """.formatted(ApiConfigTestFixtures.LOGIN_REQUEST_CONFIG.trim()))
-                .headers("{\"Content-Type\":\"application/json\"}")
+                .requestValue("{\"headers\":{\"Content-Type\":\"application/json\"},\"auth\":{\"mode\":\"none\"}}")
                 .responseConfig(ApiConfigTestFixtures.MIN_RESPONSE_CONFIG)
                 .build();
     }

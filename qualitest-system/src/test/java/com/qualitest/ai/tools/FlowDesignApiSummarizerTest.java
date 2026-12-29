@@ -16,6 +16,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * 测 FlowDesignApiSummarizer：把 API request/response/测值配置压成 LLM 可读摘要，并建议 extracts。
+ * 请求摘要含 query/path/header/cookieParams。
  * 边界：纯函数，不访问 DB。
  * 单跑：mvn test -DskipTests=false -pl qualitest-system -am -Dtest=FlowDesignApiSummarizerTest
  */
@@ -23,20 +24,20 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class FlowDesignApiSummarizerTest {
 
     /**
-     * 前提：当前 requestConfig 含 queryParams；headers 为对象形式 Authorization。
-     * 期望：摘要含 page query 与 Authorization header。
+     * 前提：当前 requestConfig 含 queryParams 与 headerParams。
+     * 期望：摘要含 page query 与声明头名称。
      */
     @Test
     @Order(1)
-    @DisplayName("摘要含 query 与 Authorization")
-    void summarizeRequest_readsQueryParamsAndObjectHeaders() {
+    @DisplayName("摘要含 query 与 headerParams")
+    void summarizeRequest_readsQueryAndHeaderParams() {
         var out = FlowDesignApiSummarizer.summarizeRequest(
-                ApiConfigTestFixtures.REQUEST_POST_WITH_QUERY,
-                "{\"Authorization\":\"Bearer x\"}");
+                "{\"method\":\"POST\",\"queryParams\":[{\"name\":\"page\"}],\"headerParams\":[{\"name\":\"Authorization\"}]}");
         assertEquals(1, out.getJSONArray("queryParams").size());
         assertEquals("page", out.getJSONArray("queryParams").getJSONObject(0).getString("name"));
         assertEquals(1, out.getJSONArray("headerParams").size());
         assertEquals("Authorization", out.getJSONArray("headerParams").getJSONObject(0).getString("name"));
+        assertEquals(0, out.getJSONArray("cookieParams").size());
     }
 
     /**
@@ -50,7 +51,7 @@ class FlowDesignApiSummarizerTest {
         String requestConfig = """
                 {"method":"GET","queryParams":[{"name":"mobile","type":"string","required":true,"pattern":"^1\\\\d{10}$","maxLength":11,"value":"{{asset.demo.mobile}}"}],"pathParams":[],"headerParams":[],"body":{"mode":"none","json":{"schema":null,"example":null}}}
                 """;
-        var out = FlowDesignApiSummarizer.summarizeRequest(requestConfig, null);
+        var out = FlowDesignApiSummarizer.summarizeRequest(requestConfig);
         JSONObject mobile = out.getJSONArray("queryParams").getJSONObject(0);
         assertEquals("string", mobile.getString("type"));
         assertEquals("^1\\d{10}$", mobile.getString("pattern"));
@@ -70,7 +71,7 @@ class FlowDesignApiSummarizerTest {
         String requestConfig = """
                 {"method":"POST","queryParams":[],"pathParams":[],"headerParams":[],"body":{"mode":"x-www-form-urlencoded","urlencoded":[{"name":"page","required":true}]}}
                 """;
-        var out = FlowDesignApiSummarizer.summarizeRequest(requestConfig, null);
+        var out = FlowDesignApiSummarizer.summarizeRequest(requestConfig);
         assertEquals(1, out.getJSONArray("bodyParams").size());
         assertEquals("page", out.getJSONArray("bodyParams").getJSONObject(0).getString("name"));
     }
@@ -86,7 +87,7 @@ class FlowDesignApiSummarizerTest {
         String requestConfig = """
                 {"method":"POST","queryParams":[],"pathParams":[],"headerParams":[],"body":{"mode":"json","json":{"schema":{"type":"object","properties":{"user":{"type":"object","properties":{"mobile":{"type":"string","pattern":"^1"}}}}},"example":null}}}
                 """;
-        var out = FlowDesignApiSummarizer.summarizeRequest(requestConfig, null);
+        var out = FlowDesignApiSummarizer.summarizeRequest(requestConfig);
         JSONArray leaves = out.getJSONArray("bodySchemaLeaves");
         assertEquals(1, leaves.size());
         assertEquals("user.mobile", leaves.getJSONObject(0).getString("path"));
@@ -176,7 +177,7 @@ class FlowDesignApiSummarizerTest {
         String requestConfig = """
                 {"method":"POST","queryParams":[],"pathParams":[],"headerParams":[],"body":{"mode":"json","json":{"schema":{"type":"object","required":["name"],"properties":{"name":{"type":"string"},"note":{"type":"string"}}},"example":null}}}
                 """;
-        var out = FlowDesignApiSummarizer.summarizeRequest(requestConfig, null);
+        var out = FlowDesignApiSummarizer.summarizeRequest(requestConfig);
         JSONArray leaves = out.getJSONArray("bodySchemaLeaves");
         assertEquals(2, leaves.size());
         JSONObject name = null;
@@ -194,5 +195,19 @@ class FlowDesignApiSummarizerTest {
         assertNotNull(note);
         assertTrue(Boolean.TRUE.equals(name.getBoolean("required")));
         assertFalse(Boolean.TRUE.equals(note.getBoolean("required")));
+    }
+
+    /**
+     * 前提：requestConfig 含 cookieParams。
+     * 期望：摘要 cookieParams 含 SESSION。
+     */
+    @Test
+    @Order(10)
+    @DisplayName("摘要含 cookieParams")
+    void summarizeRequest_readsCookieParams() {
+        var out = FlowDesignApiSummarizer.summarizeRequest(
+                "{\"method\":\"GET\",\"queryParams\":[],\"pathParams\":[],\"headerParams\":[],\"cookieParams\":[{\"name\":\"SESSION\"}]}");
+        assertEquals(1, out.getJSONArray("cookieParams").size());
+        assertEquals("SESSION", out.getJSONArray("cookieParams").getJSONObject(0).getString("name"));
     }
 }

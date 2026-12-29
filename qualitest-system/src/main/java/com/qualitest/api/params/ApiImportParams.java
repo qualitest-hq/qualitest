@@ -1,7 +1,5 @@
 package com.qualitest.api.params;
 
-import com.fasterxml.jackson.annotation.JsonAnySetter;
-import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.qualitest.api.model.ApiAuthConfig;
 import com.qualitest.api.model.ApiImportUploadType;
 import lombok.AllArgsConstructor;
@@ -15,9 +13,7 @@ import jakarta.validation.constraints.NotEmpty;
 import java.io.Serial;
 import java.io.Serializable;
 import java.util.Date;
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
 
 /**
  * API 批量导入请求参数。
@@ -52,26 +48,6 @@ public class ApiImportParams implements Serializable {
     @Valid
     @NotEmpty(message = "接口列表不能为空")
     private List<ApiImportItem> apiList;
-
-    /**
-     * 未在模型中声明的顶层键（反序列化时收集），供废弃字段拒收检测使用。
-     */
-    @JsonIgnore
-    private Map<String, Object> unknownFields;
-
-    /**
-     * 收集未知顶层键。
-     *
-     * @param key   JSON 键名
-     * @param value 原始值
-     */
-    @JsonAnySetter
-    public void putUnknownField(String key, Object value) {
-        if (unknownFields == null) {
-            unknownFields = new LinkedHashMap<>();
-        }
-        unknownFields.put(key, value);
-    }
 
     /**
      * 单条接口导入项。
@@ -125,14 +101,9 @@ public class ApiImportParams implements Serializable {
         private String responseConfig;
 
         /**
-         * 请求头配置（JSON字符串，导入可不传）
+         * 请求测值 JSON（headers/cookies/auth/query/path/body）。导入可不传。
          */
-        private String headers;
-
-        /**
-         * Cookie配置（JSON字符串，导入可不传）
-         */
-        private String cookies;
+        private String requestValue;
 
         /**
          * 前置操作脚本
@@ -164,25 +135,5 @@ public class ApiImportParams implements Serializable {
          * 上传包未带本字段时，不覆盖库中已有值。
          */
         private ApiAuthConfig auth;
-
-        /**
-         * 未在模型中声明的条目键（反序列化时收集），供废弃字段拒收检测使用。
-         */
-        @JsonIgnore
-        private Map<String, Object> unknownFields;
-
-        /**
-         * 收集未知条目键。
-         *
-         * @param key   JSON 键名
-         * @param value 原始值
-         */
-        @JsonAnySetter
-        public void putUnknownField(String key, Object value) {
-            if (unknownFields == null) {
-                unknownFields = new LinkedHashMap<>();
-            }
-            unknownFields.put(key, value);
-        }
     }
 }

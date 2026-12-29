@@ -27,8 +27,8 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * 测 FlowHttpRequestBuilder 对 form-data / binary 的组装。
- * 边界：本地临时文件与 profile 下上传路径；无网络。
+ * 测 FlowHttpRequestBuilder 对 form-data / binary / urlencoded 的组装。
+ * 边界：本地临时文件与 profile 下上传路径；urlencoded 发出表单串；无网络。
  * 单跑：mvn test -DskipTests=false -pl qualitest-system -am -Dtest=FlowHttpRequestBuilderFormDataTest
  */
 @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
@@ -307,11 +307,11 @@ class FlowHttpRequestBuilderFormDataTest {
 
     /**
      * 前提：标准 urlencoded + body 叠出行 value。
-     * 期望：发出 urlencoded fields 含 phone/code 解析后的值。
+     * 期望：发出 urlencoded raw 含 phone/code 解析后的值。
      */
     @Test
     @Order(6)
-    @DisplayName("urlencoded：body 叠层后发出字段")
+    @DisplayName("urlencoded：body 叠层后发出表单串")
     void build_urlencoded_sendsBodyFields() {
         TestProjectApi api = TestProjectApi.builder()
                 .testProjectApiId(7L)
@@ -339,6 +339,11 @@ class FlowHttpRequestBuilderFormDataTest {
         TestProjectApi effective = TestProjectApiEffectiveConfigResolver.resolve(api).toApiView(api);
 
         Map<String, Object> nodeData = new HashMap<>();        nodeData.put("testProjectApiId", "7");
+        nodeData.put("requestValue", Map.of(
+                "auth", Map.of("mode", "none"),
+                "body", Map.of(
+                        "phone", "{{asset.clientAuth.phone}}",
+                        "code", "{{asset.clientAuth.code}}")));
 
         FlowRunContext ctx = FlowRunContext.builder()
                 .env(Map.of("baseUrl", "http://localhost:8801"))
@@ -351,8 +356,7 @@ class FlowHttpRequestBuilderFormDataTest {
         DebugHttpForwardParams.DebugBodySpec body = built.getForwardParams().getBody();
         assertNotNull(body);
         assertEquals("urlencoded", body.getKind());
-        assertEquals(2, body.getFields().size());
-        assertTrue(body.getFields().stream().anyMatch(f -> "phone".equals(f.get(0)) && "13800000001".equals(f.get(1))));
-        assertTrue(body.getFields().stream().anyMatch(f -> "code".equals(f.get(0)) && "123456".equals(f.get(1))));
+        assertTrue(body.getRaw().contains("phone=13800000001"));
+        assertTrue(body.getRaw().contains("code=123456"));
     }
 }

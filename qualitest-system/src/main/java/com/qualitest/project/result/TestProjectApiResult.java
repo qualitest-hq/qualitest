@@ -80,22 +80,10 @@ public class TestProjectApiResult implements Serializable {
     private String protocolType;
 
     /**
-     * 请求配置
+     * 请求结构 JSON。详情读路径会把 requestValue 叠进本列后再返回前端。
      */
     @Excel(name = "请求配置")
     private String requestConfig;
-
-    /**
-     * 请求头配置
-     */
-    @Excel(name = "请求头配置")
-    private String headers;
-
-    /**
-     * Cookie配置
-     */
-    @Excel(name = "Cookie配置")
-    private String cookies;
 
     /**
      * 响应配置
@@ -104,7 +92,8 @@ public class TestProjectApiResult implements Serializable {
     private String responseConfig;
 
     /**
-     * 请求测值 JSON；详情读路径 requestConfig 会叠加上本列后再返回前端。
+     * 请求测值 JSON（headers/cookies/auth/query/path/body）。
+     * 详情读路径会把本列叠进 requestConfig 后再返回前端。
      */
     private String requestValue;
 

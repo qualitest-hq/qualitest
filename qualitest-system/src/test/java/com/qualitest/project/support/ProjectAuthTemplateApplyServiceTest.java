@@ -185,8 +185,8 @@ class ProjectAuthTemplateApplyServiceTest {
     }
 
     /**
-     * 前提：模板预制口带描述、头、响应、测值、脚本等同名字段。
-     * 期望：insert 行这些列与模板一致，而不是写死空 JSON。
+     * 前提：模板预制口带描述、requestValue（含头和 Cookie 测值）、响应、脚本。
+     * 期望：insert 行写出模板上的描述、requestValue（含头和 Cookie 测值）、响应与脚本，而不是写死空 JSON。
      */
     @Test
     @Order(4)
@@ -209,8 +209,8 @@ class ProjectAuthTemplateApplyServiceTest {
         assertEquals("登录", row.getApiName());
         assertEquals("/login", row.getApiPath());
         assertEquals("管理端登录", row.getApiDescription());
-        assertTrue(row.getHeaders().contains("X-Client"));
-        assertTrue(row.getCookies().contains("sid"));
+        assertTrue(row.getRequestValue().contains("X-Client"));
+        assertTrue(row.getRequestValue().contains("sid"));
         assertTrue(row.getResponseConfig().contains("\"ok\""));
         assertTrue(row.getRequestValue().contains("admin"));
         assertTrue(row.getRequestValue().contains("\"mode\":\"none\""));
@@ -219,8 +219,8 @@ class ProjectAuthTemplateApplyServiceTest {
     }
 
     /**
-     * 前提：预制口仅有 requestValue.auth.mode，无 headers/response/描述/脚本。
-     * 期望：headers/cookies 为 {}，responseConfig 为空 responses；可选列为空。
+     * 前提：预制口仅有 requestValue.auth.mode，无 response/描述/脚本。
+     * 期望：responseConfig 为空 responses；可选列为空。
      */
     @Test
     @Order(5)
@@ -239,8 +239,6 @@ class ProjectAuthTemplateApplyServiceTest {
         ArgumentCaptor<List<TestProjectApi>> inserts = ArgumentCaptor.forClass(List.class);
         verify(testProjectApiService).batchInsertTestProjectApi(inserts.capture());
         TestProjectApi row = inserts.getValue().get(0);
-        assertEquals("{}", row.getHeaders());
-        assertEquals("{}", row.getCookies());
         assertEquals("{\"responses\":[]}", row.getResponseConfig());
         assertNull(row.getApiDescription());
         assertTrue(row.getRequestValue().contains("\"auth\""));
@@ -426,14 +424,17 @@ class ProjectAuthTemplateApplyServiceTest {
     }
 
     /**
-     * 前提：预制口含契约外字段 authConfig。
-     * 期望：整批拒绝 Apply。
+     * 前提：预制口含契约外字段 authConfig，且含 requestValue.auth.mode。
+     * 期望：多余键不拦截，仍种子接口。
      */
     @Test
     @Order(12)
-    @DisplayName("契约外字段 authConfig 拒绝 Apply")
-    void apply_rejectsUnknownPrefabField() {
+    @DisplayName("预制口未知键不拦截 Apply")
+    void apply_ignoresUnknownPrefabField() {
         stubEmptyProject();
+        stubGroupCreate();
+        when(testProjectApiService.selectTestProjectApiList(any())).thenReturn(List.of());
+        when(testProjectApiService.batchInsertTestProjectApi(any())).thenReturn(1);
         String apis = "[{\"apiName\":\"登录\",\"apiPath\":\"/login\","
                 + "\"requestConfig\":{\"method\":\"POST\"},"
                 + "\"requestValue\":{\"auth\":{\"mode\":\"none\"}},"
@@ -441,12 +442,8 @@ class ProjectAuthTemplateApplyServiceTest {
         when(templateService.selectTestProjectTemplateById(TPL_DEFAULT)).thenReturn(
                 template(TPL_DEFAULT, "RuoYi Bearer", apis));
 
-        com.qualitest.common.exception.ServiceException ex = assertThrows(
-                com.qualitest.common.exception.ServiceException.class,
-                () -> service.apply(PROJECT_ID, List.of(TPL_DEFAULT)));
-        assertTrue(ex.getMessage().contains("authConfig"));
-        assertTrue(ex.getMessage().contains("不支持字段"));
-        verify(testProjectMapper, never()).updateTestProject(any());
+        service.apply(PROJECT_ID, List.of(TPL_DEFAULT));
+        verify(testProjectApiService).batchInsertTestProjectApi(any());
     }
 
     /**
@@ -888,10 +885,8 @@ class ProjectAuthTemplateApplyServiceTest {
                   "protocolType":"http","apiStatus":"normal",
                   "apiDescription":"管理端登录",
                   "requestConfig":{"method":"POST"},
-                  "headers":{"X-Client":"qualitest"},
-                  "cookies":{"sid":"1"},
                   "responseConfig":{"responses":[{"id":"ok"}]},
-                  "requestValue":{"auth":{"mode":"none"},"body":{"username":"admin"}},
+                  "requestValue":{"auth":{"mode":"none"},"body":{"username":"admin"},"headers":{"X-Client":"qualitest"},"cookies":{"sid":"1"}},
                   "preRequestScript":"pre()","postRequestScript":"post()"}]
                 """;
     }

@@ -218,7 +218,7 @@ Run 落盘：[run-persistence.md](./run-persistence.md) · 形状地图：[proje
         // "successValues": [200, 401, 403]  // whitelist 时必填非空
       },
       "bizCode": {
-        "mode": "inherit"              // inherit | off | override；http 缺省 inherit
+        "mode": "inherit"              // inherit | off；http 缺省 inherit
         // inherit：节点自带值 > 项目 responseConvention（不读接口）
         // "successValues": [0, "SUCCESS"],
         // "codePath": "$.code",

@@ -61,10 +61,10 @@ flowchart TB
   "inspectionProfile": {                     // C；诊断码 → ERROR|WARNING|OFF；权威示例见 §8
     "RUN_READINESS_AUTH": "WARNING"
   },
-  "apiCount": 12,                            // C 缓存；Dashboard 另有实时 COUNT
-  "lastApiSyncTime": "2026-03-26T00:00:00Z", // C 缓存
-  "authProfiles": [],                        // H 权威；列 auth_profiles；解析/补头见 §5
-  "assetVariables": []                       // J 权威；列 asset_variables；写者 = Asset CRUD + Run extract（+ 模板 Apply）；updateTestProject 不写本列
+  "apiCount": 12,                            // C 缓存，以接口表为准；Dashboard 另有实时 COUNT
+  "lastApiSyncTime": "2026-03-26T00:00:00Z", // C 缓存，以最近导入/保存时间为准
+  "authProfiles": [],                        // H 权威；列 auth_profiles；写入走 REPLACE_ALL / SKIP_EXISTING_NAME / MERGE_BY_ID
+  "assetVariables": []                       // J 权威；列 asset_variables；写入走 REPLACE_ENTRY / MERGE_FIELDS / SKIP_EXISTING_KEY；updateTestProject 不写本列
 }
 ```
 
@@ -92,7 +92,7 @@ flowchart TB
   "responseConfig": { /* expectedResponseKind、responses */ },
 
   // 【调试台测值】仅调试台读写；跑流不读、不回落
-  "requestValue": { /* headers / query / path / body / auth */ }
+  "requestValue": { /* headers / cookies / query / path / body / auth */ }
 
   // 节点另有 data.requestValue（同形分仓）；跑流只认节点自己的
 }
@@ -109,7 +109,7 @@ flowchart TB
 ## 4. 主链路（人可复现）
 
 ```text
-接口入库（IDEA 插件 / MCP import_apis / Web；**旧导入字段整批拒收，须升级插件或按新契约重导**）
+接口入库（IDEA 插件 / MCP import_apis / Web）
   → 调试台单接口验证（选环境）
   → 新建/打开测试流
   → AI 助手自然语言造流或修复
@@ -257,7 +257,9 @@ HTTP 节点可配 **重试直到通过**（`retryUntil`）：最多请求 N 次�
 | Staging patch / `toolTrace` / 提案 | [ai-staging.md](./ai-staging.md) §9 | `FlowDesignPatch` / meta | |
 | MCP/`submit_*` / `import_apis` / SSE | [mcp-tool-io.md](./mcp-tool-io.md) | MCP tools / `FlowExternalChangeEvent` | 权限场景见 mcp.md |
 | IDEA 导入包 | [mcp-tool-io.md](./mcp-tool-io.md) §3.1 | `ApiImportParams` | 与 MCP items 字段名不完全同一套 |
-| 遗留接口列 `headers`/`cookies` | [http-config-and-values.md](./http-config-and-values.md) §7 | 导入 Item 遗留字段 | 测值权威在 `requestValue` |
+| 接口测值 `requestValue.headers`/`cookies` | [http-config-and-values.md](./http-config-and-values.md) | 接口表 `request_value` | 顶层 `headers`/`cookies` 列已删除 |
+| `api_health_*` | 流图表缓存；网页保存与 MCP/增量写图后都会刷新 | `test_flow` | 列表健康灯以缓存为准，源是图 + 接口库 |
+| 接口行 `api_group` 文字 | 分组表点号路径；详情展示按 `apiGroupId` 取分组表 | `test_project_api.api_group` | 改分组名会回写文字列 |
 | WirePack / 套件 | [debug-and-suite.md](./debug-and-suite.md) | `DebugHttpWirePack*` / `TestSuite*` | |
 | 插件说明书骨架 / Invoke 信封 | [platform-plugins.md](./platform-plugins.md) | `PluginInvokeRequest` | 各插件 args → 插件仓 `design.md` |
 | 执行代理 HTTP | [platform-ops-exec-channel.md](./platform-ops-exec-channel.md) | ExecAgent 通道 | 插件 design 只保留说明书 + 指针 |

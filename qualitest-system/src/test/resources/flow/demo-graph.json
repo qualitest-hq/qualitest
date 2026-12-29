@@ -58,6 +58,7 @@
         "y": 80
       },
       "data": {
+        "requestValue": { "auth": { "mode": "inherit" } },
         "testProjectApiId": "2020797886924791801",
         "apiPath": "/api/auth/login",
         "httpMethod": "POST",
@@ -168,6 +169,7 @@
         "y": 40
       },
       "data": {
+        "requestValue": { "auth": { "mode": "inherit" } },
         "testProjectApiId": "2020797886924791802",
         "httpMethod": "GET",
         "apiPath": "/api/biz/a"
@@ -182,6 +184,7 @@
         "y": 260
       },
       "data": {
+        "requestValue": { "auth": { "mode": "inherit" } },
         "testProjectApiId": "2020797886924791803",
         "httpMethod": "GET",
         "apiPath": "/api/biz/b"
@@ -233,6 +236,7 @@
         "y": 540
       },
       "data": {
+        "requestValue": { "auth": { "mode": "inherit" } },
         "testProjectApiId": "2020797886924791804",
         "httpMethod": "GET",
         "apiPath": "/api/task/status",

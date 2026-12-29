@@ -89,6 +89,7 @@ Web 半自动：成功 → Staging；MCP / 全自动：成功即写库。节点 
       "pathParams": [],
       "queryParams": [],
       "headerParams": [],
+      "cookieParams": [],
       "bodyParams": [ /* 声明行 */ ],
       "bodyExample": { "username": "admin", "password": "…" },
       "responseSchemaSummary": {},
@@ -102,7 +103,7 @@ Web 半自动：成功 → Staging；MCP / 全自动：成功即写库。节点 
 }
 ```
 
-回执摘要：`created` / `updated` / `skipped` / `conflicts` + 各条 `testProjectApiId`。契约外字段名 → 整批拒收（`ImportLegacyNameGuard`）。
+回执摘要：`created` / `updated` / `skipped` / `conflicts` + 各条 `testProjectApiId`。多余字段名按当前契约映射，不入库。
 
 ### 3.1 IDEA `ApiImportParams` 对照
 
@@ -111,7 +112,8 @@ Web 半自动：成功 → Staging；MCP / 全自动：成功即写库。节点 
 | `method` + 拼进 `requestConfig` | `requestConfig` JSON 字符串（含 method） | MCP 由 mapper 组装 |
 | `path` / `name` | `apiPath` / `apiName` | path 均规范化 |
 | `authSuggestion` | `auth`（`ApiAuthConfig`） | 均须显式 mode |
-| — | 顶层 `headers` / `cookies` 列 | **遗留**；测值权威在 `requestValue`（见 [http-config-and-values.md](./http-config-and-values.md)） |
+| — | 顶层 `headers` / `cookies` | 接口表已无这两列；测值只写 `requestValue`（见 [http-config-and-values.md](./http-config-and-values.md)） |
+| — | `requestValue` | 可选；headers/cookies/query/path/body/auth |
 | `sourceSystem=mcp-agent` | `sourceSystem`（如 idea-plugin） | 标明来源 |
 | — | `uploadType` | IDEA 入口策略；MCP 无 |
 

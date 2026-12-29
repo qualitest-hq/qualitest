@@ -14,7 +14,8 @@ import {
 import {packHttpWire} from '@/api/test/httpWire'
 
 /**
- * API 调试发送：组装 URL/选项、执行请求与前后置脚本。
+ * API 调试发送：先让服务端装箱 URL、请求头和可序列化正文，再执行请求与前后置脚本。
+ * form-data 文件与 binary 仍由浏览器组。
  *
  * @param {object} props
  * @param {ReturnType<typeof import('./useApiDebugDraft').useApiDebugDraft>} draft
@@ -54,9 +55,9 @@ export function useApiDebugSend(props, draft, bodyJson, proxy, script) {
   }
 
   /**
-   * 先让服务端拼 URL 和请求头，再在本地组请求体。
+   * 先让服务端拼 URL、请求头和可序列化正文。
    * 服务端不替换 {{…}}。随后 resolveSendPlaceholders 再宽松替换：未定义当成空串。
-   * JSON、表单和文件仍在浏览器组，文件对象不能先交给拼 URL 的接口。
+   * form-data 文件与 binary 仍在浏览器组。
    */
   async function buildSendUrlAndOptions() {
     const envId = props.testProjectEnvId
@@ -66,38 +67,40 @@ export function useApiDebugSend(props, draft, bodyJson, proxy, script) {
       return {error: '请先选择环境'}
     }
     const base = ensureHttpSchemeForRequest(envBase).replace(/\/$/, '')
+    const method = (draftRequestConfig.value.method || 'GET').toUpperCase()
+    const body = draftRequestConfig.value.body
+    const mode = body?.mode || 'none'
+    let jsonBody
+    if (!['GET', 'HEAD'].includes(method) && mode === 'json') {
+      const builtJson = buildJsonBodyDataForSend()
+      if (builtJson.error) return {error: builtJson.error}
+      jsonBody = builtJson.data
+    }
     let packed
     try {
       packed = await packHttpWire({
         baseUrl: base,
         apiPath: draftApiPath.value || '',
+        method,
         pathParams: draftRequestConfig.value.pathParams,
         queryParams: draftRequestConfig.value.queryParams,
         headers: {...pickHeadersForSend(draftHeaderRows.value)},
-        cookieRows: draftCookieRows.value
+        cookieRows: draftCookieRows.value,
+        bodyMode: mode,
+        jsonBody,
+        urlencodedRows: body?.urlencoded,
+        textBody: mode === 'xml' ? (body?.xml ?? body?.text ?? '') : (body?.text ?? '')
       })
     } catch (err) {
       return {error: err?.message || '装箱失败'}
     }
     const fullUrl = packed.fullUrl
     const headers = packed.headers || {}
-
-    const method = (draftRequestConfig.value.method || 'GET').toUpperCase()
-    const body = draftRequestConfig.value.body
-    const mode = body?.mode || 'none'
-    let data = undefined
+    // 可序列化正文用服务端装箱结果；form-data / binary 下面再本地组
+    let data = packed.bodyRaw != null ? packed.bodyRaw : undefined
 
     if (!['GET', 'HEAD'].includes(method)) {
       switch (mode) {
-        case 'json': {
-          const builtJson = buildJsonBodyDataForSend()
-          if (builtJson.error) return {error: builtJson.error}
-          data = builtJson.data
-          if (!headers['Content-Type'] && !headers['content-type']) {
-            headers['Content-Type'] = 'application/json'
-          }
-          break
-        }
         case 'form-data': {
           const fd = new FormData()
           for (const row of body.formData || []) {
@@ -118,30 +121,6 @@ export function useApiDebugSend(props, draft, bodyJson, proxy, script) {
           }
           break
         }
-        case 'x-www-form-urlencoded': {
-          const p = new URLSearchParams()
-          for (const row of body.urlencoded || []) {
-            if (row._enabled === false) continue
-            const k = (row.name || '').trim()
-            if (!k) continue
-            p.append(k, row.value ?? '')
-          }
-          data = p.toString()
-          if (!headers['Content-Type'] && !headers['content-type']) {
-            headers['Content-Type'] = 'application/x-www-form-urlencoded'
-          }
-          break
-        }
-        case 'xml':
-        case 'text':
-          data = body.text ?? ''
-          if (mode === 'xml' && !headers['Content-Type'] && !headers['content-type']) {
-            headers['Content-Type'] = 'application/xml'
-          }
-          if (mode === 'text' && !headers['Content-Type'] && !headers['content-type']) {
-            headers['Content-Type'] = 'text/plain'
-          }
-          break
         case 'binary': {
           const f = binaryBodyFile.value
           if (!(f instanceof File)) {
@@ -155,7 +134,7 @@ export function useApiDebugSend(props, draft, bodyJson, proxy, script) {
           break
         }
         default:
-          data = undefined
+          break
       }
     }
 

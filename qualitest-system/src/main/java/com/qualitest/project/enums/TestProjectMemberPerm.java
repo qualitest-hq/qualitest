@@ -96,8 +96,8 @@ public enum TestProjectMemberPerm {
     PLUGIN_API_IMPORT("plugin:api:import", "IDEA 插件上传接口", "Token / 插件 / MCP"),
     /** MCP 只读类工具 */
     MCP_READ("mcp:read", "MCP 只读工具", "Token / 插件 / MCP"),
-    /** MCP 写入测试流 */
-    MCP_FLOW_WRITE("mcp:flow:write", "MCP 写流", "Token / 插件 / MCP"),
+    /** MCP 写入测试流，同时允许改项目素材、登录配置与环境 */
+    MCP_FLOW_WRITE("mcp:flow:write", "MCP 写流（含改素材、登录配置、环境）", "Token / 插件 / MCP"),
     /** MCP 导入接口 */
     MCP_API_IMPORT("mcp:api:import", "MCP 导入接口", "Token / 插件 / MCP"),
     /** MCP 执行测试流 */

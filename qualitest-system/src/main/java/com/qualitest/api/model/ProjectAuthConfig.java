@@ -17,7 +17,7 @@ import java.util.Map;
  * 选端：按接口路径命中最长 pathPrefix 的 Profile；都未命中则不加托管头。
  * 每条 Profile 含托管头与可选业务响应约定，不含接口清单。
  * 单次请求是否免登只看该接口或节点的 requestValue.auth.mode。
- * 登录抽凭证：节点 extracts 的写出目标应对齐本端托管头值模板里的占位符。
+ * 登录抽凭证：节点 extracts 的写出目标须对应本端托管头值模板里的占位符。
  */
 @Data
 @Builder
@@ -70,7 +70,8 @@ public class ProjectAuthConfig implements Serializable {
 
     /**
      * 模板包里的预制接口条目（写入模板 templateApis 列）。
-     * 字段含义对齐项目接口表业务列，但不含项目归属与正式库主键约束。
+     * 预制接口条目字段对应项目接口业务列，不含项目归属与正式库主键。
+     * 测值写在 requestValue，含 headers/cookies/auth/query/path/body。
      * 模板内存中以对象存放；勾选进项目时再序列化为接口表各 JSON 列。
      * 请求鉴权只写在 requestValue.auth，且必须含 mode。
      */
@@ -110,16 +111,10 @@ public class ProjectAuthConfig implements Serializable {
         /** 请求配置（method、body.example 等）。 */
         private Object requestConfig;
 
-        /** 请求头配置。 */
-        private Object headers;
-
-        /** Cookie 配置。 */
-        private Object cookies;
-
         /** 响应配置。 */
         private Object responseConfig;
 
-        /** 请求测值；auth.mode 必填（none / inherit / override）。 */
+        /** 请求测值（headers/cookies/auth/query/path/body）；auth.mode 必填（none / inherit / override）。 */
         private Object requestValue;
 
         /** 响应测值。 */

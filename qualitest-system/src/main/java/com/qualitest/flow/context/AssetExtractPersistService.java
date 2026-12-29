@@ -7,6 +7,7 @@ import com.qualitest.flow.sync.FlowExternalChangePublisher;
 import com.qualitest.project.domain.TestProject;
 import com.qualitest.project.domain.TestProjectAsset;
 import com.qualitest.project.mapper.TestProjectMapper;
+import com.qualitest.project.support.AssetLibraryMergeSupport;
 import com.qualitest.project.support.TestProjectAssetSupport;
 import com.qualitest.project.support.TestProjectVariableEntrySupport;
 import org.slf4j.Logger;
@@ -91,29 +92,24 @@ public class AssetExtractPersistService {
             if (!(value instanceof Map<?, ?> fieldMap) || fieldMap.isEmpty()) {
                 continue;
             }
-            TestProjectAsset existing = TestProjectVariableEntrySupport.findByKey(entries, entryKey);
             Map<String, Object> inner = new LinkedHashMap<>();
-            if (existing != null && existing.getValue() instanceof Map<?, ?> prevMap) {
-                inner.putAll((Map<String, Object>) prevMap);
-            }
             for (Map.Entry<?, ?> e : fieldMap.entrySet()) {
                 if (e.getKey() == null) {
                     continue;
                 }
                 inner.put(String.valueOf(e.getKey()), e.getValue());
             }
-            if (existing == null) {
-                entries.add(TestProjectAsset.builder()
-                        .id(IdUtil.getSnowflakeNextId())
-                        .key(entryKey)
-                        .remark(null)
-                        .updateTime(TestProjectVariableEntrySupport.nowUpdateTime())
-                        .value(inner)
-                        .build());
-            } else {
-                existing.setValue(inner);
-                existing.setUpdateTime(TestProjectVariableEntrySupport.nowUpdateTime());
-            }
+            // 已有同 key 时浅合并字段，未抽到的字段保留
+            AssetLibraryMergeSupport.applyOne(
+                    entries,
+                    TestProjectAsset.builder()
+                            .id(IdUtil.getSnowflakeNextId())
+                            .key(entryKey)
+                            .remark(null)
+                            .updateTime(TestProjectVariableEntrySupport.nowUpdateTime())
+                            .value(inner)
+                            .build(),
+                    AssetLibraryMergeSupport.Strategy.MERGE_FIELDS);
             updatedKeys.add(entryKey);
             changed = true;
         }

@@ -28,7 +28,7 @@ import static org.mockito.Mockito.when;
 /**
  * 测 TestProjectTemplateServiceImpl 写库：templateFlows 的两种策略与写入结构校验。
  * 边界：管理端 CRUD 新增清空流、修改保留库内流；包导入/另存允许写入或覆盖流；
- * 预制口须含 requestValue.auth.mode 且无 authConfig、authProfiles 可多条、素材按 key。
+ * 预制口须含 requestValue.auth.mode、authProfiles 可多条、素材按 key；预制口未知键不拦截。
  * 单跑：mvn test -DskipTests=false -pl qualitest-system -am -Dtest=TestProjectTemplateServiceImplTest
  */
 @ExtendWith(MockitoExtension.class)
@@ -142,7 +142,7 @@ class TestProjectTemplateServiceImplTest {
     }
 
     /**
-     * 前提：管理端新增，预制口缺 requestValue.auth.mode / 带契约外字段 / 素材用未知键。
+     * 前提：管理端新增，预制口缺 requestValue.auth.mode，或素材用未知键。
      * 期望：均抛业务异常，不落库。authProfiles 两条合法（另测）。
      */
     @Test
@@ -151,16 +151,30 @@ class TestProjectTemplateServiceImplTest {
     void insert_rejectsInvalidStructure() {
         TestProjectTemplate noAuth = baseEntity();
         noAuth.setTemplateApis("[{\"apiName\":\"登录\",\"apiPath\":\"/login\",\"requestConfig\":{\"method\":\"POST\"}}]");
-        TestProjectTemplate unknownApiField = baseEntity();
-        unknownApiField.setTemplateApis("[{\"apiName\":\"登录\",\"apiPath\":\"/login\",\"requestConfig\":{\"method\":\"POST\"},"
-                + "\"requestValue\":{\"auth\":{\"mode\":\"none\"}},\"authConfig\":{\"mode\":\"none\"}}]");
         TestProjectTemplate unknownAssetField = baseEntity();
         unknownAssetField.setTemplateAssets("[{\"name\":\"adminAuth\",\"value\":{}}]");
 
-        for (TestProjectTemplate entity : List.of(noAuth, unknownApiField, unknownAssetField)) {
+        for (TestProjectTemplate entity : List.of(noAuth, unknownAssetField)) {
             assertThrows(ServiceException.class, () -> service.insertTestProjectTemplate(entity));
         }
         verify(mapper, never()).insertTestProjectTemplate(any());
+    }
+
+    /**
+     * 前提：预制口带契约外键 authConfig，且含 requestValue.auth.mode。
+     * 期望：写入成功。
+     */
+    @Test
+    @Order(5)
+    @DisplayName("写入允许预制口未知键")
+    void insert_ignoresUnknownPrefabApiField() {
+        when(mapper.countByTemplateName(any(), isNull())).thenReturn(0);
+        when(mapper.insertTestProjectTemplate(any())).thenReturn(1);
+        TestProjectTemplate entity = baseEntity();
+        entity.setTemplateApis("[{\"apiName\":\"登录\",\"apiPath\":\"/login\",\"requestConfig\":{\"method\":\"POST\"},"
+                + "\"requestValue\":{\"auth\":{\"mode\":\"none\"}},\"authConfig\":{\"mode\":\"none\"}}]");
+        service.insertTestProjectTemplate(entity);
+        verify(mapper).insertTestProjectTemplate(any());
     }
 
     /**

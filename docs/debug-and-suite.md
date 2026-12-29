@@ -9,7 +9,7 @@
 ## 1. 调试 WirePack
 
 `POST /test/http-wire`（参数 `DebugHttpWirePackParams` → `DebugHttpWirePackResult`）。  
-**不**在服务端替换 `{{…}}`；占位符留在 URL/头里由浏览器侧再替换。
+**不**在服务端替换 `{{…}}`；占位符留在 URL/头/正文里由浏览器侧再替换。json / urlencoded / text / xml 正文与跑流共用 `HttpBodyPacker`；form-data 文件与 binary 仍由浏览器组。
 
 ```jsonc
 // 请求
@@ -27,7 +27,10 @@
   },
   "cookieRows": [
     { "name": "SESSION", "value": "{{asset.session}}", "_enabled": true }
-  ]
+  ],
+  "method": "POST",
+  "bodyMode": "json",
+  "jsonBody": { "id": "{{asset.orderId}}" }
 }
 
 // 响应
@@ -35,8 +38,11 @@
   "fullUrl": "http://localhost:8801/api/order/42?page=1",
   "headers": {
     "X-Request-Id": "dbg-1",
-    "Cookie": "SESSION={{asset.session}}"
-  }
+    "Cookie": "SESSION={{asset.session}}",
+    "Content-Type": "application/json"
+  },
+  "bodyRaw": "{\"id\":\"{{asset.orderId}}\"}",
+  "bodyKind": "json"
 }
 ```
 

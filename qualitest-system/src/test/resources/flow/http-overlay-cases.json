@@ -53,6 +53,46 @@
       }
     },
     {
+      "id": "cookies-overlay-into-cookieParams",
+      "requestConfig": {
+        "method": "GET",
+        "queryParams": [],
+        "pathParams": [],
+        "headerParams": [],
+        "cookieParams": [
+          {
+            "name": "SESSION",
+            "value": "",
+            "_enabled": false
+          }
+        ],
+        "body": {
+          "mode": "none"
+        }
+      },
+      "requestValue": {
+        "cookies": {
+          "SESSION": "dbg-session",
+          "sid": "extra"
+        }
+      },
+      "expect": {
+        "bodyMode": "none",
+        "cookieParams": [
+          {
+            "name": "SESSION",
+            "value": "dbg-session",
+            "_enabled": true
+          },
+          {
+            "name": "sid",
+            "value": "extra",
+            "_enabled": true
+          }
+        ]
+      }
+    },
+    {
       "id": "mode-urlencoded-writes-rows",
       "requestConfig": {
         "method": "POST",

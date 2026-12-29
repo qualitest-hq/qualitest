@@ -318,7 +318,7 @@ public class TestProjectTemplateServiceImpl implements ITestProjectTemplateServi
     }
 
     /**
-     * 模板新增或修改写入前，把每条预制口参数行上的值和响应示例拆进该口的 requestValue。
+     * 模板新增或修改写入前，把每条预制口参数行上的值、头和 Cookie 测值、响应示例拆进该口的 requestValue。
      * 定义里只留参数名、类型、是否必填和 schema。
      */
     private void peelTemplateApis(TestProjectTemplate entity) {
@@ -329,7 +329,7 @@ public class TestProjectTemplateServiceImpl implements ITestProjectTemplateServi
     }
 
     /**
-     * 写入前校验：名称唯一、预制接口非空且每条含 requestValue.auth.mode、JSON 列无未允许键；
+     * 写入前校验：名称唯一、预制接口非空且每条含 requestValue.auth.mode、authProfiles / 素材 / 插件挂载无未允许键；
      * authProfiles 空白则置 null，非空则须能解析为对象数组（空数组 [] 放行）；
      * 素材条目为 {key, value, remark}；预制插件挂载须 pluginId 唯一且 mountJson 为对象；
      * 环境 / 流 / 插件挂载等空 JSON 列补 []。

@@ -117,7 +117,8 @@ final class TemplateApiCatalogSupport {
     }
 
     /**
-     * 将预制接口 JSON 转为造流详情摘要（尽量对齐 ApiDetailPayloadBuilder 关键字段）。
+     * 将预制接口 JSON 转为造流详情摘要：方法、路径、分组、query/path/header/cookie 参数与 body 预览。
+     * 请求参数只从 requestConfig 抽取。
      */
     static JSONObject buildDetail(JSONObject api, String syntheticId) {
         JSONObject result = new JSONObject();
@@ -130,12 +131,12 @@ final class TemplateApiCatalogSupport {
             result.put("apiGroup", api.getString("apiGroup"));
         }
         String requestConfigJson = stringifyJsonField(api.get("requestConfig"));
-        String headersJson = stringifyJsonField(api.get("headers"));
         String responseConfigJson = stringifyJsonField(api.get("responseConfig"));
-        JSONObject requestSummary = FlowDesignApiSummarizer.summarizeRequest(requestConfigJson, headersJson);
+        JSONObject requestSummary = FlowDesignApiSummarizer.summarizeRequest(requestConfigJson);
         result.put("queryParams", requestSummary.getJSONArray("queryParams"));
         result.put("pathParams", requestSummary.getJSONArray("pathParams"));
         result.put("headerParams", requestSummary.getJSONArray("headerParams"));
+        result.put("cookieParams", requestSummary.getJSONArray("cookieParams"));
         result.put("bodyParams", requestSummary.getJSONArray("bodyParams"));
         result.put("bodyExample", requestSummary.getString("bodyExample"));
         result.put("bodySchemaLeaves", requestSummary.getJSONArray("bodySchemaLeaves"));

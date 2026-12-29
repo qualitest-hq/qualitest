@@ -178,16 +178,6 @@ public final class TestProjectAssetSupport {
     }
 
     /**
-     * 将保存入参中的键名、备注与值更新到已有素材条目
-     *
-     * @param existing 已有素材条目
-     * @param params   保存入参
-     */
-    public static void applyUpdate(TestProjectAsset existing, TestProjectAssetSaveParams params) {
-        TestProjectVariableEntrySupport.applyUpdate(existing, params);
-    }
-
-    /**
      * 收集素材条目列表中所有 file 类型对象的对象键
      *
      * @param entries 素材条目列表

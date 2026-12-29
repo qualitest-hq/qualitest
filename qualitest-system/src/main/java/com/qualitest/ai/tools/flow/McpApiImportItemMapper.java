@@ -8,7 +8,6 @@ import com.qualitest.api.params.ApiImportParams;
 import com.qualitest.api.util.ApiConfigJsonSupport;
 import com.qualitest.api.util.ExpectedResponseKindSupport;
 import com.qualitest.project.auth.ProjectAuthConfigSupport;
-import com.qualitest.api.util.ImportLegacyNameGuard;
 import com.qualitest.api.util.RequestConfigImportNormalizer;
 import com.qualitest.common.exception.ServiceException;
 
@@ -80,7 +79,6 @@ public final class McpApiImportItemMapper {
             if (item == null) {
                 throw new ServiceException("items 元素须为对象");
             }
-            ImportLegacyNameGuard.assertNoLegacyMcpRawItem(item);
             MappedItem mapped = mapOne(item);
             apiList.add(mapped.item());
             flags.add(mapped.flags());
@@ -169,8 +167,8 @@ public final class McpApiImportItemMapper {
 
     /**
      * 组装导入用的 body 结构节点。
-     * 入参 bodyExample 是导入侧提供的正文样例，写入 requestConfig.body.json.example；
-     * 入库后 peel 会再拆进 requestValue.request.body 四桶。
+     * 入参 bodyExample 是导入侧提供的正文样例，写入 requestConfig.body.json.example。
+     * 入库保存时参数值和示例会拆进 requestValue.body。
      * 无参数且无示例 → mode=none；有参数或示例 → mode=json。
      */
     private static JSONObject buildBody(Object bodyParams, Object bodyExample) {

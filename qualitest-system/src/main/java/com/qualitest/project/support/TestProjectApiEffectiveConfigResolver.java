@@ -23,10 +23,10 @@ import java.util.Map;
  * <p>
  * 库中 request_config / response_config 只存结构定义；
  * request_value 存接口测值；response_value.examples 存响应示例。
- * {@link #resolve} 叠接口测值到结构行与 {@code body.json.example}，供调试台编辑；
- * {@link #resolveRunOverlay} 一次给出叠层 requestConfig + 节点测值供跑流组包/门禁（不回落接口试填）；
- * JSON 正文不写回结构，组包直读四桶 {@code body}。
+ * 调试读路径把接口测值叠到结构行与 {@code body.json.example}，供编辑台显示。
+ * 跑流路径一次给出叠层 requestConfig 与节点测值，组包直读测值里的 body，JSON 不写回结构。
  * 叠正文测值时不修改 body.mode：mode=none 时不发正文。
+ * 测值桶包括 headers、cookies、query、path、body。
  */
 public final class TestProjectApiEffectiveConfigResolver {
 
@@ -35,7 +35,7 @@ public final class TestProjectApiEffectiveConfigResolver {
 
     /**
      * 由库中 API 实体合成运行时有效配置。
-     * headers、cookies、前后置脚本、request_value 原样带出。
+     * 前后置脚本、request_value 原样带出。
      * api 为 null 时返回空 JSON 占位，避免空指针。
      */
     public static EffectiveApiConfig resolve(TestProjectApi api) {
@@ -43,8 +43,6 @@ public final class TestProjectApiEffectiveConfigResolver {
             return EffectiveApiConfig.builder()
                     .requestConfig("{}")
                     .responseConfig("{}")
-                    .headers("{}")
-                    .cookies("{}")
                     .build();
         }
         ObjectNode responseValue = ApiConfigJsonSupport.parseObjectOrEmpty(api.getResponseValue());
@@ -58,8 +56,6 @@ public final class TestProjectApiEffectiveConfigResolver {
         return EffectiveApiConfig.builder()
                 .requestConfig(requestConfig)
                 .responseConfig(responseConfig)
-                .headers(api.getHeaders())
-                .cookies(api.getCookies())
                 .preRequestScript(api.getPreRequestScript())
                 .postRequestScript(api.getPostRequestScript())
                 .requestValue(api.getRequestValue())
@@ -80,8 +76,6 @@ public final class TestProjectApiEffectiveConfigResolver {
                 .responseConfig(result.getResponseConfig())
                 .requestValue(result.getRequestValue())
                 .responseValue(result.getResponseValue())
-                .headers(result.getHeaders())
-                .cookies(result.getCookies())
                 .preRequestScript(result.getPreRequestScript())
                 .postRequestScript(result.getPostRequestScript())
                 .build());
@@ -90,18 +84,18 @@ public final class TestProjectApiEffectiveConfigResolver {
     }
 
     /**
-     * 把四桶测值叠进请求结构副本（调试台路径）。
-     * headers/query/path 写参数行；表单写行 value；其余写入 body.json.example。
-     * 跑流请用 {@link #runRequestConfig}（JSON 不写回结构）。
+     * 把接口测值叠进请求结构副本（调试台路径）。
+     * headers/cookies/query/path 写参数行；表单写行 value；其余写入 body.json.example。
+     * 跑流时 JSON 正文不写回结构，组包直读测值 body。
      */
     public static String overlayRequestValue(String rawRequestConfig, JSONObject requestValue) {
         return overlayRequestValue(rawRequestConfig, requestValue, true);
     }
 
     /**
-     * 把四桶测值叠进请求结构副本。
+     * 把接口测值叠进请求结构副本。
      * {@code writeJsonExample=true}：非表单 mode 写入 body.json.example（调试）；
-     * {@code false}：只叠表单行，JSON 正文不写回结构（跑流直读四桶 body）。
+     * {@code false}：只叠表单行，JSON 正文不写回结构（跑流直读测值 body）。
      */
     private static String overlayRequestValue(String rawRequestConfig, JSONObject requestValue,
                                               boolean writeJsonExample) {
@@ -130,7 +124,7 @@ public final class TestProjectApiEffectiveConfigResolver {
     }
 
     /**
-     * 接受 Map / JSON 字符串 / JsonNode 等形态的四桶对象，规范化后叠到请求配置上。
+     * 接受 Map / JSON 字符串 / JsonNode 等形态的测值对象（含 cookies 桶），整理后叠到请求配置上。
      */
     public static String overlayRequestValueRaw(String rawRequestConfig, Object requestValueRaw) {
         Object coerce = requestValueRaw;
@@ -351,7 +345,7 @@ public final class TestProjectApiEffectiveConfigResolver {
     }
 
     /**
-     * 跑流组包/门禁共用的 issued 快照：结构叠层结果 + 四桶测值。
+     * 跑流组包/门禁共用的 issued 快照：结构叠层结果 + 测值（headers/cookies/query/path/body）。
      */
     public record RunHttpOverlay(JSONObject requestConfig, JSONObject requestValue) {
         public RunHttpOverlay {
@@ -363,7 +357,7 @@ public final class TestProjectApiEffectiveConfigResolver {
             }
         }
 
-        /** 四桶 body；无则 null */
+        /** 测值 body；无则 null */
         public Object bodyBucket() {
             return requestValue.get(RequestValueSupport.KEY_BODY);
         }
@@ -416,14 +410,10 @@ public final class TestProjectApiEffectiveConfigResolver {
     @Getter
     @Builder
     public static class EffectiveApiConfig {
-        /** 叠入接口测值四桶后的 request_config */
+        /** 叠入接口测值后的 request_config */
         private final String requestConfig;
         /** 叠入 response_value.examples 后的 response_config */
         private final String responseConfig;
-        /** 请求头 JSON，原样传递 */
-        private final String headers;
-        /** Cookie JSON，原样传递 */
-        private final String cookies;
         /** 前置脚本，原样传递 */
         private final String preRequestScript;
         /** 后置脚本，原样传递 */
@@ -444,8 +434,6 @@ public final class TestProjectApiEffectiveConfigResolver {
             view.setApiPath(source.getApiPath());
             view.setRequestConfig(requestConfig);
             view.setResponseConfig(responseConfig);
-            view.setHeaders(headers);
-            view.setCookies(cookies);
             view.setPreRequestScript(preRequestScript);
             view.setPostRequestScript(postRequestScript);
             view.setRequestValue(requestValue);

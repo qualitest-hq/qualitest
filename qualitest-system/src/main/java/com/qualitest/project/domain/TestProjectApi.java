@@ -75,19 +75,9 @@ public class TestProjectApi extends BaseEntity {
     private String protocolType;
 
     /**
-     * 请求配置
+     * 请求结构 JSON（method、参数声明、schema），不含调试测值。
      */
     private String requestConfig;
-
-    /**
-     * 请求头配置
-     */
-    private String headers;
-
-    /**
-     * Cookie配置
-     */
-    private String cookies;
 
     /**
      * 响应配置
@@ -95,12 +85,12 @@ public class TestProjectApi extends BaseEntity {
     private String responseConfig;
 
     /**
-     * 请求测值 JSON（headers/cookies/auth/query/path/body），与 request_config 分列。
+     * 请求测值 JSON（headers/cookies/auth/query/path/body）。结构列只存参数声明。
      */
     private String requestValue;
 
     /**
-     * 响应测值 JSON（examples 按响应条目 id 映射），与 response_config 分列。
+     * 响应测值 JSON（examples 按响应条目 id 映射）。结构列只存响应声明。
      */
     private String responseValue;
 

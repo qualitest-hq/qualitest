@@ -4,8 +4,12 @@ import cn.hutool.json.JSONUtil;
 import com.qualitest.api.params.DebugHttpForwardParams;
 import com.qualitest.api.params.DebugHttpForwardParams.DebugBodySpec;
 import com.qualitest.api.params.DebugHttpForwardParams.HeaderPair;
+import com.qualitest.api.params.DebugHttpWirePackParams;
 import com.qualitest.api.result.DebugHttpForwardResult;
+import com.qualitest.api.result.DebugHttpWirePackResult;
 import com.qualitest.api.service.IDebugHttpForwardService;
+import com.qualitest.flow.http.HttpBodyPacker;
+import com.qualitest.flow.http.HttpWirePacker;
 import com.qualitest.api.util.HttpEgressAllowlist;
 import com.qualitest.api.util.MediaContentTypes;
 import lombok.RequiredArgsConstructor;
@@ -17,7 +21,6 @@ import javax.net.ssl.TrustManager;
 import javax.net.ssl.X509TrustManager;
 import java.io.IOException;
 import java.net.URI;
-import java.net.URLEncoder;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
@@ -34,10 +37,11 @@ import java.util.Set;
 import java.util.stream.Collectors;
 
 /**
- * 通过 Java HttpClient 将调试请求转发至被测 URL。
+ * 通过 Java HttpClient 将调试请求转发至被测 URL，并提供调试台装箱。
  * <p>
  * 转发前校验目标 URL（协议、主机，以及可选的出口白名单）。
  * 鉴权头由调试台在发送前写好，这里不再按项目配置补头。
+ * 装箱只拼 URL、请求头和可序列化正文，不真正发出请求。
  */
 @Slf4j
 @Service
@@ -206,17 +210,48 @@ public class DebugHttpForwardServiceImpl implements IDebugHttpForwardService {
     }
 
     /**
+     * 调试台拼 URL、请求头和可序列化正文。不替换 {{…}}。
+     * form-data 文件与 binary 仍由浏览器组。
+     */
+    @Override
+    public DebugHttpWirePackResult packWire(DebugHttpWirePackParams params) {
+        DebugHttpWirePackParams body = params == null ? new DebugHttpWirePackParams() : params;
+        HttpWirePacker.PackedHttpWire packed = HttpWirePacker.pack(
+                body.getBaseUrl(),
+                body.getApiPath(),
+                toWireRows(body.getPathParams()),
+                toWireRows(body.getQueryParams()),
+                body.getHeaders(),
+                toWireRows(body.getCookieRows()),
+                true);
+        Map<String, String> headers = packed.headers();
+        HttpBodyPacker.PackedBody packedBody = HttpBodyPacker.pack(
+                body.getMethod(),
+                body.getBodyMode(),
+                body.getJsonBody(),
+                toWireRows(body.getUrlencodedRows()),
+                body.getTextBody(),
+                true);
+        HttpBodyPacker.putDefaultContentType(headers, packedBody);
+        DebugHttpWirePackResult result = new DebugHttpWirePackResult();
+        result.setFullUrl(packed.fullUrl());
+        result.setHeaders(headers);
+        if (packedBody != null) {
+            result.setBodyRaw(packedBody.raw());
+            result.setBodyKind(packedBody.kind());
+        }
+        return result;
+    }
+
+    /**
      * 得到 urlencoded 实际发送字符串。
-     * 已有非空 raw 则直接用；否则把 fields 编成 name=value&name=value（UTF-8 百分号编码）。
+     * 已有非空 raw 则直接用；否则把 fields 编成 name=value&…（UTF-8 百分号，空格为 +）。
      * fields 与 raw 都空时返回空串。
      *
      * @param spec 请求体规格（kind=urlencoded）
      * @return 可写入 HTTP 实体的表单字符串
      */
     static String resolveUrlencodedRaw(DebugBodySpec spec) {
-        if (spec == null) {
-            return "";
-        }
         if (spec.getRaw() != null && !spec.getRaw().isBlank()) {
             return spec.getRaw();
         }
@@ -224,24 +259,38 @@ public class DebugHttpForwardServiceImpl implements IDebugHttpForwardService {
         if (fields == null || fields.isEmpty()) {
             return "";
         }
-        StringBuilder sb = new StringBuilder();
+        List<Map<String, Object>> rows = new ArrayList<>();
         for (List<String> pair : fields) {
-            if (pair == null || pair.isEmpty()) {
+            if (pair == null || pair.isEmpty() || pair.get(0) == null || pair.get(0).isBlank()) {
                 continue;
             }
-            String name = pair.get(0);
-            if (name == null || name.isBlank()) {
-                continue;
-            }
-            String value = pair.size() > 1 && pair.get(1) != null ? pair.get(1) : "";
-            if (!sb.isEmpty()) {
-                sb.append('&');
-            }
-            sb.append(URLEncoder.encode(name, StandardCharsets.UTF_8));
-            sb.append('=');
-            sb.append(URLEncoder.encode(value, StandardCharsets.UTF_8));
+            Map<String, Object> row = new LinkedHashMap<>();
+            row.put("name", pair.get(0));
+            row.put("value", pair.size() > 1 && pair.get(1) != null ? pair.get(1) : "");
+            rows.add(row);
         }
-        return sb.toString();
+        return HttpBodyPacker.pack("POST", "x-www-form-urlencoded", null, rows, null, false).raw();
+    }
+
+    /** 把装箱入参里的 name/value 行转成组包用的 Map 行，并保留是否启用。 */
+    private static List<Map<String, Object>> toWireRows(List<DebugHttpWirePackParams.Row> rows) {
+        List<Map<String, Object>> out = new ArrayList<>();
+        if (rows == null) {
+            return out;
+        }
+        for (DebugHttpWirePackParams.Row row : rows) {
+            if (row == null) {
+                continue;
+            }
+            Map<String, Object> map = new LinkedHashMap<>();
+            map.put("name", row.getName());
+            map.put("value", row.getValue());
+            if (row.getEnabled() != null) {
+                map.put("_enabled", row.getEnabled());
+            }
+            out.add(map);
+        }
+        return out;
     }
 
     /**

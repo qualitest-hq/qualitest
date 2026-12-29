@@ -195,7 +195,7 @@ const lockedAssetKeys = computed(() => {
     const api = byId.get(id)
     if (!api) continue
     collectAssetKeysFromText(api.requestConfig, keys)
-    collectAssetKeysFromText(api.headers, keys)
+    // 测值里也可能写 {{asset.key}}，一并锁进素材勾选
     collectAssetKeysFromText(api.requestValue, keys)
   }
   for (const profile of selectedProfiles.value) {

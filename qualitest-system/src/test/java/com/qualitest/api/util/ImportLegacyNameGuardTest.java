@@ -1,9 +1,7 @@
 package com.qualitest.api.util;
 
-import com.alibaba.fastjson2.JSONObject;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.qualitest.api.params.ApiImportParams;
 import com.qualitest.common.exception.ServiceException;
 import com.qualitest.project.domain.TestProjectTemplate;
 import org.junit.jupiter.api.DisplayName;
@@ -12,15 +10,13 @@ import org.junit.jupiter.api.Order;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestMethodOrder;
 
-import java.util.List;
-
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * 测 ImportLegacyNameGuard：接口导入项与项目模板包只认允许出现的键名，未知键整批拒绝。
- * 模板包根级允许含 templatePluginMounts；挂载条目只允许 pluginId、mountJson。
+ * 测 ImportLegacyNameGuard：项目模板包根级、authProfiles、素材、插件挂载只认允许出现的键名。
+ * 预制接口与流图节点上的未知键不拦截。
  * 只扫对象键名，不认字符串值里的同名文本。
  */
 @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
@@ -28,150 +24,27 @@ class ImportLegacyNameGuardTest {
 
     private static final ObjectMapper MAPPER = new ObjectMapper();
 
-    private static ApiImportParams.ApiImportItem okItem() {
-        return ApiImportParams.ApiImportItem.builder()
-                .apiName("ping")
-                .apiPath("/ping")
-                .apiGroup("默认分组")
-                .requestConfig("{\"method\":\"GET\",\"headerParams\":[],\"queryParams\":[],\"pathParams\":[]}")
-                .responseConfig("{\"responses\":[{\"id\":\"r1\",\"httpStatus\":200}]}")
-                .build();
-    }
-
     /**
-     * 前提：请求/响应与顶层均为当前契约字段。
-     * 期望：不抛异常。
+     * 前提：模板包预制口顶层仍写 headers / cookies。
+     * 期望：校验通过，不拦截预制口未知键。
      */
     @Test
     @Order(1)
-    @DisplayName("正例：契约 API 导入通过")
-    void assertNoLegacyApiImport_ok() {
-        ApiImportParams params = ApiImportParams.builder()
-                .apiList(List.of(okItem()))
-                .build();
-        assertDoesNotThrow(() -> ImportLegacyNameGuard.assertNoLegacyApiImport(params));
+    @DisplayName("正例：预制口顶层 headers/cookies 不拦截")
+    void templateApi_headersCookies_ignored() throws Exception {
+        JsonNode pack = MAPPER.readTree(
+                "{\"templateName\":\"t\","
+                        + "\"templateApis\":[{\"apiName\":\"a\",\"apiPath\":\"/a\","
+                        + "\"headers\":{},\"cookies\":{}}]}");
+        assertDoesNotThrow(() -> ImportLegacyNameGuard.assertNoLegacyTemplatePack(pack));
     }
 
     /**
-     * 前提：requestConfig 含 declaredHeaders 键。
-     * 期望：拒收。
+     * 前提：模板包根级与 authProfiles、预制口、流均为允许字段。
+     * 期望：校验通过。
      */
     @Test
     @Order(2)
-    @DisplayName("负例：declaredHeaders 拒收")
-    void declaredHeaders_rejected() {
-        ApiImportParams.ApiImportItem item = okItem();
-        item.setRequestConfig("{\"method\":\"GET\",\"declaredHeaders\":[]}");
-        ServiceException ex = assertThrows(ServiceException.class,
-                () -> ImportLegacyNameGuard.assertNoLegacyApiImport(
-                        ApiImportParams.builder().apiList(List.of(item)).build()));
-        assertTrue(ex.getMessage().contains("declaredHeaders"));
-        assertTrue(ex.getMessage().contains("不支持字段"));
-    }
-
-    @Test
-    @Order(3)
-    @DisplayName("负例：testValueConfig 拒收")
-    void testValueConfig_rejected() {
-        ApiImportParams.ApiImportItem item = okItem();
-        item.putUnknownField("testValueConfig", "{}");
-        ServiceException ex = assertThrows(ServiceException.class,
-                () -> ImportLegacyNameGuard.assertNoLegacyApiImport(
-                        ApiImportParams.builder().apiList(List.of(item)).build()));
-        assertTrue(ex.getMessage().contains("testValueConfig"));
-    }
-
-    @Test
-    @Order(4)
-    @DisplayName("负例：designHints 拒收")
-    void designHints_rejected() {
-        ApiImportParams.ApiImportItem item = okItem();
-        item.putUnknownField("designHints", "x");
-        assertThrows(ServiceException.class,
-                () -> ImportLegacyNameGuard.assertNoLegacyApiImport(
-                        ApiImportParams.builder().apiList(List.of(item)).build()));
-    }
-
-    @Test
-    @Order(5)
-    @DisplayName("负例：configVersion 拒收")
-    void configVersion_rejected() {
-        ApiImportParams.ApiImportItem item = okItem();
-        item.setResponseConfig("{\"configVersion\":1,\"responses\":[]}");
-        assertThrows(ServiceException.class,
-                () -> ImportLegacyNameGuard.assertNoLegacyApiImport(
-                        ApiImportParams.builder().apiList(List.of(item)).build()));
-    }
-
-    /**
-     * 前提：上传 JSON 经 Jackson 绑定为 ApiImportParams，顶层带 configVersion，条目带 testValueConfig。
-     * 期望：未知键被收集到 unknownFields，守卫仍整批拒收。
-     */
-    @Test
-    @Order(20)
-    @DisplayName("负例：反序列化后的不支持键仍被拒收")
-    void deserializedImport_unsupportedKeys_rejected() throws Exception {
-        String itemOnly = "{\"apiList\":[{\"apiName\":\"ping\",\"apiPath\":\"/ping\",\"testValueConfig\":{}}]}";
-        ApiImportParams byItem = MAPPER.readValue(itemOnly, ApiImportParams.class);
-        ServiceException itemEx = assertThrows(ServiceException.class,
-                () -> ImportLegacyNameGuard.assertNoLegacyApiImport(byItem));
-        assertTrue(itemEx.getMessage().contains("testValueConfig"));
-
-        String rootOnly = "{\"configVersion\":1,\"apiList\":[{\"apiName\":\"ping\",\"apiPath\":\"/ping\"}]}";
-        ApiImportParams byRoot = MAPPER.readValue(rootOnly, ApiImportParams.class);
-        ServiceException rootEx = assertThrows(ServiceException.class,
-                () -> ImportLegacyNameGuard.assertNoLegacyApiImport(byRoot));
-        assertTrue(rootEx.getMessage().contains("configVersion"));
-    }
-
-    @Test
-    @Order(6)
-    @DisplayName("负例：examplesById 拒收")
-    void examplesById_rejected() {
-        ApiImportParams.ApiImportItem item = okItem();
-        item.setResponseConfig("{\"responses\":[{\"id\":\"r\",\"examplesById\":{}}]}");
-        assertThrows(ServiceException.class,
-                () -> ImportLegacyNameGuard.assertNoLegacyApiImport(
-                        ApiImportParams.builder().apiList(List.of(item)).build()));
-    }
-
-    @Test
-    @Order(7)
-    @DisplayName("负例：MCP item declaredHeaders 拒收")
-    void mcpItem_declaredHeaders_rejected() {
-        JSONObject item = new JSONObject();
-        item.put("method", "GET");
-        item.put("path", "/x");
-        item.put("name", "x");
-        item.put("declaredHeaders", List.of());
-        assertThrows(ServiceException.class, () -> ImportLegacyNameGuard.assertNoLegacyMcpRawItem(item));
-    }
-
-    @Test
-    @Order(8)
-    @DisplayName("负例：模板流节点 callMode 拒收")
-    void templateFlow_callMode_rejected() throws Exception {
-        String json = """
-                {
-                  "templateName": "t",
-                  "templateApis": [{"apiName":"a","apiPath":"/a"}],
-                  "templateFlows": [{
-                    "flowName": "f",
-                    "graphJson": {
-                      "nodes": [{"id":"n1","data":{"callMode":"project"}}],
-                      "edges": []
-                    }
-                  }]
-                }
-                """;
-        JsonNode node = MAPPER.readTree(json);
-        ServiceException ex = assertThrows(ServiceException.class,
-                () -> ImportLegacyNameGuard.assertNoLegacyTemplatePack(node));
-        assertTrue(ex.getMessage().contains("callMode"));
-    }
-
-    @Test
-    @Order(9)
     @DisplayName("正例：模板包契约字段通过")
     void templatePack_ok() throws Exception {
         String json = """
@@ -191,15 +64,19 @@ class ImportLegacyNameGuardTest {
         assertDoesNotThrow(() -> ImportLegacyNameGuard.assertNoLegacyTemplatePack(node));
     }
 
+    /**
+     * 前提：库内模板预制口带 designHints。
+     * 期望：校验通过，预制口未知键不拦截。
+     */
     @Test
-    @Order(10)
-    @DisplayName("负例：库内模板 apis 含 designHints 拒收")
-    void templateEntity_designHints_rejected() {
+    @Order(3)
+    @DisplayName("正例：库内模板 apis 含 designHints 不拦截")
+    void templateEntity_designHints_ignored() {
         TestProjectTemplate tpl = TestProjectTemplate.builder()
                 .templateApis("[{\"apiName\":\"a\",\"apiPath\":\"/a\",\"designHints\":{}}]")
                 .templateFlows("[]")
                 .build();
-        assertThrows(ServiceException.class, () -> ImportLegacyNameGuard.assertNoLegacyTemplateEntity(tpl));
+        assertDoesNotThrow(() -> ImportLegacyNameGuard.assertNoLegacyTemplateEntity(tpl));
     }
 
     /**
@@ -207,7 +84,7 @@ class ImportLegacyNameGuardTest {
      * 期望：拒收并提示不支持该字段。
      */
     @Test
-    @Order(11)
+    @Order(4)
     @DisplayName("负例：模板包根级未知字段拒收")
     void templatePack_unknownRootKey_rejected() throws Exception {
         JsonNode node = MAPPER.readTree(
@@ -223,7 +100,7 @@ class ImportLegacyNameGuardTest {
      * 期望：拒收。
      */
     @Test
-    @Order(12)
+    @Order(5)
     @DisplayName("负例：模板包 formatVersion 拒收")
     void templatePack_formatVersion_rejected() throws Exception {
         JsonNode node = MAPPER.readTree(
@@ -237,23 +114,50 @@ class ImportLegacyNameGuardTest {
     }
 
     /**
-     * 前提：预制接口条目带不允许的键。
-     * 期望：拒收。
+     * 前提：预制接口条目带契约外键 authConfig。
+     * 期望：不拦截。
      */
     @Test
-    @Order(13)
-    @DisplayName("负例：预制口未知字段拒收")
-    void templateApi_unknownField_rejected() throws Exception {
+    @Order(6)
+    @DisplayName("正例：预制口未知字段不拦截")
+    void templateApi_unknownField_ignored() throws Exception {
         JsonNode pack = MAPPER.readTree(
                 "{\"templateName\":\"t\","
                         + "\"templateApis\":[{\"apiName\":\"a\",\"apiPath\":\"/a\",\"authConfig\":{\"mode\":\"none\"}}]}");
-        ServiceException ex = assertThrows(ServiceException.class,
-                () -> ImportLegacyNameGuard.assertNoLegacyTemplatePack(pack));
-        assertTrue(ex.getMessage().contains("authConfig"));
+        assertDoesNotThrow(() -> ImportLegacyNameGuard.assertNoLegacyTemplatePack(pack));
     }
 
+    /**
+     * 前提：模板流节点 data 带 callMode。
+     * 期望：校验通过，流图未知键不拦截。
+     */
     @Test
-    @Order(14)
+    @Order(7)
+    @DisplayName("正例：模板流节点 callMode 不拦截")
+    void templateFlow_callMode_ignored() throws Exception {
+        String json = """
+                {
+                  "templateName": "t",
+                  "templateApis": [{"apiName":"a","apiPath":"/a"}],
+                  "templateFlows": [{
+                    "flowName": "f",
+                    "graphJson": {
+                      "nodes": [{"id":"n1","data":{"callMode":"project"}}],
+                      "edges": []
+                    }
+                  }]
+                }
+                """;
+        JsonNode node = MAPPER.readTree(json);
+        assertDoesNotThrow(() -> ImportLegacyNameGuard.assertNoLegacyTemplatePack(node));
+    }
+
+    /**
+     * 前提：authProfiles 条目带不允许的 id。
+     * 期望：拒收。
+     */
+    @Test
+    @Order(8)
     @DisplayName("负例：authProfiles 条目未知字段拒收")
     void templateAuthProfile_unknownField_rejected() throws Exception {
         JsonNode pack = MAPPER.readTree(
@@ -267,8 +171,12 @@ class ImportLegacyNameGuardTest {
         assertTrue(ex.getMessage().contains("id"));
     }
 
+    /**
+     * 前提：authProfiles.credential 带不允许的 secret。
+     * 期望：拒收。
+     */
     @Test
-    @Order(15)
+    @Order(9)
     @DisplayName("负例：authProfiles.credential 未知字段拒收")
     void templateAuthCredential_unknownField_rejected() throws Exception {
         JsonNode pack = MAPPER.readTree(
@@ -281,8 +189,12 @@ class ImportLegacyNameGuardTest {
         assertTrue(ex.getMessage().contains("secret"));
     }
 
+    /**
+     * 前提：库内模板 authProfiles 带不允许的 authConfig。
+     * 期望：拒收。
+     */
     @Test
-    @Order(16)
+    @Order(10)
     @DisplayName("负例：库内模板 authProfiles 含未知字段拒收")
     void templateEntity_authProfiles_unknownField_rejected() {
         TestProjectTemplate tpl = TestProjectTemplate.builder()

@@ -21,7 +21,6 @@ import com.qualitest.api.util.ApiConfigJsonSupport;
 import com.qualitest.api.util.ApiImportConfigPipeline;
 import com.qualitest.api.util.ApiImportMatchSupport;
 import com.qualitest.api.util.ApiImportUserConfigSupport;
-import com.qualitest.api.util.ImportLegacyNameGuard;
 import com.qualitest.project.auth.ProjectAuthConfigSupport;
 import com.qualitest.flow.diagnose.ApiFlowHealthPersistService;
 import com.qualitest.flow.diagnose.ApiFlowReferenceScanService;
@@ -52,10 +51,10 @@ import java.util.stream.Collectors;
  * 外部来源（如 IDEA 插件）的 API 批量导入服务。
  * <p>
  * 分两阶段：先逐条校验并组装内存对象，再批量新增、逐条更新已有记录。
- * 接口匹配键为 HTTP 方法 + apiPath。
+ * 接口匹配键为 HTTP 方法 + 规范化后的 apiPath（补前导斜杠、去掉末尾斜杠）。
  * <p>
  * 新增：上传包规范化并补 example 后全量写入。<br>
- * 更新：request/response 做结构合并；headers、cookies、前后置脚本本地非空则保留；
+ * 更新：request/response 做结构合并；前后置脚本本地非空则保留；
  * biz_code_config、request_value 不由上传包整段替换（request_value 由合并服务按字段更新）；
  * sync_protected=1 时整条跳过（不改任何字段）；
  * 上传包须带 auth.mode，按上传值写入接口鉴权，不会因预制列表改成 none；
@@ -96,8 +95,6 @@ public class ApiImportServiceImpl implements IApiImportService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public ApiImportResult importApis(Long projectId, Long userId, ApiImportParams params) {
-        ImportLegacyNameGuard.assertNoLegacyApiImport(params);
-
         ApiImportResult result = ApiImportResult.builder().build();
         int requestSize = params.getApiList() != null ? params.getApiList().size() : 0;
         logImportBatchStats(projectId, params);
@@ -304,6 +301,8 @@ public class ApiImportServiceImpl implements IApiImportService {
             Set<Long> queuedUpdateIds,
             ProjectAuthConfig projectAuth) {
         validateApiItem(item);
+        // 补前导斜杠、去掉末尾斜杠，便于按方法+路径匹配已有接口
+        item.setApiPath(ProjectAuthConfigSupport.normalizeApiPath(item.getApiPath()));
 
         String identity = ApiImportMatchSupport.buildIdentity(item);
         String method = ApiImportMatchSupport.extractHttpMethod(item.getRequestConfig());
@@ -377,7 +376,7 @@ public class ApiImportServiceImpl implements IApiImportService {
      * 将单条上传项写入实体（仍在内存，尚未落库）。
      *
      * @param isUpdate true=已有接口：合并 request/response 与 request_value，覆盖层本地优先；
-     *                 false=新接口：规范化后全量写入，含 headers/cookies/脚本；
+     *                 false=新接口：规范化后全量写入，含脚本与 requestValue；
      *                 无论新增或更新，上传包若带 auth 都会写入鉴权标签
      */
     private void applyApiFields(
@@ -390,7 +389,7 @@ public class ApiImportServiceImpl implements IApiImportService {
         api.setApiGroup(item.getApiGroup());
         api.setApiName(item.getApiName());
         api.setApiDescription(item.getApiDescription());
-        api.setApiPath(item.getApiPath());
+        api.setApiPath(ProjectAuthConfigSupport.normalizeApiPath(item.getApiPath()));
         api.setProtocolType(StrUtil.isNotBlank(item.getProtocolType()) ? item.getProtocolType() : "http");
 
         if (isUpdate) {
@@ -412,8 +411,9 @@ public class ApiImportServiceImpl implements IApiImportService {
             api.setApiStatus(StrUtil.isNotBlank(item.getApiStatus()) ? item.getApiStatus() : "normal");
             api.setRequestConfig(ApiImportConfigPipeline.normalizeAndEnrichRequest(item.getRequestConfig()));
             api.setResponseConfig(ApiImportConfigPipeline.normalizeAndEnrichResponse(item.getResponseConfig()));
-            api.setHeaders(defaultJsonIfBlank(item.getHeaders()));
-            api.setCookies(defaultJsonIfBlank(item.getCookies()));
+            if (StrUtil.isNotBlank(item.getRequestValue())) {
+                api.setRequestValue(validateAndSetJson(item.getRequestValue(), "requestValue"));
+            }
             api.setPreRequestScript(item.getPreRequestScript());
             api.setPostRequestScript(item.getPostRequestScript());
         }
@@ -487,15 +487,15 @@ public class ApiImportServiceImpl implements IApiImportService {
     }
 
     /**
-     * 更新导入时处理覆盖层：headers、cookies、前后置脚本本地非空则跳过写入。
+     * 更新导入时处理覆盖层：前后置脚本本地非空则跳过写入。
+     * 上传包若带 requestValue，且本地测值桶为空，则写入。
      */
     private void applyUserLayerFieldsOnUpdate(TestProjectApi api, ApiImportParams.ApiImportItem item) {
-        ApiImportUserConfigSupport.applyJsonFieldOnUpdate(
-                api.getHeaders(), item.getHeaders(),
-                json -> api.setHeaders(validateAndSetJson(json, "headers")));
-        ApiImportUserConfigSupport.applyJsonFieldOnUpdate(
-                api.getCookies(), item.getCookies(),
-                json -> api.setCookies(validateAndSetJson(json, "cookies")));
+        if (StrUtil.isNotBlank(item.getRequestValue())
+                && (api.getRequestValue() == null || api.getRequestValue().isBlank()
+                || "{}".equals(api.getRequestValue().trim()))) {
+            api.setRequestValue(validateAndSetJson(item.getRequestValue(), "requestValue"));
+        }
         ApiImportUserConfigSupport.applyScriptFieldOnUpdate(
                 api.getPreRequestScript(), item.getPreRequestScript(), api::setPreRequestScript);
         ApiImportUserConfigSupport.applyScriptFieldOnUpdate(

@@ -1,12 +1,20 @@
 /**
  * 把一份试填值填进请求定义，供编辑草稿显示。
- * 试填值按位置分四块：headers、query、path、body。
- * headers 填进 headerParams，query、path 填进对应参数行。
+ * 试填值按位置分桶：headers、cookies、query、path、body。
+ * headers 填进 headerParams，cookies 填进 cookieParams，query、path 填进对应参数行。
  * body 按当前 body.mode 填进行或 json.example。不改 mode。mode 为 none 时不写正文。
  * 只用于打开编辑，不参与写回接口。
  */
 import { isRequestValueEmpty } from './requestValue'
 
+/**
+ * 把 requestValue 各桶填进 requestConfig 副本。
+ * 测值为空时原样返回。会改传入对象上的参数行和 body。
+ *
+ * @param {object} requestConfig 请求结构
+ * @param {object} requestValue 试填值
+ * @returns {object} 叠层后的请求配置
+ */
 export function applyRequestValueToStructure(requestConfig, requestValue) {
   const request = asObject(requestConfig)
   if (!request || isRequestValueEmpty(requestValue)) return requestConfig
@@ -14,6 +22,10 @@ export function applyRequestValueToStructure(requestConfig, requestValue) {
   const headers = asObject(requestValue.headers)
   if (headers && Object.keys(headers).length) {
     applyParamDefaultsToArray(ensureParamArray(request, 'headerParams'), headers)
+  }
+  const cookies = asObject(requestValue.cookies)
+  if (cookies && Object.keys(cookies).length) {
+    applyParamDefaultsToArray(ensureParamArray(request, 'cookieParams'), cookies)
   }
   const query = asObject(requestValue.query)
   if (query && Object.keys(query).length) {

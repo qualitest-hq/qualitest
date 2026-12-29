@@ -16,7 +16,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * 测 SuccessCheckResolver：status 门禁与 bizCode 解析。
- *
+ * 业务码 mode 只接受 inherit 或 off。
  * 单跑：mvn test -DskipTests=false -pl qualitest-system -am -Dtest=SuccessCheckResolverTest
  */
 @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
@@ -166,5 +166,19 @@ class SuccessCheckResolverTest {
         SuccessCheckResolver.ResolvedBizCode r = SuccessCheckResolver.resolveBizCode(
                 Map.of(), true, PROJECT_200);
         assertFalse(r.shouldApply());
+    }
+
+    /**
+     * 前提：successCheck.bizCode.mode=override。
+     * 期望：抛 FlowExecutionException，mode 只允许 inherit 或 off。
+     */
+    @Test
+    @Order(12)
+    @DisplayName("bizCode mode=override 非法")
+    void bizModeOverride_illegal() {
+        Map<String, Object> data = successCheck(null, Map.of("mode", "override"));
+        org.junit.jupiter.api.Assertions.assertThrows(
+                com.qualitest.flow.exception.FlowExecutionException.class,
+                () -> SuccessCheckResolver.resolveBizCode(data, false, PROJECT_200));
     }
 }

@@ -10,7 +10,8 @@ import java.util.Map;
 import java.util.Objects;
 
 /**
- * HTTP 节点成功判定解析：先 HTTP 状态码（{@link #resolveStatus}），再在 2xx 后可选业务码（{@link #resolveBizCode}）。
+ * HTTP 节点成功判定解析：先 HTTP 状态码，再在 2xx 后可选业务码。
+ * 业务码 mode 只接受 inherit 或 off。
  */
 public final class SuccessCheckResolver {
 
@@ -58,6 +59,7 @@ public final class SuccessCheckResolver {
 
     /**
      * 解析本 HTTP 节点是否做业务码校验，以及校验用的路径与成功值。
+     * mode 只接受 inherit 或 off；其它取值抛步骤错误。
      *
      * @param externalNode           是否为外联 HTTP 节点；缺省 mode 时外联 off、项目 inherit
      */
@@ -72,9 +74,9 @@ public final class SuccessCheckResolver {
         if (BIZ_MODE_OFF.equals(mode)) {
             return ResolvedBizCode.off();
         }
-        if (!BIZ_MODE_INHERIT.equals(mode) && !"override".equals(mode)) {
+        if (!BIZ_MODE_INHERIT.equals(mode)) {
             throw new FlowExecutionException(FlowErrorCode.TF_STEP_ERROR,
-                    "非法的 successCheck.bizCode.mode：" + mode + "（须为 inherit / off / override）");
+                    "非法的 successCheck.bizCode.mode：" + mode + "（须为 inherit / off）");
         }
 
         ResponseConventionSupport.Parsed convention =

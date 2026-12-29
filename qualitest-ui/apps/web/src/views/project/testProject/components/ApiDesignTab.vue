@@ -345,6 +345,7 @@ watch(
     {immediate: true}
 )
 
+/** 保存设计页：结构与测值走调试草稿，auth 用设计页当前鉴权稿覆盖。 */
 function handleSaveDesign() {
   if (!props.apiDetail?.testProjectApiId) return
   responseConfigPanelRef.value?.flushPendingModelEmit?.()
@@ -375,9 +376,10 @@ function handleSaveDesign() {
   }
 
   saving.value = true
-  // 保留已有 requestValue 桶并更新 auth；定义上带着的试填值由服务端拆进 request_value 合并。
+  // 以当前调试草稿的 requestValue 为底，再写入设计页 auth。
+  const draftRv = parseRequestValueObject(part.requestValue)
   const nextRequestValue = JSON.stringify({
-    ...parseRequestValueObject(props.apiDetail.requestValue),
+    ...draftRv,
     auth: authObj
   })
   const payload = {
@@ -392,8 +394,6 @@ function handleSaveDesign() {
     protocolType: meta.protocolType || props.apiDetail.protocolType,
     requestConfig: part.requestConfig,
     requestValue: nextRequestValue,
-    headers: part.headers,
-    cookies: part.cookies,
     responseConfig: part.responseConfig,
     preRequestScript: part.preRequestScript ?? '',
     postRequestScript: part.postRequestScript ?? '',

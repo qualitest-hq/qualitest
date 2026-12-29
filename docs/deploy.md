@@ -714,11 +714,11 @@ docker compose up -d --build # 改代码、Dockerfile，或 GHCR 拉取失败时
 
 ## 库表迁移（Flyway）
 
-质衡（**仅主仓**）用 Flyway：空库启动应用自动 migrate。产品 **2.0.0** 起仓内仅保留 **`V1__baseline.sql`**（含结构 + 种子）；开发期增量已折叠进 V1，**不随 2.0 发布**。脚本目录：`qualitest-admin/src/main/resources/db/migration/`。
+质衡（**仅主仓**）用 Flyway：空库启动应用自动 migrate。产品 **2.0.0** 起仓内基线为 **`V1__baseline.sql`**（含结构 + 种子）；之后的结构变更只加 **`V{n}`**。接口表不再含顶层 `headers` / `cookies`，测值在 `request_value`。脚本目录：`qualitest-admin/src/main/resources/db/migration/`。
 
 | 约定 | 说明 |
 |------|------|
-| 空库安装 | Compose 只建空库 `qualitest` → app 启动仅执行 **`V1__baseline`** |
+| 空库安装 | Compose 只建空库 `qualitest` → app 启动执行 **`V1__baseline`** 及后续 `V{n}` |
 | 2.0 之后新功能 | **只加**新的 `V{n}`；禁止改已执行文件；**不要**用本机 mysqldump 全库导出当升级路径 |
 | 配置 | Druid master 下须显式配 `spring.flyway.url` / `user` / `password`（见各 `application-*.yml`） |
 | 生产 | 禁止 `clean`；回滚靠新版本正向修复或备份还原（Community 无自动 down） |

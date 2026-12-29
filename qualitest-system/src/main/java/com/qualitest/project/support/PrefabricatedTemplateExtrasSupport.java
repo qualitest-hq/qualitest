@@ -899,28 +899,27 @@ public final class PrefabricatedTemplateExtrasSupport {
         } catch (Exception e) {
             entries = new ArrayList<>();
         }
-        boolean changed = false;
+        List<TestProjectAsset> incoming = new ArrayList<>();
         for (PrefabParam param : params) {
             if (param == null || !expectedKind.equals(param.getKind()) || StrUtil.isBlank(param.getName())) {
                 continue;
             }
-            if (TestProjectVariableEntrySupport.findByKey(entries, param.getName()) != null) {
-                continue;
-            }
-            entries.add(com.qualitest.project.domain.TestProjectAsset.builder()
+            incoming.add(TestProjectAsset.builder()
                     .id(IdUtil.getSnowflakeNextId())
                     .key(param.getName())
                     .remark(param.getRemark())
                     .updateTime(TestProjectVariableEntrySupport.nowUpdateTime())
                     .value(param.getValue() != null ? param.getValue() : "")
                     .build());
-            changed = true;
         }
-        if (!changed) {
+        // 已有同名入口不覆盖，只追加新 key
+        List<TestProjectAsset> merged = AssetLibraryMergeSupport.merge(
+                entries, incoming, AssetLibraryMergeSupport.Strategy.SKIP_EXISTING_KEY);
+        if (merged.size() == entries.size()) {
             return existingJson;
         }
         return TestProjectVariableEntrySupport.toJson(
-                TestProjectVariableEntrySupport.normalizeEntriesForPersist(entries));
+                TestProjectVariableEntrySupport.normalizeEntriesForPersist(merged));
     }
 
     /** 合并进环境 envVariables。 */

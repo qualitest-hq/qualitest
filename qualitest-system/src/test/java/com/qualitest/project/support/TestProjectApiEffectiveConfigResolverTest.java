@@ -21,8 +21,8 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * 测 TestProjectApiEffectiveConfigResolver：test_value 四桶叠回请求/响应有效配置。
- * 边界：null 安全、Result 就地替换、配置字段副本；共享夹具 http-overlay-cases.json；无 DB。
+ * 测 TestProjectApiEffectiveConfigResolver：测值叠回请求/响应有效配置，含 cookies 桶。
+ * 边界：null 安全、Result 就地替换、配置字段副本；叠层用例来自 http-overlay-cases.json；无 DB。
  * 单跑：mvn test -DskipTests=false -pl qualitest-system -am -Dtest=TestProjectApiEffectiveConfigResolverTest
  */
 @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
@@ -144,7 +144,7 @@ class TestProjectApiEffectiveConfigResolverTest {
     }
 
     /**
-     * 前提：四桶把 body 字段写在 body 桶；结构声明了 cartIds。
+     * 前提：测值把 body 字段写在 body 桶；结构声明了 cartIds。
      * 期望：叠层后请求体 example 含这些字段。
      */
     @Test
@@ -174,7 +174,7 @@ class TestProjectApiEffectiveConfigResolverTest {
     }
 
     /**
-     * 前提：base 含必填 query classroomId；四桶 query 写 classroomId。
+     * 前提：base 含必填 query classroomId；测值 query 写 classroomId。
      * 期望：叠层后 queryParams 行上有该测值。
      */
     @Test
@@ -242,7 +242,7 @@ class TestProjectApiEffectiveConfigResolverTest {
 
     /**
      * 前提：源 API 含身份字段、鉴权标签 none 与 requestValue 默认值。
-     * 期望：toApiView 保留 id/path/headers，requestConfig 为有效配置（含 hello）。
+     * 期望：toApiView 保留 id/path，requestConfig 为有效配置（含 hello 与声明头测值）。
      */
     @Test
     @Order(7)
@@ -261,8 +261,7 @@ class TestProjectApiEffectiveConfigResolverTest {
                           "body": {"mode": "none"}
                         }
                         """)
-                .requestValue("{\"query\":{\"q\":\"hello\"}}")
-                .headers("{\"H\":\"1\"}")
+                .requestValue("{\"query\":{\"q\":\"hello\"},\"headers\":{\"H\":\"1\"}}")
                 .build();
 
         var effective = TestProjectApiEffectiveConfigResolver.resolve(source);
@@ -271,7 +270,8 @@ class TestProjectApiEffectiveConfigResolverTest {
         assertEquals(100L, view.getTestProjectApiId());
         assertEquals("/api/demo", view.getApiPath());
         assertTrue(view.getRequestConfig().contains("hello"));
-        assertEquals("{\"H\":\"1\"}", view.getHeaders());
+        assertTrue(view.getRequestConfig().contains("\"H\""));
+        assertEquals("{\"query\":{\"q\":\"hello\"},\"headers\":{\"H\":\"1\"}}", view.getRequestValue());
     }
 
     /**
@@ -310,7 +310,7 @@ class TestProjectApiEffectiveConfigResolverTest {
 
     /**
      * 前提：接口资产 body.example 带默认对象，无 request_value，节点没写 requestValue。
-     * 期望：issued 结构不带 example；四桶 body 为空。
+     * 期望：issued 结构不带 example；发出测值 body 为空。
      */
     @Test
     @Order(9)
@@ -333,7 +333,7 @@ class TestProjectApiEffectiveConfigResolverTest {
 
     /**
      * 前提：接口 request_value 含登录 body，节点没写 requestValue。
-     * 期望：测值只在四桶 body，不写进结构 example/wire。
+     * 期望：无节点测值时不回落接口 body，结构也不带 example/wire。
      */
     @Test
     @Order(10)
@@ -359,7 +359,7 @@ class TestProjectApiEffectiveConfigResolverTest {
 
     /**
      * 前提：resolve 视图含烤进结构的 example；节点无 requestValue。
-     * 期望：issued 四桶仍为空，结构不带 example。
+     * 期望：发出测值仍为空，结构不带 example。
      */
     @Test
     @Order(11)
@@ -423,12 +423,12 @@ class TestProjectApiEffectiveConfigResolverTest {
     }
 
     /**
-     * 前提：fixture http-overlay-cases.json 含 mode/body 叠层用例。
-     * 期望：overlayRequestValue 结果与 expect（mode、example、urlencoded 行）一致。
+     * 前提：http-overlay-cases.json 含 mode/body/cookie 叠层用例。
+     * 期望：叠层后 body.mode、json.example、urlencoded 行、cookieParams 行等于该用例标明的期望值。
      */
     @Test
     @Order(13)
-    @DisplayName("overlay：fixture mode/body 叠层与 expect 一致")
+    @DisplayName("overlay：mode/body/cookie 叠层")
     void overlayRequestValue_fixtureOverlayCases() throws Exception {
         JSONArray cases;
         try (InputStream in = getClass().getResourceAsStream("/flow/http-overlay-cases.json")) {
@@ -463,6 +463,23 @@ class TestProjectApiEffectiveConfigResolverTest {
                 assertNotNull(json, "case " + id + ": json");
                 assertEquals(expect.get("jsonExample"), json.get("example"),
                         "case " + id + ": jsonExample");
+            }
+            if (expect.containsKey("cookieParams")) {
+                JSONArray actualRows = rc.getJSONArray("cookieParams");
+                assertNotNull(actualRows, "case " + id + ": cookieParams");
+                JSONArray expectedRows = expect.getJSONArray("cookieParams");
+                for (int r = 0; r < expectedRows.size(); r++) {
+                    JSONObject want = expectedRows.getJSONObject(r);
+                    String name = want.getString("name");
+                    JSONObject row = findRowByName(actualRows, name);
+                    assertNotNull(row, "case " + id + ": missing cookieParams row " + name);
+                    assertEquals(want.getString("value"), row.getString("value"),
+                            "case " + id + ": cookieParams " + name + " value");
+                    if (want.containsKey("_enabled")) {
+                        assertEquals(want.getBooleanValue("_enabled"), row.getBooleanValue("_enabled"),
+                                "case " + id + ": cookieParams " + name + " _enabled");
+                    }
+                }
             }
             if (expect.containsKey("urlencoded")) {
                 JSONArray actualRows = body.getJSONArray("urlencoded");

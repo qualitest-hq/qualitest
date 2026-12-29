@@ -35,6 +35,7 @@ import com.qualitest.project.result.TestFlowResult;
 import com.qualitest.project.service.ITestFlowGroupService;
 import com.qualitest.project.service.ITestFlowService;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.context.request.ServletRequestAttributes;
@@ -86,6 +87,11 @@ public class TestFlowServiceImpl implements ITestFlowService {
     /** 按 stage 产出统一诊断 */
     @Autowired
     private FlowGraphValidateService flowGraphValidateService;
+
+    /** 写图落盘后回写 api_health_*（网页保存与 MCP/AI 增量写图共用）。Lazy 避开体检扫描回读测试流的环。 */
+    @Lazy
+    @Autowired
+    private com.qualitest.flow.diagnose.ApiFlowHealthPersistService apiFlowHealthPersistService;
 
     /** 同项目开放路由校验+写库串行化，避免并发保存双双通过 */
     private final ConcurrentHashMap<Long, Object> openHttpRoutePersistLocks = new ConcurrentHashMap<>();
@@ -219,6 +225,8 @@ public class TestFlowServiceImpl implements ITestFlowService {
                         testFlow.getTestFlowId(),
                         testFlow.getTestProjectId(),
                         FlowExternalChangeSourceHolder.getOrDefault());
+                // 新建落盘后回写该流的接口语义体检结果
+                apiFlowHealthPersistService.refreshFlow(testFlow.getTestFlowId());
             }
             return rows;
         });
@@ -310,6 +318,8 @@ public class TestFlowServiceImpl implements ITestFlowService {
                             testFlow.getUpdateTime(),
                             patch,
                             testFlow.getGraphRevision());
+                    // 写图成功后回写该流的接口语义体检结果
+                    apiFlowHealthPersistService.refreshFlow(testFlow.getTestFlowId());
                 } else {
                     flowExternalChangePublisher.publishFlowMetaChanged(
                             testFlow.getTestFlowId(), projectId, source);
@@ -499,6 +509,8 @@ public class TestFlowServiceImpl implements ITestFlowService {
                 update.getUpdateTime(),
                 payload,
                 newRev);
+        // 增量写图成功后回写该流的接口语义体检结果
+        apiFlowHealthPersistService.refreshFlow(locked.getTestFlowId());
         return new ApplyGraphPatchResult(graph, newRev, List.copyOf(errors));
     }
 
@@ -662,7 +674,7 @@ public class TestFlowServiceImpl implements ITestFlowService {
     }
 
     /**
-     * 落库前默认值：返回 from、入口 maxSteps、meta.schemaVersion（见 {@link FlowContractDefaults}）。
+     * 落库前补默认值：节点 from、入口 maxSteps、meta.schemaVersion。
      * 仅在确有改动时重写 JSON 文本，避免无谓的格式变化。
      */
     private static String applyGraphSaveDefaults(String graphJson) {

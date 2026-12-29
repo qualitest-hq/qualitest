@@ -138,12 +138,7 @@ public class ProjectAuthTemplateApplyService {
                 ? new ArrayList<>()
                 : new ArrayList<>(current.getAuthProfiles()));
 
-        Set<String> existingNames = new HashSet<>();
-        for (ProjectAuthProfile profile : current.getAuthProfiles()) {
-            if (profile != null && StrUtil.isNotBlank(profile.getName())) {
-                existingNames.add(profile.getName().trim());
-            }
-        }
+        List<ProjectAuthProfile> incomingProfiles = new ArrayList<>();
 
         List<PrefabricatedApi> toSeed = new ArrayList<>();
         List<TestProjectTemplate> sourceTemplates = new ArrayList<>();
@@ -168,15 +163,15 @@ public class ProjectAuthTemplateApplyService {
             }
             for (TemplateAuthProfile source : sources) {
                 String profileName = resolveProfileName(source, templateName, sources.size());
-                if (existingNames.contains(profileName)) {
-                    continue;
-                }
-                ProjectAuthProfile profile = toProfile(template, source, profileName);
-                current.getAuthProfiles().add(profile);
-                existingNames.add(profileName);
+                incomingProfiles.add(toProfile(template, source, profileName));
             }
             toSeed.addAll(parseApis(template));
         }
+        // 项目里已有同名端整条跳过，新端追加
+        current.setAuthProfiles(AuthProfileLibraryMergeSupport.merge(
+                current.getAuthProfiles(),
+                incomingProfiles,
+                AuthProfileLibraryMergeSupport.Strategy.SKIP_EXISTING_NAME));
 
         ProjectAuthConfig normalized = ProjectAuthConfigSupport.normalize(current);
         if (ProjectAuthConfigSupport.isEmpty(normalized)) {
@@ -309,6 +304,7 @@ public class ProjectAuthTemplateApplyService {
             if (existing.containsKey(identity)) {
                 continue;
             }
+            // 头和 Cookie 测值随 requestValue 写入
             TestProjectApi api = TestProjectApi.builder()
                     .testProjectApiId(IdUtil.getSnowflakeNextId())
                     .testProjectId(testProjectId)
@@ -322,8 +318,6 @@ public class ProjectAuthTemplateApplyService {
                     .apiPath(ProjectAuthConfigSupport.normalizeApiPath(prefab.getApiPath()))
                     .protocolType(StrUtil.blankToDefault(prefab.getProtocolType(), "http"))
                     .requestConfig(requestJson)
-                    .headers(serializeJsonColumn(prefab.getHeaders(), "{}"))
-                    .cookies(serializeJsonColumn(prefab.getCookies(), "{}"))
                     .responseConfig(serializeJsonColumn(prefab.getResponseConfig(), EMPTY_RESPONSE_CONFIG))
                     .requestValue(serializeJsonObject(prefab.getRequestValue()))
                     .responseValue(serializeJsonObject(prefab.getResponseValue()))

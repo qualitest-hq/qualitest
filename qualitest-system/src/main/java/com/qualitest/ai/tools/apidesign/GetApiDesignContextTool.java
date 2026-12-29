@@ -14,9 +14,10 @@ import java.util.Map;
 
 /**
  * 汇总当前接口给模型阅读的上下文：
- * method/path/说明、参数约束与测值预览、body/response schema 叶节点、脚本预览等。
+ * method/path/说明、query/path/header/cookie 参数约束与测值预览、body/response schema 叶节点、脚本预览等。
  * <p>
- * 读取时叠加测值层到有效配置；脚本预览优先用请求里的草稿。
+ * 读取时叠加测值层到有效配置；请求参数只从有效 requestConfig 抽取。
+ * 脚本预览优先用请求里的草稿。
  * 返回前按设计上下文形状做字节上限裁剪（先删大体量字段，再裁参数数组）。
  */
 @RequiredArgsConstructor
@@ -58,10 +59,11 @@ public class GetApiDesignContextTool implements ApiDesignTool {
         result.put("path", api.getApiPath());
 
         JSONObject requestSummary = FlowDesignApiSummarizer.summarizeRequest(
-                effective.getRequestConfig(), effective.getHeaders());
+                effective.getRequestConfig());
         result.put("queryParams", requestSummary.getJSONArray("queryParams"));
         result.put("pathParams", requestSummary.getJSONArray("pathParams"));
         result.put("headerParams", requestSummary.getJSONArray("headerParams"));
+        result.put("cookieParams", requestSummary.getJSONArray("cookieParams"));
         result.put("bodyParams", requestSummary.getJSONArray("bodyParams"));
         result.put("bodyExample", requestSummary.getString("bodyExample"));
         result.put("bodySchemaLeaves", requestSummary.getJSONArray("bodySchemaLeaves"));

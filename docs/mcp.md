@@ -16,7 +16,7 @@ English: [mcp.en.md](./mcp.en.md)
 
 | 成员权限 | 人话 | Agent 实际做的事 |
 |:-----|:-----|:-----------------|
-| **`mcp:flow:write`（写流）** | 让 Cursor **帮你搭 / 改测试流**，不用手拖画布 | `create_flow` 建空流，再按步 `submit_*` 加节点、断言、连线；**成功就写库**，Web 画布开着会跟着变；缺环境可 `upsert_project_env` |
+| **`mcp:flow:write`（写流）** | 让 Cursor **帮你搭 / 改测试流**，不用手拖画布 | `create_flow` 建空流，再按步 `submit_*` 加节点、断言、连线；**成功就写库**。开了写流同时就能 `upsert_asset_variables` 改素材、`upsert_auth_profile` 改登录配置、`upsert_project_env` 改环境 |
 | **`mcp:run`（跑流）** | 让 Cursor **帮你点运行**，不用切回浏览器 | `run_test_flow` 跑库里最新那张图；挂了用 `get_run_failure` 把失败步骤拉回对话里修 |
 | **`mcp:api:import`（导接口）** | 让 Cursor **从业务仓抽接口入库** | `import_apis` 幂等写入接口库 |
 
@@ -147,7 +147,7 @@ MCP 侧默认 **18** 个只读工具（相对 Web AI 面板：多 `list_flows` /
 
 ### 3.5 MCP 导入接口（须成员权限 `mcp:api:import`）
 
-有导接口权限时追加 `import_apis`：将结构化 `items[]`（method、path、name、**`authSuggestion.mode` 必填**（`none`/`inherit`/`override`）、参数摘要等）按 HTTP 方法 + 规范化 path 写入本项目接口库（已存在则更新，不存在则新增），成功即落库；缺 mode 拒收。包内出现契约外字段名则整批拒收。回执含 created/updated/skipped/conflicts 与 `testProjectApiId`。**任意语言栈**均可：由 AI 从业务仓（Controller / router / OpenAPI 注释等）抽取后调用即可，不依赖 IDEA / Java。本权限不影响写流；IDEA 插件按免登注解自判并上传 mode，同样缺 mode 拒收。JSONC 与 IDEA 字段对照见 [mcp-tool-io.md §3](./mcp-tool-io.md)。
+有导接口权限时追加 `import_apis`：将结构化 `items[]`（method、path、name、**`authSuggestion.mode` 必填**（`none`/`inherit`/`override`）、参数摘要等）按 HTTP 方法 + 规范化 path 写入本项目接口库（已存在则更新，不存在则新增），成功即落库；缺 mode 拒收。回执含 created/updated/skipped/conflicts 与 `testProjectApiId`。**任意语言栈**均可：由 AI 从业务仓（Controller / router / OpenAPI 注释等）抽取后调用即可，不依赖 IDEA / Java。本权限不影响写流；IDEA 插件按免登注解自判并上传 mode，同样缺 mode 拒收。JSONC 与 IDEA 字段对照见 [mcp-tool-io.md §3](./mcp-tool-io.md)。
 
 ---
 

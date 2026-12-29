@@ -9,6 +9,7 @@ import com.qualitest.project.params.TestProjectAssetParams;
 import com.qualitest.project.params.TestProjectAssetSaveParams;
 import com.qualitest.project.result.TestProjectAssetResult;
 import com.qualitest.project.service.ITestProjectAssetService;
+import com.qualitest.project.support.AssetLibraryMergeSupport;
 import com.qualitest.project.support.TestProjectAssetSupport;
 import com.qualitest.file.storage.FileStorageService;
 import com.qualitest.flow.sync.FlowExternalChangePublisher;
@@ -114,7 +115,10 @@ public class TestProjectAssetServiceImpl implements ITestProjectAssetService {
         }
         TestProjectAssetSupport.assertKeyUnique(entries, params.getKey(), params.getId());
         Set<String> oldObjectKeys = TestProjectAssetSupport.collectFileObjectKeys(List.of(existing));
-        TestProjectAssetSupport.applyUpdate(existing, params);
+        // 页面改一条按整段替换该条目的 key、备注和 value
+        TestProjectAsset incoming = TestProjectAssetSupport.buildNewEntry(params, existing.getId());
+        AssetLibraryMergeSupport.applyOne(
+                entries, incoming, AssetLibraryMergeSupport.Strategy.REPLACE_ENTRY);
         persistEntries(testProjectId, entries);
         cleanupOrphanFiles(oldObjectKeys, entries);
         return TestProjectAssetSupport.toResult(existing, testProjectId);

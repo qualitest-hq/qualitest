@@ -31,6 +31,7 @@
         "y": 0
       },
       "data": {
+        "requestValue": { "auth": { "mode": "none" } },
         "testProjectApiId": "1001",
         "apiPath": "/api/login",
         "httpMethod": "POST",
@@ -75,7 +76,8 @@
         "requestValue": {
           "headers": {
             "Authorization": "Bearer {{flow.token}}"
-          }
+          },
+          "auth": { "mode": "inherit" }
         }
       },
       "name": "业务A"
@@ -88,6 +90,7 @@
         "y": 0
       },
       "data": {
+        "requestValue": { "auth": { "mode": "inherit" } },
         "testProjectApiId": "1003",
         "apiPath": "/api/biz/b",
         "httpMethod": "GET"

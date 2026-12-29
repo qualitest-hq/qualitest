@@ -1,0 +1,39 @@
+{
+  "prefixCases": [
+    {
+      "id": "admin-without-trailing-slash",
+      "apiPath": "/admin/users",
+      "profiles": [
+        { "id": "adminBearer", "pathPrefixText": "/admin" },
+        { "id": "clientBearer", "pathPrefixText": "/api" }
+      ],
+      "expectProfileId": "adminBearer"
+    },
+    {
+      "id": "trailing-slash-on-path",
+      "apiPath": "/api/order/",
+      "profiles": [
+        { "id": "adminBearer", "pathPrefixText": "/admin/" },
+        { "id": "clientBearer", "pathPrefixText": "/api/" }
+      ],
+      "expectProfileId": "clientBearer"
+    },
+    {
+      "id": "longest-prefix-wins",
+      "apiPath": "/api/pay/create",
+      "profiles": [
+        { "id": "clientBearer", "pathPrefixText": "/api/" },
+        { "id": "payBearer", "pathPrefixText": "/api/pay/" }
+      ],
+      "expectProfileId": "payBearer"
+    },
+    {
+      "id": "no-hit",
+      "apiPath": "/health",
+      "profiles": [
+        { "id": "adminBearer", "pathPrefixText": "/admin/" }
+      ],
+      "expectProfileId": null
+    }
+  ]
+}

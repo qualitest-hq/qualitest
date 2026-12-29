@@ -30,7 +30,7 @@ import java.util.Set;
  * <ul>
  *   <li>选端：接口 path 命中最长 pathPrefix；都未命中则不加托管头</li>
  *   <li>是否免登：只看该次请求的 requestValue.auth.mode；模板预制口的 auth 在种子时写入接口库</li>
- *   <li>抽凭证：登录节点 extracts 的写出名应对齐托管头值模板中的占位</li>
+ *   <li>抽凭证：登录节点 extracts 的写出名须对应托管头值模板中的占位</li>
  *   <li>响应约定：取命中 Profile 上的四字段；缺省用 code / [200] / msg / data</li>
  * </ul>
  */
@@ -221,8 +221,6 @@ public final class ProjectAuthConfigSupport {
                     .apiStatus(StrUtil.blankToDefault(StrUtil.trimToNull(api.getApiStatus()), "normal"))
                     .apiDescription(StrUtil.trimToNull(api.getApiDescription()))
                     .requestConfig(api.getRequestConfig())
-                    .headers(api.getHeaders())
-                    .cookies(api.getCookies())
                     .responseConfig(api.getResponseConfig())
                     .requestValue(requestValue)
                     .responseValue(api.getResponseValue())

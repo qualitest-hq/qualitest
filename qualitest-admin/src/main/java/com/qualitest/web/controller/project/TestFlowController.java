@@ -253,7 +253,7 @@ public class TestFlowController extends BaseController {
 
     /**
      * 修改测试流；需编辑测试流与分组权限。
-     * 保存成功后对该流重新做 API 语义体检并回写 api_health_*。
+     * 写图成功后重新做接口语义体检并回写 api_health_*。
      */
     @PreAuthorize("@ss.hasPermi('project:testProject:edit')")
     @Log(title = "测试流", businessType = BusinessType.UPDATE)
@@ -269,9 +269,6 @@ public class TestFlowController extends BaseController {
         }
         boolean writingGraph = testFlow.getGraphJson() != null && !testFlow.getGraphJson().isBlank();
         int rows = testFlowService.updateTestFlow(testFlow);
-        if (rows > 0 && testFlow.getTestFlowId() != null) {
-            apiFlowHealthPersistService.refreshFlow(testFlow.getTestFlowId());
-        }
         if (rows <= 0) {
             return R.fail();
         }
@@ -321,7 +318,7 @@ public class TestFlowController extends BaseController {
     /**
      * 占用测试流写锁。
      * 画布有未保存修改时调用；返回 token 供后续心跳与保存携带，
-     * 并回传当前库中 graphRevision，供前端对齐本地图版本。
+     * 并回传当前库中 graphRevision，供前端记下已落库的图版本。
      * 需编辑测试流与分组权限。
      */
     @PreAuthorize("@ss.hasPermi('project:testProject:edit')")

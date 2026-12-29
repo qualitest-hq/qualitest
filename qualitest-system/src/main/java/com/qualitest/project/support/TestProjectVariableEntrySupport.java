@@ -172,20 +172,6 @@ public final class TestProjectVariableEntrySupport {
     }
 
     /**
-     * 将保存入参中的键名、备注与值更新到已有变量条目
-     *
-     * @param existing 已有变量条目
-     * @param params   保存入参
-     */
-    public static void applyUpdate(TestProjectAsset existing, TestProjectAssetSaveParams params) {
-        String newKey = params.getKey();
-        existing.setKey(newKey);
-        existing.setRemark(params.getRemark());
-        existing.setValue(normalizeValue(params.getValue()));
-        existing.setUpdateTime(nowUpdateTime());
-    }
-
-    /**
      * 按条目 ID 查找变量条目
      *
      * @param entries 变量条目列表

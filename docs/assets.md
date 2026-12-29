@@ -55,7 +55,7 @@ UI 按行选类型（与调试台 KV 表同类）：
 | 项目「素材库」页 | 直接 CRUD；file 行选文件并持久化 |
 | Web AI `upsert_asset_variables` | **半自动**：只记提案，聊天侧确认后落盘；**全自动**：工具内直写；回执不含明文 |
 | MCP `list_asset_variables` | 只读：key、字段名、`placeholderHint`；**无明文** |
-| MCP 写入 | **没有**；改素材回 Web |
+| MCP `upsert_asset_variables` | 须成员角色具备 `mcp:flow:write`；与跑流回写一样按字段浅合并 |
 
 造流前模型应先 `list_asset_variables`，再写 `{{asset.*}}`，避免臆造 key。
 

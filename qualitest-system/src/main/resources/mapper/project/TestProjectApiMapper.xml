@@ -15,8 +15,6 @@
         <result property="apiPath" column="api_path"/>
         <result property="protocolType" column="protocol_type"/>
         <result property="requestConfig" column="request_config"/>
-        <result property="headers" column="headers"/>
-        <result property="cookies" column="cookies"/>
         <result property="responseConfig" column="response_config"/>
         <result property="requestValue" column="request_value"/>
         <result property="responseValue" column="response_value"/>
@@ -43,8 +41,6 @@
                api_path,
                protocol_type,
                request_config,
-               headers,
-               cookies,
                response_config,
                request_value,
                response_value,
@@ -69,8 +65,6 @@
                tpa.api_path            as apiPath,
                tpa.protocol_type       as protocolType,
                tpa.request_config      as requestConfig,
-               tpa.headers             as headers,
-               tpa.cookies             as cookies,
                tpa.response_config     as responseConfig,
                tpa.request_value       as requestValue,
                tpa.response_value      as responseValue,
@@ -126,8 +120,6 @@
         tpa.api_path as apiPath,
         tpa.protocol_type as protocolType,
         tpa.request_config as requestConfig,
-        tpa.headers as headers,
-        tpa.cookies as cookies,
         tpa.response_config as responseConfig,
         tpa.request_value as requestValue,
         tpa.response_value as responseValue,
@@ -172,8 +164,6 @@
                tpa.api_path            as apiPath,
                tpa.protocol_type       as protocolType,
                tpa.request_config      as requestConfig,
-               tpa.headers             as headers,
-               tpa.cookies             as cookies,
                tpa.response_config     as responseConfig,
                tpa.request_value       as requestValue,
                tpa.response_value      as responseValue,
@@ -225,8 +215,6 @@
                tpa.api_path,
                tpa.protocol_type,
                tpa.request_config,
-               tpa.headers,
-               tpa.cookies,
                tpa.response_config,
                tpa.request_value,
                tpa.response_value,
@@ -294,12 +282,6 @@
             <if test="requestConfig != null and requestConfig != ''">
                 request_config,
             </if>
-            <if test="headers != null and headers != ''">
-                headers,
-            </if>
-            <if test="cookies != null and cookies != ''">
-                cookies,
-            </if>
             <if test="responseConfig != null and responseConfig != ''">
                 response_config,
             </if>
@@ -362,12 +344,6 @@
             <if test="requestConfig != null and requestConfig != ''">
                 #{requestConfig},
             </if>
-            <if test="headers != null and headers != ''">
-                #{headers},
-            </if>
-            <if test="cookies != null and cookies != ''">
-                #{cookies},
-            </if>
             <if test="responseConfig != null and responseConfig != ''">
                 #{responseConfig},
             </if>
@@ -414,8 +390,6 @@
             api_path,
             protocol_type,
             request_config,
-            headers,
-            cookies,
             response_config,
             request_value,
             response_value,
@@ -439,8 +413,6 @@
                 #{item.apiPath},
                 #{item.protocolType},
                 #{item.requestConfig},
-                #{item.headers},
-                #{item.cookies},
                 #{item.responseConfig},
                 #{item.requestValue},
                 #{item.responseValue},
@@ -484,12 +456,6 @@
             </if>
             <if test="requestConfig != null and requestConfig != ''">
                 request_config = #{requestConfig},
-            </if>
-            <if test="headers != null and headers != ''">
-                headers = #{headers},
-            </if>
-            <if test="cookies != null and cookies != ''">
-                cookies = #{cookies},
             </if>
             <if test="responseConfig != null and responseConfig != ''">
                 response_config = #{responseConfig},
@@ -559,6 +525,14 @@
             #{testProjectApiId}
         </foreach>
     </select>
+
+    <!-- 按分组 id 回写未删除接口行上的分组点号路径 -->
+    <update id="updateApiGroupTextByGroupId">
+        update test_project_api
+        set api_group = #{apiGroup}
+        where del_status = 0
+          and api_group_id = #{apiGroupId}
+    </update>
 
     <!-- AI 设计工具 search_apis：按名称/路径/描述模糊匹配，限制条数 -->
     <select id="searchApisByKeyword" resultMap="TestProjectApiResult">

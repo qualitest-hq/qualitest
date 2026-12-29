@@ -19,7 +19,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * 测 HttpNodeApiHealthChecker：HTTP 节点相对 API 的健康告警。
- * 边界：纯函数/内存 API 对象；无 DB；含孤儿测值、抽取路径、API 缺失。
+ * 边界：纯函数/内存 API 对象；无 DB；含孤儿测值（headers/cookies/query/path）、抽取路径、API 缺失。
  * 单跑：mvn test -DskipTests=false -pl qualitest-system -am -Dtest=HttpNodeApiHealthCheckerTest
  */
 @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
@@ -46,7 +46,7 @@ class HttpNodeApiHealthCheckerTest {
      */
     @Test
     @Order(2)
-    @DisplayName("数组下标/过滤器/.items 与 data[*] 叶子对齐")
+    @DisplayName("数组下标/过滤器/.items 收成 data[*] 叶子")
     void pathMatchesSchema_arrayIndexFilterAndLegacyItems() {
         Set<String> paths = Set.of("data[*].quantity", "data[*].cartId");
         assertTrue(HttpNodeApiHealthChecker.pathMatchesSchema("data[0].quantity", paths));
@@ -204,15 +204,14 @@ class HttpNodeApiHealthCheckerTest {
 
     /**
      * 前提：requestConfig 含 queryParams 与 JSON body example 字段。
-     * 期望：collectParamNames 返回 query 名与 body 内属性名。
+     * 期望：收集到 query 名与 body 内属性名。
      */
     @Test
     @Order(7)
     @DisplayName("collectParamNames 含 query 与 body")
     void collectParamNames_includesQueryAndBody() {
         Set<String> names = HttpNodeApiHealthChecker.collectParamNames(
-                "{\"queryParams\":[{\"name\":\"q\"}],\"body\":{\"mode\":\"json\",\"json\":{\"example\":\"{\\\"a\\\":1}\"}}}",
-                null);
+                "{\"queryParams\":[{\"name\":\"q\"}],\"body\":{\"mode\":\"json\",\"json\":{\"example\":\"{\\\"a\\\":1}\"}}}");
         assertTrue(names.contains("q"));
         assertTrue(names.contains("a"));
     }

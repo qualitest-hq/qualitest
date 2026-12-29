@@ -14,6 +14,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * 测 ApiImportMatchSupport：导入时用「HTTP 方法 + apiPath」识别接口，并从 requestConfig 解析 method；上传保护判定。
+ * 比较 path 前会补前导斜杠、去掉末尾斜杠（根路径除外）。
  * 边界：纯函数，无 DB。
  * 单跑：mvn test -DskipTests=false -pl qualitest-system -am -Dtest=ApiImportMatchSupportTest
  */
@@ -59,8 +60,8 @@ class ApiImportMatchSupportTest {
     }
 
     /**
-     * 前提：导入项 apiPath=/api/foo，requestConfig method=PUT。
-     * 期望：buildIdentity 返回 "PUT /api/foo"。
+     * 前提：导入项 apiPath=/api/foo，或写成无前导斜杠且带尾斜杠的 api/foo/；requestConfig method=PUT。
+     * 期望：两种 path 写法都得到 "PUT /api/foo"。
      */
     @Test
     @Order(3)
@@ -70,6 +71,8 @@ class ApiImportMatchSupportTest {
                 .apiPath("/api/foo")
                 .requestConfig("{\"method\":\"PUT\"}")
                 .build();
+        assertEquals("PUT /api/foo", ApiImportMatchSupport.buildIdentity(item));
+        item.setApiPath("api/foo/");
         assertEquals("PUT /api/foo", ApiImportMatchSupport.buildIdentity(item));
     }
 

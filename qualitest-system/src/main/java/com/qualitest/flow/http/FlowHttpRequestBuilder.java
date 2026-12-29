@@ -25,15 +25,16 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * 项目 HTTP 节点（type=http）请求组装：解析占位符后产出 {@link com.qualitest.api.params.DebugHttpForwardParams}。
+ * 项目 HTTP 节点（type=http）请求组装：解析占位符后产出可转发的调试请求参数。
  * <p>
  * URL = env.baseUrl + 所绑 API 的 apiPath；
  * 方法只读接口 request_config.method，空则 GET。路径只读接口 apiPath。
- * 请求头、query、path、正文来自节点 data.requestValue（未写则为空，不回落接口试填）。
+ * 请求头、query、path、Cookie、正文来自节点 data.requestValue（未写则为空，不回落接口试填）。
  * 定义上的 body.json.example 不作为发出正文；JSON 正文读节点试填值里的 body。
+ * json / urlencoded / text / xml 正文装箱成可发出字符串并补缺省 Content-Type。
+ * form-data 与 binary 仍按文件或字段行组装。
  * <p>
- * 外联 HTTP 见 {@link ExternalHttpRequestBuilder}。
- * 正式跑流：{{…}} 未定义则失败。先替换各字段，再交给 {@link HttpWirePacker} 拼 URL 和请求头。
+ * 正式跑流：{{…}} 未定义则失败。先替换各字段，再拼 URL 和请求头。
  */
 public final class FlowHttpRequestBuilder {
 
@@ -259,9 +260,9 @@ public final class FlowHttpRequestBuilder {
             return null;
         }
         return switch (mode) {
-            case "json" -> buildJsonBody(bodyBucket, ctx, headers);
-            case "x-www-form-urlencoded", "urlencoded" -> buildUrlencodedBody(body, ctx, headers);
-            case "text", "xml" -> buildRawBody(bodyBucket, ctx, mode, headers);
+            case "json" -> buildJsonBody(method, bodyBucket, ctx, headers);
+            case "x-www-form-urlencoded", "urlencoded" -> buildUrlencodedBody(method, body, ctx, headers);
+            case "text", "xml" -> buildRawBody(method, bodyBucket, ctx, mode, headers);
             case "form-data", "formData", "multipart" -> buildFormDataBody(body, ctx);
             case "binary" -> buildBinaryBody(bodyBucket, ctx, headers);
             default -> throw new FlowExecutionException(FlowErrorCode.TF_STEP_ERROR,
@@ -435,20 +436,20 @@ public final class FlowHttpRequestBuilder {
 
     /**
      * 用节点试填值里的 body 组装 JSON 正文，不读定义上的 example。
-     * body 为空时发 "{}"。
+     * body 为空时发 "{}"。GET/HEAD 不会走到这里。
+     * 头里还没有 Content-Type 时写入 application/json。
      */
     private static DebugHttpForwardParams.DebugBodySpec buildJsonBody(
-            Object bodyBucket, FlowRunContext ctx, Map<String, String> headers) {
+            String method, Object bodyBucket, FlowRunContext ctx, Map<String, String> headers) {
         String rawJson = stringifyBodyBucket(bodyBucket);
         String resolved = STRICT.resolve(rawJson, ctx);
-        if (!HttpRequestBuildSupport.hasHeader(headers, "Content-Type")) {
-            headers.put("Content-Type", "application/json");
-        }
+        HttpBodyPacker.PackedBody packed = HttpBodyPacker.pack(method, "json", resolved, null, null, false);
+        HttpBodyPacker.putDefaultContentType(headers, packed);
         DebugHttpForwardParams.DebugBodySpec spec = new DebugHttpForwardParams.DebugBodySpec();
         spec.setKind("json");
-        spec.setRaw(resolved);
+        spec.setRaw(packed.raw());
         try {
-            spec.setJson(JSON.parseObject(resolved));
+            spec.setJson(JSON.parseObject(spec.getRaw()));
         } catch (Exception e) {
             spec.setJson(null);
         }
@@ -473,45 +474,33 @@ public final class FlowHttpRequestBuilder {
     }
 
     /**
-     * 从 urlencoded 参数行组装发送规格：解析占位符后写入 fields，并补 Content-Type。
+     * 从 urlencoded 参数行组装发送规格：解析占位符后编成 name=value&…，正文只写 raw。
+     * 头里还没有 Content-Type 时写入 application/x-www-form-urlencoded。
      */
     private static DebugHttpForwardParams.DebugBodySpec buildUrlencodedBody(
-            JSONObject body, FlowRunContext ctx, Map<String, String> headers) {
-        JSONArray rows = body.getJSONArray("urlencoded");
-        List<List<String>> fields = new ArrayList<>();
-        if (rows != null) {
-            for (int i = 0; i < rows.size(); i++) {
-                JSONObject row = rows.getJSONObject(i);
-                if (row == null || Boolean.FALSE.equals(row.getBoolean("_enabled"))) {
-                    continue;
-                }
-                String name = row.getString("name");
-                if (name == null || name.isBlank()) {
-                    continue;
-                }
-                String val = STRICT.resolve(String.valueOf(row.getOrDefault("value", "")), ctx);
-                fields.add(List.of(name, val));
-            }
-        }
-        if (!HttpRequestBuildSupport.hasHeader(headers, "Content-Type")) {
-            headers.put("Content-Type", "application/x-www-form-urlencoded");
-        }
+            String method, JSONObject body, FlowRunContext ctx, Map<String, String> headers) {
+        HttpBodyPacker.PackedBody packed = HttpBodyPacker.pack(
+                method, "x-www-form-urlencoded", null, resolveRows(body.getJSONArray("urlencoded"), ctx), null, false);
+        HttpBodyPacker.putDefaultContentType(headers, packed);
         DebugHttpForwardParams.DebugBodySpec spec = new DebugHttpForwardParams.DebugBodySpec();
         spec.setKind("urlencoded");
-        spec.setFields(fields);
+        spec.setRaw(packed.raw());
         return spec;
     }
 
+    /**
+     * 组装 text / xml 正文：解析占位符后原样发出。
+     * xml 缺省 Content-Type 为 application/xml，text 为 text/plain。
+     */
     private static DebugHttpForwardParams.DebugBodySpec buildRawBody(
-            Object bodyBucket, FlowRunContext ctx, String mode, Map<String, String> headers) {
+            String method, Object bodyBucket, FlowRunContext ctx, String mode, Map<String, String> headers) {
         String text = bodyBucket == null ? "" : String.valueOf(bodyBucket);
         String resolved = STRICT.resolve(text, ctx);
-        if (!HttpRequestBuildSupport.hasHeader(headers, "Content-Type")) {
-            headers.put("Content-Type", "xml".equals(mode) ? "application/xml" : "text/plain");
-        }
+        HttpBodyPacker.PackedBody packed = HttpBodyPacker.pack(method, mode, null, null, resolved, false);
+        HttpBodyPacker.putDefaultContentType(headers, packed);
         DebugHttpForwardParams.DebugBodySpec spec = new DebugHttpForwardParams.DebugBodySpec();
         spec.setKind("raw");
-        spec.setRaw(resolved);
+        spec.setRaw(packed.raw());
         spec.setContentType(headers.get("Content-Type"));
         return spec;
     }

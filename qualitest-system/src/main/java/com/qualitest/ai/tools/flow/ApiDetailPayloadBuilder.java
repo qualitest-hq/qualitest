@@ -11,8 +11,9 @@ import com.qualitest.project.support.TestProjectApiEffectiveConfigResolver;
 /**
  * 组装单条项目接口的造流摘要对象。
  * <p>
- * 输出字段包括：id、method、path、名称与说明、分组、请求参数与 body 示例、
+ * 输出字段包括：id、method、path、名称与说明、分组、query/path/header/cookie 参数与 body 示例、
  * 响应 schema、期望响应形态、本端响应约定四字段、鉴权提示。
+ * 请求参数只从已叠测值的 requestConfig 抽取。
  */
 final class ApiDetailPayloadBuilder {
 
@@ -39,10 +40,11 @@ final class ApiDetailPayloadBuilder {
             result.put("apiGroup", api.getApiGroup());
         }
         JSONObject requestSummary = FlowDesignApiSummarizer.summarizeRequest(
-                effective.getRequestConfig(), effective.getHeaders());
+                effective.getRequestConfig());
         result.put("queryParams", requestSummary.getJSONArray("queryParams"));
         result.put("pathParams", requestSummary.getJSONArray("pathParams"));
         result.put("headerParams", requestSummary.getJSONArray("headerParams"));
+        result.put("cookieParams", requestSummary.getJSONArray("cookieParams"));
         result.put("bodyParams", requestSummary.getJSONArray("bodyParams"));
         result.put("bodyExample", requestSummary.getString("bodyExample"));
         result.put("bodySchemaLeaves", requestSummary.getJSONArray("bodySchemaLeaves"));

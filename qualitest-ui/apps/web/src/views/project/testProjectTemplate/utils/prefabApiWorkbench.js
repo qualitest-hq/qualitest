@@ -17,8 +17,8 @@ import {
   structureRequestConfigForAsset,
 } from '../../testFlow/utils/httpWorkbenchUtils'
 
-/** 工作台可编辑的测值桶；其余桶（cookies、auth）保存时原样保留 */
-const WORKBENCH_REQUEST_BUCKETS = ['headers', 'query', 'path', 'body']
+/** 工作台可编辑的测值桶；auth 保存时原样保留 */
+const WORKBENCH_REQUEST_BUCKETS = ['headers', 'cookies', 'query', 'path', 'body']
 
 /** 把 JSON 字符串或对象解析成对象；失败返回 fallback */
 export function parsePersistJsonColumn(raw, fallback = {}) {
@@ -69,8 +69,7 @@ export function prefabToWorkbenchDetail(api) {
     return {
       apiPath: '',
       requestConfig: null,
-      headers: {},
-      cookies: {},
+      requestValue: {},
       preRequestScript: '',
       postRequestScript: '',
     }
@@ -84,8 +83,6 @@ export function prefabToWorkbenchDetail(api) {
     protocolType: api.protocolType ?? 'http',
     apiStatus: api.apiStatus ?? 'normal',
     requestConfig: overlaid.requestConfig,
-    headers: api.headers ?? {},
-    cookies: api.cookies ?? {},
     responseConfig: overlaid.responseConfig,
     preRequestScript: api.preRequestScript ?? '',
     postRequestScript: api.postRequestScript ?? '',
@@ -96,7 +93,7 @@ export function prefabToWorkbenchDetail(api) {
 
 /**
  * 从工作台 requestConfig（参数行带值）拆出结构与测值。
- * headers / query / path / body 以工作台为准整桶替换；cookies、auth 等其它桶沿用 prevRequestValue。
+ * headers / cookies / query / path / body 以工作台为准整桶替换；auth 等其它桶沿用 prevRequestValue。
  * @returns {{ requestConfig: object, requestValue: object | null }}
  */
 export function peelPrefabRequestConfig(requestConfig, prevRequestValue) {
@@ -175,10 +172,11 @@ export function applyWorkbenchPersistToPrefab(api, persistPart) {
       apiPath: persistPart.apiPath != null ? String(persistPart.apiPath) : api.apiPath,
       requestConfig: request.requestConfig,
       responseConfig: response.responseConfig,
-      requestValue: request.requestValue,
+      // 工作台若已给出整份测值，直接写入；否则用从结构拆出的测值
+      requestValue: persistPart.requestValue != null
+        ? parsePersistJsonColumn(persistPart.requestValue, request.requestValue)
+        : request.requestValue,
       responseValue: response.responseValue,
-      headers: parsePersistJsonColumn(persistPart.headers, {}),
-      cookies: parsePersistJsonColumn(persistPart.cookies, {}),
       preRequestScript: persistPart.preRequestScript ?? api.preRequestScript ?? null,
       postRequestScript: persistPart.postRequestScript ?? api.postRequestScript ?? null,
     },

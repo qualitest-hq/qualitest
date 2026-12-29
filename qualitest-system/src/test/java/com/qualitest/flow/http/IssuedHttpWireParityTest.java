@@ -25,8 +25,8 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * 测发出装箱契约：同结构行 → Cookie / path / query 形态。
- * 边界：内存 API/节点；共享夹具 http-wire-cases.json；无网络。
+ * 测跑流发出前的装箱：参数行拼成 Cookie 头、path 与 query。
+ * 边界：内存 API/节点；装箱用例来自 http-wire-cases.json；无网络。
  * 单跑：mvn test -DskipTests=false -pl qualitest-system -am -Dtest=IssuedHttpWireParityTest
  */
 @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
@@ -50,9 +50,11 @@ class IssuedHttpWireParityTest {
                         """)
                 .build();
 
-        Map<String, Object> nodeData = new HashMap<>();        nodeData.put("testProjectApiId", "1");
+        Map<String, Object> nodeData = new HashMap<>();
+        nodeData.put("testProjectApiId", "1");
         nodeData.put("requestValue", Map.of(
-                "cookies", Map.of("sid", "from-asset", "token", "abc")
+                "cookies", Map.of("sid", "from-asset", "token", "abc"),
+                "auth", Map.of("mode", "none")
         ));
 
         BuiltHttpRequest built = FlowHttpRequestBuilder.buildFromProject(
@@ -97,7 +99,9 @@ class IssuedHttpWireParityTest {
                         """)
                 .build();
 
-        Map<String, Object> nodeData = new HashMap<>();        nodeData.put("testProjectApiId", "2");
+        Map<String, Object> nodeData = new HashMap<>();
+        nodeData.put("testProjectApiId", "2");
+        nodeData.put("requestValue", Map.of("auth", Map.of("mode", "none")));
 
         BuiltHttpRequest built = FlowHttpRequestBuilder.buildFromProject(
                 FlowRunContext.builder().env(Map.of("baseUrl", "http://localhost:8801")).build(),
@@ -134,7 +138,9 @@ class IssuedHttpWireParityTest {
                         """)
                 .build();
 
-        Map<String, Object> nodeData = new HashMap<>();        nodeData.put("testProjectApiId", "3");
+        Map<String, Object> nodeData = new HashMap<>();
+        nodeData.put("testProjectApiId", "3");
+        nodeData.put("requestValue", Map.of("auth", Map.of("mode", "none")));
 
         BuiltHttpRequest built = FlowHttpRequestBuilder.buildFromProject(
                 FlowRunContext.builder().env(Map.of("baseUrl", "http://localhost:8801")).build(),
@@ -170,9 +176,11 @@ class IssuedHttpWireParityTest {
                         """)
                 .build();
 
-        Map<String, Object> nodeData = new HashMap<>();        nodeData.put("testProjectApiId", "4");
+        Map<String, Object> nodeData = new HashMap<>();
+        nodeData.put("testProjectApiId", "4");
         nodeData.put("requestValue", Map.of(
-                "query", Map.of("page", "2", "extra", "x")
+                "query", Map.of("page", "2", "extra", "x"),
+                "auth", Map.of("mode", "none")
         ));
 
         BuiltHttpRequest built = FlowHttpRequestBuilder.buildFromProject(
@@ -185,12 +193,12 @@ class IssuedHttpWireParityTest {
     }
 
     /**
-     * 前提：共享夹具 http-wire-cases.json 列出 Cookie / path / query 装箱用例。
-     * 期望：跑流发出的 URL 与 Cookie 头与 expect 一致。
+     * 前提：http-wire-cases.json 列出 Cookie / path / query 装箱用例。
+     * 期望：跑流发出的 URL 含期望 query，Cookie 头等于该用例标明的合成结果。
      */
     @Test
     @Order(5)
-    @DisplayName("共享夹具 wireCases 与 expect 一致")
+    @DisplayName("装箱用例：URL 与 Cookie 头")
     void build_fixtureWireCases() throws Exception {
         JSONArray cases;
         try (InputStream in = getClass().getResourceAsStream("/flow/http-wire-cases.json")) {
@@ -223,7 +231,10 @@ class IssuedHttpWireParityTest {
                     .requestConfig(requestConfig.toJSONString())
                     .build();
 
-            Map<String, Object> nodeData = new HashMap<>();            nodeData.put("testProjectApiId", String.valueOf(100L + i));
+            Map<String, Object> nodeData = new HashMap<>();
+            nodeData.put("testProjectApiId", String.valueOf(100L + i));
+            Map<String, Object> rv = new HashMap<>();
+            rv.put("auth", Map.of("mode", "none"));
             JSONArray cookieRows = c.getJSONArray("cookieRows");
             if (cookieRows != null && !cookieRows.isEmpty()) {
                 Map<String, Object> cookieBucket = new LinkedHashMap<>();
@@ -236,11 +247,40 @@ class IssuedHttpWireParityTest {
                     cookieBucket.put(name, row.getString("value"));
                 }
                 if (!cookieBucket.isEmpty()) {
-                    Map<String, Object> rv = new HashMap<>();
                     rv.put("cookies", cookieBucket);
-                    nodeData.put("requestValue", rv);
                 }
             }
+            JSONArray pathParams = c.getJSONArray("pathParams");
+            if (pathParams != null && !pathParams.isEmpty()) {
+                Map<String, Object> pathBucket = new LinkedHashMap<>();
+                for (int r = 0; r < pathParams.size(); r++) {
+                    JSONObject row = pathParams.getJSONObject(r);
+                    String name = row.getString("name");
+                    if (name == null || name.isBlank()) {
+                        continue;
+                    }
+                    pathBucket.put(name, row.getString("value"));
+                }
+                if (!pathBucket.isEmpty()) {
+                    rv.put("path", pathBucket);
+                }
+            }
+            JSONArray queryParams = c.getJSONArray("queryParams");
+            if (queryParams != null && !queryParams.isEmpty()) {
+                Map<String, Object> queryBucket = new LinkedHashMap<>();
+                for (int r = 0; r < queryParams.size(); r++) {
+                    JSONObject row = queryParams.getJSONObject(r);
+                    String name = row.getString("name");
+                    if (name == null || name.isBlank()) {
+                        continue;
+                    }
+                    queryBucket.put(name, row.getString("value"));
+                }
+                if (!queryBucket.isEmpty()) {
+                    rv.put("query", queryBucket);
+                }
+            }
+            nodeData.put("requestValue", rv);
 
             BuiltHttpRequest built = FlowHttpRequestBuilder.buildFromProject(
                     FlowRunContext.builder().env(Map.of("baseUrl", baseUrl)).build(),

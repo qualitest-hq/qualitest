@@ -3,6 +3,7 @@ package com.qualitest.api.util;
 import cn.hutool.core.util.StrUtil;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.qualitest.api.params.ApiImportParams;
+import com.qualitest.project.auth.ProjectAuthConfigSupport;
 import com.qualitest.project.domain.TestProjectApi;
 
 /**
@@ -34,15 +35,17 @@ public final class ApiImportMatchSupport {
         return "GET";
     }
 
-    /** 根据导入项生成批次内唯一键，格式：{@code METHOD /path} */
+    /**
+     * 根据导入项生成批次内唯一键，格式：{@code METHOD /path}。
+     * path 会先补前导斜杠、去掉末尾斜杠（根路径除外），避免同一路径因写法不同被当成两条。
+     */
     public static String buildIdentity(ApiImportParams.ApiImportItem item) {
         return buildIdentity(item.getRequestConfig(), item.getApiPath());
     }
 
     /** 根据 requestConfig 与 apiPath 生成唯一键，格式：{@code METHOD /path} */
     public static String buildIdentity(String requestConfig, String apiPath) {
-        String path = StrUtil.isBlank(apiPath) ? "/" : apiPath.trim();
-        return extractHttpMethod(requestConfig) + " " + path;
+        return extractHttpMethod(requestConfig) + " " + ProjectAuthConfigSupport.normalizeApiPath(apiPath);
     }
 
     /** 根据库内 API 记录生成唯一键，格式：{@code METHOD /path} */
@@ -60,12 +63,17 @@ public final class ApiImportMatchSupport {
         return api != null && Integer.valueOf(1).equals(api.getSyncProtected());
     }
 
-    /** 判断库内记录与导入项是否为同一路径且同一 HTTP 方法 */
+    /**
+     * 判断库内记录与导入项是否为同一路径且同一 HTTP 方法。
+     * 比较前两边 path 都做前导斜杠与去尾斜杠处理。
+     */
     public static boolean matches(TestProjectApi api, ApiImportParams.ApiImportItem item) {
         if (api == null || item == null) {
             return false;
         }
-        if (!StrUtil.equals(api.getApiPath(), item.getApiPath())) {
+        if (!StrUtil.equals(
+                ProjectAuthConfigSupport.normalizeApiPath(api.getApiPath()),
+                ProjectAuthConfigSupport.normalizeApiPath(item.getApiPath()))) {
             return false;
         }
         return extractHttpMethod(api.getRequestConfig())

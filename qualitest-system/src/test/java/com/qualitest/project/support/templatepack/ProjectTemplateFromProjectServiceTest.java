@@ -47,7 +47,7 @@ import static org.mockito.Mockito.when;
 /**
  * 测 ProjectTemplateFromProjectService：从项目另存自定义项目模板。
  * 覆盖：流绑定接口强制打包与 apiId 重写、素材按 key 裁剪、authProfiles 单条带托管头与响应约定、
- * dryRun 不写库、无接口失败；另存时可导出项目插件挂载（Mock 挂载服务）。
+ * 预制口测值只写 requestValue、dryRun 不写库、无接口失败；另存时可导出项目插件挂载（Mock 挂载服务）。
  */
 @ExtendWith(MockitoExtension.class)
 @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
@@ -299,8 +299,6 @@ class ProjectTemplateFromProjectServiceTest {
                 .apiPath("/login")
                 .requestConfig("{\"method\":\"POST\",\"body\":{\"mode\":\"json\",\"json\":{\"example\":{\"username\":\"{{asset.adminAuth.username}}\"}}}}")
                 .responseConfig("{}")
-                .headers("{}")
-                .cookies("{}")
                 .syncProtected(1)
                 .delStatus(0)
                 .build();
@@ -314,8 +312,6 @@ class ProjectTemplateFromProjectServiceTest {
                 .apiPath("/captchaImage")
                 .requestConfig("{\"method\":\"GET\"}")
                 .responseConfig("{}")
-                .headers("{}")
-                .cookies("{}")
                 .delStatus(0)
                 .build();
     }
