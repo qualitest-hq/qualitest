@@ -16,7 +16,7 @@ for (const bag of [debugAxios.defaults.headers?.post, debugAxios.defaults.header
 const MAX_RESPONSE_BYTES = 8 * 1024 * 1024
 
 /**
- * 发起 API 调试请求（browser / java-forward / electron）。
+ * 发起 API 调试请求（browser / java-forward）。
  * 成功时返回 status、headers、bodyText，以及可选的 bodyEncoding / bodyBase64（裸媒体）。
  *
  * @param {object} built
@@ -30,54 +30,6 @@ export async function executeDebugRequest(built, options) {
   const {fullUrl, method, headers, data} = built
   const t0 = performance.now()
   const mode = getHttpTransportMode(options?.transportMode)
-
-  if (mode === 'electron-main' && window.__QUALITEST_ELECTRON__?.debugHttpRequest) {
-    try {
-      const bodySpec = await normalizeDebugBodySpec(method, data)
-      const raw = await window.__QUALITEST_ELECTRON__.debugHttpRequest({
-        method,
-        url: fullUrl,
-        headers: headersToPairs(headers),
-        bodySpec,
-        timeoutMs: 60000,
-        followRedirects: true,
-        insecureTls: false,
-        correlationId: typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : undefined
-      })
-      const dt = Math.round(performance.now() - t0)
-      if (raw?.error) {
-        return {
-          ok: false,
-          status: raw.status ?? null,
-          statusText: raw.statusText || '',
-          headers: raw.headers || {},
-          bodyText: raw.bodyText || '',
-          bodyEncoding: raw.bodyEncoding || 'text',
-          bodyBase64: raw.bodyBase64 || null,
-          error: raw.error,
-          errorCode: raw.errorCode || TransportErrorCode.UNKNOWN,
-          durationMs: dt,
-          corsHint: raw.corsHint
-        }
-      }
-      return {
-        ok: (raw.status ?? 0) >= 200 && (raw.status ?? 0) < 300,
-        status: raw.status,
-        statusText: raw.statusText || '',
-        headers: raw.headers || {},
-        bodyText: raw.bodyText ?? '',
-        bodyEncoding: raw.bodyEncoding || 'text',
-        bodyBase64: raw.bodyBase64 || null,
-        error: null,
-        errorCode: null,
-        durationMs: dt
-      }
-    } catch (e) {
-      const dt = Math.round(performance.now() - t0)
-      const {code, message, corsHint} = classifyAxiosOrNetworkError(e)
-      return emptyError(dt, code, message, corsHint)
-    }
-  }
 
   if (mode === 'browser-java-forward') {
     const forwardPath = import.meta.env.VITE_HTTP_FORWARD_API
@@ -220,7 +172,7 @@ export async function executeDebugRequest(built, options) {
 }
 
 export function corsHintText() {
-  return '浏览器受 CORS 限制：可请目标服务开启跨域、配置同源反向代理、使用质衡桌面端直连，或启用 Java 服务端转发。'
+  return '浏览器受 CORS 限制：可请目标服务开启跨域、配置同源反向代理，或启用 Java 服务端转发。'
 }
 
 function emptyError(dt, code, message, corsHint) {

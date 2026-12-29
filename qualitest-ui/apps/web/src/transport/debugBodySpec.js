@@ -11,7 +11,7 @@ function uint8ToBase64(bytes) {
 }
 
 /**
- * 将调试请求体归一化为与 Electron / Java 对齐的 bodySpec
+ * 将调试请求体归一化为与 Java 转发对齐的 bodySpec
  * @param {string} method
  * @param {unknown} data
  * @returns {Promise<{ kind: string, raw?: string, json?: object, fields?: string[][], files?: object[] }>}

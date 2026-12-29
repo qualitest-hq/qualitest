@@ -1,4 +1,4 @@
-/** 与主进程 / Java 转发对齐的稳定错误分类（设计 §10.7） */
+/** 与 Java 转发对齐的稳定错误分类（设计 §10.7） */
 export const TransportErrorCode = {
   TIMEOUT: 'TIMEOUT',
   DNS: 'DNS',
@@ -9,16 +9,6 @@ export const TransportErrorCode = {
   POLICY: 'POLICY',
   FORWARD_NOT_READY: 'FORWARD_NOT_READY',
   UNKNOWN: 'UNKNOWN'
-}
-
-/** Electron IPC channel（preload 与 main 须一致） */
-export const IpcChannel = {
-  GOVERNANCE: 'qualitest:governance',
-  DEBUG_HTTP: 'qualitest:debugHttp',
-  BACKEND_GET_CONFIG: 'qualitest:backendGetConfig',
-  BACKEND_SETUP_INITIAL: 'qualitest:backendSetupInitial',
-  BACKEND_SETUP_SUBMIT: 'qualitest:backendSetupSubmit',
-  BACKEND_SETUP_CANCEL: 'qualitest:backendSetupCancel'
 }
 
 /**
@@ -45,25 +35,6 @@ export function classifyAxiosOrNetworkError(err) {
     return {code: TransportErrorCode.DNS, message: msg}
   }
   return {code: TransportErrorCode.UNKNOWN, message: msg}
-}
-
-/**
- * Node/Electron 主进程网络错误分类，返回 TransportErrorCode 常量值。
- * @param {string} msg
- * @returns {string}
- */
-export function classifyNodeNetError(msg) {
-  const m = String(msg || '').toLowerCase()
-  if (m.includes('timeout')) {
-    return TransportErrorCode.TIMEOUT
-  }
-  if (m.includes('certificate') || m.includes('ssl') || m.includes('tls')) {
-    return TransportErrorCode.TLS
-  }
-  if (m.includes('getaddrinfo') || m.includes('enotfound')) {
-    return TransportErrorCode.DNS
-  }
-  return TransportErrorCode.NETWORK
 }
 
 /**

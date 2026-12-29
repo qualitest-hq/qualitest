@@ -51,7 +51,7 @@ function makeSend() {
       {
         testProjectEnvId: '1',
         envUrl: 'http://localhost:8801',
-        envVariables: JSON.stringify([{ key: 'id', assets: { id: '42' } }]),
+        envVariables: JSON.stringify([{ key: 'id', value: '42' }]),
       },
     ],
     apiDetail: { testProjectId: 1 },

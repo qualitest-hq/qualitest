@@ -6,15 +6,10 @@ overrides:
   quill: 2.0.2
 
 allowBuilds:
-  electron: true
   esbuild: true
   sharp: true
   '@parcel/watcher': true
   vue-demi: true
-
-publicHoistPattern:
-  - '*electron*'
-  - '*electron-builder*'
 
 strictPeerDependencies: false
 

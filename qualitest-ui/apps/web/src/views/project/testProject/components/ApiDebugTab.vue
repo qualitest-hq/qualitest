@@ -94,7 +94,7 @@ const props = defineProps({
   apiDetail: {type: Object, default: null},
   envList: {type: Array, default: () => []},
   testProjectEnvId: {type: [Number, String], default: null},
-  /** 项目设置中的调试发送模式（Web）；桌面端由主进程固定，忽略此项 */
+  /** 项目设置中的调试发送模式 */
   httpTransportMode: {type: String, default: 'browser'},
   /** 嵌入「设计」页：仅请求配置，无发送/响应区/保存按钮 */
   embedInDesign: {type: Boolean, default: false},

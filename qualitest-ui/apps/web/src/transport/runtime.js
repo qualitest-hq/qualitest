@@ -1,20 +1,16 @@
 /**
- * 当前 HTTP 传输模式（设计 §9）
- * - electron-main：由 preload 注入，治理与调试均走主进程
+ * 当前 HTTP 传输模式
  * - browser-java-forward：调试走同源 Java 转发（需后端）
  * - browser：默认 Web（治理走 Vite 代理 + axios）
  */
 
-/** @typedef {'browser' | 'browser-java-forward' | 'electron-main'} HttpTransportMode */
+/** @typedef {'browser' | 'browser-java-forward'} HttpTransportMode */
 
 /**
  * @param {HttpTransportMode} [override] 页面运行时覆盖（Web 调试页切换）
  * @returns {HttpTransportMode}
  */
 export function getHttpTransportMode(override) {
-  if (typeof window !== 'undefined' && window.__QUALITEST_ELECTRON__?.transport === 'electron-main') {
-    return 'electron-main'
-  }
   if (override === 'browser' || override === 'browser-java-forward') {
     return override
   }
@@ -25,13 +21,9 @@ export function getHttpTransportMode(override) {
   return 'browser'
 }
 
-export function isElectronMainTransport() {
-  return getHttpTransportMode() === 'electron-main'
-}
-
 /** Web 端是否可展示调试传输模式切换 */
 export function isWebDebugTransportSwitchable() {
-  return typeof window !== 'undefined' && !window.__QUALITEST_ELECTRON__?.transport
+  return true
 }
 
 /**

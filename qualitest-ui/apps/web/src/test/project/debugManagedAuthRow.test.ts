@@ -73,8 +73,8 @@ describe('调试台托管鉴权头', () => {
     // 期望：客户端模板换成实际值；管理端路径进入未解析列表
     const ctx = buildDebugFlowContext({
       assetEntries: [
-        { key: 'clientAuth', assets: { clientAuth: { token: 'tok-1' } } },
-        { key: 'adminAuth', assets: { adminAuth: { token: '' } } }
+        { key: 'clientAuth', value: { token: 'tok-1' } },
+        { key: 'adminAuth', value: { token: '' } }
       ]
     })
     expect(resolvePlaceholderInString('Bearer {{asset.clientAuth.token}}', ctx)).toBe('Bearer tok-1')

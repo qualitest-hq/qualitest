@@ -7,11 +7,6 @@ node_modules/
 dist/
 dist-ssr/
 apps/web/dist/
-apps/desktop/release/
-apps/desktop/.cache/
-apps/desktop/build/icon.ico
-apps/desktop/build/.branding-stamp
-*.asar.unpacked/
 
 # Logs & debug
 logs/
@@ -40,7 +35,6 @@ selenium-debug.log
 !.env.development
 !.env.production
 !.env.staging
-!.env.desktop
 
 # 工具缓存
 .eslintcache
