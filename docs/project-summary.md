@@ -215,6 +215,7 @@ HTTP 节点可配 **重试直到通过**（`retryUntil`）：最多请求 N 次�
 | ---- | ------ |
 | **本文** | 对象、事实分层、主链路、鉴权；§8 形状地图 |
 | [business-modules.md](./business-modules.md) | 修时下钻：模块地图、交界、必看路径、前后端同语义 |
+| [code-walk/00-index.md](./code-walk/00-index.md) | 按模块走读代码：打开哪些文件、按什么顺序读；简化清单见 [code-walk/Y-simplify.md](./code-walk/Y-simplify.md) |
 | [http-config-and-values.md](./http-config-and-values.md) | 接口结构 / 测值 JSONC |
 | [test-flow-nodes.md](./test-flow-nodes.md) | 节点与断言方言；图外壳 `meta` |
 | [flow-contract-2.0.md](./flow-contract-2.0.md) | 流契约 2.0 / Stage × CODE / `issues[]` |

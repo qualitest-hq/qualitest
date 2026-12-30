@@ -264,4 +264,6 @@
 本文是**修时下钻专文**，不是第二本总目录。
 
 - 产品概念 / 专文清单 / **数据结构 JSONC 地图** → [project-summary.md](./project-summary.md) §7 · §8
+- 按模块走读代码（打开哪些文件、按什么顺序读） → [code-walk/00-index.md](./code-walk/00-index.md)
+- 减复杂度清单（该留 / 该收 / 该拆） → [code-walk/Y-simplify.md](./code-walk/Y-simplify.md)
 - 字段形状以 summary §8 指向的专文为准（接口测值、节点、Run 落盘、MCP I/O 等）

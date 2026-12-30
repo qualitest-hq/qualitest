@@ -13,6 +13,7 @@
 |------|------|
 | **产品总入口**（概念 / 鉴权 / 专文索引 / 数据结构 JSONC 地图） | [docs/project-summary.md](./docs/project-summary.md) |
 | **修时代码**（模块 A→U、交界、必看路径、前后端同语义） | [docs/business-modules.md](./docs/business-modules.md) |
+| **按模块走读代码**（打开哪些文件、按什么顺序读） | [docs/code-walk/00-index.md](./docs/code-walk/00-index.md) |
 | 部署 / Compose / Flyway | [docs/deploy.md](./docs/deploy.md) |
 | MCP 接入与权限场景 | [docs/mcp.md](./docs/mcp.md) · 工具 I/O 形状见 [docs/mcp-tool-io.md](./docs/mcp-tool-io.md) |
 | 社区与安全 | [README.md](./README.md) · [CONTRIBUTING.md](./CONTRIBUTING.md) · [SECURITY.md](./SECURITY.md) · [CODE_OF_CONDUCT.md](./CODE_OF_CONDUCT.md) |

@@ -166,6 +166,7 @@ New chat + short prompt + real api ids for long flows. Staging must clear before
 | --- | ---- |
 | **This file** | Objects, fact layering, auth, main path |
 | [business-modules.md](./business-modules.md) | Module map, boundaries, fix-time paths, FE/BE dual semantics |
+| [code-walk/00-index.md](./code-walk/00-index.md) | Module-by-module code walk: which files to open, in which order |
 | [http-config-and-values.md](./http-config-and-values.md) | API structure / value JSONC |
 | [test-flow-nodes.en.md](./test-flow-nodes.en.md) | Node types + assert dialects |
 | [ai-staging.en.md](./ai-staging.en.md) | AI Diff / Staging |
