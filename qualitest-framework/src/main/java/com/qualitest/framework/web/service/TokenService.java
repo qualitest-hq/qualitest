@@ -25,7 +25,10 @@ import java.util.Map;
 import java.util.concurrent.TimeUnit;
 
 /**
- * token验证处理
+ * Web 登录令牌的签发与校验。
+ * 登录成功后签发 JWT，并把登录用户放入缓存。
+ * 后续请求用 JWT 里的标识从缓存取出登录用户。
+ * 请求没有令牌、令牌无效或缓存中没有对应用户时返回空，不在这里拒绝请求。
  *
  * @author qualitest
  */
@@ -34,31 +37,34 @@ public class TokenService {
     protected static final long MILLIS_SECOND = 1000;
     protected static final long MILLIS_MINUTE = 60 * MILLIS_SECOND;
     private static final Logger log = LoggerFactory.getLogger(TokenService.class);
+    /** 剩余有效期不足该时长时刷新缓存 */
     private static final Long MILLIS_MINUTE_TWENTY = 20 * 60 * 1000L;
-    // 令牌自定义标识
+    /** 登录令牌请求头名 */
     @Value("${token.header}")
     private String header;
-    // 令牌秘钥
+    /** JWT 签名密钥 */
     @Value("${token.secret}")
     private String secret;
-    // 令牌有效期（默认30分钟）
+    /** 登录缓存有效期，单位分钟 */
     @Value("${token.expireTime}")
     private int expireTime;
+    /** 登录用户缓存 */
     @Autowired
     private RedisCache redisCache;
 
     /**
-     * 获取用户身份信息
+     * 按请求头中的登录令牌取出缓存中的登录用户。
+     * 没有令牌、令牌无效或缓存中没有对应用户时返回空。
      *
-     * @return 用户信息
+     * @param request 当前请求
+     * @return 登录用户，取不到时为 null
      */
     public LoginUser getLoginUser(HttpServletRequest request) {
-        // 获取请求携带的令牌
         String token = getToken(request);
         if (StringUtils.isNotEmpty(token)) {
             try {
                 Claims claims = parseToken(token);
-                // 解析对应的权限以及用户信息
+                // 用 JWT 中的登录标识取缓存里的登录用户
                 String uuid = (String) claims.get(Constants.LOGIN_USER_KEY);
                 String userKey = getTokenKey(uuid);
                 LoginUser user = redisCache.getCacheObject(userKey);
@@ -186,10 +192,11 @@ public class TokenService {
     }
 
     /**
-     * 获取请求token
+     * 从请求头读取登录令牌，去掉 Bearer 前缀。
+     * 没有该请求头时返回空。
      *
-     * @param request
-     * @return token
+     * @param request 当前请求
+     * @return 登录令牌，没有时为 null 或空串
      */
     private String getToken(HttpServletRequest request) {
         String token = request.getHeader(header);
@@ -199,6 +206,12 @@ public class TokenService {
         return token;
     }
 
+    /**
+     * 拼出登录用户在缓存中的键。
+     *
+     * @param uuid 登录令牌中的用户标识
+     * @return 缓存键
+     */
     private String getTokenKey(String uuid) {
         return CacheConstants.LOGIN_TOKEN_KEY + uuid;
     }

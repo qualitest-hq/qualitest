@@ -25,7 +25,12 @@ import org.springframework.web.filter.CorsFilter;
 import jakarta.servlet.DispatcherType;
 
 /**
- * spring security配置
+ * Web 安全过滤链。
+ * 登录令牌过滤器只负责识别已登录用户，路径是否匿名由本过滤链的放行规则决定。
+ * 标了匿名访问注解的路径、登录注册验证码、静态资源、已登记的开放入口 method+path 可以不登录。
+ * 项目开放导入和 MCP 入口靠匿名访问注解进入白名单，随后再校验请求头里的项目令牌。
+ * 其余请求必须已登录。
+ * 未登录访问受保护路径时，由认证失败处理返回未授权。
  *
  * @author qualitest
  */
@@ -33,25 +38,25 @@ import jakarta.servlet.DispatcherType;
 @Configuration
 public class SecurityConfig {
     /**
-     * 认证失败处理类
+     * 未登录访问受保护路径时的处理
      */
     @Autowired
     private AuthenticationEntryPointImpl unauthorizedHandler;
 
     /**
-     * 退出处理类
+     * 退出成功处理
      */
     @Autowired
     private LogoutSuccessHandlerImpl logoutSuccessHandler;
 
     /**
-     * token认证过滤器
+     * Web 登录令牌过滤器，有令牌才写入登录用户
      */
     @Autowired
     private JwtAuthenticationTokenFilter authenticationTokenFilter;
 
     /**
-     * ProjectToken过滤器
+     * 项目开放接口的项目令牌过滤器
      */
     @Autowired
     private ProjectTokenFilter projectTokenFilter;
@@ -63,7 +68,8 @@ public class SecurityConfig {
     private CorsFilter corsFilter;
 
     /**
-     * 允许匿名访问的地址
+     * 匿名访问地址列表，来自控制器或方法上的匿名访问注解。
+     * 含项目开放导入和 MCP 入口，这些路径不要求管理端登录令牌。
      */
     @Autowired
     private PermitAllUrlProperties permitAllUrl;
@@ -104,15 +110,15 @@ public class SecurityConfig {
                 .headers((headersCustomizer) -> headersCustomizer
                         .cacheControl(HeadersConfigurer.CacheControlConfig::disable)
                         .frameOptions(HeadersConfigurer.FrameOptionsConfig::sameOrigin))
-                // 认证失败处理类
+                // 未登录访问受保护路径时返回未授权
                 .exceptionHandling(exception -> exception.authenticationEntryPoint(unauthorizedHandler))
                 // 基于token，所以不需要session
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
-                // 注解标记允许匿名访问的url
                 .authorizeHttpRequests((requests) -> {
                     // SSE / 异步响应在 worker 线程 send 时会触发 ASYNC 二次分发；
                     // 初始 REQUEST 已完成鉴权，此处放行 ASYNC 避免 AuthorizationDeniedException。
                     requests.dispatcherTypeMatchers(DispatcherType.ASYNC).permitAll();
+                    // 控制器或方法标了匿名访问注解的路径，不要求管理端登录；含 /api/project 开放导入和 MCP
                     permitAllUrl.getUrls().forEach(url -> requests.requestMatchers(url).permitAll());
                     // 对于登录login 注册register 验证码captchaImage 允许匿名访问
                     requests.requestMatchers("/login", "/register", "/captchaImage").permitAll()
@@ -129,9 +135,9 @@ public class SecurityConfig {
                 })
                 // 添加Logout filter
                 .logout(logout -> logout.logoutUrl("/logout").logoutSuccessHandler(logoutSuccessHandler))
-                // 添加JWT filter
+                // 有登录令牌时写入登录用户，没有令牌不在此拒绝
                 .addFilterBefore(authenticationTokenFilter, UsernamePasswordAuthenticationFilter.class)
-                // 添加ProjectToken filter，在JWT filter之后执行
+                // 登录令牌过滤器之后执行；仅 /api/project/ 路径校验项目令牌
                 .addFilterAfter(projectTokenFilter, JwtAuthenticationTokenFilter.class)
                 // 添加CORS filter
                 .addFilterBefore(corsFilter, JwtAuthenticationTokenFilter.class)

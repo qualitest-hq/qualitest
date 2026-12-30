@@ -9,7 +9,10 @@ import org.springframework.web.context.request.RequestContextHolder;
 import org.springframework.web.context.request.ServletRequestAttributes;
 
 /**
- * 测试项目控制器基类
+ * 项目令牌入口的控制器基类。
+ * 项目开放导入和 MCP 请求在项目令牌校验通过后，会把该用户在项目下的设置写入当前请求。
+ * 本基类从请求中取出项目 id 和用户 id。
+ * 管理端 /project 路径下的接口不走这条取值路径。
  *
  * @author qualitest
  */
@@ -28,9 +31,10 @@ public class ProjectController {
     }
 
     /**
-     * 获取测试项目用户设置
+     * 读取当前请求里已写入的项目用户设置。
+     * 须在项目令牌校验通过之后调用；未写入时返回空。
      *
-     * @return 项目用户设置对象
+     * @return 项目用户设置，未写入时为 null
      */
     protected TestProjectUserSetting getTestProjectUserSetting() {
         HttpServletRequest request = getRequest();
@@ -38,14 +42,14 @@ public class ProjectController {
     }
 
     /**
-     * 获取登录用户ID
+     * 取项目令牌绑定的用户 id，不是管理端登录用户 id。
      */
     protected Long getUserId() {
         return getTestProjectUserSetting().getUserId();
     }
 
     /**
-     * 获取测试项目ID
+     * 取项目令牌绑定的项目 id。
      */
     protected Long getTestProjectId() {
         return getTestProjectUserSetting().getTestProjectId();
