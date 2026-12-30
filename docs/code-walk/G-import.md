@@ -88,7 +88,7 @@ Web 没有独立导入页。入口是 IDEA 插件与 MCP 工具 `import_apis`。
 - **留**：导入规则独立成通道，写入仍是 F 的接口表。  
   导入要回答匹配键、幂等、保护手改测值。这些规则不该写进接口 CRUD。权威仍是 `test_project_api`，导入不是第二本接口库。
 
-- **收**：IDEA 与 MCP 已进同一 `importApis`。  
+- **已收**：IDEA 与 MCP 已进同一 `importApis`。  
   新字段若在 IDEA 映射里加一遍、MCP mapper 再加一遍，两边会漂。空鉴权种子也不要在别处复制，否则导入漏 `auth.mode` 的校验只在一条路上生效。
 
 - 总表见 [Y-simplify.md](./Y-simplify.md)。
