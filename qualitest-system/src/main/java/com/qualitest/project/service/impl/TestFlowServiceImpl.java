@@ -716,7 +716,7 @@ public class TestFlowServiceImpl implements ITestFlowService {
     }
 
     /**
-     * 列出项目内已占用的开放 HTTP 路由（画布跨流预检用）。
+     * 列出全站已占用的开放 HTTP 路由，供画布检查当前入口的 method + path 是否已被占用。
      */
     @Override
     public List<OpenHttpRouteCollisionGate.PeerRoute> listOpenHttpPeerRoutes(Long testProjectId) {

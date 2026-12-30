@@ -13,7 +13,7 @@
 | 面 | 期望形态 |
 | --- | --- |
 | 被测面 | 说明书 + 短命 CLI + `local-exec` / `exec-agent` |
-| 质衡贡献面 | `ui` / `hooks` / `ai.tools` + 平台调度 `invoke(pluginId, …)` |
+| 质衡贡献面 | `ui` / `hooks` / `ai.tools` + 平台调度 `invoke(pluginId, …)`；协议入站由说明书 `ingress` 声明、宿主登记 |
 | 信任模型 | 第三方默认不可信；禁止 JAR 进 JVM |
 
 「完备」= 作者能稳定扩展、运维能审计信任、口子够用而不靠翻内脏——不是公网商店或热装内核。
@@ -86,7 +86,7 @@
 
 ### 2.5 产品边界（勿当债）
 
-公网商店、JAR 热装、全局能力名录、`requires`/`inheritFrom`、每插件一种 `FlowNodeType`、任意质衡 SQL/写 API、直写画布、平台级被测 ORM、改质衡自身时钟/库 —— **刻意不做**。缺能力优先加具名口子并升 `hostVersion`。
+公网商店、JAR 热装、全局能力名录、`requires`/`inheritFrom`、每插件一种 `FlowNodeType`、任意质衡 SQL/写 API、直写画布、平台级被测 ORM、改质衡自身时钟/库、插件自报匿名路径或改安全链 —— **刻意不做**。缺能力优先加具名口子并升 `hostVersion`。
 
 ---
 
@@ -240,6 +240,9 @@
 | `runtime.cli` | 已有 | bin / pingArgs / argMap |
 | `runtime.placement: host \| sut` | 拟增 | 出站用 host，禁止误推 SUT |
 | `runtime.hostCli` / Host worker | 拟增 | 与 placement=host 配套 |
+| `ingress` 宿主登记 | 契约已留口 | 说明书只声明 `protocol` + `listen`（`http` \| `port`）；宿主开监听 / 登记路由。实现后置。见 [platform-plugins.md §2.9](./platform-plugins.md) |
+| `{protocol}-entry` 真入站 / codec / 交付 | 后置 | 引擎仅 type 识别；与 `ingress` 同一列车，不塞进 2.0 存档点验收 |
+| 插件自报 `anonymousPaths` / `permitAll` | 刻意不做 | 不可信包不得改安全链；HTTP 核心入站见 [flow-contract-2.0.md §5.3.2](./flow-contract-2.0.md) |
 
 ### 4.3 总闸与失败策略
 

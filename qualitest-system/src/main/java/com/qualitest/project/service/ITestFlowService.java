@@ -166,10 +166,10 @@ public interface ITestFlowService {
     Long createFromSubflowTemplate(CreateSubflowFromTemplateParams params);
 
     /**
-     * 列出项目内已占用的开放 HTTP 路由（画布跨流预检）。
+     * 列出全站已占用的开放 HTTP 路由，供画布检查 method + path 是否冲突。
      *
-     * @param testProjectId 测试项目 id
-     * @return 已占用路由；项目 id 为空时为空列表
+     * @param testProjectId 当前项目 id；为空时返回空列表。结果本身覆盖全部未删除项目
+     * @return 已占用路由
      */
     List<OpenHttpRouteCollisionGate.PeerRoute> listOpenHttpPeerRoutes(Long testProjectId);
 

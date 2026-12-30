@@ -92,8 +92,8 @@ public class TestFlowController extends BaseController {
     }
 
     /**
-     * 列出项目内已占用的开放 HTTP 路由（画布跨流 method+path 预检）。
-     * 需查看测试流与跑流记录权限。
+     * 列出全站已占用的开放 HTTP 路由，供画布检查 method + path 是否冲突。
+     * 调用方须具备当前项目的流查看权限。
      */
     @PreAuthorize("@ss.hasPermi('project:testProject:query')")
     @GetMapping("/openHttpRoutes")

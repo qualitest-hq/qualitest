@@ -1,24 +1,27 @@
 # O · 开放 HTTP 入站
 
-> 课表第 16 堂。`/open-http/{projectId}/**` 按图内 `http-entry` 触发执行。平台登录不拦这组路径。
+> 课表第 16 堂。后端同端口上，已保存 `http-entry` 的 `method + path` 触发执行。平台登录只拦未登记 path。
 
 ## 过完应能回答
 
 1. 路由登记在哪？有没有独立路由表？  
 2. 两个流抢同一 method+path 时，保存和真正入站各怎样？  
-3. 入站 Run 走不走环境串行槽？
+3. 入站 Run 走不走环境串行槽？  
+4. 两个项目登记了同一 method+path 时，保存和入站各怎样？
 
 ## 拥有的事实
 
 无路由表。权威是各流 `graph_json` 里 type=`http-entry` 的节点：`method`、`path`、`envId`、`fallbackOut`。
 
-进程内索引 [OpenHttpRouteIndex.java](../../qualitest-system/src/main/java/com/qualitest/flow/openhttp/OpenHttpRouteIndex.java)：`method + path` → 流与入口。图提交后失效。同 key 多方占用则索引剔除该键，入站 404；画布/列表仍能看到冲突双方。
+进程内索引 [OpenHttpRouteIndex.java](../../qualitest-system/src/main/java/com/qualitest/flow/openhttp/OpenHttpRouteIndex.java)：按项目缓存 `method + path` → 流与入口。图提交后失效。同一项目内同 key 多方占用则查找索引剔除该键，入站 404；画布/列表仍能看到冲突双方。冲突键仍算占用。
+
+对外没有 `/open-http/{projectId}`。`method + path` 整套质衡全站唯一。全站定位在 [OpenHttpRouteRegistry.java](../../qualitest-system/src/main/java/com/qualitest/flow/openhttp/OpenHttpRouteRegistry.java)：仅一处占用则直接进该项目；多项目同键视为冲突，入站 404。path 规范化、保留前缀与单图解析在 [OpenHttpRouteCatalog.java](../../qualitest-system/src/main/java/com/qualitest/flow/openhttp/OpenHttpRouteCatalog.java)。查找只走 Index / Registry。
 
 `scenario-entry` / `subflow-entry` 不登记为开放 HTTP 路由。
 
 运行事实仍落 `test_flow_run` / `test_flow_run_step`，`trigger_type=http`。入站名额由 [InboundSlotRegistry.java](../../qualitest-system/src/main/java/com/qualitest/flow/delivery/InboundSlotRegistry.java) 管理，与环境串行槽分开。
 
-[SecurityConfig.java](../../qualitest-framework/src/main/java/com/qualitest/framework/config/SecurityConfig.java) 对 `/open-http/**` permitAll。业务鉴权做在图内节点。项目列 `open_http_allow_external` 控制是否允许外联。
+[SecurityConfig.java](../../qualitest-framework/src/main/java/com/qualitest/framework/config/SecurityConfig.java) 只对已登记 method+path 放行。未命中仍走管理面登录，未登录 401。业务鉴权做在图内节点。项目列 `open_http_allow_external` 控制是否允许外联。
 
 Input 节点在入站路径上因不允许暂停而失败。
 
@@ -26,16 +29,17 @@ Input 节点在入站路径上因不允许暂停而失败。
 
 **必读**
 
-1. [OpenHttpIngressController.java](../../qualitest-admin/src/main/java/com/qualitest/web/controller/openhttp/OpenHttpIngressController.java)
-2. [OpenHttpIngressService.java](../../qualitest-system/src/main/java/com/qualitest/flow/openhttp/OpenHttpIngressService.java)
-3. [OpenHttpRouteRegistry.java](../../qualitest-system/src/main/java/com/qualitest/flow/openhttp/OpenHttpRouteRegistry.java)
-4. [OpenHttpRouteIndex.java](../../qualitest-system/src/main/java/com/qualitest/flow/openhttp/OpenHttpRouteIndex.java)
-5. [OpenHttpRouteCatalog.java](../../qualitest-system/src/main/java/com/qualitest/flow/openhttp/OpenHttpRouteCatalog.java)
-6. [OpenHttpRoute.java](../../qualitest-system/src/main/java/com/qualitest/flow/openhttp/OpenHttpRoute.java)
-7. [OpenHttpRouteCollisionGate.java](../../qualitest-system/src/main/java/com/qualitest/flow/validate/OpenHttpRouteCollisionGate.java)
-8. [EntryNodeHandler.java](../../qualitest-system/src/main/java/com/qualitest/flow/node/impl/EntryNodeHandler.java)
-9. [ReturnNodeHandler.java](../../qualitest-system/src/main/java/com/qualitest/flow/node/impl/ReturnNodeHandler.java)
-10. [RunDelivery.java](../../qualitest-system/src/main/java/com/qualitest/flow/delivery/RunDelivery.java)
+1. [OpenHttpHandlerMapping.java](../../qualitest-admin/src/main/java/com/qualitest/web/controller/openhttp/OpenHttpHandlerMapping.java)
+2. [OpenHttpIngressController.java](../../qualitest-admin/src/main/java/com/qualitest/web/controller/openhttp/OpenHttpIngressController.java)
+3. [OpenHttpIngressService.java](../../qualitest-system/src/main/java/com/qualitest/flow/openhttp/OpenHttpIngressService.java)
+4. [OpenHttpRouteRegistry.java](../../qualitest-system/src/main/java/com/qualitest/flow/openhttp/OpenHttpRouteRegistry.java)
+5. [OpenHttpRouteIndex.java](../../qualitest-system/src/main/java/com/qualitest/flow/openhttp/OpenHttpRouteIndex.java)
+6. [OpenHttpRouteCatalog.java](../../qualitest-system/src/main/java/com/qualitest/flow/openhttp/OpenHttpRouteCatalog.java)
+7. [OpenHttpRoute.java](../../qualitest-system/src/main/java/com/qualitest/flow/openhttp/OpenHttpRoute.java)
+8. [OpenHttpRouteCollisionGate.java](../../qualitest-system/src/main/java/com/qualitest/flow/validate/OpenHttpRouteCollisionGate.java)
+9. [EntryNodeHandler.java](../../qualitest-system/src/main/java/com/qualitest/flow/node/impl/EntryNodeHandler.java)
+10. [ReturnNodeHandler.java](../../qualitest-system/src/main/java/com/qualitest/flow/node/impl/ReturnNodeHandler.java)
+11. [RunDelivery.java](../../qualitest-system/src/main/java/com/qualitest/flow/delivery/RunDelivery.java)
 
 **扫一眼**
 
@@ -54,14 +58,16 @@ Input 节点在入站路径上因不允许暂停而失败。
 
 ## 主流程
 
-1. 匿名请求打到 `/open-http/{projectId}/业务path`。  
-2. 用 method+path 查索引；未登记或冲突 → 404。  
-3. 若入口声明了 `inputShape`，不符 → 400，不跑图。  
-4. `stage=ingress` 未就绪 → 400。  
-5. 占入站名额；满则 503。  
-6. 写 Run，从该 `http-entry` 起步；query/headers/body 进入 `ctx.in`。  
-7. 走到 `http-return` 时写出 HTTP 响应并腾出名额（图可以继续跑）。  
-8. 收束写终态。未交付则平台错误包。握连接超时只断开写出端。
+1. 匿名请求打到后端同端口的业务 path，例如 `POST /v3/refund`。  
+2. 安全链只在该 method+path 已登记时放行；未登记且未登录 → 401。  
+3. 管理面 Controller 未命中后，已登记请求交给入站 Controller。同一请求里安全链、映射、定位共用一次全站占用扫描。  
+4. 入站 Service 经 Registry 按全站 `method+path` 定位项目，再查该项目索引；未登记或多处占用 → 404。  
+5. 若入口声明了 `inputShape`，不符 → 400，不跑图。  
+6. `stage=ingress` 未就绪 → 400。  
+7. 占入站名额；满则 503。  
+8. 写 Run，从该 `http-entry` 起步；query/headers/body 进入 `ctx.in`。  
+9. 走到 `http-return` 时写出 HTTP 响应并腾出名额（图可以继续跑）。  
+10. 收束写终态。未交付则平台错误包。握连接超时只断开写出端。
 
 保存图时就会解析路由并在冲突时打标；保存本身不因冲突而拒绝。
 
@@ -77,7 +83,8 @@ Input 节点在入站路径上因不允许暂停而失败。
 
 | 改动 | 先打开 |
 |---|---|
-| path 规范化 | 只改 [OpenHttpRouteCatalog.java](../../qualitest-system/src/main/java/com/qualitest/flow/openhttp/OpenHttpRouteCatalog.java) |
+| path / 保留前缀 | 只改 [OpenHttpRouteCatalog.java](../../qualitest-system/src/main/java/com/qualitest/flow/openhttp/OpenHttpRouteCatalog.java) |
+| 跨项目找错项目 | [OpenHttpRouteRegistry.java](../../qualitest-system/src/main/java/com/qualitest/flow/openhttp/OpenHttpRouteRegistry.java) 的 `locateProjectId` |
 | 冲突仍能打进来 | 索引是否在冲突键上剔除；保存事件是否失效索引 |
 | 503 越来越多 | 失败路径有没有 `release` 名额 |
 | 想给入站加登录 | 产品口径是图内鉴权，不要在 Controller 加 JWT |
@@ -90,8 +97,8 @@ Input 节点在入站路径上因不允许暂停而失败。
 - **留**：入站名额与环境槽分开。  
   环境槽防止同一 `baseUrl` 并行改被测数据；入站名额防止外部请求打满进程。共用一把锁，健康检查会堵住套件，或套件排队时入站全部 503。
 
-- **收**：path 规范化只留 [OpenHttpRouteCatalog.java](../../qualitest-system/src/main/java/com/qualitest/flow/openhttp/OpenHttpRouteCatalog.java)；交付与释放名额不要散落多处。  
-  两处规范化规则漂了，保存认为不冲突、入站却对不上。某条失败路径忘记 `release`，503 会越来越多。
+- **收**：规范化、保留 path、全站定位都回到 Catalog / Registry，不要再拆一套 Locator / Matcher。  
+  入站口本来就是 Registry。拆出去以后，改 path 规则要改好几处。
 
 - 总表见 [Y-simplify.md](./Y-simplify.md) §1.8。
 
@@ -102,6 +109,7 @@ Input 节点在入站路径上因不允许暂停而失败。
 
 ## 自测
 
-- [ ] 能从 URL 跟到 `http-entry`  
+- [ ] 能从无前缀 URL 跟到 `http-entry`  
 - [ ] 知道冲突保存放行、入站 404  
+- [ ] 知道多项目同键也是冲突，入站 404  
 - [ ] 知道入站名额与环境槽不是一把锁

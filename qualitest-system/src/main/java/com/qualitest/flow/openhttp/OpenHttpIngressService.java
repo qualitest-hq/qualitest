@@ -55,7 +55,7 @@ import java.util.concurrent.atomic.AtomicLong;
  * <p>
  * 处理流程：
  * <ol>
- *   <li>按项目 + method + path 查路由；未登记立即 404</li>
+ *   <li>按全站 method + path 定位项目并查路由；未登记或多处占用立即 404</li>
  *   <li>若入口声明了 inputShape，校验 query / headers / body 的必填与类型；不符立即 400，不跑图</li>
  *   <li>跑前就绪闸：图结构 / 鉴权等非法则 400，不跑图</li>
  *   <li>占入站名额；满员立即 503，不跑图</li>
@@ -123,15 +123,13 @@ public class OpenHttpIngressService {
      * 占到入站名额之后、线程池接手之前的准备失败（环境/素材查询、Run 落库等）
      * 一律释放名额并返回 502 平台错包，避免名额泄漏把后续入站全部挤成 503。
      *
-     * @param testProjectId 路径上的项目 id
      * @param method        HTTP 方法
-     * @param path          去掉 /open-http/{projectId} 前缀后的业务 path
+     * @param path          请求 URI 上的业务 path，不含应用上下文前缀
      * @param query         查询参数
      * @param headers       请求头
-     * @param body          请求体（可空）
+     * @param body          请求体，可空
      */
     public DeferredResult<ResponseEntity<Object>> handle(
-            Long testProjectId,
             String method,
             String path,
             Map<String, Object> query,
@@ -139,7 +137,11 @@ public class OpenHttpIngressService {
             Object body) {
 
         DeferredResult<ResponseEntity<Object>> deferred = new DeferredResult<>(TIMEOUT_MS);
-        OpenHttpRoute route = routeRegistry.resolve(testProjectId, method, path);
+        // 全站只能有一个项目占用该 method + path；零个或多个都视为未命中
+        Long testProjectId = routeRegistry.locateProjectId(method, path);
+        OpenHttpRoute route = testProjectId != null
+                ? routeRegistry.resolve(testProjectId, method, path)
+                : null;
         if (route == null) {
             deferred.setResult(platformError(HttpStatus.NOT_FOUND, "OPEN_PATH_NOT_FOUND", "未登记的开放 path"));
             return deferred;

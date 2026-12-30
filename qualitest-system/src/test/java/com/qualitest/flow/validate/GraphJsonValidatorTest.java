@@ -729,6 +729,29 @@ class GraphJsonValidatorTest {
     }
 
     /**
+     * 前提：http-entry.path 占用 /project 保留前缀。
+     * 期望：报不得占用平台保留前缀。
+     */
+    @Test
+    @Order(35)
+    @DisplayName("http-entry 保留 path 报错")
+    void httpEntry_reservedPath_producesError() {
+        String json = """
+                {
+                  "nodes": [
+                    {"id":"e1","type":"http-entry","name":"入站","position":{"x":0,"y":0},
+                     "data":{"method":"GET","path":"/project/testProject","envId":"1",
+                       "fallbackOut":{"status":500,"headers":{},"body":{}}}}
+                  ],
+                  "edges":[]
+                }
+                """;
+        GraphValidationResult result = validator.validate(GraphJson.parse(json));
+        assertFalse(result.isOk());
+        assertTrue(result.getErrors().stream().anyMatch(e -> e.contains("不得占用平台保留前缀")));
+    }
+
+    /**
      * 前提：http-entry 的 fallbackOut 缺 status。
      * 期望：报 fallbackOut.status 须为 100–599。
      */

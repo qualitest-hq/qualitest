@@ -17,9 +17,13 @@
       <input
         :value="node.data?.path ?? ''"
         type="text"
-        placeholder="/api/demo"
+        placeholder="/v3/refund"
         @input="(e) => patch({ path: e.target.value })"
       />
+      <!-- 开放入站使用后端同一端口上的原样 path，不带项目前缀 -->
+      <div class="field__hint">
+        对外就是此后端端口上的原样 path，例如 POST /v3/refund。不要写 /open-http 或项目 ID，也不得占用 /project、/login 等平台前缀。
+      </div>
     </div>
     <div class="field">
       <label>环境</label>

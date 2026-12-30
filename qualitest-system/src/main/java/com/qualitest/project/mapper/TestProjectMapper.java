@@ -137,4 +137,10 @@ public interface TestProjectMapper {
      */
     int updateOwnerId(@Param("testProjectId") Long testProjectId, @Param("ownerId") Long ownerId);
 
+    /**
+     * 查出全部未删除项目的主键。
+     * 开放入站用这份列表逐个项目检查 method + path 是否已被占用。
+     */
+    List<Long> selectActiveTestProjectIds();
+
 }

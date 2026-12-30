@@ -210,8 +210,9 @@ public class GraphJsonValidator {
     }
 
     /**
-     * HTTP 入口开跑必填：method、规范化后非空 path、envId。
-     * 保存不走本方法（半成品可落盘）；画布 errors 与开跑门禁会拦。
+     * 检查 HTTP 入口开跑必填项：method、规范化后非空 path、envId。
+     * path 还不能占用平台保留前缀。
+     * 保存图时不走本方法，半成品可以落盘；画布错误和开跑检查会拦截这些问题。
      */
     private void appendHttpEntryFieldErrors(GraphNode n, List<GraphNode> nodes, List<String> errors) {
         Map<String, Object> data = n.getData();
@@ -223,8 +224,12 @@ public class GraphJsonValidator {
         }
         String pathRaw = data != null && data.get("path") != null
                 ? String.valueOf(data.get("path")).trim() : "";
-        if (OpenHttpRouteCatalog.normalizePath(pathRaw).isEmpty()) {
+        String path = OpenHttpRouteCatalog.normalizePath(pathRaw);
+        if (path.isEmpty()) {
             errors.add("HTTP 入口「" + label + "」须配置非空 path");
+        } else if (OpenHttpRouteCatalog.reserved(path)) {
+            // 登录口、管理接口、文档口等不能登记成对外开放 path
+            errors.add("HTTP 入口「" + label + "」的 path 不得占用平台保留前缀");
         }
         Object envRaw = data != null ? data.get("envId") : null;
         String envId = envRaw == null ? "" : String.valueOf(envRaw).trim();

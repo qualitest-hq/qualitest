@@ -24,6 +24,7 @@
 | Web / 平台 REST | `/project/**`、`/dashboard/**`、`/test/**`、`/ai/**` 等 | `Authorization: Bearer <JWT>` |
 | IDEA 等开放导入 | `/api/project/**`（MCP 除外的业务口） | 头 `X-Project-Token` |
 | MCP | `/api/project/mcp` | **同一** `X-Project-Token` |
+| 开放 HTTP 入站 | 已保存 `http-entry` 的原样业务 path，例如 `/v3/refund` | 无平台登录；仅已登记 method+path 匿名 |
 
 [ProjectTokenFilter.java](../../qualitest-framework/src/main/java/com/qualitest/framework/security/filter/ProjectTokenFilter.java) 只处理 URI 以 `/api/project/` 开头的请求。Web 的 `/project/**` 不走这道滤器。
 
@@ -33,7 +34,7 @@
 
 **必读**
 
-1. [SecurityConfig.java](../../qualitest-framework/src/main/java/com/qualitest/framework/config/SecurityConfig.java) — 哪些路径 `authenticated`、哪些 `permitAll`（含 `/open-http/**`、`/api/project/**` 的匿名 JWT）
+1. [SecurityConfig.java](../../qualitest-framework/src/main/java/com/qualitest/framework/config/SecurityConfig.java) — 哪些路径 `authenticated`、哪些 `permitAll`（含已登记开放路由、`/api/project/**` 的匿名 JWT）
 2. [JwtAuthenticationTokenFilter.java](../../qualitest-framework/src/main/java/com/qualitest/framework/security/filter/JwtAuthenticationTokenFilter.java) — 有 JWT 才填安全上下文
 3. [TokenService.java](../../qualitest-framework/src/main/java/com/qualitest/framework/web/service/TokenService.java) — 发 token / 校验
 4. [PermitAllUrlProperties.java](../../qualitest-framework/src/main/java/com/qualitest/framework/config/properties/PermitAllUrlProperties.java) — `@Anonymous` 如何进白名单
@@ -83,7 +84,7 @@ Web 业务 Controller 继承 [BaseController.java](../../qualitest-common/src/ma
 - **K**：Token 与默认环境都在 `test_project_user_setting`
 - **D**：`token:use`、`plugin:api:import`、`mcp:*`
 - **G / S**：开放路径的两个消费者
-- **O**：`/open-http/**` 匿名放行，鉴权在图内节点，不走本堂两套凭证
+- **O**：已登记开放路由匿名放行，鉴权在图内节点，不走本堂两套凭证
 
 ## 维护时先查
 
@@ -99,8 +100,8 @@ Web 业务 Controller 继承 [BaseController.java](../../qualitest-common/src/ma
 
 判断先看 [Y §0](./Y-simplify.md)。
 
-- **留**：Web JWT、项目 Token、开放入站匿名，按路径分开。  
-  这是三个不同的进门问题：人已经登录浏览器；IDEA/MCP 没有管理端会话；外部系统来调图、鉴权放在图里。合成一种 Token，要么逼外部调用方先拿管理端账号，要么让浏览器接口也变成匿名。项目里能做什么，仍统一看成员能力码。
+- **留**：Web JWT、项目 Token、开放入站匿名，按进门问题分开。  
+  这是三个不同的进门问题：人已经登录浏览器；IDEA/MCP 没有管理端会话；外部系统来调图、鉴权放在图里。开放入站不再靠固定前缀，只放行已登记的 method+path。合成一种 Token，要么逼外部调用方先拿管理端账号，要么让浏览器接口也变成匿名。项目里能做什么，仍统一看成员能力码。
 
 - **收**：项目能力没有切面，全靠各接口手写 `requireCapability`。  
   这里要收的是「别再发明第四套门禁」。新增接口若自己判断角色名或漏写能力码，编译仍能过，成员就会越权或被误拦。

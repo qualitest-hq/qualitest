@@ -108,6 +108,8 @@ Run 落盘：[run-persistence.md](./run-persistence.md) · 形状地图：[proje
 
 有该节点即开放入站（无「是否开放」开关）。**仅** HTTP 使用 **`inputShape`** 三节；真实值来自入站请求，形状不符 → 平台 **400** 不进图。
 
+`data.path` 只写第三方原样业务 path（如下面的 `/v3/refund`），**不**拼 `/open-http` 或 `projectId`，也不得占用 `/project`、`/login`、`/api/project` 等平台保留前缀。对外 URL 是后端同端口上的原样 path（例如 `POST http://127.0.0.1:8800/v3/refund`），按已保存路由注册放行；细则见 [flow-contract-2.0.md §5.3.2](./flow-contract-2.0.md)。
+
 ```jsonc
 {
   "id": "e-http",
@@ -118,7 +120,7 @@ Run 落盘：[run-persistence.md](./run-persistence.md) · 形状地图：[proje
     "doc": "",
     "maxSteps": 200,
     "method": "POST",
-    "path": "/v3/refund",
+    "path": "/v3/refund",                 // 业务 path；不写平台前缀或 projectId
     "envId": "<envId>",
     "inputShape": {                    // 仅 HTTP；入站按此校验，不符 400
       "body": [                        // 字段树：可嵌套；父级 type 多为 object / json
@@ -148,7 +150,7 @@ Run 落盘：[run-persistence.md](./run-persistence.md) · 形状地图：[proje
 }
 ```
 
-不在入口上做平台鉴权 / 自动 401、不选手填响应 Content-Type、不配入站名额。同项目 `method + path` 冲突 → 保存放行、列表标 error、开跑硬拦。
+不在入口上做平台鉴权 / 自动 401、不选手填响应 Content-Type、不配入站名额。全站 `method + path` 冲突 → 保存放行、列表标 error、开跑硬拦。见契约 §5.3.1。
 
 ---
 

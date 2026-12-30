@@ -1,5 +1,6 @@
 package com.qualitest.framework.config;
 
+import com.qualitest.flow.openhttp.OpenHttpRouteRegistry;
 import com.qualitest.framework.config.properties.PermitAllUrlProperties;
 import com.qualitest.framework.security.filter.JwtAuthenticationTokenFilter;
 import com.qualitest.framework.security.filter.ProjectTokenFilter;
@@ -67,6 +68,10 @@ public class SecurityConfig {
     @Autowired
     private PermitAllUrlProperties permitAllUrl;
 
+    /** 判断当前请求的 method+path 是否已被开放入口占用，占用后才允许匿名访问 */
+    @Autowired
+    private OpenHttpRouteRegistry openHttpRouteRegistry;
+
     /**
      * 身份验证实现
      */
@@ -116,8 +121,9 @@ public class SecurityConfig {
                             .requestMatchers("/swagger-ui.html", "/v3/api-docs/**", "/swagger-ui/**", "/druid/**").permitAll()
                             // 被测旁执行代理凭短时 token 拉取制品（无用户 JWT）
                             .requestMatchers(HttpMethod.GET, "/project/pluginHost/artifact/**").permitAll()
-                            // 开放 HTTP 握连接入站路径：允许匿名；鉴权由流图业务节点处理
-                            .requestMatchers("/open-http/**").permitAll()
+                            // 只有已被开放入口占用的 method+path 才匿名放行；未占用的请求仍要登录
+                            .requestMatchers(request -> openHttpRouteRegistry.occupied(request))
+                            .permitAll()
                             // 除上面外的所有请求全部需要鉴权认证
                             .anyRequest().authenticated();
                 })

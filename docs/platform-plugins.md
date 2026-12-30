@@ -1,6 +1,7 @@
 # 质衡平台插件
 
 > **状态**：与产品 **2.0.0** 同发（见 [flow-contract-2.0.md](./flow-contract-2.0.md)）。运行靠说明书 `runtime.cli`；通道由平台推断。  
+> **协议入站口子（契约已留、实现后置）**：插件可声明 `ingress`，由宿主登记监听；禁止自报匿名路径。见 §2.9。HTTP 开放入站仍是核心，不走插件。
 
 > **实现**：已落地——zip/本机目录登记、环境启用、项目挂载、破坏性总闸、CLI + `local-exec` / `exec-agent`、Prepare/Finalize、存档点 Checkpoint、环境徽章/横幅/调色板与模板占位。官方包**不**内嵌主仓 jar。检查表见 **§10.8**。  
 > **完备性缺口与拟增口子**：见 [plugin-system-gaps.md](./plugin-system-gaps.md)。  
@@ -48,7 +49,7 @@
 | 归核心 | 归插件 |
 | --- | --- |
 | 项目/环境/权限；节点执行语义；画布/报告壳；`pluginAction`；挂点**何时**触发 | 须被测配合的**执行**（存档点 CLI、拨钟、造数…）；UI 贡献；被测旁 CLI |
-| 出站 HTTP、串行调度、质衡存储 | 执行通道推断（`local-exec` / `exec-agent`） |
+| 出站 HTTP、串行调度、质衡存储；开放 HTTP 入站与匿名登记 | 执行通道推断（`local-exec` / `exec-agent`）；协议入口 `{protocol}-entry` 的 codec 与交付（宿主开监听） |
 
 **核心只给架子**：`Invoker.invoke(pluginId, capability, …)`、总闸、互斥槽、审计、UI 槽。  
 **禁止**在核心内置「怎么 dump 被测库」「怎么拨钟」等被测细节。
@@ -68,7 +69,8 @@
 - 运行端 / 界面端**必须**只走 Invoker、UiRegistry。
 - **调用链**：挂点 / `pluginAction` / 工具条 → `invoke(pluginId, capability, …)` → 有 `runtime.cli` 则经执行通道起 CLI。**禁止**插件反向访问质衡未开放 API。
 - 界面贡献写在 `ui`；**禁止**写进 `capabilities[]`。
-- **第三方插件视为不可信**：**禁止** JAR 热装进质衡 JVM；插件**禁止**改质衡 Java 主仓。
+- **第三方插件视为不可信**：**禁止** JAR 热装进质衡 JVM；插件**禁止**改质衡 Java 主仓。  
+- **禁止**说明书自报 URL 前缀、`permitAll`、`anonymousPaths`、Filter、Servlet；入站由宿主登记（§2.9）。
 - **互斥**：同环境启用时，仅 `uiSlots` 同槽名碰撞才拒启用。
 - **插件间禁止依赖**：说明书**禁止** `requires`、`projectMount.inheritFrom`；需要同类挂载时各写各的 `projectMount`。出现旧键 → `MANIFEST_INVALID`。
 
@@ -112,7 +114,8 @@
 ### 刻意不做
 
 - 为每个插件新增引擎节点类型（统一 `pluginAction`）
-- 公网任意 JAR 热装；用插件绕过未开放能力
+- 公网任意 JAR 热装；用插件绕过未开放能力  
+- 插件自报匿名 HTTP 路径或改宿主安全链
 - 改质衡自身 DB / 时钟
 - 被测旁默认常驻守护（默认短生命周期 CLI）
 
@@ -185,6 +188,7 @@ qualitest.sut-db-archive-point-1.0.0.zip
 | `ui` | 可选 | §3.2 |
 | `ai` | 可选 | `ai.tools[]` 造流助手 / MCP Function Tool |
 | `runtime` | 有能力时须含 `cli` | §2.3.1 |
+| `ingress` | 可选 | 协议入站意图；宿主登记，见 §2.9。实现后置 |
 
 总闸只看能力上的 **`gate`**（本期仅 **`destructive`**；省略 = 无额外闸）。
 
@@ -431,6 +435,8 @@ Web 入口：**项目详情 → 插件挂载**（`/project/testProject/plugins/:
 | 项目挂载 | 项目详情 → **插件挂载** | 仅本项目 |
 | 环境启用 | 环境管理 → **平台插件** | 启用 / config / Invoke / sut-push |
 
+制品下载 `GET /project/pluginHost/artifact/{token}` 凭短时 token，给执行代理拉文件；这是管理面上的能力 URL，**不**并进开放 HTTP 路由表，也**不**由插件声明匿名。
+
 **平台菜单权限**（`sys_menu`：C 菜单「插件管理」+ 其子 F 按钮；与 `@PreAuthorize` 对齐）：
 
 | perms | 用途 |
@@ -449,6 +455,36 @@ Web 入口：**项目详情 → 插件挂载**（`/project/testProject/plugins/:
 | `plugin:mount:view` | 读本项目挂载 |
 | `plugin:mount:edit` | 保存本项目挂载 |
 | `env:view` / `env:edit` | 环境插件列表 / 启用与 Invoke（沿用环境权） |
+
+### 2.9 协议入站（契约已留、实现后置）
+
+HTTP 开放入站是**核心**能力，不由插件贡献。对外面见 [flow-contract-2.0.md §5.3.2](./flow-contract-2.0.md)：后端同端口、按已保存 `http-entry` 的 `method + path` 注册放行。
+
+协议入口 `{protocol}-entry` 由**宿主**登记监听，插件只声明意图。说明书可选：
+
+```jsonc
+{
+  "ingress": {
+    "protocol": "tcp",     // 对应图节点 tcp-entry；须匹配 {protocol}-entry 短名规则
+    "listen": "port"       // http | port
+  }
+}
+```
+
+| 字段 | 规则 |
+| --- | --- |
+| `ingress.protocol` | 小写协议短名；图节点 type 为 `{protocol}-entry` |
+| `ingress.listen` | `http`：挂到后端同端口的开放路由登记（仅当该协议本身走 HTTP）。`port`：非 HTTP 协议，由宿主按环境/项目配置分配监听端口 |
+
+宿主职责：开监听、匿名范围、把入站交给对应入口与 codec。插件**禁止**：
+
+- 自报 URL 前缀、`permitAll`、`anonymousPaths`、Filter、Servlet
+- 把入站挂到 `/project/**` 或 `/api/project/**`
+- 用插件回调改管理面匿名白名单
+
+非 HTTP 协议不能靠 path 注册放行，仍由宿主开监听端口。这与「HTTP 入站不必新开默认端口」并行，互不替代。
+
+编解码仍走插件 CLI / 后续 host worker，**禁止**进 JVM。真入站、codec、该 kind 的交付登记仍后置；引擎目前只识别 `{protocol}-entry` type。新增本字段若在实现时构成破坏性契约变更，再升 `PluginHostVersion.CURRENT`。
 
 ---
 
@@ -587,7 +623,7 @@ Web 入口：**项目详情 → 插件挂载**（`/project/testProject/plugins/:
 
 ### 7.1 非目标
 
-公网热装商店；无限 `FlowNodeType`；维护开放能力名录；改质衡服务器时钟；DSH 式无特权内核；第三方 JAR 热装进质衡 JVM；插件间 `requires` / `inheritFrom`；插件任意 SQL / 任意质衡写 API；平台级「通用被测查数 ORM」。
+公网热装商店；无限 `FlowNodeType`；维护开放能力名录；改质衡服务器时钟；DSH 式无特权内核；第三方 JAR 热装进质衡 JVM；插件间 `requires` / `inheritFrom`；插件任意 SQL / 任意质衡写 API；平台级「通用被测查数 ORM」；插件自报匿名路径或改宿主安全链。
 
 ### 7.2 沟通模型（为何是子进程）
 
@@ -665,6 +701,7 @@ JAR 真能放大的是「改写质衡自己的深度」（引擎热路径、鉴�
 4. P0 挂点失败 → `fail_run`。
 5. 有 `runtime.cli` 的官方路径；**禁止**核心直调被测 snapshot HTTP。
 6. 第三方不可信；**禁止**插件写质衡 Java / 热装 JAR。
+7. 入站由宿主登记；**禁止**插件自报匿名路径或改安全链。
 
 ### 10.2 说明书字段约束（摘要）
 
@@ -679,6 +716,8 @@ JAR 真能放大的是「改写质衡自己的深度」（引擎热路径、鉴�
 | `runtime.cli` | 有能力时 `bin` 必填 |
 | `providesExecChannel` | 可选布尔 |
 | `push.products[].productId` | 省略 → `runtime.cli.bin` |
+| `ingress` | 可选；`protocol` + `listen`（`http` \| `port`）；实现后置，见 §2.9 |
+| `anonymousPaths` / `permitAll` | **禁止**；入站实现落地时出现 → `MANIFEST_INVALID` |
 
 ### 10.3 启用校验算法
 
@@ -732,7 +771,7 @@ Prepare/Finalize：**§4.2** 排序。
 
 ### 10.7 P0 不做
 
-公开插件商店；核心直调被测 snapshot；默认常驻被测守护；改质衡自身时钟/库。
+公开插件商店；核心直调被测 snapshot；默认常驻被测守护；改质衡自身时钟/库；协议真入站与 codec；插件自报匿名路径。
 
 ### 10.8 实现检查表
 
@@ -749,6 +788,7 @@ Prepare/Finalize：**§4.2** 排序。
 - [x] Prepare/Finalize 全挂点调度
 - [x] Host/Context 边界测试
 - [x] 插件审计落库 + 人话列表（Invoke 与生命周期写操作）
+- [ ] 协议入站 `ingress` 宿主登记（契约 §2.9；真入站 / codec 仍后置）
 
 **前端**
 

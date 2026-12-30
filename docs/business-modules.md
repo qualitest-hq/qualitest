@@ -10,7 +10,7 @@
 
 | Maven 模块 | 业务角色 |
 |---|---|
-| `qualitest-admin` | REST、MCP HTTP、`open-http` |
+| `qualitest-admin` | REST、MCP HTTP、开放 HTTP 入站 |
 | `qualitest-system` | 测试域 + AI + 流引擎 + 插件 + 接口导入/调试 + 文件存储 |
 | `qualitest-framework` | 登录/JWT、权限切面、项目 Token 过滤器 |
 | `qualitest-common` | 基类、`ProjectController`（项目 Token） |
@@ -132,8 +132,8 @@
 
 ### O. 开放 HTTP 入站（流对外入口）
 
-- **职责**：`/open-http/{projectId}/**` 触发图执行，鉴权在图内。
-- **后端**：`openhttp/OpenHttpIngressController`；`flow/openhttp/OpenHttpIngressService`
+- **职责**：已保存 `http-entry` 的原样 method+path 触发图执行，鉴权在图内。
+- **后端**：`openhttp/OpenHttpHandlerMapping`、`OpenHttpIngressController`；`flow/openhttp/OpenHttpRouteRegistry`、`OpenHttpIngressService`
 - **前端**：流入口节点配置、路由文档类 UI
 - **拥有的事实**：路由登记在 `flow/openhttp/OpenHttpRoute*`；与 `test_flow` 图内 entry 绑定。
 

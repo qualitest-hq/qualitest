@@ -27,8 +27,9 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 /**
- * 测谁：OpenHttpRouteIndex + Catalog 门面。
- * 边界：二次查找不重建、图变更失效、删流后 404。
+ * 检查单项目开放路由索引。
+ * 覆盖：二次查找不重复扫库、改 path 后旧路由失效、删流后查找失败、
+ * 冲突键查找失败但仍算占用、保留 path 不登记、路径规范化后仍能命中。
  * 单跑：mvn test -DskipTests=false -pl qualitest-system -am -Dtest=OpenHttpRouteIndexTest
  */
 @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
@@ -42,7 +43,6 @@ class OpenHttpRouteIndexTest {
     private FlowExternalChangePublisher publisher;
     private ParsedGraphCache graphCache;
     private OpenHttpRouteIndex index;
-    private OpenHttpRouteCatalog catalog;
 
     @BeforeEach
     void setUp() {
@@ -53,7 +53,6 @@ class OpenHttpRouteIndexTest {
         graphCache.subscribe();
         index = new OpenHttpRouteIndex(testFlowMapper, graphCache, hub);
         index.subscribe();
-        catalog = new OpenHttpRouteCatalog(index);
         index.clear();
         index.resetCounters();
         graphCache.clear();
@@ -71,8 +70,8 @@ class OpenHttpRouteIndexTest {
         when(testFlowMapper.selectTestFlowList(any())).thenReturn(List.of(httpFlow("POST", "/order", 1L)));
         when(testFlowMapper.selectTestFlowById(FLOW_ID)).thenReturn(httpFlow("POST", "/order", 1L));
 
-        OpenHttpRoute first = catalog.find(PROJECT_ID, "POST", "/order");
-        OpenHttpRoute second = catalog.find(PROJECT_ID, "POST", "/order");
+        OpenHttpRoute first = index.find(PROJECT_ID, "POST", "/order");
+        OpenHttpRoute second = index.find(PROJECT_ID, "POST", "/order");
 
         assertNotNull(first);
         assertNotNull(second);
@@ -90,7 +89,7 @@ class OpenHttpRouteIndexTest {
     void pathChange_invalidatesOldRoute() {
         when(testFlowMapper.selectTestFlowList(any())).thenReturn(List.of(httpFlow("POST", "/order", 1L)));
         when(testFlowMapper.selectTestFlowById(FLOW_ID)).thenReturn(httpFlow("POST", "/order", 1L));
-        assertNotNull(catalog.find(PROJECT_ID, "POST", "/order"));
+        assertNotNull(index.find(PROJECT_ID, "POST", "/order"));
 
         publisher.publishGraphCommitted(FLOW_ID, PROJECT_ID, FlowExternalChangeEvent.SOURCE_WEB_SAVE,
                 null, null, 2L);
@@ -99,8 +98,8 @@ class OpenHttpRouteIndexTest {
         when(testFlowMapper.selectTestFlowList(any())).thenReturn(List.of(updated));
         when(testFlowMapper.selectTestFlowById(FLOW_ID)).thenReturn(updated);
 
-        assertNull(catalog.find(PROJECT_ID, "POST", "/order"));
-        OpenHttpRoute neu = catalog.find(PROJECT_ID, "POST", "/order/v2");
+        assertNull(index.find(PROJECT_ID, "POST", "/order"));
+        OpenHttpRoute neu = index.find(PROJECT_ID, "POST", "/order/v2");
         assertNotNull(neu);
         assertEquals("/order/v2", neu.path());
         assertEquals(2, index.getRebuildCount());
@@ -116,13 +115,13 @@ class OpenHttpRouteIndexTest {
     void flowDeleted_returnsNull() {
         when(testFlowMapper.selectTestFlowList(any())).thenReturn(List.of(httpFlow("GET", "/ping", 1L)));
         when(testFlowMapper.selectTestFlowById(FLOW_ID)).thenReturn(httpFlow("GET", "/ping", 1L));
-        assertNotNull(catalog.find(PROJECT_ID, "GET", "/ping"));
+        assertNotNull(index.find(PROJECT_ID, "GET", "/ping"));
 
         publisher.publishFlowDeleted(FLOW_ID, PROJECT_ID, FlowExternalChangeEvent.SOURCE_WEB_UI);
         when(testFlowMapper.selectTestFlowList(any())).thenReturn(List.of());
         when(testFlowMapper.selectTestFlowById(FLOW_ID)).thenReturn(null);
 
-        assertNull(catalog.find(PROJECT_ID, "GET", "/ping"));
+        assertNull(index.find(PROJECT_ID, "GET", "/ping"));
     }
 
     /**
@@ -137,13 +136,13 @@ class OpenHttpRouteIndexTest {
         TestFlow b = httpFlow(71L, "B流", "POST", "/dup", 1L);
         when(testFlowMapper.selectTestFlowList(any())).thenReturn(List.of(a, b));
 
-        assertNull(catalog.find(PROJECT_ID, "POST", "/dup"));
+        assertNull(index.find(PROJECT_ID, "POST", "/dup"));
         assertEquals(2, index.listPeerRoutes(PROJECT_ID).size());
     }
 
     /**
      * 前提：同一流内两个 http-entry 写同一 method+path（脏数据）。
-     * 期望：入站不命中（404）；预检能列出冲突键。
+     * 期望：查找不命中；占用判断为是；冲突键列表能列出该键。
      */
     @Test
     @Order(5)
@@ -152,8 +151,24 @@ class OpenHttpRouteIndexTest {
         when(testFlowMapper.selectTestFlowList(any())).thenReturn(List.of(sameFlowDuplicate()));
         when(testFlowMapper.selectTestFlowById(FLOW_ID)).thenReturn(sameFlowDuplicate());
 
-        assertNull(catalog.find(PROJECT_ID, "POST", "/dup"));
+        assertNull(index.find(PROJECT_ID, "POST", "/dup"));
         assertEquals(List.of("POST /dup"), index.findAmbiguousRouteKeys(PROJECT_ID));
+        assertEquals(true, index.occupies(PROJECT_ID, "POST", "/dup"));
+    }
+
+    /**
+     * 前提：入口 path 占用平台保留前缀。
+     * 期望：该 path 不进入开放索引，查找失败，占用判断也为否。
+     */
+    @Test
+    @Order(8)
+    @DisplayName("保留 path 不进入开放索引")
+    void reservedPath_notIndexed() {
+        when(testFlowMapper.selectTestFlowList(any()))
+                .thenReturn(List.of(httpFlow("GET", "/project/secret", 1L)));
+
+        assertNull(index.find(PROJECT_ID, "GET", "/project/secret"));
+        assertEquals(false, index.occupies(PROJECT_ID, "GET", "/project/secret"));
     }
 
     /**
@@ -168,7 +183,7 @@ class OpenHttpRouteIndexTest {
                 .thenReturn(List.of(httpFlow("POST", "/a//b/", 1L)));
         when(testFlowMapper.selectTestFlowById(FLOW_ID)).thenReturn(httpFlow("POST", "/a//b/", 1L));
 
-        OpenHttpRoute route = catalog.find(PROJECT_ID, "POST", "/a/b");
+        OpenHttpRoute route = index.find(PROJECT_ID, "POST", "/a/b");
 
         assertNotNull(route);
         assertEquals("/a/b", route.path());
@@ -186,7 +201,7 @@ class OpenHttpRouteIndexTest {
                 .thenReturn(List.of(httpFlow("GET", "/x?a=1", 1L)));
         when(testFlowMapper.selectTestFlowById(FLOW_ID)).thenReturn(httpFlow("GET", "/x?a=1", 1L));
 
-        assertNotNull(catalog.find(PROJECT_ID, "GET", "/x"));
+        assertNotNull(index.find(PROJECT_ID, "GET", "/x"));
     }
 
     /** 同一流两个入口写同一 method+path */

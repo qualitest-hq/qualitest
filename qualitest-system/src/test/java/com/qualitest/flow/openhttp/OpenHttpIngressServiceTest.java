@@ -40,8 +40,9 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
- * 测 OpenHttpIngressService：占到入站名额后、「线程池接手前」的失败必须交回名额并回平台错包。
- * 边界：mock 路由目录 / 就绪门禁 / 落库与状态依赖；不连 DB，不跑真实图。
+ * 检查开放入站在占到名额之后、后台跑图之前的失败处理。
+ * 准备失败必须交回名额并返回平台错误包。
+ * 路由、就绪检查、落库都用替身，不连数据库，也不跑真实图。
  * 单跑：mvn test -DskipTests=false -pl qualitest-system -am -Dtest=OpenHttpIngressServiceTest
  */
 @ExtendWith(MockitoExtension.class)
@@ -91,20 +92,21 @@ class OpenHttpIngressServiceTest {
     }
 
     /**
-     * 前提：路由与就绪检查通过，写 Run 行时抛异常。
+     * 前提：已定位到项目且路由存在，写运行记录时抛异常。
      * 期望：名额归零，调用方收到 502 平台错包。
      */
     @Test
     @Order(1)
     @DisplayName("Run 落库抛异常时释放名额并回 502")
     void insertRunFails_releasesSlotAndReturnsBadGateway() {
+        when(routeRegistry.locateProjectId(METHOD, PATH)).thenReturn(PROJECT_ID);
         when(routeRegistry.resolve(PROJECT_ID, METHOD, PATH)).thenReturn(route());
         when(flowGraphValidateService.collectBlockingErrorMessages(any(), any(), eq(PROJECT_ID), any(), any()))
                 .thenReturn(List.of());
         doThrow(new RuntimeException("落库失败")).when(testFlowRunService).insertTestFlowRun(any());
 
         DeferredResult<ResponseEntity<Object>> result = service.handle(
-                PROJECT_ID, METHOD, PATH, Map.of(), Map.of(), Map.of("orderId", "o-1"));
+                METHOD, PATH, Map.of(), Map.of(), Map.of("orderId", "o-1"));
 
         assertTrue(result.isSetOrExpired(), "准备失败须立刻给调用方响应");
         assertEquals(502, statusOf(result));
@@ -119,6 +121,7 @@ class OpenHttpIngressServiceTest {
     @Order(2)
     @DisplayName("落库前准备失败不留 Run 行且释放名额")
     void prepareFailsBeforeInsert_noGhostRunAndSlotReleased() {
+        when(routeRegistry.locateProjectId(METHOD, PATH)).thenReturn(PROJECT_ID);
         when(routeRegistry.resolve(PROJECT_ID, METHOD, PATH)).thenReturn(route());
         when(flowGraphValidateService.collectBlockingErrorMessages(any(), any(), eq(PROJECT_ID), any(), any()))
                 .thenReturn(List.of());
@@ -126,7 +129,7 @@ class OpenHttpIngressServiceTest {
                 .thenThrow(new RuntimeException("素材查询失败"));
 
         DeferredResult<ResponseEntity<Object>> result = service.handle(
-                PROJECT_ID, METHOD, PATH, Map.of(), Map.of(), Map.of());
+                METHOD, PATH, Map.of(), Map.of(), Map.of());
 
         assertTrue(result.isSetOrExpired());
         assertEquals(502, statusOf(result));
@@ -135,17 +138,17 @@ class OpenHttpIngressServiceTest {
     }
 
     /**
-     * 前提：路由目录查不到该 method+path。
-     * 期望：直接 404，且不占用任何入站名额。
+     * 前提：全站定位不到该 method + path 对应的项目。
+     * 期望：直接返回 404，且不占用任何入站名额。
      */
     @Test
     @Order(3)
     @DisplayName("未登记路由时不占名额直接 404")
     void routeMissing_noSlotAcquired() {
-        when(routeRegistry.resolve(PROJECT_ID, METHOD, PATH)).thenReturn(null);
+        when(routeRegistry.locateProjectId(METHOD, PATH)).thenReturn(null);
 
         DeferredResult<ResponseEntity<Object>> result = service.handle(
-                PROJECT_ID, METHOD, PATH, Map.of(), Map.of(), Map.of());
+                METHOD, PATH, Map.of(), Map.of(), Map.of());
 
         assertTrue(result.isSetOrExpired());
         assertEquals(404, statusOf(result));

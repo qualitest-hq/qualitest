@@ -24,11 +24,12 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicInteger;
 
 /**
- * 项目级开放 HTTP 路由索引（method+path → 流/入口引用）。
- * <p>
- * 索引正文只存 {@link RouteRef}，整图走 {@link ParsedGraphCache}。
- * 失效订阅 {@link FlowExternalChangeHub}；miss 时扫项目未删流重建。
- * 同 key 被多流占用时：入站查找不命中（拒绝双活），peers 列表仍暴露全部占用供保存门禁。
+ * 单个项目的开放 HTTP 路由索引。
+ * 按 method + path 记住入口落在哪条流、哪个节点。
+ * 索引里只存不含整图的引用，整图另放图缓存。
+ * 流图提交、新建、删除、改名或项目删除后丢掉该项目缓存；下次查找时再扫未删除流重建。
+ * 同一个 method + path 被多个入口占用时，查找不命中；占用列表仍保留全部入口，供冲突检查使用。
+ * 平台保留 path 不会进入本索引。
  */
 @Component
 public class OpenHttpRouteIndex {
@@ -39,28 +40,35 @@ public class OpenHttpRouteIndex {
     private final ParsedGraphCache parsedGraphCache;
     private final FlowExternalChangeHub hub;
 
-    /** projectId → 重建后的查找索引与 peers 快照 */
+    /** 项目 id 到该项目最新路由快照 */
     private final ConcurrentHashMap<Long, ProjectRoutes> byProject = new ConcurrentHashMap<>();
 
-    /** 项目索引重建次数（单测断言用） */
+    /** 项目索引重建次数，供测试断言是否重复扫库 */
     private final AtomicInteger rebuildCount = new AtomicInteger();
 
+    /** 取消流变更订阅的回调 */
     private Runnable unsubscribe;
 
-    /** 单项目路由快照：查找用去歧义索引 + 门禁用全量 peers + 冲突键（同流/跨流都算） */
+    /**
+     * 单项目路由快照。
+     *
+     * @param byKey          无冲突的 method + path 到入口引用，供入站查找
+     * @param refs           全部占用引用，含冲突双方
+     * @param ambiguousKeys  同项目内被多方占用的 method + path
+     */
     record ProjectRoutes(Map<String, RouteRef> byKey,
-                         List<OpenHttpRouteCollisionGate.PeerRoute> peers,
+                         List<RouteRef> refs,
                          Set<String> ambiguousKeys) {}
 
     /**
-     * 冲突分组（只读预检/端点用）：同一条规范化 method+path 的全部占用入口。
+     * 一次查找的中间结果。
+     *
+     * @param method  规范化后的 HTTP 方法
+     * @param path    规范化后的路径
+     * @param key     method 与 path 拼成的查找键
+     * @param project 该项目当前快照
      */
-    public record AmbiguousRoute(
-            String key,
-            String method,
-            String path,
-            String reason,
-            List<OpenHttpRouteCollisionGate.PeerRoute> entries) {}
+    private record Lookup(String method, String path, String key, ProjectRoutes project) {}
 
     public OpenHttpRouteIndex(TestFlowMapper testFlowMapper,
                               ParsedGraphCache parsedGraphCache,
@@ -70,11 +78,13 @@ public class OpenHttpRouteIndex {
         this.hub = hub;
     }
 
+    /** 启动后订阅流图变更，变更时丢掉对应项目的路由缓存 */
     @PostConstruct
     public void subscribe() {
         unsubscribe = hub.subscribeAll(this::onExternalChange);
     }
 
+    /** 停止时取消订阅 */
     @PreDestroy
     void teardown() {
         if (unsubscribe != null) {
@@ -84,22 +94,16 @@ public class OpenHttpRouteIndex {
     }
 
     /**
-     * 按 method+path 查找开放路由。
-     *
-     * @return 命中的路由；无匹配或参数非法时 null
+     * 在指定项目内按 method + path 查找开放路由。
+     * 无匹配、参数非法、或该键存在冲突时返回 null。
+     * 命中后从图缓存取出整图；图已不可用则丢掉该项目缓存并返回 null。
      */
     public OpenHttpRoute find(Long testProjectId, String method, String path) {
-        String m = OpenHttpRouteCatalog.normalizeMethod(method);
-        String p = OpenHttpRouteCatalog.normalizePath(path);
-        if (testProjectId == null || m.isEmpty() || p.isEmpty()) {
+        Lookup lookup = lookup(testProjectId, method, path);
+        if (lookup == null) {
             return null;
         }
-        String key = routeKey(m, p);
-        ProjectRoutes project = byProject.get(testProjectId);
-        if (project == null) {
-            project = rebuild(testProjectId);
-        }
-        RouteRef ref = project.byKey().get(key);
+        RouteRef ref = lookup.project().byKey().get(lookup.key());
         if (ref == null) {
             return null;
         }
@@ -113,56 +117,74 @@ public class OpenHttpRouteIndex {
                 testProjectId,
                 ref.testFlowId(),
                 ref.entryNodeId(),
-                m,
-                p,
+                lookup.method(),
+                lookup.path(),
                 ref.envId(),
                 graph);
     }
 
     /**
-     * 列出项目内已占用的开放路由（供冲突门禁）。
-     * 含脏数据双活占用；索引未建时先重建；不附带整图。
+     * 判断该项目是否占用了这个 method + path。
+     * 无冲突命中和冲突键都算占用。
+     * 冲突时查找会失败，但仍要识别为已登记，这样请求会进入开放入站并得到未命中结果，而不会掉进管理面登录。
+     */
+    public boolean occupies(Long testProjectId, String method, String path) {
+        Lookup lookup = lookup(testProjectId, method, path);
+        if (lookup == null) {
+            return false;
+        }
+        ProjectRoutes project = lookup.project();
+        String key = lookup.key();
+        return project.byKey().containsKey(key) || project.ambiguousKeys().contains(key);
+    }
+
+    /**
+     * 列出该项目内全部已占用的开放路由，含冲突双方。
+     * 索引尚未建立时先重建。返回结果不含整图。
      */
     public List<OpenHttpRouteCollisionGate.PeerRoute> listPeerRoutes(Long testProjectId) {
         if (testProjectId == null) {
             return List.of();
         }
-        ProjectRoutes project = byProject.get(testProjectId);
-        if (project == null) {
-            project = rebuild(testProjectId);
+        List<OpenHttpRouteCollisionGate.PeerRoute> peers = new ArrayList<>();
+        for (RouteRef ref : snapshot(testProjectId).refs()) {
+            peers.add(toPeer(ref));
         }
-        return List.copyOf(project.peers());
+        return List.copyOf(peers);
     }
 
-    /** 使某项目路由索引失效 */
+    /** 丢掉某项目的路由缓存，下次查找时重建 */
     public void invalidateProject(Long testProjectId) {
         if (testProjectId != null) {
             byProject.remove(testProjectId);
         }
     }
 
-    /** 清空全部索引（单测用） */
+    /** 清空全部项目的路由缓存 */
     public void clear() {
         byProject.clear();
     }
 
+    /** 返回累计重建次数 */
     public int getRebuildCount() {
         return rebuildCount.get();
     }
 
+    /** 把重建次数清零 */
     public void resetCounters() {
         rebuildCount.set(0);
     }
 
     /**
-     * 扫项目未删流重建索引。
-     * 同 key 多流占用时从查找索引剔除（入站 404），peers 仍保留全部占用；
-     * 入口解析复用 {@link OpenHttpRouteCatalog#parseRoutes}。
+     * 扫描该项目全部未删除流，重建路由快照。
+     * 空 path 和平台保留 path 直接跳过。
+     * 同一 method + path 第二次出现时，从查找表删除该键并记入冲突集合；占用列表仍追加全部入口。
+     * 重建时把解析后的图写入图缓存，避免随后查找再解析一次。
      */
     ProjectRoutes rebuild(Long testProjectId) {
         rebuildCount.incrementAndGet();
         Map<String, RouteRef> byKey = new LinkedHashMap<>();
-        List<OpenHttpRouteCollisionGate.PeerRoute> peers = new ArrayList<>();
+        List<RouteRef> refs = new ArrayList<>();
         Set<String> ambiguousKeys = new HashSet<>();
         TestFlow query = new TestFlow();
         query.setTestProjectId(testProjectId);
@@ -185,24 +207,21 @@ public class OpenHttpRouteIndex {
                 Long rev = flow.getGraphRevision() != null ? flow.getGraphRevision() : 0L;
                 for (OpenHttpRoute route : OpenHttpRouteCatalog.parseRoutes(
                         flow.getTestProjectId(), flow.getTestFlowId(), graph)) {
-                    if (route == null || route.path() == null || route.path().isEmpty()) {
+                    // 空 path 和平台保留 path 都不能作为开放入口登记
+                    if (route == null || route.path() == null || route.path().isEmpty()
+                            || OpenHttpRouteCatalog.reserved(route.path())) {
                         continue;
                     }
                     RouteRef ref = toRef(flow, graph, route);
-                    peers.add(new OpenHttpRouteCollisionGate.PeerRoute(
-                            ref.testFlowId(),
-                            ref.flowName(),
-                            ref.entryNodeId(),
-                            ref.nodeName(),
-                            ref.method(),
-                            ref.path()));
+                    refs.add(ref);
                     String key = routeKey(route.method(), route.path());
                     if (ambiguousKeys.contains(key)) {
+                        // 已经判定冲突的键不再写回查找表
                         continue;
                     }
                     RouteRef previous = byKey.putIfAbsent(key, ref);
                     if (previous != null) {
-                        // 同流内重复也算冲突：不做「先注册先赢」，入站统一 404
+                        // 同流内重复也算冲突，不采用先写入者获胜
                         byKey.remove(key);
                         ambiguousKeys.add(key);
                         log.warn(
@@ -220,70 +239,39 @@ public class OpenHttpRouteIndex {
             }
         }
         ProjectRoutes snapshot = new ProjectRoutes(
-                Map.copyOf(byKey), List.copyOf(peers), Set.copyOf(ambiguousKeys));
+                Map.copyOf(byKey), List.copyOf(refs), Set.copyOf(ambiguousKeys));
         byProject.put(testProjectId, snapshot);
         return snapshot;
     }
 
     /**
-     * 只读预检：返回该项目下规范化后占用冲突的 {@code method path} 键（含同流内重复）。
-     * 用于收紧路由规范化前先看「哪些存量入口会变成冲突」。
+     * 返回该项目内规范化后发生占用冲突的 method + path 键，含同一流内重复。
+     * 只读，不改库。
      */
     public List<String> findAmbiguousRouteKeys(Long testProjectId) {
         if (testProjectId == null) {
             return List.of();
         }
-        ProjectRoutes routes = byProject.get(testProjectId);
-        if (routes == null) {
-            routes = rebuild(testProjectId);
-        }
-        return routes.ambiguousKeys().stream().sorted().toList();
+        return snapshot(testProjectId).ambiguousKeys().stream().sorted().toList();
     }
 
-    /**
-     * 只读预检：按规范化 method+path 分组返回冲突，带冲突双方入口与同流/跨流原因。
-     * 供「路由冲突」只读端点/页面与部署前排障使用；不写库、不加锁。
-     */
-    public List<AmbiguousRoute> findAmbiguousRoutes(Long testProjectId) {
-        if (testProjectId == null) {
-            return List.of();
-        }
-        ProjectRoutes routes = byProject.get(testProjectId);
-        if (routes == null) {
-            routes = rebuild(testProjectId);
-        }
-        if (routes.ambiguousKeys().isEmpty()) {
-            return List.of();
-        }
-        Map<String, List<OpenHttpRouteCollisionGate.PeerRoute>> grouped = new LinkedHashMap<>();
-        for (OpenHttpRouteCollisionGate.PeerRoute peer : routes.peers()) {
-            if (peer == null) {
-                continue;
-            }
-            String key = routeKey(peer.method(), peer.path());
-            if (!routes.ambiguousKeys().contains(key)) {
-                continue;
-            }
-            grouped.computeIfAbsent(key, k -> new ArrayList<>()).add(peer);
-        }
-        List<AmbiguousRoute> conflicts = new ArrayList<>();
-        grouped.forEach((key, entries) -> {
-            OpenHttpRouteCollisionGate.PeerRoute first = entries.get(0);
-            boolean sameFlow = entries.stream()
-                    .map(OpenHttpRouteCollisionGate.PeerRoute::testFlowId)
-                    .distinct()
-                    .count() <= 1;
-            conflicts.add(new AmbiguousRoute(
-                    key,
-                    first.method(),
-                    first.path(),
-                    sameFlow ? "sameFlow" : "crossFlow",
-                    List.copyOf(entries)));
-        });
-        conflicts.sort((a, b) -> a.key().compareTo(b.key()));
-        return conflicts;
+    /** 有缓存用缓存，没有则扫描该项目未删除流重建 */
+    private ProjectRoutes snapshot(Long testProjectId) {
+        ProjectRoutes project = byProject.get(testProjectId);
+        return project != null ? project : rebuild(testProjectId);
     }
 
+    /** 参数合法时返回规范化查找键和项目快照，否则返回 null */
+    private Lookup lookup(Long testProjectId, String method, String path) {
+        String m = OpenHttpRouteCatalog.normalizeMethod(method);
+        String p = OpenHttpRouteCatalog.normalizePath(path);
+        if (testProjectId == null || m.isEmpty() || p.isEmpty()) {
+            return null;
+        }
+        return new Lookup(m, p, routeKey(m, p), snapshot(testProjectId));
+    }
+
+    /** 流图或项目发生会影响路由的变更时，丢掉该项目缓存 */
     private void onExternalChange(FlowExternalChangeEvent event) {
         if (event == null || event.getType() == null) {
             return;
@@ -298,10 +286,12 @@ public class OpenHttpRouteIndex {
         }
     }
 
+    /** 把已规范化的 method 与 path 拼成查找键 */
     static String routeKey(String method, String path) {
         return method + " " + path;
     }
 
+    /** 把解析出的路由收成不含整图的索引引用，并补上流名和节点名 */
     private static RouteRef toRef(TestFlow flow, GraphJson graph, OpenHttpRoute route) {
         return new RouteRef(
                 route.testFlowId(),
@@ -313,20 +303,33 @@ public class OpenHttpRouteIndex {
                 nodeName(graph, route.entryNodeId()));
     }
 
+    /** 把索引引用转成冲突检查和画布预检使用的占用信息 */
+    private static OpenHttpRouteCollisionGate.PeerRoute toPeer(RouteRef ref) {
+        return new OpenHttpRouteCollisionGate.PeerRoute(
+                ref.testFlowId(),
+                ref.flowName(),
+                ref.entryNodeId(),
+                ref.nodeName(),
+                ref.method(),
+                ref.path());
+    }
+
+    /** 按入口节点 id 取节点显示名，找不到返回 null */
     private static String nodeName(GraphJson graph, String entryNodeId) {
-        if (graph == null || graph.getNodes() == null || entryNodeId == null) {
-            return null;
-        }
-        for (GraphNode node : graph.getNodes()) {
-            if (node != null && entryNodeId.equals(node.getId())) {
-                return node.getName();
-            }
-        }
-        return null;
+        GraphNode node = OpenHttpRouteCatalog.findNode(graph, entryNodeId);
+        return node != null ? node.getName() : null;
     }
 
     /**
-     * 索引中的路由引用（不含整图）。
+     * 索引中的路由引用，不含整图。
+     *
+     * @param testFlowId  所属测试流
+     * @param entryNodeId HTTP 入口节点 id
+     * @param method      已规范化的方法
+     * @param path        已规范化的路径
+     * @param envId       入口环境 id，可空
+     * @param flowName    流名称，供冲突说明展示
+     * @param nodeName    入口节点名称，供冲突说明展示
      */
     public record RouteRef(
             Long testFlowId,

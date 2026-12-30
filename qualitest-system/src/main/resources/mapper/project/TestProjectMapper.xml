@@ -351,6 +351,13 @@
           and tp.del_status = 0
     </update>
 
+    <!-- 全部未删除项目主键，供开放入站按项目扫描 method+path 占用 -->
+    <select id="selectActiveTestProjectIds" resultType="long">
+        select test_project_id
+        from test_project
+        where del_status = 0
+    </select>
+
     <update id="updateOwnerId">
         update test_project
         set owner_id    = #{ownerId},

@@ -4,9 +4,7 @@ import com.qualitest.flow.openhttp.OpenHttpIngressService;
 import com.qualitest.flow.openhttp.OpenHttpRouteCatalog;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.context.request.async.DeferredResult;
 
@@ -15,14 +13,13 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
- * 开放 HTTP 入站 Controller。
- * <p>
- * 映射 {@code /open-http/{projectId}/**}：摘出业务 path、query、headers、body，
- * 交给 {@link OpenHttpIngressService} 握连接跑图。
- * 平台安全配置对本路径放行匿名；鉴权逻辑放在流图业务节点内完成。
+ * 开放 HTTP 入站入口。
+ * 只处理已被开放入口占用的 method+path。
+ * 这里只拆请求：规范化 method / path，收集 query 与 headers，再交给入站服务。
+ * 项目定位、未命中处理和跑图都不在本类完成。
+ * 业务鉴权放在流图节点里，本入口不校验登录令牌。
  */
 @RestController
-@RequestMapping("/open-http")
 public class OpenHttpIngressController {
 
     private final OpenHttpIngressService openHttpIngressService;
@@ -32,17 +29,19 @@ public class OpenHttpIngressController {
     }
 
     /**
-     * 任意 method 命中 {@code /open-http/{projectId}/...}。
-     * body 可选；无 body 的 GET 等请求 {@code body} 为 null。
+     * 受理一次已登记的开放入站。
+     * body 可选；没有请求体时 body 为 null。
+     * 返回 DeferredResult，真正的 HTTP 响应在流图写出或失败收束时填入。
      */
-    @RequestMapping("/{projectId}/**")
     public DeferredResult<ResponseEntity<Object>> ingress(
-            @PathVariable("projectId") Long projectId,
             @RequestBody(required = false) Object body,
             HttpServletRequest request) {
-        String path = extractPath(request, projectId);
+        // 业务 path 就是请求 URI 本身，不再剥平台前缀
+        String path = OpenHttpRouteCatalog.businessPath(request.getRequestURI(), request.getContextPath());
+        String method = OpenHttpRouteCatalog.normalizeMethod(request.getMethod());
         Map<String, Object> query = new LinkedHashMap<>();
         request.getParameterMap().forEach((k, v) -> {
+            // 单值参数直接放入；多值参数保留数组
             if (v != null && v.length == 1) {
                 query.put(k, v[0]);
             } else if (v != null) {
@@ -57,30 +56,6 @@ public class OpenHttpIngressController {
                 headers.put(name, request.getHeader(name));
             }
         }
-        return openHttpIngressService.handle(
-                projectId,
-                OpenHttpRouteCatalog.normalizeMethod(request.getMethod()),
-                path,
-                query,
-                headers,
-                body);
-    }
-
-    /**
-     * 从完整 URI 去掉 contextPath + /open-http/{projectId}，得到业务 path。
-     */
-    private static String extractPath(HttpServletRequest request, Long projectId) {
-        String uri = request.getRequestURI();
-        String prefix = request.getContextPath() + "/open-http/" + projectId;
-        String path;
-        if (uri != null && uri.startsWith(prefix)) {
-            path = uri.substring(prefix.length());
-        } else {
-            path = "/";
-        }
-        if (path.isEmpty()) {
-            path = "/";
-        }
-        return OpenHttpRouteCatalog.normalizePath(path);
+        return openHttpIngressService.handle(method, path, query, headers, body);
     }
 }

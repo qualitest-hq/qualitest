@@ -12,17 +12,18 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * 开放 HTTP 路由冲突判定（本流自冲突 + 跨流占用）。
- * <p>
- * 保存不拦；画布/列表标注、开跑与入站硬拦。生产调用经 {@code OpenHttpRouteRegistry}，
- * 本类仅作判定实现，勿在业务服务中直接调用。
+ * 开放 HTTP 路由冲突判定。
+ * 先检查当前图内部是否有两个入口占用同一 method + path，
+ * 再检查当前图的入口是否已被全站其它流占用。
+ * 保存图时不因冲突拒绝落盘；画布提示、开跑和入站会使用这里给出的冲突说明。
  */
 public final class OpenHttpRouteCollisionGate {
 
     private OpenHttpRouteCollisionGate() {}
 
     /**
-     * 其它流上的开放路由占用信息（method / path 已规范化）。
+     * 一条已占用的开放路由，用于冲突比对和画布预检。
+     * method / path 应为已规范化的值。
      *
      * @param testFlowId 所属测试流 id
      * @param flowName   所属测试流名称
@@ -40,25 +41,13 @@ public final class OpenHttpRouteCollisionGate {
             String path) {}
 
     /**
-     * 一条测试流的路由扫描输入。
+     * 检查当前图的开放路由冲突。
+     * 先扫本图，同一 method + path 出现两次即记为本流冲突；
+     * 再拿本图路由与 peers 比对，跳过属于当前流自己的旧占用。
      *
-     * @param testProjectId 所属测试项目 id
-     * @param testFlowId    测试流 id
-     * @param flowName      测试流名称
-     * @param graphJson     测试流图 JSON 文本
-     */
-    public record FlowRouteSource(
-            Long testProjectId,
-            Long testFlowId,
-            String flowName,
-            String graphJson) {}
-
-    /**
-     * 校验当前图的开放路由是否与项目内其它流冲突，并检查本图内部是否自冲突。
-     *
-     * @param graph         当前待保存的图
-     * @param currentFlowId 当前流 id，用于排除其自身的旧路由；可空
-     * @param peers         项目内其它流已占用的路由
+     * @param graph         当前图
+     * @param currentFlowId 当前流 id，用来排除自身旧路由；可空
+     * @param peers         全站已占用的路由
      * @return 冲突说明列表；无冲突时为空列表
      */
     public static List<String> validate(GraphJson graph, Long currentFlowId, List<PeerRoute> peers) {
@@ -74,7 +63,7 @@ public final class OpenHttpRouteCollisionGate {
                 continue;
             }
             String key = route.method() + " " + route.path();
-            GraphNode node = findNode(graph, route.entryNodeId());
+            GraphNode node = OpenHttpRouteCatalog.findNode(graph, route.entryNodeId());
             String nodeLabel = nodeLabel(node, route.entryNodeId());
             String previous = localOwners.putIfAbsent(key, nodeLabel);
             if (previous != null) {
@@ -108,58 +97,6 @@ public final class OpenHttpRouteCollisionGate {
             }
         }
         return errors;
-    }
-
-    /**
-     * 把项目内其它流的图解析为已占用路由列表；图为空或解析失败的流被跳过。
-     *
-     * @param flows 其它流的路由扫描输入
-     * @return 已占用路由列表
-     */
-    public static List<PeerRoute> peersFromFlows(List<FlowRouteSource> flows) {
-        List<PeerRoute> peers = new ArrayList<>();
-        if (flows == null) {
-            return peers;
-        }
-        for (FlowRouteSource flow : flows) {
-            if (flow == null || StrUtil.isBlank(flow.graphJson())) {
-                continue;
-            }
-            GraphJson g;
-            try {
-                g = GraphJson.parse(flow.graphJson());
-            } catch (Exception e) {
-                continue;
-            }
-            for (OpenHttpRoute route : OpenHttpRouteCatalog.parseRoutes(
-                    flow.testProjectId(), flow.testFlowId(), g)) {
-                if (route == null || route.path() == null || route.path().isBlank()) {
-                    continue;
-                }
-                GraphNode node = findNode(g, route.entryNodeId());
-                peers.add(new PeerRoute(
-                        flow.testFlowId(),
-                        flow.flowName(),
-                        route.entryNodeId(),
-                        node != null ? node.getName() : null,
-                        route.method(),
-                        route.path()));
-            }
-        }
-        return peers;
-    }
-
-    /** 按节点 id 在图中查找节点，找不到返回 null */
-    private static GraphNode findNode(GraphJson graph, String nodeId) {
-        if (graph == null || graph.getNodes() == null || nodeId == null) {
-            return null;
-        }
-        for (GraphNode n : graph.getNodes()) {
-            if (n != null && nodeId.equals(n.getId())) {
-                return n;
-            }
-        }
-        return null;
     }
 
     /** 取本图节点的展示标签：优先节点名，其次节点 id，最后回退传入 id */
