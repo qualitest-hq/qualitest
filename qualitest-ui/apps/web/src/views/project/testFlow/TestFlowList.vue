@@ -195,10 +195,11 @@
       </template>
     </el-dialog>
 
+    <!-- 项目设置抽屉：Token、鉴权区按当前用户在该项目的权限列表显隐 -->
     <ProjectSettingDrawer
         v-model:visible="projectSettingDrawerVisible"
         v-model:http-transport="projectHttpTransport"
-        :capabilities="capabilities"
+        :perms="perms"
         :drawer-title="drawerTitle"
         :forward-available="forwardAvail.available"
         :setting-context="settingContext"
@@ -223,7 +224,7 @@
  * 项目测试流列表：左侧目录树 + 右侧表格。
  * 支持按目录/未分组过滤、名称搜索、新建与改元信息（含挂目录）、批量移动目录、删除、进画布；
  * 行内「说明」打开入口说明只读抽屉；批量跑走「测试套件」。
- * 顶栏项目设置抽屉注入当前用户项目权限；列表按钮按 flow:* 细粒度隐藏。
+ * 顶栏项目设置抽屉注入当前用户项目权限；列表按钮按对应权限编码显隐，未加载完成前先隐藏。
  */
 import { computed, getCurrentInstance, onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
@@ -233,7 +234,7 @@ import { addTestFlow, delTestFlow, listTestFlow, updateTestFlow } from '@/api/pr
 import { getTestFlowGroupTree } from '@/api/project/testFlowGroup'
 import ProjectRunHubEntry from '@/views/project/testProject/components/ProjectRunHubEntry.vue'
 import ProjectSettingDrawer from '@/views/project/testProject/components/ProjectSettingDrawer.vue'
-import { useProjectCapabilities } from '@/views/project/testProject/composables/useProjectCapabilities'
+import { useProjectPerms } from '@/views/project/testProject/composables/useProjectPerms'
 import { useProjectSettingDrawer } from '@/views/project/testProject/composables/useProjectSettingDrawer'
 
 import EntryDocDrawer from './components/EntryDocDrawer.vue'
@@ -250,7 +251,7 @@ const {
   projectSettingDrawerVisible,
   activeTestProjectId,
   settingContext,
-  capabilities, // 当前用户项目权限 → ProjectSettingDrawer
+  perms, // 当前用户项目权限 → ProjectSettingDrawer
   settingLoading,
   settingForm,
   projectHttpTransport,
@@ -263,13 +264,13 @@ const {
 } = useProjectSettingDrawer(() => proxy)
 
 const testProjectId = ref(String(route.params.testProjectId ?? ''))
-/** 当前用户在本项目的细粒度权限，控制列表/目录树按钮显隐 */
-const { has: hasCap } = useProjectCapabilities(testProjectId)
-const canAddFlow = computed(() => hasCap('flow:add'))
-const canEditFlowMeta = computed(() => hasCap('flow:edit'))
-const canRemoveFlow = computed(() => hasCap('flow:remove'))
-const canEditFlowGroup = computed(() => hasCap('flow:edit'))
-const canViewSuite = computed(() => hasCap('suite:view'))
+/** 当前用户在本项目的权限；未加载完成时 hasPerm 为 false，按钮先隐藏 */
+const { has: hasPerm } = useProjectPerms(testProjectId)
+const canAddFlow = computed(() => hasPerm('flow:add'))
+const canEditFlowMeta = computed(() => hasPerm('flow:edit'))
+const canRemoveFlow = computed(() => hasPerm('flow:remove'))
+const canEditFlowGroup = computed(() => hasPerm('flow:edit'))
+const canViewSuite = computed(() => hasPerm('suite:view'))
 const loading = ref(false)
 const flowList = ref([])
 const selectedIds = ref([])

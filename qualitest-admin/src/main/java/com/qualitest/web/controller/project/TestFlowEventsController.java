@@ -3,10 +3,8 @@ package com.qualitest.web.controller.project;
 import com.qualitest.common.core.controller.BaseController;
 import com.qualitest.flow.sync.FlowExternalChangeEvent;
 import com.qualitest.flow.sync.FlowExternalChangeHub;
-import com.qualitest.project.enums.TestProjectMemberPerm;
 import com.qualitest.project.result.TestFlowResult;
 import com.qualitest.project.service.ITestFlowService;
-import com.qualitest.project.service.ITestProjectMemberService;
 import com.qualitest.web.ai.AiSseStreamSupport;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -31,6 +29,7 @@ import java.util.function.Consumer;
 /**
  * 测试流外部变更的浏览器长连接。
  * 打开画布时订阅：他端写图、改素材/鉴权、开跑等成功后推事件，驱动页面轻量刷新。
+ * 订阅前按流 id 查库所属项目，要求该项目的 flow:view。
  */
 @Slf4j
 @RestController
@@ -51,22 +50,18 @@ public class TestFlowEventsController extends BaseController {
             });
 
     private final ITestFlowService testFlowService;
-    private final ITestProjectMemberService testProjectMemberService;
     private final FlowExternalChangeHub flowExternalChangeHub;
 
     /**
      * 订阅指定测试流及所属项目的外部变更。
-     * 校验流存在、项目成员与查看测试流与跑流记录权限后建立长连接；断开时取消订阅并停保活。
+     * 按流 id 查库所属项目并要求 flow:view；流不存在时拒绝。断开时取消订阅并停保活。
      */
-    @PreAuthorize("@ss.hasPermi('project:testProject:query')")
+    @PreAuthorize("@ss.hasPermi('project:testProject:query') and @ps.hasFlowPermi(#testFlowId, 'flow:view')")
     @GetMapping(value = "/{testFlowId}/events", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
     public ResponseEntity<SseEmitter> subscribe(@PathVariable("testFlowId") Long testFlowId) {
         TestFlowResult flow = testFlowService.selectTestFlowResult(testFlowId);
         if (flow == null || (flow.getDelStatus() != null && flow.getDelStatus() != 0)) {
             throw new com.qualitest.common.exception.ServiceException("测试流不存在");
-        }
-        if (flow.getTestProjectId() != null) {
-            testProjectMemberService.requireCapability(flow.getTestProjectId(), TestProjectMemberPerm.FLOW_VIEW);
         }
 
         SseEmitter emitter = new SseEmitter(SSE_TIMEOUT_MS);

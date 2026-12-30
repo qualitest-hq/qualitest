@@ -29,7 +29,7 @@
 | 素材 | `test_project.asset_variables` | 素材页；跑流 extract；模板种子；AI/MCP | 先改 [AssetLibraryMergeSupport.java](../../qualitest-system/src/main/java/com/qualitest/project/support/AssetLibraryMergeSupport.java) 策略，再对每个写者 |
 | 改图 | `test_flow.graph_json` | 画布保存；Staging 确认后保存；全自动；MCP | 落盘走流 Service；确认门槛按入口区分 |
 | 改鉴权列 | `test_project.auth_profiles` | 设置页；模板 Apply；AI/MCP upsert | 合并策略分别是整表替换、按名跳过、按 id 合并 |
-| MCP 能力 | 成员角色 `mcp:*` | Token 只证明身份 | 改 [McpProjectGateResolver.java](../../qualitest-system/src/main/java/com/qualitest/ai/mcp/McpProjectGateResolver.java) 与角色页，不要做第二套开关 |
+| MCP 项目权限 | 成员角色 `mcp:*`，经 `hasPerm` | Token 只证明身份 | 改 [McpProjectGateResolver.java](../../qualitest-system/src/main/java/com/qualitest/ai/mcp/McpProjectGateResolver.java) 与角色页，不要做第二套开关 |
 
 ---
 
@@ -67,7 +67,7 @@
 | 事实 | 权威 |
 |---|---|
 | 项目策略 | `test_project` 上 C 的列 |
-| 成员能力 | `test_project_member_role_perm` |
+| 项目权限 | `test_project_member_role_perm` |
 | 默认环境 / Token | `test_project_user_setting` |
 | 环境 URL / 变量 / 还原总闸 | `test_project_env` |
 | 接口结构与调试测值 | `test_project_api` |

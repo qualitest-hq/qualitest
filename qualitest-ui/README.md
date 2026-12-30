@@ -55,7 +55,7 @@ pnpm install
 | `VITE_APP_BASE_API` | 治理类接口同源前缀（如 `/dev-api`），开发时由 Vite 代理到后端 |
 | `VITE_DEV_SERVER_PORT` | 可选：本地开发服务器端口（默认 `5180`） |
 | `VITE_QUALITEST_HTTP_TRANSPORT` | 可选：构建默认调试传输模式；**项目设置中的切换优先于此项** |
-| `VITE_HTTP_FORWARD_API` | 与 `VITE_APP_BASE_API` 同源的 Java 转发路径，如 `/dev-api/test/http-forward`（对应后端 `POST /test/http-forward`，需登录 JWT；实现见 `qualitest-admin` `TestHttpForwardController`） |
+| `VITE_HTTP_FORWARD_API` | 与 `VITE_APP_BASE_API` 同源的 Java 转发路径，如 `/dev-api/test/http-forward`（对应后端 `POST /test/http-forward`，需登录 JWT 且请求体带当前 `testProjectId`、具备该项目 `api:view`；实现见 `qualitest-admin` `TestHttpForwardController`） |
 
 | 模式 | 触发条件 | API 调试请求去向 | 备注 |
 |------|----------|------------------|------|

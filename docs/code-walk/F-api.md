@@ -63,7 +63,7 @@
 - `/project/testProjectApi`：`/apiTree`、列表、详情、`flowReferences`、`diagnoseImpacts`、CRUD  
 - `/project/testProjectApiGroup`：分组 CRUD  
 
-能力码 `api:view` / `add` / `edit` / `remove`。
+项目权限码 `api:view` / `add` / `edit` / `remove`。
 
 ## 主流程
 

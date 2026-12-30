@@ -365,7 +365,9 @@
  * 项目设置侧栏。
  * 多端鉴权：按端维护路径前缀、托管头与业务响应约定（接口在接口库维护）；
  * 可从项目模板追加端（同名跳过）或另存为多端模板包；
- * API 调试传输、项目 Token、Cursor MCP 导出；canEditProject / canUseToken 由 props.capabilities 判定。
+ * API 调试传输、项目 Token、Cursor MCP 导出。
+ * 保存多端鉴权看是否具备 project:edit；展示 Token 与 MCP 区看是否具备 token:use。
+ * 判定直接读传入的权限列表，不另建 Set。
  */
 import { computed, getCurrentInstance, reactive, ref, watch } from 'vue'
 import { buildCursorMcpConfig } from '../utils/mcpClientConfig'
@@ -377,6 +379,7 @@ import {
   parseAuthProfiles,
 } from '../utils/projectAuthProfiles'
 import { applyAuthTemplates, getTestProject, updateTestProject } from '@/api/project/testProject'
+import { hasProjectPerm } from '../utils/projectPerms'
 import { normalizeDebugHttpTransport } from '../utils/debugHttpTransport'
 import {
   listFlowInspections,
@@ -404,8 +407,8 @@ const props = defineProps({
     type: Object,
     default: null,
   },
-  /** 当前用户在本项目的权限列表 */
-  capabilities: {
+  /** 当前用户在本项目的权限编码列表。含 project:edit 才允许保存鉴权与调试发送方式；含 token:use 才显示 Token 与 MCP 区。 */
+  perms: {
     type: Array,
     default: () => [],
   },
@@ -442,12 +445,10 @@ const {
   loadEnabledTemplates,
 } = useEnabledAuthTemplates()
 
-/** 当前用户在本项目已生效的权限集合 */
-const capabilitySet = computed(() => new Set(props.capabilities || []))
 /** 含 project:edit 时可保存多端鉴权配置 */
-const canEditProject = computed(() => capabilitySet.value.has('project:edit'))
+const canEditProject = computed(() => hasProjectPerm(props.perms, 'project:edit'))
 /** 含 token:use 时展示项目 Token 与 Cursor MCP 配置区 */
-const canUseToken = computed(() => capabilitySet.value.has('token:use'))
+const canUseToken = computed(() => hasProjectPerm(props.perms, 'token:use'))
 
 const authPreview = computed(() => formatAuthProfilesPreview(authForm))
 
@@ -455,7 +456,7 @@ const authPreview = computed(() => formatAuthProfilesPreview(authForm))
 const runConcurrencyMode = ref('serial_by_env')
 /** 项目开关：允许 Input 暂停等人填表；缺省开 */
 const allowPause = ref(true)
-/** 项目开关：开放 HTTP 入站是否允许外联；缺省关（与成员外联能力无关） */
+/** 项目开关：开放 HTTP 入站是否允许外联；缺省关。已登录跑流另看操作者是否具备 flow:external。 */
 const openHttpAllowExternal = ref(false)
 /** 跑流策略两开关任一保存中，避免连点 */
 const runPolicySaving = ref(false)

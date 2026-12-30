@@ -201,14 +201,15 @@
 
 <script setup>
 /**
- * 项目测试套件列表：CRUD、一键运行、运行历史回看；按钮按 suite:* 细粒度权限隐藏。
+ * 项目测试套件列表：CRUD、一键运行、运行历史回看。
+ * 按钮按当前用户在本项目的套件权限显隐；权限未加载完成前先隐藏。
  */
 import { computed, nextTick, onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { useRoute, useRouter } from 'vue-router'
 
 import { listTestFlow } from '@/api/project/testFlow'
-import { useProjectCapabilities } from '@/views/project/testProject/composables/useProjectCapabilities'
+import { useProjectPerms } from '@/views/project/testProject/composables/useProjectPerms'
 import {
   addTestSuite,
   delTestSuite,
@@ -236,13 +237,13 @@ const route = useRoute()
 const router = useRouter()
 const testProjectId = ref(String(route.params.testProjectId ?? ''))
 const { loadProjectName } = useProjectTabTitle(route, () => '测试套件')
-/** 当前用户在本项目的细粒度权限 */
-const { has: hasCap } = useProjectCapabilities(testProjectId)
-const canAddSuite = computed(() => hasCap('suite:add'))
-const canEditSuite = computed(() => hasCap('suite:edit'))
-const canRemoveSuite = computed(() => hasCap('suite:remove'))
-const canRunSuite = computed(() => hasCap('suite:run'))
-const canViewSuiteRun = computed(() => hasCap('suite:view'))
+/** 当前用户在本项目的权限；未加载完成时 hasPerm 为 false，套件按钮先隐藏 */
+const { has: hasPerm } = useProjectPerms(testProjectId)
+const canAddSuite = computed(() => hasPerm('suite:add'))
+const canEditSuite = computed(() => hasPerm('suite:edit'))
+const canRemoveSuite = computed(() => hasPerm('suite:remove'))
+const canRunSuite = computed(() => hasPerm('suite:run'))
+const canViewSuiteRun = computed(() => hasPerm('suite:view'))
 
 const loading = ref(false)
 const suiteList = ref([])

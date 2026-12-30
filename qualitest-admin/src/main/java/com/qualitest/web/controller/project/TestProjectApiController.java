@@ -28,7 +28,11 @@ import org.springframework.web.bind.annotation.*;
 import java.util.List;
 
 /**
- * 测试项目APIController
+ * 测试项目接口库。
+ * 列表、树、导出须带项目 id，并要求该项目的 api:view。
+ * 按接口 id 访问时先查库所属项目再判定权限。
+ * 新增要求 api:add；修改要求按库中所属项目校验 api:edit，并把项目 id 钉回库中值。
+ * 批量删除在方法内按每条接口所属项目校验 api:remove。
  *
  * @author qualitest
  * @date 2026-02-05
@@ -50,12 +54,11 @@ public class TestProjectApiController extends BaseController {
     private final ITestProjectMemberService testProjectMemberService;
 
     /**
-     * 侧边栏 API 树；需查看接口权限。
+     * 侧边栏 API 树。须具备该项目的 api:view。项目 id 为空时判定失败。
      */
-    @PreAuthorize("@ss.hasPermi('project:testProject:list')")
+    @PreAuthorize("@ss.hasPermi('project:testProject:list') and @ps.hasPermi(#testProjectId, 'api:view')")
     @GetMapping("/apiTree")
     public R<List<TestProjectApiTreeResult>> apiTree(@RequestParam Long testProjectId) {
-        testProjectMemberService.requireCapability(testProjectId, TestProjectMemberPerm.API_VIEW);
         List<TestProjectApiGroupResult> groups = testProjectApiGroupService.selectTestProjectApiGroupResultList(TestProjectApiGroupParams.builder()
                 .testProjectId(testProjectId)
                 .build());
@@ -66,115 +69,85 @@ public class TestProjectApiController extends BaseController {
     }
 
     /**
-     * 查询测试项目 API 列表；指定项目时需查看接口权限。
+     * 查询测试项目 API 列表。须带项目 id，并具备该项目的 api:view。
      */
-    @PreAuthorize("@ss.hasPermi('project:testProject:list')")
+    @PreAuthorize("@ss.hasPermi('project:testProject:list') and @ps.hasPermi(#params.testProjectId, 'api:view')")
     @GetMapping("/list")
     public TableDataInfo list(TestProjectApiParams params) {
-        if (params.getTestProjectId() != null) {
-            testProjectMemberService.requireCapability(params.getTestProjectId(), TestProjectMemberPerm.API_VIEW);
-        }
         startPage();
         List<TestProjectApiResult> list = testProjectApiService.selectTestProjectApiResultList(params);
         return getDataTable(list);
     }
 
     /**
-     * 导出测试项目 API 列表；指定项目时需查看接口权限。
+     * 导出测试项目 API 列表。须带项目 id，并具备该项目的 api:view。
      */
-    @PreAuthorize("@ss.hasPermi('project:testProject:export')")
+    @PreAuthorize("@ss.hasPermi('project:testProject:export') and @ps.hasPermi(#params.testProjectId, 'api:view')")
     @Log(title = "测试项目API", businessType = BusinessType.EXPORT)
     @PostMapping("/export")
     public void export(HttpServletResponse response, TestProjectApiParams params) {
-        if (params.getTestProjectId() != null) {
-            testProjectMemberService.requireCapability(params.getTestProjectId(), TestProjectMemberPerm.API_VIEW);
-        }
         List<TestProjectApiResult> list = testProjectApiService.selectTestProjectApiResultList(params);
         ExcelUtil<TestProjectApiResult> util = new ExcelUtil<>(TestProjectApiResult.class);
         util.exportExcel(response, list, "测试项目API数据");
     }
 
     /**
-     * 获取测试项目 API 详细信息；需查看接口权限。
+     * 获取测试项目 API 详细信息。按接口 id 查库所属项目，再要求该项目的 api:view。
      */
-    @PreAuthorize("@ss.hasPermi('project:testProject:query')")
+    @PreAuthorize("@ss.hasPermi('project:testProject:query') and @ps.hasApiPermi(#testProjectApiId, 'api:view')")
     @GetMapping(value = "/{testProjectApiId}")
     public R<TestProjectApiResult> getInfo(@PathVariable("testProjectApiId") Long testProjectApiId) {
-        TestProjectApiResult result = testProjectApiService.selectTestProjectApiResult(testProjectApiId);
-        if (result != null && result.getTestProjectId() != null) {
-            testProjectMemberService.requireCapability(result.getTestProjectId(), TestProjectMemberPerm.API_VIEW);
-        }
-        return ok(result);
+        return ok(testProjectApiService.selectTestProjectApiResult(testProjectApiId));
     }
 
     /**
-     * 列出绑定了该 API 的测试流 HTTP 节点（反向引用）；需查看接口权限。
+     * 列出绑定了该 API 的测试流 HTTP 节点（反向引用）。按接口 id 查库所属项目，再要求 api:view。
      */
-    @PreAuthorize("@ss.hasPermi('project:testProject:query')")
+    @PreAuthorize("@ss.hasPermi('project:testProject:query') and @ps.hasApiPermi(#testProjectApiId, 'api:view')")
     @GetMapping("/{testProjectApiId}/flowReferences")
     public R<List<ApiFlowReferenceItem>> flowReferences(@PathVariable Long testProjectApiId) {
-        requireApiCapability(testProjectApiId, TestProjectMemberPerm.API_VIEW);
         return ok(apiFlowReferenceScanService.listReferences(testProjectApiId));
     }
 
     /**
-     * 列出该 API 的测试流引用并做语义健康检查；需查看接口权限。
+     * 列出该 API 的测试流引用并做语义健康检查。按接口 id 查库所属项目，再要求 api:view。
      */
-    @PreAuthorize("@ss.hasPermi('project:testProject:query')")
+    @PreAuthorize("@ss.hasPermi('project:testProject:query') and @ps.hasApiPermi(#testProjectApiId, 'api:view')")
     @GetMapping("/{testProjectApiId}/diagnoseImpacts")
     public R<ApiFlowReferenceScanService.DiagnoseImpactsResult> diagnoseImpacts(
             @PathVariable Long testProjectApiId) {
-        requireApiCapability(testProjectApiId, TestProjectMemberPerm.API_VIEW);
         return ok(apiFlowReferenceScanService.diagnoseImpacts(testProjectApiId));
     }
 
     /**
-     * 校验当前用户对该 API 所属项目具备指定权限。
+     * 新增测试项目 API。须具备请求体项目的 api:add。项目 id 为空时判定失败。
      */
-    private void requireApiCapability(Long testProjectApiId, TestProjectMemberPerm perm) {
-        TestProjectApiResult api = testProjectApiService.selectTestProjectApiResult(testProjectApiId);
-        if (api != null && api.getTestProjectId() != null) {
-            testProjectMemberService.requireCapability(api.getTestProjectId(), perm);
-        }
-    }
-
-    /**
-     * 新增测试项目 API；需新增接口权限。
-     */
-    @PreAuthorize("@ss.hasPermi('project:testProject:add')")
+    @PreAuthorize("@ss.hasPermi('project:testProject:add') and @ps.hasPermi(#testProjectApi.testProjectId, 'api:add')")
     @Log(title = "测试项目API", businessType = BusinessType.INSERT)
     @PostMapping
     public R<Void> add(@RequestBody TestProjectApi testProjectApi) {
-        if (testProjectApi.getTestProjectId() != null) {
-            testProjectMemberService.requireCapability(testProjectApi.getTestProjectId(), TestProjectMemberPerm.API_ADD);
-        }
         return toR(testProjectApiService.insertTestProjectApi(testProjectApi));
     }
 
     /**
-     * 修改测试项目 API；需编辑接口与分组权限。
+     * 修改测试项目 API。
+     * 按接口 id 查库所属项目，再要求该项目的 api:edit。
+     * 写库前把项目 id 钉回库中值，禁止改挂项目。
      * 保存成功后，对该 API 在图中的全部引用流重新体检并回写 api_health_*。
      */
-    @PreAuthorize("@ss.hasPermi('project:testProject:edit')")
+    @PreAuthorize("@ss.hasPermi('project:testProject:edit') and @ps.hasApiPermi(#testProjectApi.testProjectApiId, 'api:edit')")
     @Log(title = "测试项目API", businessType = BusinessType.UPDATE)
     @PutMapping
     public R<Void> edit(@RequestBody TestProjectApi testProjectApi) {
-        // 权限只认库里该接口所属项目，不信任请求体的 testProjectId，也不允许借改接口把它挪到别的项目
-        Long projectId = null;
-        if (testProjectApi.getTestProjectApiId() != null) {
-            TestProjectApiResult existing = testProjectApiService.selectTestProjectApiResult(
-                    testProjectApi.getTestProjectApiId());
-            if (existing != null) {
-                projectId = existing.getTestProjectId();
-                testProjectApi.setTestProjectId(projectId);
-            }
+        if (testProjectApi.getTestProjectApiId() == null) {
+            throw new com.qualitest.common.exception.ServiceException("testProjectApiId 不能为空");
         }
-        if (projectId == null) {
-            projectId = testProjectApi.getTestProjectId();
+        TestProjectApiResult existing = testProjectApiService.selectTestProjectApiResult(
+                testProjectApi.getTestProjectApiId());
+        if (existing == null) {
+            throw new com.qualitest.common.exception.ServiceException("接口不存在");
         }
-        if (projectId != null) {
-            testProjectMemberService.requireCapability(projectId, TestProjectMemberPerm.API_EDIT);
-        }
+        testProjectApi.setTestProjectId(existing.getTestProjectId());
         int rows = testProjectApiService.updateTestProjectApi(testProjectApi);
         if (rows > 0 && testProjectApi.getTestProjectApiId() != null) {
             apiFlowHealthPersistService.refreshByApiId(testProjectApi.getTestProjectApiId());
@@ -183,12 +156,8 @@ public class TestProjectApiController extends BaseController {
     }
 
     /**
-     * 追加 API 业务响应码白名单中的 successValues。
-     * 合并去重后写回 biz_code_config；返回写库后的完整 JSON。
-     * 需编辑接口与分组权限。
-     */
-    /**
-     * 删除测试项目 API；逐项校验删除接口权限。
+     * 删除测试项目 API。
+     * 批量 id 在方法内按每条接口所属项目校验 api:remove。
      */
     @PreAuthorize("@ss.hasPermi('project:testProject:remove')")
     @Log(title = "测试项目API", businessType = BusinessType.DELETE)
@@ -196,7 +165,11 @@ public class TestProjectApiController extends BaseController {
     public R<Void> remove(@PathVariable Long[] testProjectApiIds) {
         List<Long> idList = Convert.toLongList(testProjectApiIds);
         for (Long id : idList) {
-            requireApiCapability(id, TestProjectMemberPerm.API_REMOVE);
+            TestProjectApiResult api = testProjectApiService.selectTestProjectApiResult(id);
+            if (api == null || api.getTestProjectId() == null) {
+                throw new com.qualitest.common.exception.ServiceException("接口不存在");
+            }
+            testProjectMemberService.requirePerm(api.getTestProjectId(), TestProjectMemberPerm.API_REMOVE);
         }
         return toR(testProjectApiService.logicDeleteTestProjectApiByIdList(idList));
     }

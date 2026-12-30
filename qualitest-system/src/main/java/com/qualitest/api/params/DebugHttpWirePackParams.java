@@ -10,9 +10,13 @@ import java.util.Map;
  * 调试台装箱入参。value 保持原文，服务端不替换 {{…}}。
  * path、query、Cookie、urlencoded 用参数行；普通请求头是已经选好的名字到值。
  * 同时带上 method、body.mode、JSON 正文和 text/xml 正文，供服务端装箱可序列化正文。
+ * testProjectId 供入口按该项目校验接口查看权限，不参与 URL 拼接。
  */
 @Data
 public class DebugHttpWirePackParams {
+
+    /** 当前项目 id。入口按该项目校验接口查看权限，装箱逻辑本身不使用该字段。 */
+    private Long testProjectId;
 
     /** 环境 baseUrl */
     private String baseUrl;

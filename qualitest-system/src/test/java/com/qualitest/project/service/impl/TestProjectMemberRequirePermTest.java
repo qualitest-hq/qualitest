@@ -25,13 +25,13 @@ import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.when;
 
 /**
- * 测谁：TestProjectMemberServiceImpl.requireCapability 门禁。
- * 边界：有权限放行；缺权限抛 ServiceException；sysAdmin 虚拟角色全开。
- * 单跑：mvn test -DskipTests=false -pl qualitest-system -am -Dtest=TestProjectMemberRequireCapabilityTest
+ * 测谁：成员服务的项目权限校验。
+ * 边界：有权限放行；缺权限抛业务异常；平台超管虚拟角色全开。非成员也会拒绝。
+ * 单跑：mvn test -DskipTests=false -pl qualitest-system -am -Dtest=TestProjectMemberRequirePermTest
  */
 @ExtendWith(MockitoExtension.class)
 @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
-class TestProjectMemberRequireCapabilityTest {
+class TestProjectMemberRequirePermTest {
 
     @Mock
     private ITestProjectMemberRoleService testProjectMemberRoleService;
@@ -41,19 +41,19 @@ class TestProjectMemberRequireCapabilityTest {
 
     /**
      * 前提：角色权限集含 flow:run。
-     * 期望：requireCapability 不抛异常。
+     * 期望：requirePerm 不抛异常。
      */
     @Test
     @Order(1)
-    @DisplayName("角色含目标权限时 requireCapability 放行")
-    void requireCapability_allowsWhenPermPresent() {
+    @DisplayName("角色含目标权限时 requirePerm 放行")
+    void requirePerm_allowsWhenPermPresent() {
         TestProjectMemberServiceImpl spy = spy(memberService);
         doReturn(TestProjectMemberRole.BACKEND.getCode())
                 .when(spy).getCheckProjectMemberRole(anyLong(), anyLong());
         when(testProjectMemberRoleService.listPermCodesByRoleKey(TestProjectMemberRole.BACKEND.getCode()))
                 .thenReturn(Set.of(TestProjectMemberPerm.FLOW_RUN.getCode()));
 
-        assertDoesNotThrow(() -> spy.requireCapability(1L, 9L, TestProjectMemberPerm.FLOW_RUN));
+        assertDoesNotThrow(() -> spy.requirePerm(1L, 9L, TestProjectMemberPerm.FLOW_RUN));
     }
 
     /**
@@ -62,8 +62,8 @@ class TestProjectMemberRequireCapabilityTest {
      */
     @Test
     @Order(2)
-    @DisplayName("角色缺权限时 requireCapability 抛错")
-    void requireCapability_rejectsWhenPermMissing() {
+    @DisplayName("角色缺权限时 requirePerm 抛错")
+    void requirePerm_rejectsWhenPermMissing() {
         TestProjectMemberServiceImpl spy = spy(memberService);
         doReturn(TestProjectMemberRole.TESTER.getCode())
                 .when(spy).getCheckProjectMemberRole(anyLong(), anyLong());
@@ -71,7 +71,7 @@ class TestProjectMemberRequireCapabilityTest {
                 .thenReturn(new LinkedHashSet<>(Set.of(TestProjectMemberPerm.API_VIEW.getCode())));
 
         assertThrows(ServiceException.class,
-                () -> spy.requireCapability(1L, 9L, TestProjectMemberPerm.FLOW_EDIT));
+                () -> spy.requirePerm(1L, 9L, TestProjectMemberPerm.FLOW_EDIT));
     }
 
     /**
@@ -81,13 +81,13 @@ class TestProjectMemberRequireCapabilityTest {
     @Test
     @Order(3)
     @DisplayName("sysAdmin 角色权限目录为全量时放行任意点")
-    void requireCapability_sysAdminViaRoleServiceAllCodes() {
+    void requirePerm_sysAdminViaRoleServiceAllCodes() {
         TestProjectMemberServiceImpl spy = spy(memberService);
         doReturn(TestProjectMemberRole.SYS_ADMIN.getCode())
                 .when(spy).getCheckProjectMemberRole(anyLong(), anyLong());
         when(testProjectMemberRoleService.listPermCodesByRoleKey(TestProjectMemberRole.SYS_ADMIN.getCode()))
                 .thenReturn(new LinkedHashSet<>(TestProjectMemberPerm.allCodes()));
 
-        assertDoesNotThrow(() -> spy.requireCapability(1L, 1L, TestProjectMemberPerm.PROJECT_DELETE));
+        assertDoesNotThrow(() -> spy.requirePerm(1L, 1L, TestProjectMemberPerm.PROJECT_DELETE));
     }
 }

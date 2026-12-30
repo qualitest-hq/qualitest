@@ -308,11 +308,12 @@
         @add-to-chat="onAddNodeToChat"
         @delete="onDeleteNodeFromMenu"
     />
+    <!-- 项目设置抽屉：Token、鉴权区按当前用户在该项目的权限列表显隐；模板画布不打开 -->
     <ProjectSettingDrawer
         v-if="!isTemplateCanvas"
         v-model:visible="projectSettingDrawerVisible"
         v-model:http-transport="projectHttpTransport"
-        :capabilities="capabilities"
+        :perms="perms"
         :drawer-title="drawerTitle"
         :forward-available="forwardAvail.available"
         :setting-context="settingContext"
@@ -332,7 +333,7 @@
  * 测试流画布根布局。
  * 负责顶栏、三栏 Grid、VueFlow 挂载，以及子面板无法内聚的共享 CSS 变量与 .btn。
  * 顶栏保存/AI/排版等操作经 useFlowCanvasPermissions 校验项目权限；
- * 项目设置抽屉复用 useProjectSettingDrawer 的 capabilities 控制 Token 与鉴权区。
+ * 项目设置抽屉复用 useProjectSettingDrawer 的 perms 控制 Token 与鉴权区。
  */
 import { Background } from '@vue-flow/background'
 import { VueFlow } from '@vue-flow/core'
@@ -426,7 +427,7 @@ const backLabel = computed(() => props.backLabel)
 const stagingStore = useAiStagingStore()
 const stagingPendingCount = computed(() => stagingStore.pendingCount)
 
-/** 画布编辑门禁：模板只读 ∩ 菜单 ∩ capabilities（未加载不放行） */
+/** 画布编辑门禁：模板只读 ∩ 菜单 ∩ perms（未加载不放行） */
 const {
   canUseAiDesign,
   canEditFlow,
@@ -444,12 +445,12 @@ const externalSyncProjectId = computed(() =>
 )
 const externalSyncEnabled = computed(() => !isTemplateCanvas.value && !!externalSyncTestFlowId.value)
 
-/** 项目设置抽屉；capabilities 来自 myProjectContext，传给 ProjectSettingDrawer */
+/** 项目设置抽屉；perms 来自 myProjectContext，传给 ProjectSettingDrawer */
 const {
   projectSettingDrawerVisible,
   activeTestProjectId,
   settingContext,
-  capabilities,
+  perms,
   settingLoading,
   settingForm,
   projectHttpTransport,

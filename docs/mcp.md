@@ -49,7 +49,7 @@ English: [mcp.en.md](./mcp.en.md)
 
 1. 登录质衡 → 打开目标 **测试项目** → **项目设置**，生成 / 复制 **Project Token**（刷新后旧 Token 立即失效）。
 2. 同页「Cursor MCP」卡片可一键复制完整 `mcp.json` 片段；也可按下方模板手写。
-3. （可选）在 **成员角色** 为 Token 所属成员勾选 MCP 能力：`mcp:flow:write`（写流）、`mcp:run`（跑流）、`mcp:api:import`（导接口）；通常还要有 `mcp:read`。
+3. （可选）在 **成员角色** 为 Token 所属成员勾选 MCP 项目权限：`mcp:flow:write`（写流）、`mcp:run`（跑流）、`mcp:api:import`（导接口）；通常还要有 `mcp:read`。
 4. 改角色权限后**必须重连或刷新 MCP**，否则编辑器常仍只列旧工具列表（服务端不主动推送工具列表变更）。
 5. （可选）顶栏「MCP 造流 Agent 规程」：弹窗按编辑器切换（Cursor / Claude Code / Copilot / Windsurf / Continue / Trae / AGENTS.md），复制后保存到对应规则文件；也可在已接 MCP 的编辑器里用示例「同步/更新本地 Skill」从 Prompt 生成带 `guideVersion` 的 Cursor Skill。
 

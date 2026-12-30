@@ -20,7 +20,12 @@ import org.springframework.web.bind.annotation.*;
 import java.util.List;
 
 /**
- * 测试流分组Controller
+ * 测试流分组接口。
+ * 列表、树须带项目 id，并要求该项目的 flow:view。
+ * 按分组 id 访问时先查库所属项目再判定权限。
+ * 新增要求请求体项目具备 flow:edit。
+ * 修改按库中所属项目校验 flow:edit，并把项目 id 钉回库中值。
+ * 批量删除在方法内按每条分组所属项目校验 flow:edit。
  *
  * @author qualitest
  * @date 2026-09-24
@@ -34,63 +39,49 @@ public class TestFlowGroupController extends BaseController {
     private final ITestProjectMemberService testProjectMemberService;
 
     /**
-     * 查询测试流分组列表；指定项目时需查看测试流与跑流记录权限。
+     * 查询测试流分组列表。须带项目 id，并具备该项目的 flow:view。
      */
-    @PreAuthorize("@ss.hasPermi('project:testProject:list')")
+    @PreAuthorize("@ss.hasPermi('project:testProject:list') and @ps.hasPermi(#params.testProjectId, 'flow:view')")
     @GetMapping("/list")
     public TableDataInfo list(TestFlowGroupParams params) {
-        if (params.getTestProjectId() == null) {
-            throw new ServiceException("testProjectId 不能为空");
-        }
-        testProjectMemberService.requireCapability(params.getTestProjectId(), TestProjectMemberPerm.FLOW_VIEW);
         List<TestFlowGroupResult> list = testFlowGroupService.selectTestFlowGroupResultList(params);
         return getDataTable(list);
     }
 
     /**
-     * 查询测试流分组树；需查看测试流与跑流记录权限。
+     * 查询测试流分组树。须带项目 id，并具备该项目的 flow:view。项目 id 为空时判定失败。
      */
-    @PreAuthorize("@ss.hasPermi('project:testProject:list')")
+    @PreAuthorize("@ss.hasPermi('project:testProject:list') and @ps.hasPermi(#testProjectId, 'flow:view')")
     @GetMapping("/tree")
     public R<List<TestFlowGroupResult>> tree(@RequestParam("testProjectId") Long testProjectId) {
-        if (testProjectId == null) {
-            throw new ServiceException("testProjectId 不能为空");
-        }
-        testProjectMemberService.requireCapability(testProjectId, TestProjectMemberPerm.FLOW_VIEW);
         return ok(testFlowGroupService.selectTestFlowGroupTree(testProjectId));
     }
 
     /**
-     * 获取测试流分组详细信息；需查看测试流与跑流记录权限。
+     * 获取测试流分组详细信息。按分组 id 查库所属项目，再要求该项目的 flow:view。
      */
-    @PreAuthorize("@ss.hasPermi('project:testProject:query')")
+    @PreAuthorize("@ss.hasPermi('project:testProject:query') and @ps.hasFlowGroupPermi(#flowGroupId, 'flow:view')")
     @GetMapping("/{flowGroupId}")
     public R<TestFlowGroupResult> getInfo(@PathVariable("flowGroupId") Long flowGroupId) {
-        TestFlowGroupResult result = testFlowGroupService.selectTestFlowGroupResult(flowGroupId);
-        if (result != null && result.getTestProjectId() != null) {
-            testProjectMemberService.requireCapability(result.getTestProjectId(), TestProjectMemberPerm.FLOW_VIEW);
-        }
-        return ok(result);
+        return ok(testFlowGroupService.selectTestFlowGroupResult(flowGroupId));
     }
 
     /**
-     * 新增测试流分组；需编辑测试流与分组权限。
+     * 新增测试流分组。须具备请求体项目的 flow:edit。项目 id 为空时判定失败。
      */
-    @PreAuthorize("@ss.hasPermi('project:testProject:add')")
+    @PreAuthorize("@ss.hasPermi('project:testProject:add') and @ps.hasPermi(#testFlowGroup.testProjectId, 'flow:edit')")
     @Log(title = "测试流分组", businessType = BusinessType.INSERT)
     @PostMapping
     public R<Void> add(@RequestBody TestFlowGroup testFlowGroup) {
-        if (testFlowGroup.getTestProjectId() == null) {
-            throw new ServiceException("testProjectId 不能为空");
-        }
-        testProjectMemberService.requireCapability(testFlowGroup.getTestProjectId(), TestProjectMemberPerm.FLOW_EDIT);
         return toR(testFlowGroupService.insertTestFlowGroup(testFlowGroup));
     }
 
     /**
-     * 修改测试流分组；需编辑测试流与分组权限。
+     * 修改测试流分组。
+     * 按分组 id 查库所属项目，再要求该项目的 flow:edit。
+     * 写库前把项目 id 钉回库中值，禁止改挂项目。
      */
-    @PreAuthorize("@ss.hasPermi('project:testProject:edit')")
+    @PreAuthorize("@ss.hasPermi('project:testProject:edit') and @ps.hasFlowGroupPermi(#testFlowGroup.flowGroupId, 'flow:edit')")
     @Log(title = "测试流分组", businessType = BusinessType.UPDATE)
     @PutMapping
     public R<Void> edit(@RequestBody TestFlowGroup testFlowGroup) {
@@ -101,12 +92,12 @@ public class TestFlowGroupController extends BaseController {
         if (existing == null || (existing.getDelStatus() != null && existing.getDelStatus() != 0)) {
             throw new ServiceException("分组不存在");
         }
-        testProjectMemberService.requireCapability(existing.getTestProjectId(), TestProjectMemberPerm.FLOW_EDIT);
+        testFlowGroup.setTestProjectId(existing.getTestProjectId());
         return toR(testFlowGroupService.updateTestFlowGroup(testFlowGroup));
     }
 
     /**
-     * 删除测试流分组；需编辑测试流与分组权限。
+     * 删除测试流分组。批量 id 在方法内按每条分组所属项目校验 flow:edit。
      */
     @PreAuthorize("@ss.hasPermi('project:testProject:remove')")
     @Log(title = "测试流分组", businessType = BusinessType.DELETE)
@@ -115,9 +106,10 @@ public class TestFlowGroupController extends BaseController {
         List<Long> idList = Convert.toLongList(flowGroupIds);
         for (Long id : idList) {
             TestFlowGroupResult existing = testFlowGroupService.selectTestFlowGroupResult(id);
-            if (existing != null && existing.getTestProjectId() != null) {
-                testProjectMemberService.requireCapability(existing.getTestProjectId(), TestProjectMemberPerm.FLOW_EDIT);
+            if (existing == null || existing.getTestProjectId() == null) {
+                throw new ServiceException("分组不存在");
             }
+            testProjectMemberService.requirePerm(existing.getTestProjectId(), TestProjectMemberPerm.FLOW_EDIT);
         }
         return toR(testFlowGroupService.logicDeleteTestFlowGroupByIdList(idList));
     }

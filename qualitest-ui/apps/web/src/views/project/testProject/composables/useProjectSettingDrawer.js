@@ -1,7 +1,8 @@
 /**
  * 项目设置抽屉逻辑：拉取用户项目上下文、Token 与项目级 HTTP 调试传输。
- * 抽屉内多端鉴权、Token、MCP 区块是否可写/可见由 capabilities 控制；
- * MCP 工具范围由成员角色的 mcp:* 权限决定。
+ * 抽屉内多端鉴权是否可写看 project:edit；Token 与 MCP 区块是否可见看 token:use。
+ * MCP 工具范围由当前用户在项目中的 mcp 读、写流、跑流、导入接口权限决定。
+ * 拉取失败时权限列表清空，抽屉按无权限处理。
  */
 import { computed, reactive, ref } from 'vue'
 
@@ -10,7 +11,7 @@ import { refreshProjectTokenByProjectId } from '@/api/project/testProjectUserSet
 import { getHttpForwardAvailability, isWebDebugTransportSwitchable } from '@/transport/runtime'
 
 import { loadProjectDebugHttpTransport } from '../utils/debugHttpTransport'
-import { parseProjectCapabilities } from '../utils/projectCapabilities'
+import { parseProjectPerms } from '../utils/projectPerms'
 
 const TOOLBAR_NO_ENV_ID = '0'
 
@@ -19,8 +20,8 @@ export function useProjectSettingDrawer(getProxy) {
   const activeTestProjectId = ref(null)
   const activeProjectName = ref('')
   const settingContext = ref(null)
-  /** 当前用户项目权限 */
-  const capabilities = ref([])
+  /** 当前用户在该项目的权限编码列表 */
+  const perms = ref([])
   const settingLoading = ref(false)
   const projectHttpTransport = ref('browser')
 
@@ -71,7 +72,7 @@ export function useProjectSettingDrawer(getProxy) {
     }
   }
 
-  /** 拉取 setting 与 capabilities，供 Token 区与抽屉权限判断 */
+  /** 拉取个人设置与权限编码列表，供 Token 区与抽屉权限判断。失败时权限清空。 */
   function fetchProjectContext(drawerLoading = false) {
     const testProjectId = activeTestProjectId.value
     if (!testProjectId) {
@@ -84,12 +85,12 @@ export function useProjectSettingDrawer(getProxy) {
       .then((res) => {
         const setting = res.data?.setting ?? null
         settingContext.value = setting
-        capabilities.value = parseProjectCapabilities(res.data)
+        perms.value = parseProjectPerms(res.data)
         applySettingFromContext(setting)
       })
       .catch(() => {
         settingContext.value = null
-        capabilities.value = []
+        perms.value = []
         applySettingFromContext(null)
       })
       .finally(() => {
@@ -145,7 +146,7 @@ export function useProjectSettingDrawer(getProxy) {
     activeTestProjectId,
     activeProjectName,
     settingContext,
-    capabilities,
+    perms,
     settingLoading,
     settingForm,
     projectHttpTransport,

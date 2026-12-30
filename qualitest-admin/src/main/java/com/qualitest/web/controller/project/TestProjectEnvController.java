@@ -24,7 +24,12 @@ import java.util.List;
 import java.util.Objects;
 
 /**
- * 测试项目环境Controller
+ * 测试项目环境接口。
+ * 列表、导出须带项目 id，并要求该项目的 env:view。
+ * 按环境 id 访问时先查库所属项目再判定权限。
+ * 新增、排序要求请求中的项目具备 env:edit。
+ * 修改按库中所属项目校验 env:edit，并把项目 id 钉回库中值。
+ * 批量删除在方法内按每条环境所属项目校验 env:edit。
  *
  * @author qualitest
  * @date 2026-02-05
@@ -38,14 +43,11 @@ public class TestProjectEnvController extends BaseController {
     private final ITestProjectMemberService testProjectMemberService;
 
     /**
-     * 查询测试项目环境列表；指定项目时需查看环境权限。
+     * 查询测试项目环境列表。须带项目 id，并具备该项目的 env:view。
      */
-    @PreAuthorize("@ss.hasPermi('project:testProject:list')")
+    @PreAuthorize("@ss.hasPermi('project:testProject:list') and @ps.hasPermi(#params.testProjectId, 'env:view')")
     @GetMapping("/list")
     public TableDataInfo list(TestProjectEnvParams params) {
-        if (params.getTestProjectId() != null) {
-            testProjectMemberService.requireCapability(params.getTestProjectId(), TestProjectMemberPerm.ENV_VIEW);
-        }
         params.setUserId(SecurityUtils.getUserId());
         startPage();
         List<TestProjectEnvResult> list = testProjectEnvService.selectTestProjectEnvResultList(params);
@@ -53,15 +55,12 @@ public class TestProjectEnvController extends BaseController {
     }
 
     /**
-     * 导出测试项目环境列表；指定项目时需查看环境权限。
+     * 导出测试项目环境列表。须带项目 id，并具备该项目的 env:view。
      */
-    @PreAuthorize("@ss.hasPermi('project:testProject:export')")
+    @PreAuthorize("@ss.hasPermi('project:testProject:export') and @ps.hasPermi(#params.testProjectId, 'env:view')")
     @Log(title = "测试项目环境", businessType = BusinessType.EXPORT)
     @PostMapping("/export")
     public void export(HttpServletResponse response, TestProjectEnvParams params) {
-        if (params.getTestProjectId() != null) {
-            testProjectMemberService.requireCapability(params.getTestProjectId(), TestProjectMemberPerm.ENV_VIEW);
-        }
         params.setUserId(SecurityUtils.getUserId());
         List<TestProjectEnvResult> list = testProjectEnvService.selectTestProjectEnvResultList(params);
         ExcelUtil<TestProjectEnvResult> util = new ExcelUtil<>(TestProjectEnvResult.class);
@@ -69,28 +68,21 @@ public class TestProjectEnvController extends BaseController {
     }
 
     /**
-     * 获取测试项目环境详细信息；需查看环境权限。
+     * 获取测试项目环境详细信息。按环境 id 查库所属项目，再要求该项目的 env:view。
      */
-    @PreAuthorize("@ss.hasPermi('project:testProject:query')")
+    @PreAuthorize("@ss.hasPermi('project:testProject:query') and @ps.hasEnvPermi(#testProjectEnvId, 'env:view')")
     @GetMapping(value = "/{testProjectEnvId}")
     public R<TestProjectEnvResult> getInfo(@PathVariable("testProjectEnvId") Long testProjectEnvId) {
-        TestProjectEnvResult result = testProjectEnvService.selectTestProjectEnvResult(testProjectEnvId);
-        if (result != null && result.getTestProjectId() != null) {
-            testProjectMemberService.requireCapability(result.getTestProjectId(), TestProjectMemberPerm.ENV_VIEW);
-        }
-        return ok(result);
+        return ok(testProjectEnvService.selectTestProjectEnvResult(testProjectEnvId));
     }
 
     /**
-     * 新增测试项目环境；需编辑环境权限。
+     * 新增测试项目环境。须具备请求体项目的 env:edit。项目 id 为空时判定失败。
      */
-    @PreAuthorize("@ss.hasPermi('project:testProject:add')")
+    @PreAuthorize("@ss.hasPermi('project:testProject:add') and @ps.hasPermi(#testProjectEnv.testProjectId, 'env:edit')")
     @Log(title = "测试项目环境", businessType = BusinessType.INSERT)
     @PostMapping
     public R<Void> add(@RequestBody TestProjectEnv testProjectEnv) {
-        if (testProjectEnv.getTestProjectId() != null) {
-            testProjectMemberService.requireCapability(testProjectEnv.getTestProjectId(), TestProjectMemberPerm.ENV_EDIT);
-        }
         if (Objects.isNull(testProjectEnv.getUserId())) {
             testProjectEnv.setUserId(SecurityUtils.getUserId());
         }
@@ -98,34 +90,33 @@ public class TestProjectEnvController extends BaseController {
     }
 
     /**
-     * 修改测试项目环境；需编辑环境权限。
+     * 修改测试项目环境。
+     * 按环境 id 查库所属项目，再要求该项目的 env:edit。
+     * 写库前把项目 id 钉回库中值，禁止改挂项目。
      */
-    @PreAuthorize("@ss.hasPermi('project:testProject:edit')")
+    @PreAuthorize("@ss.hasPermi('project:testProject:edit') and @ps.hasEnvPermi(#testProjectEnv.testProjectEnvId, 'env:edit')")
     @Log(title = "测试项目环境", businessType = BusinessType.UPDATE)
     @PutMapping
     public R<Void> edit(@RequestBody TestProjectEnv testProjectEnv) {
-        Long projectId = testProjectEnv.getTestProjectId();
-        if (projectId == null && testProjectEnv.getTestProjectEnvId() != null) {
-            TestProjectEnvResult existing = testProjectEnvService.selectTestProjectEnvResult(
-                    testProjectEnv.getTestProjectEnvId());
-            if (existing != null) {
-                projectId = existing.getTestProjectId();
-            }
+        if (testProjectEnv.getTestProjectEnvId() == null) {
+            throw new com.qualitest.common.exception.ServiceException("testProjectEnvId 不能为空");
         }
-        if (projectId != null) {
-            testProjectMemberService.requireCapability(projectId, TestProjectMemberPerm.ENV_EDIT);
+        TestProjectEnvResult existing = testProjectEnvService.selectTestProjectEnvResult(
+                testProjectEnv.getTestProjectEnvId());
+        if (existing == null) {
+            throw new com.qualitest.common.exception.ServiceException("环境不存在");
         }
+        testProjectEnv.setTestProjectId(existing.getTestProjectId());
         return toR(testProjectEnvService.updateTestProjectEnv(testProjectEnv));
     }
 
     /**
-     * 拖动排序（批量更新 sort_num）；需编辑环境权限。
+     * 拖动排序（批量更新 sort_num）。须具备请求体项目的 env:edit。
      */
-    @PreAuthorize("@ss.hasPermi('project:testProject:edit')")
+    @PreAuthorize("@ss.hasPermi('project:testProject:edit') and @ps.hasPermi(#params.testProjectId, 'env:edit')")
     @Log(title = "测试项目环境排序", businessType = BusinessType.UPDATE)
     @PutMapping("/reorder")
     public R<Void> reorder(@RequestBody TestProjectEnvReorderParams params) {
-        testProjectMemberService.requireCapability(params.getTestProjectId(), TestProjectMemberPerm.ENV_EDIT);
         testProjectEnvService.reorderTestProjectEnvs(
                 params.getTestProjectId(),
                 params.getOrderedEnvIds(),
@@ -134,7 +125,7 @@ public class TestProjectEnvController extends BaseController {
     }
 
     /**
-     * 删除测试项目环境；需编辑环境权限。
+     * 删除测试项目环境。批量 id 在方法内按每条环境所属项目校验 env:edit。
      */
     @PreAuthorize("@ss.hasPermi('project:testProject:remove')")
     @Log(title = "测试项目环境", businessType = BusinessType.DELETE)
@@ -143,9 +134,10 @@ public class TestProjectEnvController extends BaseController {
         List<Long> idList = Convert.toLongList(testProjectEnvIds);
         for (Long id : idList) {
             TestProjectEnvResult existing = testProjectEnvService.selectTestProjectEnvResult(id);
-            if (existing != null && existing.getTestProjectId() != null) {
-                testProjectMemberService.requireCapability(existing.getTestProjectId(), TestProjectMemberPerm.ENV_EDIT);
+            if (existing == null || existing.getTestProjectId() == null) {
+                throw new com.qualitest.common.exception.ServiceException("环境不存在");
             }
+            testProjectMemberService.requirePerm(existing.getTestProjectId(), TestProjectMemberPerm.ENV_EDIT);
         }
         return toR(testProjectEnvService.logicDeleteTestProjectEnvByIdList(idList));
     }

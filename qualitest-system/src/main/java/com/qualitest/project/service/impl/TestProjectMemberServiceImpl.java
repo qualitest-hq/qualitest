@@ -28,7 +28,9 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * 测试项目成员Service业务层处理
+ * 测试项目成员服务。
+ * 项目权限判定走 requirePerm / hasPerm / listPerms：先确认成员角色，再按角色权限编码判断。
+ * hasPerm 遇到非成员会抛业务异常，而不是返回 false。
  *
  * @author qualitest
  * @date 2026-02-05
@@ -402,47 +404,52 @@ public class TestProjectMemberServiceImpl implements ITestProjectMemberService {
     }
 
     /**
-     * 校验当前登录用户在项目下具备指定权限，不满足则抛业务异常
+     * 校验当前登录用户在项目下具备指定权限，不满足则抛业务异常。
+     * 内部转到带用户 id 的重载。
      *
      * @param testProjectId 项目 id
      * @param perm 权限
      */
     @Override
-    public void requireCapability(Long testProjectId, TestProjectMemberPerm perm) {
-        requireCapability(testProjectId, SecurityUtils.getUserId(), perm);
+    public void requirePerm(Long testProjectId, TestProjectMemberPerm perm) {
+        requirePerm(testProjectId, SecurityUtils.getUserId(), perm);
     }
 
     /**
-     * 校验指定用户在项目下具备指定权限，不满足则抛业务异常
+     * 校验指定用户在项目下具备指定权限，不满足则抛业务异常。
+     * 权限对象为空时直接拒绝。
      *
      * @param testProjectId 项目 id
      * @param userId 用户 id
      * @param perm 权限
      */
     @Override
-    public void requireCapability(Long testProjectId, Long userId, TestProjectMemberPerm perm) {
+    public void requirePerm(Long testProjectId, Long userId, TestProjectMemberPerm perm) {
         if (perm == null) {
             throw new ServiceException("权限不能为空");
         }
-        if (!hasCapability(testProjectId, userId, perm)) {
+        if (!hasPerm(testProjectId, userId, perm)) {
             throw new ServiceException("当前角色无权限：" + perm.getName());
         }
     }
 
     /**
      * 返回当前登录用户在项目下的权限 code 集合。
+     * 非成员会在角色解析时失败。
      *
      * @param testProjectId 项目 id
      * @return 权限 code 集合
      */
     @Override
-    public Set<String> listCapabilities(Long testProjectId) {
+    public Set<String> listPerms(Long testProjectId) {
         String roleKey = getCheckProjectMemberRole(testProjectId);
         return testProjectMemberRoleService.listPermCodesByRoleKey(roleKey);
     }
 
     /**
      * 判断指定用户是否在项目下具备某权限。
+     * 先解析该用户在项目中的成员角色；非成员抛业务异常。
+     * 再看该角色的权限编码集合是否包含目标权限。
      *
      * @param testProjectId 项目 id
      * @param userId 用户 id
@@ -450,7 +457,7 @@ public class TestProjectMemberServiceImpl implements ITestProjectMemberService {
      * @return 角色权限集合含该 code 时为 true
      */
     @Override
-    public boolean hasCapability(Long testProjectId, Long userId, TestProjectMemberPerm perm) {
+    public boolean hasPerm(Long testProjectId, Long userId, TestProjectMemberPerm perm) {
         String roleKey = getCheckProjectMemberRole(testProjectId, userId);
         return testProjectMemberRoleService.listPermCodesByRoleKey(roleKey).contains(perm.getCode());
     }

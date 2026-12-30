@@ -28,7 +28,9 @@ import java.util.List;
 import java.util.Objects;
 
 /**
- * 测试项目用户设置Service业务层处理
+ * 测试项目用户设置服务。
+ * 校验项目 Token 时，Token 行存在后仍复核该用户仍是项目成员，且仍具备 token:use。
+ * 退项或角色失权后，旧 Token 不能再通过校验。
  *
  * @author qualitest
  * @date 2026-02-09
@@ -277,7 +279,10 @@ public class TestProjectUserSettingServiceImpl implements ITestProjectUserSettin
     }
 
     /**
-     * 验证项目Token
+     * 校验项目 Token。
+     * Token 为空或不存在时失败；行上缺项目或用户时视为无效。
+     * 通过后仍复核该用户仍是项目成员，且仍具备使用项目 Token 的权限。
+     * 退项或角色失权后，旧 Token 不能再通过校验。
      *
      * @param projectToken 项目Token
      * @return 测试项目用户设置
@@ -292,6 +297,12 @@ public class TestProjectUserSettingServiceImpl implements ITestProjectUserSettin
         if (setting == null) {
             throw new ServiceException("Token 不存在");
         }
+        if (setting.getTestProjectId() == null || setting.getUserId() == null) {
+            throw new ServiceException("Token 无效");
+        }
+        // 复核成员仍在且仍具备 token:use；退项或角色失权后旧 Token 立即失效
+        testProjectMemberService.requirePerm(
+                setting.getTestProjectId(), setting.getUserId(), TestProjectMemberPerm.TOKEN_USE);
         return setting;
     }
 

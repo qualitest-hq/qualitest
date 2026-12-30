@@ -242,12 +242,10 @@
         </trim>
     </insert>
 
+    <!-- 更新测试流。不改 test_project_id，避免把流改挂到其他项目。 -->
     <update id="updateTestFlow" parameterType="TestFlow">
         update test_flow
         <trim prefix="SET" suffixOverrides=",">
-            <if test="testProjectId != null">
-                test_project_id = #{testProjectId},
-            </if>
             <if test="flowGroupId != null">
                 flow_group_id = #{flowGroupId},
             </if>

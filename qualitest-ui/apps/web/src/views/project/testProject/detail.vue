@@ -343,10 +343,11 @@
                 :test-project-id="testProjectId"
             />
 
+            <!-- 项目设置抽屉：Token、鉴权区按当前用户在该项目的权限列表显隐 -->
             <ProjectSettingDrawer
                 v-model:visible="projectSettingDrawerVisible"
                 v-model:http-transport="projectHttpTransport"
-                :capabilities="projectCapabilities"
+                :perms="projectPerms"
                 :forward-available="forwardAvail.available"
                 :setting-loading="settingLoading"
                 :setting-form="settingForm"
@@ -383,7 +384,7 @@
 <script name="TestProjectDetail" setup>
 import {getTestProject, myProjectContext} from '@/api/project/testProject'
 import {checkPermi} from '@/utils/permission'
-import {hasProjectCapability, parseProjectCapabilities} from './utils/projectCapabilities'
+import {hasProjectPerm, parseProjectPerms} from './utils/projectPerms'
 import {getTestProjectApi} from '@/api/project/testProjectApi'
 import {listTestProjectEnv} from '@/api/project/testProjectEnv'
 import {
@@ -427,19 +428,19 @@ const tagsViewStore = useTagsViewStore()
 const testProjectId = ref(route.params.testProjectId)
 /** `myProjectContext` 返回的 setting；非 null 时抽屉展示 Token 区（Token 可能仍为空字符串） */
 const settingContext = ref(null)
-/** 当前登录用户在本项目的细粒度权限，传入项目设置抽屉控制 Token/鉴权等区块 */
-const projectCapabilities = ref([])
+/** 当前登录用户在本项目的权限编码列表，传入项目设置抽屉控制 Token 与鉴权区块 */
+const projectPerms = ref([])
 /** 判断当前用户是否具备某项目权限 code，供 Tab/工具栏/对话框只读或隐藏 */
-const hasCap = (code) => hasProjectCapability(projectCapabilities.value, code)
-const canViewEnv = computed(() => hasCap('env:view'))
-const canEditEnv = computed(() => hasCap('env:edit'))
-const canViewAsset = computed(() => hasCap('asset:view'))
-const canEditAsset = computed(() => hasCap('asset:edit'))
-const canUseApiAi = computed(() => hasCap('ai:api:design'))
-const canViewFlow = computed(() => hasCap('flow:view'))
-const canViewSuite = computed(() => hasCap('suite:view'))
-const canAddApi = computed(() => hasCap('api:add'))
-const canEditApi = computed(() => hasCap('api:edit'))
+const hasPerm = (code) => hasProjectPerm(projectPerms.value, code)
+const canViewEnv = computed(() => hasPerm('env:view'))
+const canEditEnv = computed(() => hasPerm('env:edit'))
+const canViewAsset = computed(() => hasPerm('asset:view'))
+const canEditAsset = computed(() => hasPerm('asset:edit'))
+const canUseApiAi = computed(() => hasPerm('ai:api:design'))
+const canViewFlow = computed(() => hasPerm('flow:view'))
+const canViewSuite = computed(() => hasPerm('suite:view'))
+const canAddApi = computed(() => hasPerm('api:add'))
+const canEditApi = computed(() => hasPerm('api:edit'))
 /** 有挂载 query（或包 list）时显示项目内「插件挂载」入口；装包总管在侧栏 */
 const canOpenPlugins = computed(() =>
   checkPermi(['project:testPluginProjectMount:query', 'project:testPluginPackage:list']),
@@ -1034,7 +1035,8 @@ function applySettingFromContext(setting) {
 }
 
 /**
- * 拉取当前用户项目上下文：成员 setting、capabilities，并同步到表单。
+ * 拉取当前用户项目上下文：个人设置和权限编码列表，并同步到表单。
+ * 失败时权限列表清空，详情页按钮按无权限隐藏。
  * @param {{ drawerLoading?: boolean }} opts drawerLoading 为 true 时用于抽屉打开的 loading 态
  */
 function fetchProjectContext(opts = {}) {
@@ -1046,12 +1048,13 @@ function fetchProjectContext(opts = {}) {
       .then((res) => {
         const setting = res.data?.setting ?? null
         settingContext.value = setting
-        projectCapabilities.value = parseProjectCapabilities(res.data)
+        // 详情页按钮按当前用户在本项目的权限编码显隐
+        projectPerms.value = parseProjectPerms(res.data)
         applySettingFromContext(setting)
       })
       .catch(() => {
         settingContext.value = null
-        projectCapabilities.value = []
+        projectPerms.value = []
         applySettingFromContext(null)
       })
       .finally(() => {

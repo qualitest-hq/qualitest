@@ -53,7 +53,7 @@ file 类型素材走堂 U 上传。引用语法 `{{asset.<key>.<field>}}`，与�
 
 **页面入口**：项目详情工具栏「素材库」。
 
-**主要 HTTP**（前缀 `/project/testProjectAsset`）：`/list`、`/byKey`、详情、新增、修改、删除。能力码 `asset:view` / `asset:edit`。
+**主要 HTTP**（前缀 `/project/testProjectAsset`）：`/list`、`/byKey`、详情、新增、修改、删除。项目权限码 `asset:view` / `asset:edit`。
 
 ## 主流程
 

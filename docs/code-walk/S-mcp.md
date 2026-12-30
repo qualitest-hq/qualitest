@@ -1,6 +1,6 @@
 # S · MCP 与外部 Agent
 
-> 课表第 20 堂。Streamable HTTP JSON-RPC、项目 Token、与造流工具共用实现。能力由成员角色 `mcp:*` 决定。
+> 课表第 20 堂。Streamable HTTP JSON-RPC、项目 Token、与造流工具共用实现。MCP 项目权限由成员角色 `mcp:*` 决定，门控委托 `hasPerm`。
 
 ## 过完应能回答
 
@@ -14,7 +14,7 @@
 
 Token 仍是 `test_project_user_setting.project_token`，绑定项目 + 用户。头名 `X-Project-Token`，路径 `/api/project/mcp`。
 
-能力来自成员角色权限码，经 [McpProjectGateResolver.java](../../qualitest-system/src/main/java/com/qualitest/ai/mcp/McpProjectGateResolver.java) 收成 [McpProjectGates.java](../../qualitest-system/src/main/java/com/qualitest/ai/mcp/McpProjectGates.java)：
+项目权限来自成员角色权限码，经 [McpProjectGateResolver.java](../../qualitest-system/src/main/java/com/qualitest/ai/mcp/McpProjectGateResolver.java) 委托 `hasPerm` 后收成 [McpProjectGates.java](../../qualitest-system/src/main/java/com/qualitest/ai/mcp/McpProjectGates.java)：
 
 | 码 | 作用 |
 |---|---|
@@ -102,7 +102,7 @@ Token 只证明身份。角色没有对应 `mcp:*` 时，工具列表里就不�
 
 ## 减复杂度
 
-- **留**：Token 证明身份，能力看角色 `mcp:*`。  
+- **留**：Token 证明身份，MCP 项目权限看角色 `mcp:*`。  
   Token 只回答「是不是这个项目的这个人」。默认只读、能不能写流，看成员角色。把写权做进 Token，改角色后旧 Token 仍能写，或者刷新 Token 就丢掉权限模型。
 
 - **收**：与 Web 共用工具和 merger；CALL / TURN 只是落库时机不同。  
@@ -118,6 +118,6 @@ Token 只证明身份。角色没有对应 `mcp:*` 时，工具列表里就不�
 
 ## 自测
 
-- [ ] 知道默认只读、能力在角色不在 Token  
+- [ ] 知道默认只读、MCP 项目权限在角色不在 Token  
 - [ ] 能对比 MCP 写库与 Staging 确认  
 - [ ] 知道改权限后要重连

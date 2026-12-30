@@ -18,7 +18,7 @@
 
 没有列表页。读取走 C 的 `GET /project/testProject/myProjectContext`。若行不存在，`getUserSettingForProjectSetting` 会在「是成员或超管、且项目里已有环境」时自动建一行。
 
-Token 给 IDEA 导入和 MCP 用，见堂 00。刷新需要能力 `token:use`。
+Token 给 IDEA 导入和 MCP 用，见堂 00。刷新需要项目权限 `token:use`。校验 Token 时复核该用户仍是成员且仍有 `token:use`。
 
 ## 走读路径
 
@@ -61,7 +61,7 @@ Token 给 IDEA 导入和 MCP 用，见堂 00。刷新需要能力 `token:use`。
 
 ## 交界
 
-- **D**：入项 / 退项时建行或清理；Token 能力  
+- **D**：入项 / 退项时建行或清理；Token 权限 `token:use`  
 - **E**：`test_project_env_id` 必须指向仍存在的环境  
 - **00 / G / S**：Token 校验  
 - **C**：`myProjectContext` 把偏好一并返回

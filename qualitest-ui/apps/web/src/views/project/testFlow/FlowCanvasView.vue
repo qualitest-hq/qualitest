@@ -16,7 +16,8 @@
 /**
  * 测试流画布页入口。
  * 负责加载/保存流、全屏与离开页未保存拦截；
- * 进入页隐藏全局侧栏，离开恢复。initFlow 时拉取 loadMemberCapabilities 供画布权限判断。
+ * 进入页隐藏全局侧栏，离开恢复。
+ * initFlow 时拉取当前用户在本项目的权限列表，未加载完时画布不放行编辑、跑流和造流助手。
  * 画布校验（含 API 语义）由 useFlowValidation → validate?stage=canvas，不再平行 apiHealth preview。
  */
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
@@ -82,7 +83,7 @@ async function initFlow() {
     await Promise.all([
       store.loadProjectAuthProfiles(),
       store.loadProjectApiCatalog(),
-      store.loadMemberCapabilities(),
+      store.loadMemberPerms(),
       loadProjectName(testProjectId),
       loadProjectEnvs(),
       runLib.loadRuns(testFlowId),

@@ -15,6 +15,7 @@ import {packHttpWire} from '@/api/test/httpWire'
 
 /**
  * API 调试发送：先让服务端装箱 URL、请求头和可序列化正文，再执行请求与前后置脚本。
+ * 装箱、取素材、前后置脚本、转发都带当前接口所属项目 id，供服务端校验接口查看权限。
  * form-data 文件与 binary 仍由浏览器组。
  *
  * @param {object} props
@@ -38,6 +39,8 @@ export function useApiDebugSend(props, draft, bodyJson, proxy, script) {
   } = draft
   const {buildJsonBodyDataForSend} = bodyJson
   const {scriptState, buildEnvironmentMap, applyServerState} = script
+  /** 当前接口所属项目 id，发送链路各步共用 */
+  const testProjectId = () => props.apiDetail?.testProjectId
 
   const debugScriptTestsBadge = computed(() => (debugResponse.value.scriptTests || []).length)
 
@@ -79,6 +82,8 @@ export function useApiDebugSend(props, draft, bodyJson, proxy, script) {
     let packed
     try {
       packed = await packHttpWire({
+        // 装箱接口按项目校验接口查看权限
+        testProjectId: testProjectId(),
         baseUrl: base,
         apiPath: draftApiPath.value || '',
         method,
@@ -141,9 +146,9 @@ export function useApiDebugSend(props, draft, bodyJson, proxy, script) {
     return {fullUrl, method, headers, data}
   }
 
-  /** 前置脚本之后再取素材，把 url / headers / body 里的 {{env/asset/flow}} 换成当前值。 */
+  /** 前置脚本之后再取素材，把 url / headers / body 里的 {{env/asset/flow}} 换成当前值。取素材按当前项目 id 请求。 */
   async function resolveSendPlaceholders(built) {
-    const projectId = props.apiDetail?.testProjectId
+    const projectId = testProjectId()
     let assetEntries = []
     if (projectId != null) {
       try {
@@ -215,6 +220,8 @@ export function useApiDebugSend(props, draft, bodyJson, proxy, script) {
     }
     let sendBuilt = built
     const scriptSession = {
+      // 前后置脚本接口按项目校验接口查看权限
+      testProjectId: testProjectId(),
       variables: {...(scriptState.value.variables ?? {})},
       globals: {...(scriptState.value.globals ?? {})},
       environment: buildEnvironmentMap()
@@ -247,7 +254,8 @@ export function useApiDebugSend(props, draft, bodyJson, proxy, script) {
       const {fullUrl, method, headers, data} = sendBuilt
       const result = await executeDebugRequest(
           {fullUrl, method, headers, data},
-          {transportMode: props.httpTransportMode}
+          // 服务端转发时把项目 id 写入转发体，供转发接口校验权限
+          {transportMode: props.httpTransportMode, testProjectId: testProjectId()}
       )
       debugResponse.value = {
         sent: true,

@@ -51,7 +51,7 @@ Web 没有独立导入页。入口是 IDEA 插件与 MCP 工具 `import_apis`。
 
 **主要 HTTP**
 
-- `POST /api/project/importApis`：`@Anonymous` + 项目 Token；能力 `plugin:api:import`  
+- `POST /api/project/importApis`：`@Anonymous` + 项目 Token；入口验 `plugin:api:import`  
 - MCP `import_apis`：映射后进入同一 `IApiImportService.importApis`
 
 导入只认当前字段名（如 `headerParams` / [requestValue.ts](../../qualitest-ui/apps/web/src/views/project/testProject/utils/requestValue.ts)）。包内旧名按现行契约映射，不入库。
@@ -59,7 +59,7 @@ Web 没有独立导入页。入口是 IDEA 插件与 MCP 工具 `import_apis`。
 ## 主流程
 
 1. 客户端带 `X-Project-Token` 调用导入。  
-2. Filter 解析出项目 id 与用户 id，校验导入权。  
+2. Filter 只校验 Token、复核成员与 `token:use`，解析出项目 id 与用户 id。导入权在入口用 `@ps.hasTokenPermi('plugin:api:import')` 验。  
 3. 预加载项目已有接口，按 method+path 建索引。  
 4. 逐条：解析分组、规范化、校验 auth。  
 5. 新接口插入；已存在且未保护则 merge 更新。  

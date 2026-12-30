@@ -21,7 +21,12 @@ import org.springframework.web.bind.annotation.*;
 import java.util.List;
 
 /**
- * 测试项目API分组Controller
+ * 测试项目接口分组。
+ * 列表、导出须带项目 id，并要求该项目的 api:view。
+ * 按分组 id 访问时先查库所属项目再判定权限。
+ * 新增要求请求体项目具备 api:edit。
+ * 修改按库中所属项目校验 api:edit，并把项目 id 钉回库中值。
+ * 批量删除在方法内按每条分组所属项目校验 api:edit。
  *
  * @author qualitest
  * @date 2026-02-05
@@ -35,84 +40,70 @@ public class TestProjectApiGroupController extends BaseController {
     private final ITestProjectMemberService testProjectMemberService;
 
     /**
-     * 查询测试项目 API 分组列表；指定项目时需查看接口权限。
+     * 查询测试项目 API 分组列表。须带项目 id，并具备该项目的 api:view。
      */
-    @PreAuthorize("@ss.hasPermi('project:testProject:list')")
+    @PreAuthorize("@ss.hasPermi('project:testProject:list') and @ps.hasPermi(#params.testProjectId, 'api:view')")
     @GetMapping("/list")
     public TableDataInfo list(TestProjectApiGroupParams params) {
-        if (params.getTestProjectId() != null) {
-            testProjectMemberService.requireCapability(params.getTestProjectId(), TestProjectMemberPerm.API_VIEW);
-        }
         startPage();
         List<TestProjectApiGroupResult> list = testProjectApiGroupService.selectTestProjectApiGroupResultList(params);
         return getDataTable(list);
     }
 
     /**
-     * 导出测试项目 API 分组列表；指定项目时需查看接口权限。
+     * 导出测试项目 API 分组列表。须带项目 id，并具备该项目的 api:view。
      */
-    @PreAuthorize("@ss.hasPermi('project:testProject:export')")
+    @PreAuthorize("@ss.hasPermi('project:testProject:export') and @ps.hasPermi(#params.testProjectId, 'api:view')")
     @Log(title = "测试项目API分组", businessType = BusinessType.EXPORT)
     @PostMapping("/export")
     public void export(HttpServletResponse response, TestProjectApiGroupParams params) {
-        if (params.getTestProjectId() != null) {
-            testProjectMemberService.requireCapability(params.getTestProjectId(), TestProjectMemberPerm.API_VIEW);
-        }
         List<TestProjectApiGroupResult> list = testProjectApiGroupService.selectTestProjectApiGroupResultList(params);
         ExcelUtil<TestProjectApiGroupResult> util = new ExcelUtil<>(TestProjectApiGroupResult.class);
         util.exportExcel(response, list, "测试项目API分组数据");
     }
 
     /**
-     * 获取测试项目 API 分组详细信息；需查看接口权限。
+     * 获取测试项目 API 分组详细信息。按分组 id 查库所属项目，再要求该项目的 api:view。
      */
-    @PreAuthorize("@ss.hasPermi('project:testProject:query')")
+    @PreAuthorize("@ss.hasPermi('project:testProject:query') and @ps.hasApiGroupPermi(#apiGroupId, 'api:view')")
     @GetMapping(value = "/{apiGroupId}")
     public R<TestProjectApiGroupResult> getInfo(@PathVariable("apiGroupId") Long apiGroupId) {
-        TestProjectApiGroupResult result = testProjectApiGroupService.selectTestProjectApiGroupResult(apiGroupId);
-        if (result != null && result.getTestProjectId() != null) {
-            testProjectMemberService.requireCapability(result.getTestProjectId(), TestProjectMemberPerm.API_VIEW);
-        }
-        return ok(result);
+        return ok(testProjectApiGroupService.selectTestProjectApiGroupResult(apiGroupId));
     }
 
     /**
-     * 新增测试项目 API 分组；需编辑接口与分组权限。
+     * 新增测试项目 API 分组。须具备请求体项目的 api:edit。项目 id 为空时判定失败。
      */
-    @PreAuthorize("@ss.hasPermi('project:testProject:add')")
+    @PreAuthorize("@ss.hasPermi('project:testProject:add') and @ps.hasPermi(#testProjectApiGroup.testProjectId, 'api:edit')")
     @Log(title = "测试项目API分组", businessType = BusinessType.INSERT)
     @PostMapping
     public R<Void> add(@RequestBody TestProjectApiGroup testProjectApiGroup) {
-        if (testProjectApiGroup.getTestProjectId() != null) {
-            testProjectMemberService.requireCapability(
-                    testProjectApiGroup.getTestProjectId(), TestProjectMemberPerm.API_EDIT);
-        }
         return toR(testProjectApiGroupService.insertTestProjectApiGroup(testProjectApiGroup));
     }
 
     /**
-     * 修改测试项目 API 分组；需编辑接口与分组权限。
+     * 修改测试项目 API 分组。
+     * 按分组 id 查库所属项目，再要求该项目的 api:edit。
+     * 写库前把项目 id 钉回库中值，禁止改挂项目。
      */
-    @PreAuthorize("@ss.hasPermi('project:testProject:edit')")
+    @PreAuthorize("@ss.hasPermi('project:testProject:edit') and @ps.hasApiGroupPermi(#testProjectApiGroup.apiGroupId, 'api:edit')")
     @Log(title = "测试项目API分组", businessType = BusinessType.UPDATE)
     @PutMapping
     public R<Void> edit(@RequestBody TestProjectApiGroup testProjectApiGroup) {
-        Long projectId = testProjectApiGroup.getTestProjectId();
-        if (projectId == null && testProjectApiGroup.getApiGroupId() != null) {
-            TestProjectApiGroupResult existing = testProjectApiGroupService.selectTestProjectApiGroupResult(
-                    testProjectApiGroup.getApiGroupId());
-            if (existing != null) {
-                projectId = existing.getTestProjectId();
-            }
+        if (testProjectApiGroup.getApiGroupId() == null) {
+            throw new com.qualitest.common.exception.ServiceException("apiGroupId 不能为空");
         }
-        if (projectId != null) {
-            testProjectMemberService.requireCapability(projectId, TestProjectMemberPerm.API_EDIT);
+        TestProjectApiGroupResult existing = testProjectApiGroupService.selectTestProjectApiGroupResult(
+                testProjectApiGroup.getApiGroupId());
+        if (existing == null) {
+            throw new com.qualitest.common.exception.ServiceException("分组不存在");
         }
+        testProjectApiGroup.setTestProjectId(existing.getTestProjectId());
         return toR(testProjectApiGroupService.updateTestProjectApiGroup(testProjectApiGroup));
     }
 
     /**
-     * 删除测试项目 API 分组；需编辑接口与分组权限。
+     * 删除测试项目 API 分组。批量 id 在方法内按每条分组所属项目校验 api:edit。
      */
     @PreAuthorize("@ss.hasPermi('project:testProject:remove')")
     @Log(title = "测试项目API分组", businessType = BusinessType.DELETE)
@@ -121,10 +112,11 @@ public class TestProjectApiGroupController extends BaseController {
         List<Long> idList = Convert.toLongList(apiGroupIds);
         for (Long id : idList) {
             TestProjectApiGroupResult existing = testProjectApiGroupService.selectTestProjectApiGroupResult(id);
-            if (existing != null && existing.getTestProjectId() != null) {
-                testProjectMemberService.requireCapability(
-                        existing.getTestProjectId(), TestProjectMemberPerm.API_EDIT);
+            if (existing == null || existing.getTestProjectId() == null) {
+                throw new com.qualitest.common.exception.ServiceException("分组不存在");
             }
+            testProjectMemberService.requirePerm(
+                    existing.getTestProjectId(), TestProjectMemberPerm.API_EDIT);
         }
         return toR(testProjectApiGroupService.logicDeleteTestProjectApiGroupByIdList(idList));
     }

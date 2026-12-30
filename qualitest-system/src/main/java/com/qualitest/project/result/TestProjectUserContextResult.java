@@ -6,6 +6,7 @@ import org.apache.ibatis.type.Alias;
 
 import java.io.Serial;
 import java.io.Serializable;
+import java.util.List;
 
 /**
  * 用户在指定测试项目下的上下文：角色、权限与个人设置。
@@ -43,7 +44,7 @@ public class TestProjectUserContextResult implements Serializable {
     /**
      * 当前用户在该项目下已生效的权限 code 列表（前端门禁与按钮显隐）
      */
-    private java.util.List<String> capabilities;
+    private List<String> perms;
 
     /**
      * 当前用户在该项目下的用户设置（系统管理员为 null）

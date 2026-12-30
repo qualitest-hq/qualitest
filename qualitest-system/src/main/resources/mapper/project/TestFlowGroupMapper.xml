@@ -190,12 +190,10 @@
         </trim>
     </insert>
 
+    <!-- 更新测试流分组。不改 test_project_id，避免把分组改挂到其他项目。 -->
     <update id="updateTestFlowGroup" parameterType="TestFlowGroup">
         update test_flow_group
         <trim prefix="SET" suffixOverrides=",">
-            <if test="testProjectId != null">
-                test_project_id = #{testProjectId},
-            </if>
             <if test="parentId != null">
                 parent_id = #{parentId},
             </if>

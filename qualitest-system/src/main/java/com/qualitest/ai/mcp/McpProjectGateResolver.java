@@ -2,33 +2,31 @@ package com.qualitest.ai.mcp;
 
 import com.qualitest.common.exception.ServiceException;
 import com.qualitest.project.enums.TestProjectMemberPerm;
-import com.qualitest.project.service.ITestProjectMemberRoleService;
 import com.qualitest.project.service.ITestProjectMemberService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
-import java.util.Set;
-
 /**
- * 按项目成员角色权限解析 MCP 门控。
+ * 按项目成员权限解析 MCP 门控。
+ * 分别判定读、写流、跑流、导入接口四项权限；四项都没有时返回全关。
+ * 项目或操作者为空，或判定过程抛出业务异常时，也返回全关。
  */
 @Slf4j
 @Service
 @RequiredArgsConstructor
 public class McpProjectGateResolver {
 
-    /** 解析操作者在项目中的成员角色 */
+    /** 项目权限判定 */
     private final ITestProjectMemberService testProjectMemberService;
 
-    /** 按 role_key 加载角色权限 */
-    private final ITestProjectMemberRoleService testProjectMemberRoleService;
-
     /**
-     * 按项目与操作者角色权限推导 MCP 能力。
+     * 按项目与操作者权限推导 MCP 门控。
+     * 分别读取 mcp:read、mcp:flow:write、mcp:run、mcp:api:import。
+     * 非成员会抛业务异常，这里捕获后返回全关。
      *
      * @param testProjectId  项目 id
-     * @param operatorUserId 操作者用户 id；空则无能力
+     * @param operatorUserId 操作者用户 id；空则无权限
      * @return 门控快照
      */
     public McpProjectGates resolve(Long testProjectId, Long operatorUserId) {
@@ -36,18 +34,20 @@ public class McpProjectGateResolver {
             return McpProjectGates.NONE;
         }
         try {
-            String roleKey = testProjectMemberService.getCheckProjectMemberRole(testProjectId, operatorUserId);
-            Set<String> caps = testProjectMemberRoleService.listPermCodesByRoleKey(roleKey);
-            boolean read = caps.contains(TestProjectMemberPerm.MCP_READ.getCode());
-            boolean write = caps.contains(TestProjectMemberPerm.MCP_FLOW_WRITE.getCode());
-            boolean run = caps.contains(TestProjectMemberPerm.MCP_RUN.getCode());
-            boolean importApis = caps.contains(TestProjectMemberPerm.MCP_API_IMPORT.getCode());
+            boolean read = testProjectMemberService.hasPerm(
+                    testProjectId, operatorUserId, TestProjectMemberPerm.MCP_READ);
+            boolean write = testProjectMemberService.hasPerm(
+                    testProjectId, operatorUserId, TestProjectMemberPerm.MCP_FLOW_WRITE);
+            boolean run = testProjectMemberService.hasPerm(
+                    testProjectId, operatorUserId, TestProjectMemberPerm.MCP_RUN);
+            boolean importApis = testProjectMemberService.hasPerm(
+                    testProjectId, operatorUserId, TestProjectMemberPerm.MCP_API_IMPORT);
             if (!read && !write && !run && !importApis) {
                 return McpProjectGates.NONE;
             }
             return new McpProjectGates(read || write || run || importApis, write, run, importApis);
         } catch (ServiceException ex) {
-            log.warn("MCP 解析角色权限失败 projectId={} userId={}: {}", testProjectId, operatorUserId, ex.getMessage());
+            log.warn("MCP 解析项目权限失败 projectId={} userId={}: {}", testProjectId, operatorUserId, ex.getMessage());
             return McpProjectGates.NONE;
         }
     }

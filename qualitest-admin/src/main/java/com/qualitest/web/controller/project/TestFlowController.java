@@ -43,8 +43,13 @@ import com.qualitest.common.utils.poi.ExcelUtil;
 import com.qualitest.common.core.page.TableDataInfo;
 
 /**
- * 测试流Controller
- * 
+ * 测试流接口。
+ * 列表、导出须带项目 id，并同时具备平台菜单权限与该项目的 flow:view。
+ * 按流 id 访问时，先查库所属项目再判定项目权限。
+ * 批量删除在方法内按每条流所属项目校验 flow:remove。
+ * 改流、改分组时把请求体项目 id 改回库中值，禁止改挂项目。
+ * 图校验在带了流 id 时以库中项目为准；项目画布带了项目 id 时校验 flow:view；模板预制流可以没有项目 id。
+ *
  * @author qualitest
  * @date 2026-06-05
  */
@@ -63,29 +68,27 @@ public class TestFlowController extends BaseController {
     private final FlowEditLeaseService flowEditLeaseService;
 
     /**
-     * 查询测试流列表；指定项目时需查看测试流与跑流记录权限。
+     * 查询测试流列表。
+     * 须同时具备平台菜单「测试项目列表」权限，以及目标项目的 flow:view。
+     * 未传项目 id 时项目权限判定失败。
      */
-    @PreAuthorize("@ss.hasPermi('project:testProject:list')")
+    @PreAuthorize("@ss.hasPermi('project:testProject:list') and @ps.hasPermi(#params.testProjectId, 'flow:view')")
     @GetMapping("/list")
     public TableDataInfo list(TestFlowParams params) {
-        if (params.getTestProjectId() != null) {
-            testProjectMemberService.requireCapability(params.getTestProjectId(), TestProjectMemberPerm.FLOW_VIEW);
-        }
         startPage();
         List<TestFlowResult> list = testFlowService.selectTestFlowResultList(params);
         return getDataTable(list);
     }
 
     /**
-     * 导出测试流列表；指定项目时需查看测试流与跑流记录权限。
+     * 导出测试流列表。
+     * 须同时具备平台菜单导出权限，以及目标项目的 flow:view。
+     * 未传项目 id 时项目权限判定失败。
      */
-    @PreAuthorize("@ss.hasPermi('project:testProject:export')")
+    @PreAuthorize("@ss.hasPermi('project:testProject:export') and @ps.hasPermi(#params.testProjectId, 'flow:view')")
     @Log(title = "测试流", businessType = BusinessType.EXPORT)
     @PostMapping("/export")
     public void export(HttpServletResponse response, TestFlowParams params) {
-        if (params.getTestProjectId() != null) {
-            testProjectMemberService.requireCapability(params.getTestProjectId(), TestProjectMemberPerm.FLOW_VIEW);
-        }
         List<TestFlowResult> list = testFlowService.selectTestFlowResultList(params);
         ExcelUtil<TestFlowResult> util = new ExcelUtil<>(TestFlowResult.class);
         util.exportExcel(response, list, "测试流数据");
@@ -93,22 +96,19 @@ public class TestFlowController extends BaseController {
 
     /**
      * 列出全站已占用的开放 HTTP 路由，供画布检查 method + path 是否冲突。
-     * 调用方须具备当前项目的流查看权限。
+     * 须同时具备平台查询权限，以及该项目的 flow:view。
      */
-    @PreAuthorize("@ss.hasPermi('project:testProject:query')")
+    @PreAuthorize("@ss.hasPermi('project:testProject:query') and @ps.hasPermi(#testProjectId, 'flow:view')")
     @GetMapping("/openHttpRoutes")
     public R<List<OpenHttpRouteCollisionGate.PeerRoute>> listOpenHttpRoutes(
             @RequestParam("testProjectId") Long testProjectId) {
-        if (testProjectId == null) {
-            throw new ServiceException("testProjectId 不能为空");
-        }
-        testProjectMemberService.requireCapability(testProjectId, TestProjectMemberPerm.FLOW_VIEW);
         return ok(testFlowService.listOpenHttpPeerRoutes(testProjectId));
     }
 
     /**
      * 按 stage 校验图，返回统一 issues（code / severity / stage / nodeId / message）。
      * stage=canvas 供画布展示；stage=run 等价开跑门禁；stage=save 仅验 JSON 可解析。
+     * 带了流 id 时以库中所属项目为准。项目画布带了项目 id 时校验 flow:view；没有项目 id 的模板预制流不走项目权限。
      */
     @PreAuthorize("@ss.hasPermi('project:testProject:query')")
     @PostMapping("/validate")
@@ -123,14 +123,15 @@ public class TestFlowController extends BaseController {
             throw new ServiceException("请求体不能为空");
         }
         Long projectId = params.getTestProjectId();
-        if (projectId == null && params.getTestFlowId() != null) {
+        if (params.getTestFlowId() != null) {
             TestFlowResult existing = testFlowService.selectTestFlowResult(params.getTestFlowId());
-            if (existing != null) {
-                projectId = existing.getTestProjectId();
+            if (existing == null || existing.getTestProjectId() == null) {
+                throw new ServiceException("测试流不存在");
             }
+            projectId = existing.getTestProjectId();
         }
         if (projectId != null) {
-            testProjectMemberService.requireCapability(projectId, TestProjectMemberPerm.FLOW_VIEW);
+            testProjectMemberService.requirePerm(projectId, TestProjectMemberPerm.FLOW_VIEW);
         }
         boolean deferTopology = Boolean.TRUE.equals(params.getDeferTopology());
         return ok(testFlowService.validateGraph(
@@ -143,16 +144,13 @@ public class TestFlowController extends BaseController {
     }
 
     /**
-     * 获取测试流详细信息；需查看测试流与跑流记录权限。
+     * 获取测试流详细信息。
+     * 按流 id 查库所属项目，再要求该项目的 flow:view。
      */
-    @PreAuthorize("@ss.hasPermi('project:testProject:query')")
+    @PreAuthorize("@ss.hasPermi('project:testProject:query') and @ps.hasFlowPermi(#testFlowId, 'flow:view')")
     @GetMapping(value = "/{testFlowId}")
     public R<TestFlowResult> getInfo(@PathVariable("testFlowId") Long testFlowId) {
-        TestFlowResult result = testFlowService.selectTestFlowResult(testFlowId);
-        if (result != null && result.getTestProjectId() != null) {
-            testProjectMemberService.requireCapability(result.getTestProjectId(), TestProjectMemberPerm.FLOW_VIEW);
-        }
-        return ok(result);
+        return ok(testFlowService.selectTestFlowResult(testFlowId));
     }
 
     /**
@@ -160,9 +158,9 @@ public class TestFlowController extends BaseController {
      * <p>
      * 告警包括：绑定的 API 不存在、测值参数已从接口中移除、抽取路径对不上响应结构等。
      * 仅提示，不拦截保存或执行。写回字段供仪表盘「接口变更待关注」列表使用。
-     * 需查看测试流与跑流记录权限。
+     * 按流 id 查库所属项目，再要求该项目的 flow:view。
      */
-    @PreAuthorize("@ss.hasPermi('project:testProject:query')")
+    @PreAuthorize("@ss.hasPermi('project:testProject:query') and @ps.hasFlowPermi(#testFlowId, 'flow:view')")
     @GetMapping("/{testFlowId}/apiHealth")
     public R<ApiFlowReferenceScanService.FlowApiHealthResult> apiHealth(
             @PathVariable("testFlowId") Long testFlowId) {
@@ -175,9 +173,9 @@ public class TestFlowController extends BaseController {
      * <p>
      * 用于画布未保存时：左上角校验条、节点属性面板按「页面上当前图」展示告警，
      * 换绑修好后无需先点保存即可看到告警消失。
-     * 需查看测试流与跑流记录权限。
+     * 按流 id 查库所属项目，再要求该项目的 flow:view。
      */
-    @PreAuthorize("@ss.hasPermi('project:testProject:query')")
+    @PreAuthorize("@ss.hasPermi('project:testProject:query') and @ps.hasFlowPermi(#testFlowId, 'flow:view')")
     @PostMapping("/{testFlowId}/apiHealth/preview")
     public R<ApiFlowReferenceScanService.FlowApiHealthResult> apiHealthPreview(
             @PathVariable("testFlowId") Long testFlowId,
@@ -188,7 +186,8 @@ public class TestFlowController extends BaseController {
     }
 
     /**
-     * 加载未删除的测试流，并校验当前登录用户具备查看权限。
+     * 加载未删除的测试流。
+     * 查看权限已在接口入口按库中所属项目判定。
      *
      * @return 通过校验的测试流实体
      */
@@ -197,19 +196,6 @@ public class TestFlowController extends BaseController {
         if (flow == null || (flow.getDelStatus() != null && flow.getDelStatus() != 0)) {
             throw new ServiceException("测试流不存在");
         }
-        testProjectMemberService.requireCapability(flow.getTestProjectId(), TestProjectMemberPerm.FLOW_VIEW);
-        return flow;
-    }
-
-    /**
-     * 加载未删除的测试流，并校验当前登录用户具备编辑权限。
-     */
-    private TestFlow requireEditableFlow(Long testFlowId) {
-        TestFlow flow = testFlowService.selectTestFlowById(testFlowId);
-        if (flow == null || (flow.getDelStatus() != null && flow.getDelStatus() != 0)) {
-            throw new ServiceException("测试流不存在");
-        }
-        testProjectMemberService.requireCapability(flow.getTestProjectId(), TestProjectMemberPerm.FLOW_EDIT);
         return flow;
     }
 
@@ -223,50 +209,48 @@ public class TestFlowController extends BaseController {
     }
 
     /**
-     * 按 templateId 复制平台模板为当前项目的测试流；需新建测试流权限。
+     * 按 templateId 复制平台模板为当前项目的测试流。
+     * 须具备目标项目的 flow:add。
      */
-    @PreAuthorize("@ss.hasPermi('project:testProject:add')")
+    @PreAuthorize("@ss.hasPermi('project:testProject:add') and @ps.hasPermi(#params.testProjectId, 'flow:add')")
     @Log(title = "测试流", businessType = BusinessType.INSERT)
     @PostMapping("/fromSubflowTemplate")
     public R<TestFlowResult> createFromSubflowTemplate(@RequestBody CreateSubflowFromTemplateParams params) {
-        if (params == null || params.getTestProjectId() == null) {
-            throw new ServiceException("testProjectId 不能为空");
-        }
-        testProjectMemberService.requireCapability(params.getTestProjectId(), TestProjectMemberPerm.FLOW_ADD);
         Long testFlowId = testFlowService.createFromSubflowTemplate(params);
         TestFlowResult created = testFlowService.selectTestFlowResult(testFlowId);
         return ok(created);
     }
 
     /**
-     * 新增测试流；需新建测试流权限。
+     * 新增测试流。
+     * 须具备请求体项目下的 flow:add。项目 id 为空时判定失败。
      */
-    @PreAuthorize("@ss.hasPermi('project:testProject:add')")
+    @PreAuthorize("@ss.hasPermi('project:testProject:add') and @ps.hasPermi(#testFlow.testProjectId, 'flow:add')")
     @Log(title = "测试流", businessType = BusinessType.INSERT)
     @PostMapping
     public R<Void> add(@RequestBody TestFlow testFlow) {
-        if (testFlow.getTestProjectId() != null) {
-            testProjectMemberService.requireCapability(testFlow.getTestProjectId(), TestProjectMemberPerm.FLOW_ADD);
-        }
         return toR(testFlowService.insertTestFlow(testFlow));
     }
 
     /**
-     * 修改测试流；需编辑测试流与分组权限。
+     * 修改测试流。
+     * 按流 id 查库所属项目，再要求该项目的 flow:edit。
+     * 写库前把项目 id 钉回库中值，禁止改挂项目。
      * 写图成功后重新做接口语义体检并回写 api_health_*。
      */
-    @PreAuthorize("@ss.hasPermi('project:testProject:edit')")
+    @PreAuthorize("@ss.hasPermi('project:testProject:edit') and @ps.hasFlowPermi(#testFlow.testFlowId, 'flow:edit')")
     @Log(title = "测试流", businessType = BusinessType.UPDATE)
     @PutMapping
     public R<Map<String, Object>> edit(@RequestBody TestFlow testFlow) {
-        if (testFlow.getTestProjectId() != null) {
-            testProjectMemberService.requireCapability(testFlow.getTestProjectId(), TestProjectMemberPerm.FLOW_EDIT);
-        } else if (testFlow.getTestFlowId() != null) {
-            TestFlowResult existing = testFlowService.selectTestFlowResult(testFlow.getTestFlowId());
-            if (existing != null && existing.getTestProjectId() != null) {
-                testProjectMemberService.requireCapability(existing.getTestProjectId(), TestProjectMemberPerm.FLOW_EDIT);
-            }
+        if (testFlow.getTestFlowId() == null) {
+            throw new ServiceException("testFlowId 不能为空");
         }
+        TestFlow existing = testFlowService.selectTestFlowById(testFlow.getTestFlowId());
+        if (existing == null || (existing.getDelStatus() != null && existing.getDelStatus() != 0)) {
+            throw new ServiceException("测试流不存在");
+        }
+        // 改流只认库中所属项目，禁止用请求体改挂项目
+        testFlow.setTestProjectId(existing.getTestProjectId());
         boolean writingGraph = testFlow.getGraphJson() != null && !testFlow.getGraphJson().isBlank();
         int rows = testFlowService.updateTestFlow(testFlow);
         if (rows <= 0) {
@@ -282,9 +266,10 @@ public class TestFlowController extends BaseController {
     }
 
     /**
-     * 清空测试流所属目录（变为未分组）；需编辑测试流与分组权限。
+     * 清空测试流所属目录（变为未分组）。
+     * 按流 id 查库所属项目，再要求该项目的 flow:edit。
      */
-    @PreAuthorize("@ss.hasPermi('project:testProject:edit')")
+    @PreAuthorize("@ss.hasPermi('project:testProject:edit') and @ps.hasFlowPermi(#testFlowId, 'flow:edit')")
     @Log(title = "测试流", businessType = BusinessType.UPDATE)
     @DeleteMapping("/{testFlowId}/flowGroup")
     public R<Void> clearFlowGroup(@PathVariable("testFlowId") Long testFlowId) {
@@ -292,14 +277,12 @@ public class TestFlowController extends BaseController {
         if (existing == null || (existing.getDelStatus() != null && existing.getDelStatus() != 0)) {
             throw new ServiceException("测试流不存在");
         }
-        if (existing.getTestProjectId() != null) {
-            testProjectMemberService.requireCapability(existing.getTestProjectId(), TestProjectMemberPerm.FLOW_EDIT);
-        }
         return toR(testFlowService.clearFlowGroupId(testFlowId));
     }
 
     /**
-     * 删除测试流；逐项校验删除测试流权限。
+     * 删除测试流。
+     * 批量 id 可能跨多行，因此在方法内按每条流所属项目校验 flow:remove。
      */
     @PreAuthorize("@ss.hasPermi('project:testProject:remove')")
     @Log(title = "测试流", businessType = BusinessType.DELETE)
@@ -308,9 +291,10 @@ public class TestFlowController extends BaseController {
         List<Long> idList = Convert.toLongList(testFlowIds);
         for (Long id : idList) {
             TestFlowResult existing = testFlowService.selectTestFlowResult(id);
-            if (existing != null && existing.getTestProjectId() != null) {
-                testProjectMemberService.requireCapability(existing.getTestProjectId(), TestProjectMemberPerm.FLOW_REMOVE);
+            if (existing == null || existing.getTestProjectId() == null) {
+                throw new ServiceException("测试流不存在");
             }
+            testProjectMemberService.requirePerm(existing.getTestProjectId(), TestProjectMemberPerm.FLOW_REMOVE);
         }
         return toR(testFlowService.logicDeleteTestFlowByIdList(idList));
     }
@@ -319,9 +303,9 @@ public class TestFlowController extends BaseController {
      * 占用测试流写锁。
      * 画布有未保存修改时调用；返回 token 供后续心跳与保存携带，
      * 并回传当前库中 graphRevision，供前端记下已落库的图版本。
-     * 需编辑测试流与分组权限。
+     * 按流 id 查库所属项目，再要求该项目的 flow:edit。
      */
-    @PreAuthorize("@ss.hasPermi('project:testProject:edit')")
+    @PreAuthorize("@ss.hasPermi('project:testProject:edit') and @ps.hasFlowPermi(#testFlowId, 'flow:edit')")
     @PostMapping("/{testFlowId}/editLease")
     public R<Map<String, String>> acquireEditLease(@PathVariable("testFlowId") Long testFlowId) {
         assertFlowEditable(testFlowId);
@@ -339,9 +323,9 @@ public class TestFlowController extends BaseController {
     /**
      * 查询测试流写锁占用状态（只读）。
      * 无长租约时 lockHeldBy 为空。
-     * 需查看测试流与跑流记录权限。
+     * 按流 id 查库所属项目，再要求该项目的 flow:view。
      */
-    @PreAuthorize("@ss.hasPermi('project:testProject:query') or @ss.hasPermi('project:testProject:edit')")
+    @PreAuthorize("(@ss.hasPermi('project:testProject:query') or @ss.hasPermi('project:testProject:edit')) and @ps.hasFlowPermi(#testFlowId, 'flow:view')")
     @GetMapping("/{testFlowId}/editLease")
     public R<Map<String, String>> getEditLeaseStatus(@PathVariable("testFlowId") Long testFlowId) {
         assertFlowViewable(testFlowId);
@@ -356,9 +340,9 @@ public class TestFlowController extends BaseController {
     /**
      * 写锁心跳续期。
      * 用请求体中的 token 延长该流写锁存活时间；token 无效或已过期则报错。
-     * 需编辑测试流与分组权限。
+     * 按流 id 查库所属项目，再要求该项目的 flow:edit。
      */
-    @PreAuthorize("@ss.hasPermi('project:testProject:edit')")
+    @PreAuthorize("@ss.hasPermi('project:testProject:edit') and @ps.hasFlowPermi(#testFlowId, 'flow:edit')")
     @PostMapping("/{testFlowId}/editLease/heartbeat")
     public R<Void> heartbeatEditLease(@PathVariable("testFlowId") Long testFlowId,
                                       @RequestBody Map<String, String> body) {
@@ -376,9 +360,9 @@ public class TestFlowController extends BaseController {
     /**
      * 释放测试流写锁。
      * 保存成功、离开画布或放弃本地修改时调用；仅本方 token 仍有效时删除。
-     * 需编辑测试流与分组权限。
+     * 按流 id 查库所属项目，再要求该项目的 flow:edit。
      */
-    @PreAuthorize("@ss.hasPermi('project:testProject:edit')")
+    @PreAuthorize("@ss.hasPermi('project:testProject:edit') and @ps.hasFlowPermi(#testFlowId, 'flow:edit')")
     @DeleteMapping("/{testFlowId}/editLease")
     public R<Void> releaseEditLease(@PathVariable("testFlowId") Long testFlowId,
                                     @RequestParam("token") String token) {
@@ -388,28 +372,24 @@ public class TestFlowController extends BaseController {
     }
 
     /**
-     * 校验测试流可查看：流存在且未删除，且当前用户具备查看权限。
+     * 校验测试流可查看：流存在且未删除。
+     * 查看权限已在接口入口按库中所属项目判定。
      */
     private void assertFlowViewable(Long testFlowId) {
         TestFlowResult existing = testFlowService.selectTestFlowResult(testFlowId);
         if (existing == null || (existing.getDelStatus() != null && existing.getDelStatus() != 0)) {
             throw new ServiceException("测试流不存在");
         }
-        if (existing.getTestProjectId() != null) {
-            testProjectMemberService.requireCapability(existing.getTestProjectId(), TestProjectMemberPerm.FLOW_VIEW);
-        }
     }
 
     /**
-     * 校验测试流可编辑：流存在且未删除，且当前用户具备编辑权限。
+     * 校验测试流可编辑：流存在且未删除。
+     * 编辑权限已在接口入口按库中所属项目判定。
      */
     private void assertFlowEditable(Long testFlowId) {
         TestFlowResult existing = testFlowService.selectTestFlowResult(testFlowId);
         if (existing == null || (existing.getDelStatus() != null && existing.getDelStatus() != 0)) {
             throw new ServiceException("测试流不存在");
-        }
-        if (existing.getTestProjectId() != null) {
-            testProjectMemberService.requireCapability(existing.getTestProjectId(), TestProjectMemberPerm.FLOW_EDIT);
         }
     }
 }

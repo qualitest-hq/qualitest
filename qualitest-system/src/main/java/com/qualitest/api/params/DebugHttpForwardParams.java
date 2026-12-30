@@ -11,7 +11,8 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * API 调试 HTTP 转发请求
+ * API 调试 HTTP 转发请求。
+ * testProjectId 供入口按该项目校验接口查看权限，不参与实际转发目标计算。
  */
 @Data
 @Builder
@@ -22,6 +23,8 @@ public class DebugHttpForwardParams implements Serializable {
     @Serial
     private static final long serialVersionUID = 1L;
 
+    /** 当前项目 id。入口按该项目校验接口查看权限，转发服务本身不使用该字段。 */
+    private Long testProjectId;
     private String method;
     private String url;
     private List<HeaderPair> headers;

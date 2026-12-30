@@ -9,12 +9,16 @@ import java.util.Map;
 
 /**
  * API 前置/后置脚本执行请求。
+ * testProjectId 供入口按该项目校验接口查看权限。
  */
 @Data
 public class ApiRequestScriptExecuteParams implements Serializable {
 
     @Serial
     private static final long serialVersionUID = 1L;
+
+    /** 当前项目 id。入口按该项目校验接口查看权限，脚本引擎本身不使用该字段。 */
+    private Long testProjectId;
 
     private String source;
 

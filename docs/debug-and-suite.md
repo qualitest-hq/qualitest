@@ -9,11 +9,12 @@
 ## 1. 调试 WirePack
 
 `POST /test/http-wire`（参数 `DebugHttpWirePackParams` → `DebugHttpWirePackResult`）。  
-**不**在服务端替换 `{{…}}`；占位符留在 URL/头/正文里由浏览器侧再替换。json / urlencoded / text / xml 正文与跑流共用 `HttpBodyPacker`；form-data 文件与 binary 仍由浏览器组。
+须带 `testProjectId`，服务端按该项目验 `api:view`。**不**在服务端替换 `{{…}}`；占位符留在 URL/头/正文里由浏览器侧再替换。json / urlencoded / text / xml 正文与跑流共用 `HttpBodyPacker`；form-data 文件与 binary 仍由浏览器组。
 
 ```jsonc
 // 请求
 {
+  "testProjectId": 1,
   "baseUrl": "http://localhost:8801",
   "apiPath": "/api/order/{id}",
   "pathParams": [

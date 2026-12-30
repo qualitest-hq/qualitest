@@ -47,6 +47,10 @@ import com.qualitest.common.core.page.TableDataInfo;
  * <p>
  * trigger：校验通过后，环境空闲则写 running 并返回 started（含 runId），图在后台执行；
  * 项目按环境串行且环境占用中则返回 queued（含 queueItemId，尚无 runId）。
+ * 开跑、批量开跑的项目权限在执行服务里按库中流所属项目校验 flow:run。
+ * 列表、导出、详情、报告按流或运行记录查库所属项目，要求 flow:view。
+ * 恢复暂停运行要求 flow:run。
+ * 批量删除在方法内按涉及项目校验 flow:view。
  * getInfo：查 Run 头、步骤与图快照，执行中也可轮询。
  */
 @RestController
@@ -61,9 +65,9 @@ public class TestFlowRunController extends BaseController {
     private final ITestProjectMemberService testProjectMemberService;
 
     /**
-     * 查询测试流运行列表；须指定测试流，且需查看测试流与跑流记录权限。
+     * 查询测试流运行列表。须指定测试流；按流 id 查库所属项目，再要求该项目的 flow:view。流 id 为空时判定失败。
      */
-    @PreAuthorize("@ss.hasPermi('project:testProject:list')")
+    @PreAuthorize("@ss.hasPermi('project:testProject:list') and @ps.hasFlowPermi(#params.testFlowId, 'flow:view')")
     @GetMapping("/list")
     public TableDataInfo list(TestFlowRunParams params) {
         requireFlowRunViewByFlowId(params != null ? params.getTestFlowId() : null);
@@ -73,9 +77,9 @@ public class TestFlowRunController extends BaseController {
     }
 
     /**
-     * 导出测试流运行列表；须指定测试流，且需查看测试流与跑流记录权限。
+     * 导出测试流运行列表。须指定测试流；按流 id 查库所属项目，再要求该项目的 flow:view。
      */
-    @PreAuthorize("@ss.hasPermi('project:testProject:export')")
+    @PreAuthorize("@ss.hasPermi('project:testProject:export') and @ps.hasFlowPermi(#params.testFlowId, 'flow:view')")
     @Log(title = "测试流运行", businessType = BusinessType.EXPORT)
     @PostMapping("/export")
     public void export(HttpServletResponse response, TestFlowRunParams params) {
@@ -88,8 +92,9 @@ public class TestFlowRunController extends BaseController {
     /**
      * 查询单次 Run 详情（头信息、已落库步骤、图快照）。
      * 执行中也可调用，步骤列表随执行推进变长。
+     * 按运行 id 查库所属项目，再要求该项目的 flow:view。
      */
-    @PreAuthorize("@ss.hasPermi('project:testProject:query')")
+    @PreAuthorize("@ss.hasPermi('project:testProject:query') and @ps.hasRunPermi(#testFlowRunId, 'flow:view')")
     @GetMapping(value = "/{testFlowRunId}")
     public R<TestFlowRunDetailResult> getInfo(@PathVariable("testFlowRunId") Long testFlowRunId) {
         return ok(testFlowExecutionService.getRunDetail(testFlowRunId));
@@ -99,11 +104,12 @@ public class TestFlowRunController extends BaseController {
      * 下载单次运行的简易 HTML 报告。
      * 将报告作为附件写入响应流；文件名含项目、流名、场景、状态、时间与运行 ID。
      * 仅成功、失败、中止、取消状态的运行可导出。
+     * 按运行 id 查库所属项目，再要求该项目的 flow:view。
      *
      * @param testFlowRunId 运行 ID
      * @param response      HTTP 响应
      */
-    @PreAuthorize("@ss.hasPermi('project:testProject:query')")
+    @PreAuthorize("@ss.hasPermi('project:testProject:query') and @ps.hasRunPermi(#testFlowRunId, 'flow:view')")
     @Log(title = "测试流运行报告", businessType = BusinessType.EXPORT)
     @GetMapping("/{testFlowRunId}/report.html")
     public void exportHtmlReport(@PathVariable("testFlowRunId") Long testFlowRunId,
@@ -119,6 +125,7 @@ public class TestFlowRunController extends BaseController {
     /**
      * 触发测试流 Run。
      * 触发一次正式 Run。
+     * 接口入口校验平台菜单编辑权限；项目内 flow:run 在执行服务里按库中流所属项目校验。
      * 校验图与就绪条件后：能立刻开跑则 state=started 且带 runId；
      * 按环境串行且占用中则 state=queued 且带 queueItemId，客户端应轮询排队绑定或打开运行中心。
      */
@@ -132,6 +139,7 @@ public class TestFlowRunController extends BaseController {
     /**
      * 批量串行触发：按队列逐条 trigger 并等待离开 running，再处理下一项。
      * 适合短批或服务端调用；长批建议客户端逐条 trigger 并轮询，以免 HTTP 超时。
+     * 每条开跑的项目权限同样在执行服务里按库中流所属项目校验 flow:run。
      */
     @PreAuthorize("@ss.hasPermi('project:testProject:edit')")
     @Log(title = "测试流批量运行", businessType = BusinessType.OTHER)
@@ -142,8 +150,9 @@ public class TestFlowRunController extends BaseController {
 
     /**
      * 恢复 paused 状态的 Run：还原/重试/跳过/中止。
+     * 按运行 id 查库所属项目，再要求该项目的 flow:run。执行服务内还会再校验一次。
      */
-    @PreAuthorize("@ss.hasPermi('project:testProject:edit')")
+    @PreAuthorize("@ss.hasPermi('project:testProject:edit') and @ps.hasRunPermi(#testFlowRunId, 'flow:run')")
     @Log(title = "测试流运行", businessType = BusinessType.OTHER)
     @PostMapping("/{testFlowRunId}/resume")
     public R<ResumeRunResult> resume(@PathVariable Long testFlowRunId,
@@ -152,7 +161,7 @@ public class TestFlowRunController extends BaseController {
     }
 
     /**
-     * 删除测试流运行；按记录所属项目校验查看测试流与跑流记录权限。
+     * 删除测试流运行。批量 id 在方法内按每条记录所属项目校验 flow:view。
      */
     @PreAuthorize("@ss.hasPermi('project:testProject:remove')")
     @Log(title = "测试流运行", businessType = BusinessType.DELETE)
@@ -164,7 +173,8 @@ public class TestFlowRunController extends BaseController {
     }
 
     /**
-     * 按测试流校验「查看跑流记录」权限；未指定流则拒绝（避免无项目范围扫全表）。
+     * 校验已指定测试流且流存在，避免无项目范围扫全表。
+     * 查看权限已在接口入口按流所属项目判定。
      */
     private void requireFlowRunViewByFlowId(Long testFlowId) {
         if (testFlowId == null) {
@@ -174,11 +184,10 @@ public class TestFlowRunController extends BaseController {
         if (flow == null || flow.getTestProjectId() == null) {
             throw new ServiceException("测试流不存在");
         }
-        testProjectMemberService.requireCapability(flow.getTestProjectId(), TestProjectMemberPerm.FLOW_VIEW);
     }
 
     /**
-     * 按运行记录反查所属项目并校验查看权限。
+     * 按运行记录反查所属项目，并对涉及的每个项目校验 flow:view。
      */
     private void requireFlowRunViewByRunIds(List<Long> runIds) {
         if (runIds == null || runIds.isEmpty()) {
@@ -197,7 +206,7 @@ public class TestFlowRunController extends BaseController {
             projectIds.add(flow.getTestProjectId());
         }
         for (Long projectId : projectIds) {
-            testProjectMemberService.requireCapability(projectId, TestProjectMemberPerm.FLOW_VIEW);
+            testProjectMemberService.requirePerm(projectId, TestProjectMemberPerm.FLOW_VIEW);
         }
     }
 }

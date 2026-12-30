@@ -29,14 +29,12 @@ import com.qualitest.project.domain.TestPluginEnvBinding;
 import com.qualitest.project.domain.TestPluginPackage;
 import com.qualitest.project.domain.TestPluginProjectMount;
 import com.qualitest.project.domain.TestProjectEnv;
-import com.qualitest.project.enums.TestProjectMemberPerm;
 import com.qualitest.project.params.TestPluginPackageParams;
 import com.qualitest.project.result.TestPluginPackageResult;
 import com.qualitest.project.service.ITestPluginEnvBindingService;
 import com.qualitest.project.service.ITestPluginPackageService;
 import com.qualitest.project.service.ITestPluginProjectMountService;
 import com.qualitest.project.service.ITestProjectEnvService;
-import com.qualitest.project.service.ITestProjectMemberService;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import org.springframework.core.io.FileSystemResource;
@@ -66,6 +64,8 @@ import java.util.Map;
 /**
  * 平台插件宿主 HTTP 接口：包登记查询、zip 安装/卸载、发现、环境启用/停用、能力调用、项目挂载、环境 UI 投影。
  * 还提供环境页对照插件包版本和被测端 CLI 探活版本的只读检查。
+ * 环境上的启用、停用、调用、推送、探活、UI 投影，按环境 id 查库所属项目后再判定 env:view 或 env:edit。
+ * 项目挂载列表要求 plugin:mount:view，保存挂载要求 plugin:mount:edit。
  * 插件原因码异常统一由 {@link #handlePluginException} 转成「原因码: 文案」失败响应。
  */
 @RestController
@@ -89,7 +89,6 @@ public class PluginHostController extends BaseController {
     /** 项目插件挂载写入，含字段校验与保存挂载审计 */
     private final PluginProjectMountSaveService mountSaveService;
     private final ITestProjectEnvService envService;
-    private final ITestProjectMemberService memberService;
 
     /** 插件原因码异常 → 「原因码: 文案」 */
     @ExceptionHandler(PluginException.class)
@@ -180,23 +179,25 @@ public class PluginHostController extends BaseController {
 
     /**
      * 在指定环境启用插件：校验挂载与总闸后写入绑定；失败返回原因码与文案。
+     * 按环境 id 查库所属项目，再要求该项目的 env:edit。
      */
-    @PreAuthorize("@ss.hasPermi('project:testPluginEnvBinding:edit')")
+    @PreAuthorize("@ss.hasPermi('project:testPluginEnvBinding:edit') and @ps.hasEnvPermi(#envId, 'env:edit')")
     @Log(title = "启用插件", businessType = BusinessType.UPDATE)
     @PostMapping("/env/{envId}/enable")
     public R<TestPluginEnvBinding> enable(@PathVariable Long envId, @RequestBody EnableBody body) {
-        requireEnvCapability(envId, TestProjectMemberPerm.ENV_EDIT);
+        requireEnvExists(envId);
         return R.ok(enableService.enable(envId, body.getPluginId(), body.getConfigJson()));
     }
 
     /**
      * 在指定环境停用插件：绑定行保留，enabled 置 0。
+     * 按环境 id 查库所属项目，再要求该项目的 env:edit。
      */
-    @PreAuthorize("@ss.hasPermi('project:testPluginEnvBinding:edit')")
+    @PreAuthorize("@ss.hasPermi('project:testPluginEnvBinding:edit') and @ps.hasEnvPermi(#envId, 'env:edit')")
     @Log(title = "停用插件", businessType = BusinessType.UPDATE)
     @PostMapping("/env/{envId}/disable")
     public R<Void> disable(@PathVariable Long envId, @RequestBody EnableBody body) {
-        requireEnvCapability(envId, TestProjectMemberPerm.ENV_EDIT);
+        requireEnvExists(envId);
         enableService.disable(envId, body.getPluginId());
         return R.ok();
     }
@@ -204,12 +205,13 @@ public class PluginHostController extends BaseController {
     /**
      * 在指定环境调用可用插件的一项能力。
      * 返回标准输出原文，并在其为 JSON 对象时把字段摊平（如 saves），供列表与删除存档使用。
+     * 按环境 id 查库所属项目，再要求该项目的 env:edit。
      */
-    @PreAuthorize("@ss.hasPermi('project:testPluginEnvBinding:edit')")
+    @PreAuthorize("@ss.hasPermi('project:testPluginEnvBinding:edit') and @ps.hasEnvPermi(#envId, 'env:edit')")
     @Log(title = "调用环境插件", businessType = BusinessType.OTHER)
     @PostMapping("/env/{envId}/invoke")
     public R<Map<String, Object>> invoke(@PathVariable Long envId, @RequestBody InvokeBody body) {
-        requireEnvCapability(envId, TestProjectMemberPerm.ENV_EDIT);
+        requireEnvExists(envId);
         PluginInvokeResult result = pluginInvoker.invoke(PluginInvokeRequest.builder()
                 .envId(envId)
                 .runId(parseRunId(body.getRunId()))
@@ -222,59 +224,59 @@ public class PluginHostController extends BaseController {
     }
 
     /**
-     * 列出项目下全部未删插件挂载行。
+     * 列出项目下全部未删插件挂载行。须具备该项目的 plugin:mount:view。项目 id 为空时判定失败。
      */
-    @PreAuthorize("@ss.hasPermi('project:testPluginProjectMount:query')")
+    @PreAuthorize("@ss.hasPermi('project:testPluginProjectMount:query') and @ps.hasPermi(#projectId, 'plugin:mount:view')")
     @GetMapping("/project/{projectId}/mounts")
     public R<List<TestPluginProjectMount>> listMounts(@PathVariable Long projectId) {
-        requireProjectMountRead(projectId);
         return R.ok(mountService.selectTestPluginProjectMountList(
                 TestPluginProjectMount.builder().testProjectId(projectId).delStatus(0).build()));
     }
 
     /**
-     * 保存项目插件挂载。先检查当前用户是否有该项目的挂载编辑权限，再交给挂载写入服务校验并落库。
+     * 保存项目插件挂载。须具备该项目的 plugin:mount:edit，再交给挂载写入服务校验并落库。
      */
-    @PreAuthorize("@ss.hasPermi('project:testPluginProjectMount:edit')")
+    @PreAuthorize("@ss.hasPermi('project:testPluginProjectMount:edit') and @ps.hasPermi(#projectId, 'plugin:mount:edit')")
     @Log(title = "项目插件挂载", businessType = BusinessType.UPDATE)
     @PutMapping("/project/{projectId}/mount")
     public R<TestPluginProjectMount> saveMount(@PathVariable Long projectId, @RequestBody MountBody body) {
-        memberService.requireCapability(projectId, TestProjectMemberPerm.PLUGIN_MOUNT_EDIT);
         return R.ok(mountSaveService.save(projectId, body.getPluginId(), body.getMountJson(), body.getStoreKeys()));
     }
 
     /**
      * 探活当前环境执行通道。
      * 返回通道种类、基址、插件 id，以及执行代理是否可达、版本与主机名。
+     * 按环境 id 查库所属项目，再要求该项目的 env:view。
      */
-    @PreAuthorize("@ss.hasPermi('project:testPluginEnvBinding:list')")
+    @PreAuthorize("@ss.hasPermi('project:testPluginEnvBinding:list') and @ps.hasEnvPermi(#envId, 'env:view')")
     @GetMapping("/env/{envId}/sut-push/ping")
     public R<Map<String, Object>> sutPushPing(@PathVariable Long envId) {
-        requireEnvCapability(envId, TestProjectMemberPerm.ENV_VIEW);
+        requireEnvExists(envId);
         return R.ok(sutPushService.pingExecChannel(envId));
     }
 
     /**
      * 对照指定环境中某个已登记插件的包版本和被测端 CLI 探活版本。
-     * 需要环境查看权限。插件在该环境尚未启用时也可以检查。
+     * 按环境 id 查库所属项目，再要求该项目的 env:view。插件在该环境尚未启用时也可以检查。
      * 返回包版本、CLI 版本、对照状态、通道种类、升级方式，以及配置或挂载不合格时的提示。
      * 本接口只探活，不执行插件能力，也不写入插件审计。
      */
-    @PreAuthorize("@ss.hasPermi('project:testPluginEnvBinding:list')")
+    @PreAuthorize("@ss.hasPermi('project:testPluginEnvBinding:list') and @ps.hasEnvPermi(#envId, 'env:view')")
     @GetMapping("/env/{envId}/plugins/{pluginId}/cli-version")
     public R<Map<String, Object>> cliVersion(@PathVariable Long envId, @PathVariable String pluginId) {
-        requireEnvCapability(envId, TestProjectMemberPerm.ENV_VIEW);
+        requireEnvExists(envId);
         return R.ok(cliVersionCheckService.check(envId, pluginId));
     }
 
     /**
      * 经执行代理推送安装业务 CLI；productId 须在说明书 push.products 中。
+     * 按环境 id 查库所属项目，再要求该项目的 env:edit。
      */
-    @PreAuthorize("@ss.hasPermi('project:testPluginEnvBinding:edit')")
+    @PreAuthorize("@ss.hasPermi('project:testPluginEnvBinding:edit') and @ps.hasEnvPermi(#envId, 'env:edit')")
     @Log(title = "控制台推送安装", businessType = BusinessType.OTHER)
     @PostMapping("/env/{envId}/sut-push/install")
     public R<Map<String, Object>> sutPushInstall(@PathVariable Long envId, @RequestBody(required = false) SutPushInstallBody body) {
-        requireEnvCapability(envId, TestProjectMemberPerm.ENV_EDIT);
+        requireEnvExists(envId);
         String productId = body == null ? null : body.getProductId();
         String publicBase = body == null ? null : body.getArtifactPublicBaseUrl();
         return R.ok(sutPushService.pushInstall(envId, productId, publicBase));
@@ -282,12 +284,13 @@ public class PluginHostController extends BaseController {
 
     /**
      * 经执行代理写入被测机 bind 文件。
+     * 按环境 id 查库所属项目，再要求该项目的 env:edit。
      */
-    @PreAuthorize("@ss.hasPermi('project:testPluginEnvBinding:edit')")
+    @PreAuthorize("@ss.hasPermi('project:testPluginEnvBinding:edit') and @ps.hasEnvPermi(#envId, 'env:edit')")
     @Log(title = "控制台推送 bind", businessType = BusinessType.OTHER)
     @PostMapping("/env/{envId}/sut-push/bind")
     public R<Map<String, Object>> sutPushBind(@PathVariable Long envId, @RequestBody(required = false) SutPushBindBody body) {
-        requireEnvCapability(envId, TestProjectMemberPerm.ENV_EDIT);
+        requireEnvExists(envId);
         String productId = body == null ? null : body.getProductId();
         String alias = body == null ? null : body.getBindAlias();
         Object bindBody = body == null ? null : body.getBody();
@@ -351,11 +354,12 @@ public class PluginHostController extends BaseController {
      * 对全部已登记包：输出环境页行 env（启用状态、兼容标记、包版本、是否声明可执行文件、config、挂载、hooks、
      * 以及该包全部 paletteNodes，供模板或可用性判断，不限是否启用）。
      * 是否声明可执行文件决定环境页是否显示检查 CLI 版本按钮。
+     * 按环境 id 查库所属项目，再要求该项目的 env:view。
      */
-    @PreAuthorize("@ss.hasPermi('project:testPluginEnvBinding:list')")
+    @PreAuthorize("@ss.hasPermi('project:testPluginEnvBinding:list') and @ps.hasEnvPermi(#envId, 'env:view')")
     @GetMapping("/env/{envId}/ui")
     public R<Map<String, Object>> envUi(@PathVariable Long envId) {
-        requireEnvCapability(envId, TestProjectMemberPerm.ENV_VIEW);
+        requireEnvExists(envId);
         List<Map<String, Object>> badges = new ArrayList<>();
         List<Map<String, Object>> banners = new ArrayList<>();
         List<Map<String, Object>> paletteNodes = new ArrayList<>();
@@ -556,21 +560,14 @@ public class PluginHostController extends BaseController {
     }
 
     /**
-     * 按环境所属项目校验成员权限。
+     * 环境必须存在。
+     * 环境相关接口的项目权限，已在入口按该环境所属项目判定。
      */
-    private void requireEnvCapability(Long envId, TestProjectMemberPerm perm) {
+    private void requireEnvExists(Long envId) {
         TestProjectEnv env = envService.selectTestProjectEnvById(envId);
         if (env == null || env.getTestProjectId() == null) {
             throw new ServiceException("环境不存在");
         }
-        memberService.requireCapability(env.getTestProjectId(), perm);
-    }
-
-    /**
-     * 读项目挂载：须具备 plugin:mount:view。
-     */
-    private void requireProjectMountRead(Long projectId) {
-        memberService.requireCapability(projectId, TestProjectMemberPerm.PLUGIN_MOUNT_VIEW);
     }
 
     /**

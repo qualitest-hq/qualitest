@@ -52,7 +52,7 @@
 
 **页面入口**：项目详情工具栏环境选择 +「环境管理」→ [EnvManageDialog.vue](../../qualitest-ui/apps/web/src/views/project/testProject/components/EnvManageDialog.vue)。没有独立菜单。
 
-**主要 HTTP**（前缀 `/project/testProjectEnv`）：`/list`、详情、新增、修改、`/reorder`、删除。能力码 `env:view` / `env:edit`。
+**主要 HTTP**（前缀 `/project/testProjectEnv`）：`/list`、详情、新增、修改、`/reorder`、删除。项目权限码 `env:view` / `env:edit`。
 
 ## 主流程
 

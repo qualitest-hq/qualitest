@@ -30,7 +30,13 @@ import java.util.Objects;
 import java.util.Set;
 
 /**
- * 测试项目成员Controller
+ * 测试项目成员接口。
+ * 列表、导出须带项目 id，并要求该项目的 member:view。
+ * 按成员行 id 访问时先查库所属项目再判定权限。
+ * 新增、候选用户要求 member:add；修改按成员行所属项目要求 member:edit。
+ * 批量删除在方法内按涉及项目校验 member:remove。
+ * 把成员升为所有者时，还要在方法内校验 project:transfer。
+ * 非所有者操作所有者、操作其他管理员、管理员指定所有者，仍按角色层级拒绝。
  *
  * @author qualitest
  * @date 2026-02-05
@@ -47,77 +53,61 @@ public class TestProjectMemberController extends BaseController {
     private final ISysUserService userService;
 
     /**
-     * 查询测试项目成员列表；需具备查看成员权限。
+     * 查询测试项目成员列表。须带项目 id，并具备该项目的 member:view。项目 id 为空时判定失败。
      *
      * @param params 查询条件
      * @return 分页列表
      */
-    @PreAuthorize("@ss.hasPermi('project:testProjectMember:list')")
+    @PreAuthorize("@ss.hasPermi('project:testProjectMember:list') and @ps.hasPermi(#params.testProjectId, 'member:view')")
     @GetMapping("/list")
     public TableDataInfo list(@Valid TestProjectMemberParams params) {
-        if (params.getTestProjectId() == null) {
-            throw new ServiceException("请指定测试项目");
-        }
-        testProjectMemberService.requireCapability(params.getTestProjectId(), TestProjectMemberPerm.MEMBER_VIEW);
         startPage();
         List<TestProjectMemberResult> list = testProjectMemberService.selectTestProjectMemberResultList(params);
         return getDataTable(list);
     }
 
     /**
-     * 导出测试项目成员列表；需具备查看成员权限。
+     * 导出测试项目成员列表。须带项目 id，并具备该项目的 member:view。
      *
      * @param response 响应流
      * @param params 查询条件
      */
-    @PreAuthorize("@ss.hasPermi('project:testProjectMember:export')")
+    @PreAuthorize("@ss.hasPermi('project:testProjectMember:export') and @ps.hasPermi(#params.testProjectId, 'member:view')")
     @Log(title = "测试项目成员", businessType = BusinessType.EXPORT)
     @PostMapping("/export")
     public void export(HttpServletResponse response, @Valid TestProjectMemberParams params) {
-        if (params.getTestProjectId() == null) {
-            throw new ServiceException("请指定测试项目");
-        }
-        testProjectMemberService.requireCapability(params.getTestProjectId(), TestProjectMemberPerm.MEMBER_VIEW);
         List<TestProjectMemberResult> list = testProjectMemberService.selectTestProjectMemberResultList(params);
         ExcelUtil<TestProjectMemberResult> util = new ExcelUtil<>(TestProjectMemberResult.class);
         util.exportExcel(response, list, "测试项目成员数据");
     }
 
     /**
-     * 获取测试项目成员详细信息；需具备查看成员权限。
+     * 获取测试项目成员详细信息。按成员行 id 查库所属项目，再要求该项目的 member:view。
      *
      * @param testProjectMemberId 成员主键
      * @return 成员详情
      */
-    @PreAuthorize("@ss.hasPermi('project:testProjectMember:query')")
+    @PreAuthorize("@ss.hasPermi('project:testProjectMember:query') and @ps.hasMemberPermi(#testProjectMemberId, 'member:view')")
     @GetMapping(value = "/{testProjectMemberId}")
     public R<TestProjectMemberResult> getInfo(@PathVariable("testProjectMemberId") Long testProjectMemberId) {
-        TestProjectMemberResult result = testProjectMemberService.selectTestProjectMemberResult(testProjectMemberId);
-        if (result != null) {
-            testProjectMemberService.requireCapability(result.getTestProjectId(), TestProjectMemberPerm.MEMBER_VIEW);
-        }
-        return ok(result);
+        return ok(testProjectMemberService.selectTestProjectMemberResult(testProjectMemberId));
     }
 
     /**
-     * 分页查询可加入项目的用户；需添加成员权限。
+     * 分页查询可加入项目的用户。须具备该项目的 member:add。项目 id 为空时判定失败。
      *
      * @param user          查询条件
      * @param testProjectId 测试项目ID
      * @param retainUserId  可选；保留在候选列表中的用户 id
      * @return 分页用户列表
      */
-    @PreAuthorize("@ss.hasPermi('project:testProjectMember:add')")
+    @PreAuthorize("@ss.hasPermi('project:testProjectMember:add') and @ps.hasPermi(#testProjectId, 'member:add')")
     @GetMapping("/selectableUsers")
     public TableDataInfo selectableUsers(
             SysUser user,
             @RequestParam("testProjectId") Long testProjectId,
             @RequestParam(value = "retainUserId", required = false) Long retainUserId
     ) {
-        if (testProjectId == null) {
-            throw new ServiceException("请指定测试项目");
-        }
-        testProjectMemberService.requireCapability(testProjectId, TestProjectMemberPerm.MEMBER_ADD);
         List<Long> exclude = testProjectMemberService.listMemberUserIdsByTestProjectId(testProjectId);
         if (retainUserId != null) {
             exclude.remove(retainUserId);
@@ -129,33 +119,33 @@ public class TestProjectMemberController extends BaseController {
     }
 
     /**
-     * 新增测试项目成员；需具备添加成员权限。
-     * 新指定为所有者时还需具备转让所有者权限；非所有者不能操作所有者或其他管理员，项目管理员不能指定为所有者。
+     * 新增测试项目成员。须具备请求体项目的 member:add。项目 id 为空时判定失败。
+     * 新指定为所有者时还需具备 project:transfer；非所有者不能操作所有者或其他管理员，项目管理员不能指定为所有者。
      *
      * @param testProjectMember 成员信息
      * @return 操作结果
      */
-    @PreAuthorize("@ss.hasPermi('project:testProjectMember:add')")
+    @PreAuthorize("@ss.hasPermi('project:testProjectMember:add') and @ps.hasPermi(#testProjectMember.testProjectId, 'member:add')")
     @Log(title = "测试项目成员", businessType = BusinessType.INSERT)
     @PostMapping
     @Transactional(rollbackFor = Exception.class)
     public R<Void> add(@RequestBody TestProjectMember testProjectMember) {
         Long testProjectId = testProjectMember.getTestProjectId();
         String loginMemberRole = testProjectMemberService.getCheckProjectMemberRole(testProjectId);
-        testProjectMemberService.requireCapability(testProjectId, TestProjectMemberPerm.MEMBER_ADD);
         requireTransferIfAssigningOwner(testProjectId, null, testProjectMember.getMemberRole());
         assertNonOwnerMayManageTarget(loginMemberRole, null, testProjectMember.getMemberRole());
         return toR(testProjectMemberService.insertTestProjectMember(testProjectMember));
     }
 
     /**
-     * 修改测试项目成员；需具备编辑成员权限。
-     * 升为所有者时还需具备转让所有者权限；非所有者不能操作所有者、不能操作其他管理员、项目管理员不能指定为所有者。
+     * 修改测试项目成员。按成员行 id 查库所属项目，再要求该项目的 member:edit。
+     * 升为所有者时还需具备 project:transfer；非所有者不能操作所有者、不能操作其他管理员、项目管理员不能指定为所有者。
+     * 写库前把项目 id 和用户 id 钉回库中值，禁止改挂项目或改绑用户。
      *
      * @param testProjectMember 成员信息
      * @return 操作结果
      */
-    @PreAuthorize("@ss.hasPermi('project:testProjectMember:edit')")
+    @PreAuthorize("@ss.hasPermi('project:testProjectMember:edit') and @ps.hasMemberPermi(#testProjectMember.testProjectMemberId, 'member:edit')")
     @Log(title = "测试项目成员", businessType = BusinessType.UPDATE)
     @PutMapping
     @Transactional(rollbackFor = Exception.class)
@@ -165,7 +155,6 @@ public class TestProjectMemberController extends BaseController {
             throw new ServiceException("成员不存在");
         }
         String loginMemberRole = testProjectMemberService.getCheckProjectMemberRole(existing.getTestProjectId());
-        testProjectMemberService.requireCapability(existing.getTestProjectId(), TestProjectMemberPerm.MEMBER_EDIT);
         testProjectMember.setTestProjectId(existing.getTestProjectId());
         testProjectMember.setUserId(existing.getUserId());
         String newRole = testProjectMember.getMemberRole();
@@ -178,7 +167,7 @@ public class TestProjectMemberController extends BaseController {
     }
 
     /**
-     * 删除测试项目成员；每个涉及的项目需具备移除成员权限。
+     * 删除测试项目成员。批量 id 在方法内按每个涉及项目校验 member:remove。
      * 非所有者不能删除所有者或其他管理员。
      *
      * @param testProjectMemberIds 成员主键数组
@@ -199,7 +188,7 @@ public class TestProjectMemberController extends BaseController {
             Long testProjectId = member.getTestProjectId();
             String loginMemberRole = testProjectMemberService.getCheckProjectMemberRole(testProjectId);
             if (managedProjectIds.add(testProjectId)) {
-                testProjectMemberService.requireCapability(testProjectId, TestProjectMemberPerm.MEMBER_REMOVE);
+                testProjectMemberService.requirePerm(testProjectId, TestProjectMemberPerm.MEMBER_REMOVE);
             }
             // 校验操作者与目标成员的层级约束
             assertNonOwnerMayManageTarget(loginMemberRole, member, member.getMemberRole());
@@ -208,7 +197,7 @@ public class TestProjectMemberController extends BaseController {
     }
 
     /**
-     * 新升为所有者时需具备转让权限。
+     * 新升为所有者时须具备 project:transfer。原本已是所有者则不再要求。
      *
      * @param testProjectId 项目ID
      * @param oldRole       原角色；新增时为 null
@@ -221,7 +210,7 @@ public class TestProjectMemberController extends BaseController {
         if (TestProjectMemberRole.isOwner(oldRole)) {
             return;
         }
-        testProjectMemberService.requireCapability(testProjectId, TestProjectMemberPerm.PROJECT_TRANSFER);
+        testProjectMemberService.requirePerm(testProjectId, TestProjectMemberPerm.PROJECT_TRANSFER);
     }
 
     /**

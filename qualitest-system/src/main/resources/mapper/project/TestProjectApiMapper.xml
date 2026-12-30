@@ -427,12 +427,10 @@
         </foreach>
     </insert>
 
+    <!-- 更新接口。不改 test_project_id，避免把接口改挂到其他项目。 -->
     <update id="updateTestProjectApi" parameterType="TestProjectApi">
         update test_project_api
         <trim prefix="SET" suffixOverrides=",">
-            <if test="testProjectId != null">
-                test_project_id = #{testProjectId},
-            </if>
             <if test="apiGroupId != null">
                 api_group_id = #{apiGroupId},
             </if>

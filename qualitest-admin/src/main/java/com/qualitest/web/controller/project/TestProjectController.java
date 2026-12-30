@@ -39,12 +39,18 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
 /**
- * 测试项目Controller
+ * 测试项目接口。
+ * 项目列表和导出按登录用户可见范围查询，不在入口再验单个项目权限。
+ * 查看项目详情和当前用户项目上下文只要求是该项目成员。
+ * 运行中心、流检查读取要求 flow:view；取消排队要求 flow:run。
+ * 改项目、流检查保存、套用模板、另存模板要求 project:edit。
+ * 批量删除在方法内逐项校验 project:delete。
  *
  * @author qualitest
  * @date 2026-02-05
@@ -94,9 +100,10 @@ public class TestProjectController extends BaseController {
     }
 
     /**
-     * 获取测试项目详细信息
+     * 获取测试项目详细信息。
+     * 须具备平台查询权限，且当前用户是该项目成员。
      */
-    @PreAuthorize("@ss.hasPermi('project:testProject:query')")
+    @PreAuthorize("@ss.hasPermi('project:testProject:query') and @ps.isMember(#testProjectId)")
     @GetMapping(value = "/{testProjectId}")
     public R<TestProjectResult> getInfo(@PathVariable("testProjectId") Long testProjectId) {
         return ok(testProjectService.selectTestProjectResult(testProjectId));
@@ -105,9 +112,9 @@ public class TestProjectController extends BaseController {
     /**
      * 项目运行中心总览。
      * 返回当前并发模式、缓存中的排队/执行中活动项，以及库表最近正式 Run。
-     * 只需能查项目，不要求编辑权限。
+     * 须具备该项目的 flow:view。
      */
-    @PreAuthorize("@ss.hasPermi('project:testProject:query')")
+    @PreAuthorize("@ss.hasPermi('project:testProject:query') and @ps.hasPermi(#testProjectId, 'flow:view')")
     @GetMapping("/{testProjectId}/runHub")
     public R<ProjectRunHubResult> runHub(
             @PathVariable Long testProjectId,
@@ -118,8 +125,9 @@ public class TestProjectController extends BaseController {
     /**
      * 取消仍在排队、尚未开跑的项。
      * 从环境队列移除，并打断对该 queueItemId 的等待轮询。
+     * 须具备该项目的 flow:run。
      */
-    @PreAuthorize("@ss.hasPermi('project:testProject:query')")
+    @PreAuthorize("@ss.hasPermi('project:testProject:query') and @ps.hasPermi(#testProjectId, 'flow:run')")
     @DeleteMapping("/{testProjectId}/runHub/queue/{queueItemId}")
     public R<Void> cancelQueuedRun(
             @PathVariable Long testProjectId, @PathVariable String queueItemId) {
@@ -129,12 +137,12 @@ public class TestProjectController extends BaseController {
     /**
      * 非阻塞查询排队项是否已开跑。
      * data 为 runId 字符串；尚未开跑或已取消时 data 为空。
+     * 须具备该项目的 flow:view。
      */
-    @PreAuthorize("@ss.hasPermi('project:testProject:query')")
+    @PreAuthorize("@ss.hasPermi('project:testProject:query') and @ps.hasPermi(#testProjectId, 'flow:view')")
     @GetMapping("/{testProjectId}/runHub/queue/{queueItemId}/runId")
     public R<String> peekQueuedRunId(
             @PathVariable Long testProjectId, @PathVariable String queueItemId) {
-        testProjectMemberService.requireCapability(testProjectId, TestProjectMemberPerm.FLOW_VIEW);
         Long runId = projectRunHubService.peekQueuedRunId(queueItemId);
         return ok(runId != null ? String.valueOf(runId) : null);
     }
@@ -142,8 +150,9 @@ public class TestProjectController extends BaseController {
     /**
      * 从运行中心活动列表移除一行。
      * 排队行等价于取消排队；执行中行只清缓存展示，不删库表正式报告、不中止后台 Run。
+     * 须具备该项目的 flow:view。
      */
-    @PreAuthorize("@ss.hasPermi('project:testProject:query')")
+    @PreAuthorize("@ss.hasPermi('project:testProject:query') and @ps.hasPermi(#testProjectId, 'flow:view')")
     @DeleteMapping("/{testProjectId}/runHub/active/{itemId}")
     public R<Void> dismissHubActive(
             @PathVariable Long testProjectId, @PathVariable String itemId) {
@@ -182,40 +191,37 @@ public class TestProjectController extends BaseController {
     }
 
     /**
-     * 修改测试项目；需项目成员具备编辑项目设置权限。
+     * 修改测试项目。
+     * 须具备请求体项目下的 project:edit。项目 id 为空时判定失败。
      */
-    @PreAuthorize("@ss.hasPermi('project:testProject:edit')")
+    @PreAuthorize("@ss.hasPermi('project:testProject:edit') and @ps.hasPermi(#testProject.testProjectId, 'project:edit')")
     @Log(title = "测试项目", businessType = BusinessType.UPDATE)
     @PutMapping
     public R<Void> edit(@RequestBody TestProject testProject) {
-        if (testProject.getTestProjectId() != null) {
-            testProjectMemberService.requireCapability(
-                    testProject.getTestProjectId(), TestProjectMemberPerm.PROJECT_EDIT);
-        }
         return toR(testProjectService.updateTestProject(testProject));
     }
 
     /**
      * 列出流检查目录（平台内置 + 已安装插件），并带上本项目生效后的严重性。
+     * 须具备该项目的 flow:view。
      */
-    @PreAuthorize("@ss.hasPermi('project:testProject:query')")
+    @PreAuthorize("@ss.hasPermi('project:testProject:query') and @ps.hasPermi(#testProjectId, 'flow:view')")
     @GetMapping("/{testProjectId}/flowInspections")
     public R<List<FlowInspectionCatalogItem>> listFlowInspections(@PathVariable Long testProjectId) {
-        testProjectMemberService.requireCapability(testProjectId, TestProjectMemberPerm.FLOW_VIEW);
         return ok(flowInspectionCatalogService.listCatalogForProject(testProjectId));
     }
 
     /**
      * 保存本项目的流检查严重性覆盖。
      * 空覆盖对象表示恢复目录默认；未知码、非法严重性、对锁定项降级或关闭都会直接拒绝。
+     * 须具备该项目的 project:edit。
      */
-    @PreAuthorize("@ss.hasPermi('project:testProject:edit')")
+    @PreAuthorize("@ss.hasPermi('project:testProject:edit') and @ps.hasPermi(#testProjectId, 'project:edit')")
     @Log(title = "流检查配置", businessType = BusinessType.UPDATE)
     @PutMapping("/{testProjectId}/flowInspections/profile")
     public R<Void> saveFlowInspectionProfile(
             @PathVariable Long testProjectId,
             @RequestBody InspectionProfileSaveParams params) {
-        testProjectMemberService.requireCapability(testProjectId, TestProjectMemberPerm.PROJECT_EDIT);
         if (params == null || params.getOverrides() == null) {
             throw new ServiceException("overrides 不能为空（传 {} 表示恢复目录默认）");
         }
@@ -251,15 +257,15 @@ public class TestProjectController extends BaseController {
 
     /**
      * 从项目模板写入本项目：追加鉴权端（按端名跳过已有）、种子预制接口 / 流 / 环境 / 素材 / 插件挂载。
-     * 成功时 data 为提示列表（可空），例如某插件包未登记仍已写挂载；需项目编辑权限。
+     * 成功时 data 为提示列表（可空），例如某插件包未登记仍已写挂载。
+     * 须具备该项目的 project:edit。
      */
-    @PreAuthorize("@ss.hasPermi('project:testProject:edit')")
+    @PreAuthorize("@ss.hasPermi('project:testProject:edit') and @ps.hasPermi(#testProjectId, 'project:edit')")
     @Log(title = "测试项目模板", businessType = BusinessType.UPDATE)
     @PostMapping("/{testProjectId}/applyAuthTemplates")
     public R<List<String>> applyAuthTemplates(
             @PathVariable Long testProjectId,
             @RequestBody ApplyAuthTemplatesParams params) {
-        testProjectMemberService.requireCapability(testProjectId, TestProjectMemberPerm.PROJECT_EDIT);
         List<String> warnings = projectAuthTemplateApplyService.apply(
                 testProjectId, params != null ? params.getTemplateIds() : null);
         return R.ok(warnings);
@@ -269,8 +275,9 @@ public class TestProjectController extends BaseController {
      * 从本项目另存为自定义项目模板。
      * 请求体须含 templateName 与 profileIds（至少一个端，可多选写入多条 authProfiles）；
      * 所选测试流绑定的接口与引用素材必须打进包；可追加接口 / 素材，并可选择是否带走首环境与项目插件挂载。
+     * 须同时具备平台「新增项目模板」权限，以及该项目的 project:edit。
      */
-    @PreAuthorize("@ss.hasPermi('project:testProjectTemplate:add')")
+    @PreAuthorize("@ss.hasPermi('project:testProjectTemplate:add') and @ps.hasPermi(#testProjectId, 'project:edit')")
     @Log(title = "另存项目模板", businessType = BusinessType.INSERT)
     @PostMapping("/{testProjectId}/saveAsAuthTemplate")
     public R<PackOpResult> saveAsAuthTemplate(
@@ -280,7 +287,8 @@ public class TestProjectController extends BaseController {
     }
 
     /**
-     * 删除测试项目；逐项校验删除项目权限。
+     * 删除测试项目。
+     * 批量 id 在方法内逐项校验 project:delete。
      */
     @PreAuthorize("@ss.hasPermi('project:testProject:remove')")
     @Log(title = "测试项目", businessType = BusinessType.DELETE)
@@ -288,22 +296,23 @@ public class TestProjectController extends BaseController {
     public R<Void> remove(@PathVariable Long[] testProjectIds) {
         List<Long> idList = Convert.toLongList(testProjectIds);
         for (Long id : idList) {
-            testProjectMemberService.requireCapability(id, TestProjectMemberPerm.PROJECT_DELETE);
+            testProjectMemberService.requirePerm(id, TestProjectMemberPerm.PROJECT_DELETE);
         }
         return toR(testProjectService.logicDeleteTestProjectByIdList(idList));
     }
 
     /**
      * 返回当前用户在项目下的角色、权限列表与个人设置。
+     * 须是该项目成员。权限列表字段名为 perms。
      */
-    @PreAuthorize("@ss.hasPermi('project:testProject:query')")
+    @PreAuthorize("@ss.hasPermi('project:testProject:query') and @ps.isMember(#testProjectId)")
     @GetMapping("/myProjectContext")
     public R<TestProjectUserContextResult> myProjectContext(@RequestParam("testProjectId") Long testProjectId) {
         // 登录用户ID
         Long userId = SecurityUtils.getUserId();
         // 项目成员
         String memberRole = testProjectMemberService.getCheckProjectMemberRole(testProjectId);
-        java.util.Set<String> capabilities = testProjectMemberService.listCapabilities(testProjectId);
+        java.util.Set<String> perms = testProjectMemberService.listPerms(testProjectId);
         TestProjectUserSetting ensured =
                 testProjectUserSettingService.getUserSettingForProjectSetting(testProjectId, userId);
         TestProjectUserSettingResult setting = testProjectUserSettingService.selectTestProjectUserSettingResult(
@@ -312,7 +321,7 @@ public class TestProjectController extends BaseController {
                 .testProjectId(testProjectId)
                 .userId(userId)
                 .memberRole(memberRole)
-                .capabilities(new java.util.ArrayList<>(capabilities))
+                .perms(new ArrayList<>(perms))
                 .setting(setting)
                 .build());
     }

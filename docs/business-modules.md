@@ -41,18 +41,18 @@
 
 ### C. 测试项目（隔离边界）
 
-- **职责**：项目 CRUD、跑流并发 / 暂停 / 开放入站外联 / 流检查档位等项目级策略；列表入口。项目 Token 挂在用户偏好（**K**）；MCP 写流/跑流/导接口能力挂在成员角色（**D** / **S**），不在本表。
+- **职责**：项目 CRUD、跑流并发 / 暂停 / 开放入站外联 / 流检查档位等项目级策略；列表入口。项目 Token 挂在用户偏好（**K**）；MCP 写流/跑流/导接口权限挂在成员角色（**D** / **S**），不在本表。
 - **后端**：`TestProjectController` → `ITestProjectService` / `domain/TestProject`
 - **前端**：`views/project/testProject/index.vue`；详情 `detail.vue` + `ProjectSettingDrawer.vue`
 - **拥有的事实**：表 `test_project`。一行同时挂 **C 自有策略** 与 **H/J 权威列**；勿把「落在项目行」当成「全归 C 改」。字段形状与权威见 [project-summary.md §2](./project-summary.md)。
 
 ### D. 项目成员与项目内 RBAC
 
-- **职责**：谁可进哪个项目；项目内角色与细粒度能力（api / flow / suite / asset / **mcp:\*** …）。
+- **职责**：谁可进哪个项目；项目内角色与细粒度权限（api / flow / suite / asset / **mcp:\*** …）。
 - **后端**：`TestProjectMemberController`、`TestProjectMemberRoleController`；`project/enums/TestProjectMemberPerm`
 - **前端**：`views/project/testProjectMember/`、`testProjectMemberRole/`
 - **拥有的事实**：`test_project_member`、`test_project_member_role`、`test_project_member_role_perm`。  
-  项目内能力以本表为准；平台登录账号仅作成员关联，不在本文展开。MCP 写流/跑流/导接口以本模块权限码为准（见 **S**）。
+  项目内权限以本表为准；平台登录账号仅作成员关联，不在本文展开。MCP 写流/跑流/导接口以本模块权限码为准（见 **S**）。
 
 ### E. 测试环境
 
@@ -162,10 +162,10 @@
 
 ### S. MCP 与外部 Agent 集成
 
-- **职责**：Streamable HTTP JSON-RPC、项目 Token 门禁、与 `ai/tools` 同套写流/跑流/导接口能力；Skill 规程下发。
+- **职责**：Streamable HTTP JSON-RPC、项目 Token 门禁、与 `ai/tools` 同套写流/跑流/导接口权限；Skill 规程下发。
 - **后端**：`web/mcp/McpStreamableHttpController`；`ai/mcp`（含 `McpProjectGateResolver`）；`/common/mcpAgentGuides`
-- **前端**：`api/common/mcpAgentGuides.js`；项目设置抽屉提供 Token / 连接说明；MCP 能力在成员角色配置
-- **拥有的事实**：会话在 `ai/mcp/protocol/McpSession*`；能力由 **D** 成员角色 `mcp:*` 推导（`McpProjectGates`）；Token 在 **K**。  
+- **前端**：`api/common/mcpAgentGuides.js`；项目设置抽屉提供 Token / 连接说明；MCP 项目权限在成员角色配置
+- **拥有的事实**：会话在 `ai/mcp/protocol/McpSession*`；项目权限由 **D** 成员角色 `mcp:*` 经 `hasPerm` 推导（`McpProjectGates`）；Token 在 **K**。  
   人话场景见 [mcp.md §0](./mcp.md)。
 
 ### T. 调试 HTTP 与请求脚本（Workbench）
@@ -209,7 +209,7 @@
 |---|---|---|---|
 | **调试台 vs 跑流 HTTP** | 组包（占位符、托管头、结构）与出站转发分离；跑流构建后仍走同一 forward | 出站 → `DebugHttpForwardServiceImpl`；鉴权合并 → `AuthHeaderResolver`（跑流在 Builder；调试在发送前） | 改「发出去长什么样」先查 Resolver / 共享模型，勿只在一侧加特例 |
 | **素材：管理 API vs extract 落盘** | 人手 CRUD 与 Run 后回写同一列；extract 刻意不中断 Run | **`test_project.asset_variables`**；合并语义以 `TestProjectAssetSupport` 等为准 | 语义变更应对齐两写者；注意 extract 可不经 AssetService / 不广播 SSE |
-| **AI / MCP 多入口改图与鉴权** | Web Staging、全自动直写、MCP 是**入口与确认 UX**差异，不是多套业务模型；MCP 工具范围由成员角色 `mcp:*` 决定 | 图 → `test_flow.graphJson`；鉴权 → `test_project.auth_profiles`；素材同上；MCP 门控 → `McpProjectGateResolver` | 改落盘改共享 upsert / Staging；改 MCP 能力改角色 perm，勿按入口各写一份 |
+| **AI / MCP 多入口改图与鉴权** | Web Staging、全自动直写、MCP 是**入口与确认 UX**差异，不是多套业务模型；MCP 工具范围由成员角色 `mcp:*` 决定 | 图 → `test_flow.graphJson`；鉴权 → `test_project.auth_profiles`；素材同上；MCP 门控 → `McpProjectGateResolver` | 改落盘改共享 upsert / Staging；改 MCP 项目权限改角色 perm，勿按入口各写一份 |
 
 ### 2.3 修时要盯（权威清晰，交界易踩）
 
@@ -235,7 +235,7 @@
 | 图落盘 | `test_flow.graphJson` | `TestFlowServiceImpl`；`FlowDesignPatchConfirmService`；MCP 写流工具 | `graphAdapter.ts`；`aiStagingStore` / confirm；画布保存 | validate + Staging 确认 |
 | 调试台 ↔ 跑流 HTTP | 共享 Resolver / 出站 forward | `DebugHttpForwardServiceImpl`；`FlowHttpRequestBuilder`；`HttpRequiredParamGate` | `useApiDebugSend.js`；HTTP 节点属性 / 工作台 | 调试与跑流组包对齐测 |
 | 插件启用 / 调用 | `PluginEnableService` + `PluginInvoker` | `plugin/enable`、`plugin/invoke`；`PluginActionNodeHandler` | `plugins.vue`；插件节点属性；`utils/plugin/*` | 启用门禁与 invoke |
-| MCP 能力门控 | 成员角色 `mcp:*` → `McpProjectGateResolver` | `ai/mcp/McpProjectGateResolver`；角色 perm | 成员角色配置；MCP 连接说明 | Gate / `serverInfo.mcp*Enabled` |
+| MCP 项目权限门控 | 成员角色 `mcp:*` → `hasPerm` → `McpProjectGateResolver` | `ai/mcp/McpProjectGateResolver`；角色 perm | 成员角色配置；MCP 连接说明 | Gate / `serverInfo.mcp*Enabled` |
 
 ---
 

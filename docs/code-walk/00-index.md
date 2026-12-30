@@ -28,7 +28,7 @@
 | 0 | [00-index.md](./00-index.md) | 课表怎么用、和现有 docs 怎么分工 |
 | 1 | [00-runtime.md](./00-runtime.md) | Web 请求和 IDEA/MCP 请求分别靠什么进门 |
 | 2 | [C-project.md](./C-project.md) | 项目是隔离边界；`test_project` 一行上哪些列归 C |
-| 3 | [D-member.md](./D-member.md) | 谁能进项目、项目内能力码在哪校验 |
+| 3 | [D-member.md](./D-member.md) | 谁能进项目、项目内权限在哪校验 |
 | 4 | [K-user-setting.md](./K-user-setting.md) | 每人每项目记住哪个环境、Token 落在哪 |
 | 5 | [E-env.md](./E-env.md) | `baseUrl` / 环境变量 / 还原总闸 / 跑流排队维度 |
 | 6 | [U-file.md](./U-file.md) | 上传后路径写进哪段业务 JSON |

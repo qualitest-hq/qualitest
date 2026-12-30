@@ -13,8 +13,8 @@ import org.springframework.stereotype.Component;
  * 开跑时把解析结果写入 {@code FlowRunContext.externalHttpPermitted}，
  * 后续 HTTP 节点按该标志决定能否访问外部地址。
  * <ul>
- *   <li>已登录触发（场景 / 套件 / MCP 等）：看操作者是否具备项目能力 {@code flow:external}</li>
- *   <li>开放 HTTP 入站：不看成员能力，只看项目开关 {@code openHttpAllowExternal}；未开或 null 视为禁止</li>
+ *   <li>已登录触发（场景 / 套件 / MCP 等）：看操作者是否具备项目权限 {@code flow:external}</li>
+ *   <li>开放 HTTP 入站：不看成员项目权限，只看项目开关 {@code openHttpAllowExternal}；未开或 null 视为禁止</li>
  * </ul>
  * 暂停许可不在本类处理，由项目 {@code allowPause} / 入站固定 false 在开跑处写入 pausePermitted。
  */
@@ -26,7 +26,7 @@ public class FlowExternalPermission {
     private final TestProjectMapper testProjectMapper;
 
     /**
-     * 已登录入口：操作者是否具备项目外联能力。
+     * 已登录入口：操作者是否具备项目外联权限 {@code flow:external}。
      *
      * @param testProjectId  项目 id
      * @param operatorUserId 操作者用户 id；任一为空则返回 false
@@ -36,7 +36,7 @@ public class FlowExternalPermission {
         if (testProjectId == null || operatorUserId == null) {
             return false;
         }
-        return testProjectMemberService.hasCapability(
+        return testProjectMemberService.hasPerm(
                 testProjectId, operatorUserId, TestProjectMemberPerm.FLOW_EXTERNAL);
     }
 

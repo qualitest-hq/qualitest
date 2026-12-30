@@ -51,8 +51,8 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
- * 测 TestFlowExecutionServiceImpl.triggerRun：先写 running 并立刻返回 runId，后台再执行。
- * 边界：Mock 落库与 Executor；用 Latch 证明返回不堵到整次结束。
+ * 测谁：触发正式运行。先校验操作者在流所属项目具备 flow:run，再写 running 并立刻返回 runId，后台再执行。
+ * 边界：Mock 落库与 Executor；用 Latch 证明返回不堵到整次结束。requirePerm 默认不抛即视为有权限。
  * 单跑：mvn test -DskipTests=false -pl qualitest-system -am -Dtest=TestFlowExecutionServiceImplTriggerTest
  */
 @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
@@ -135,7 +135,7 @@ class TestFlowExecutionServiceImplTriggerTest {
         when(testFlowService.selectTestFlowById(1L)).thenReturn(flow);
         when(testProjectMemberService.getCheckProjectMemberRole(eq(99L), any()))
                 .thenReturn(TestProjectMemberRole.OWNER.getCode());
-        // requireCapability 为 void：默认 mock 不抛即可
+        // requirePerm 为 void：默认 mock 不抛即可
 
         TestProjectEnv env = TestProjectEnv.builder()
                 .testProjectEnvId(9001L)

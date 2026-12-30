@@ -158,10 +158,11 @@
       </template>
     </el-dialog>
 
+    <!-- 项目设置抽屉：Token、鉴权区按当前用户在该项目的权限列表显隐 -->
     <ProjectSettingDrawer
         v-model:visible="projectSettingDrawerVisible"
         v-model:http-transport="projectHttpTransport"
-        :capabilities="capabilities"
+        :perms="perms"
         :drawer-title="drawerTitle"
         :forward-available="forwardAvail.available"
         :setting-context="settingContext"
@@ -198,7 +199,7 @@ const {
   projectSettingDrawerVisible,
   activeTestProjectId,
   settingContext,
-  capabilities,
+  perms,
   settingLoading,
   settingForm,
   projectHttpTransport,

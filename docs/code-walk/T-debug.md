@@ -16,7 +16,7 @@
 - 单次 wire 结果不落库。  
 - 装箱在服务端 [HttpWirePacker.java](../../qualitest-system/src/main/java/com/qualitest/flow/http/HttpWirePacker.java)；占位符由**浏览器**宽松替换（未定义当空串）。跑流是先严格替换再装箱。
 
-调试接口走登录 JWT，前缀 `/test`，不走项目 Token。
+调试接口走登录 JWT，前缀 `/test`，不走项目 Token。装箱、转发、前后置脚本的请求体带 `testProjectId`，并验当前项目的 `api:view`。
 
 ## 走读路径
 
@@ -107,4 +107,5 @@
 
 - [ ] 能走完装箱 → 替换占位符 → 发送  
 - [ ] 知道转发不再补托管头  
-- [ ] 知道装箱与跑流共享
+- [ ] 知道装箱与跑流共享  
+- [ ] 知道调试发送请求带 `testProjectId`，并验当前项目 `api:view`

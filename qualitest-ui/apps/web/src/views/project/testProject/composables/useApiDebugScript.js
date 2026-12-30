@@ -57,6 +57,7 @@ function writeState(projectId, state) {
 
 /**
  * API 调试脚本会话状态与 pre/post 执行编排。
+ * 执行前置、后置脚本时把当前项目 id 一并交给服务端，供入口校验接口查看权限。
  *
  * @param {() => { testProjectId?: string|number|null, testProjectEnvId?: string|number|null, envList?: Array }} getOptions
  */
@@ -244,9 +245,11 @@ function unwrapApiResult(res) {
 }
 
 /**
+ * 执行前置脚本。payload 带 testProjectId，服务端按该项目校验接口查看权限。
+ *
  * @param {string} source
  * @param {object} built
- * @param {{ variables: object, globals: object, environment: object }} state
+ * @param {{ testProjectId?: number|string, variables: object, globals: object, environment: object }} state
  * @returns {Promise<{ built: object, result: ApiScriptExecuteResult|null, error: string|null }>}
  */
 export async function runPreScript(source, built, state) {
@@ -256,6 +259,7 @@ export async function runPreScript(source, built, state) {
   try {
     const request = await buildScriptRequestSnapshot(built)
     const raw = await executePreRequestScript({
+      testProjectId: state.testProjectId,
       source,
       variables: state.variables ?? {},
       environment: state.environment ?? {},
@@ -282,10 +286,12 @@ export async function runPreScript(source, built, state) {
 }
 
 /**
+ * 执行后置脚本。payload 带 testProjectId，服务端按该项目校验接口查看权限。
+ *
  * @param {string} source
  * @param {object} built
  * @param {object} debugResponse
- * @param {{ variables: object, globals: object, environment: object }} state
+ * @param {{ testProjectId?: number|string, variables: object, globals: object, environment: object }} state
  */
 export async function runPostScript(source, built, debugResponse, state) {
   if (!source || !String(source).trim()) {
@@ -294,6 +300,7 @@ export async function runPostScript(source, built, debugResponse, state) {
   try {
     const request = await buildScriptRequestSnapshot(built)
     const raw = await executePostRequestScript({
+      testProjectId: state.testProjectId,
       source,
       variables: state.variables ?? {},
       environment: state.environment ?? {},

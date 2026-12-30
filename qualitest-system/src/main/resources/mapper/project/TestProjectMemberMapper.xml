@@ -232,15 +232,10 @@
         </trim>
     </insert>
 
+    <!-- 更新成员。不改 test_project_id 和 user_id，避免把成员行挪到其他项目或其他用户。 -->
     <update id="updateTestProjectMember" parameterType="TestProjectMember">
         update test_project_member
         <trim prefix="SET" suffixOverrides=",">
-            <if test="testProjectId != null">
-                test_project_id = #{testProjectId},
-            </if>
-            <if test="userId != null">
-                user_id = #{userId},
-            </if>
             <if test="memberRole != null and memberRole != ''">
                 member_role = #{memberRole},
             </if>

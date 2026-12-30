@@ -25,6 +25,8 @@ import java.util.List;
  * <p>
  * 活动区读 Redis；最近记录查 {@code test_flow_run}；
  * 取消排队 / 等待开跑走环境并发服务上的 queueItemId 绑定。
+ * 总览和活动区移除要求当前登录用户具备该项目的 flow:view。
+ * 取消排队要求 flow:run。活动区若移除的是排队行，还会再走取消排队校验。
  */
 @Service
 @RequiredArgsConstructor
@@ -37,14 +39,14 @@ public class ProjectRunHubServiceImpl implements IProjectRunHubService {
 
     /**
      * 组装运行中心：并发模式 + 活动缓存 + 最近正式 Run。
-     * 需要项目流查看权限。
+     * 当前登录用户须具备该项目的 flow:view。
      */
     @Override
     public ProjectRunHubResult getProjectRunHub(Long testProjectId, Integer recentLimit) {
         if (testProjectId == null) {
             throw new ServiceException("testProjectId 不能为空");
         }
-        testProjectMemberService.requireCapability(
+        testProjectMemberService.requirePerm(
                 testProjectId, SecurityUtils.getUserId(), TestProjectMemberPerm.FLOW_VIEW);
         TestProject project = testProjectMapper.selectTestProjectById(testProjectId);
         int limit = recentLimit == null ? 30 : Math.max(1, Math.min(recentLimit, 100));
@@ -60,14 +62,14 @@ public class ProjectRunHubServiceImpl implements IProjectRunHubService {
 
     /**
      * 取消排队：定位环境 → 从队列摘掉 → 标记 queueItemId 为 cancelled。
-     * 需要项目跑流权限。
+     * 当前登录用户须具备该项目的 flow:run。
      */
     @Override
     public boolean cancelQueuedRun(Long testProjectId, String queueItemId) {
         if (testProjectId == null || StrUtil.isBlank(queueItemId)) {
             return false;
         }
-        testProjectMemberService.requireCapability(
+        testProjectMemberService.requirePerm(
                 testProjectId, SecurityUtils.getUserId(), TestProjectMemberPerm.FLOW_RUN);
         String bareId = stripQueuePrefix(queueItemId);
         Long envId = findQueuedEnvId(testProjectId, bareId, queueItemId);
@@ -84,13 +86,14 @@ public class ProjectRunHubServiceImpl implements IProjectRunHubService {
 
     /**
      * 活动区移除：排队行走取消排队；执行中行只删缓存展示。
+     * 当前登录用户须具备该项目的 flow:view。排队行随后还会再校验 flow:run。
      */
     @Override
     public void dismissHubActiveItem(Long testProjectId, String itemId) {
         if (testProjectId == null || StrUtil.isBlank(itemId)) {
             return;
         }
-        testProjectMemberService.requireCapability(
+        testProjectMemberService.requirePerm(
                 testProjectId, SecurityUtils.getUserId(), TestProjectMemberPerm.FLOW_VIEW);
         if (itemId.startsWith("queue:")) {
             cancelQueuedRun(testProjectId, itemId);
@@ -101,6 +104,7 @@ public class ProjectRunHubServiceImpl implements IProjectRunHubService {
 
     /**
      * 轮询 queueItemId 绑定，直到拿到 runId、发现已取消、或超时。
+     * 本方法只读排队缓存。HTTP 入口会先校验当前登录用户具备该项目的 flow:view。
      */
     @Override
     public Long awaitQueuedRunStart(String queueItemId, long timeoutMs) {
@@ -128,6 +132,7 @@ public class ProjectRunHubServiceImpl implements IProjectRunHubService {
 
     /**
      * 单次查询排队项绑定的 runId；已取消视为尚未开跑（返回 null）。
+     * 本方法只读排队缓存。调用方入口会先校验当前登录用户具备该项目的 flow:view。
      */
     @Override
     public Long peekQueuedRunId(String queueItemId) {

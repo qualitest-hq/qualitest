@@ -9,7 +9,9 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * 测试项目成员Service接口
+ * 测试项目成员服务。
+ * 项目权限校验入口：requirePerm 不具备则抛错，hasPerm 判断是否具备，listPerms 返回当前用户权限编码集合。
+ * hasPerm 遇到非成员会抛业务异常。
  *
  * @author qualitest
  * @date 2026-02-05
@@ -141,38 +143,41 @@ public interface ITestProjectMemberService {
     String getCheckProjectMemberRole(Long testProjectId, Long userId);
 
     /**
-     * 校验当前登录用户具备指定项目权限
+     * 校验当前登录用户具备指定项目权限，不具备则抛业务异常。
      *
      * @param testProjectId 项目 id
      * @param perm 权限
      */
-    void requireCapability(Long testProjectId, TestProjectMemberPerm perm);
+    void requirePerm(Long testProjectId, TestProjectMemberPerm perm);
 
     /**
-     * 校验指定用户具备项目权限
+     * 校验指定用户具备项目权限，不具备则抛业务异常。
+     * 非成员时先按成员校验失败。
      *
      * @param testProjectId 项目 id
      * @param userId 用户 id
      * @param perm 权限
      */
-    void requireCapability(Long testProjectId, Long userId, TestProjectMemberPerm perm);
+    void requirePerm(Long testProjectId, Long userId, TestProjectMemberPerm perm);
 
     /**
-     * 当前登录用户在项目下的权限集合
+     * 当前登录用户在项目下的权限编码集合。
+     * 先确认该用户是项目成员，再按成员角色取出权限码。
      *
      * @param testProjectId 项目 id
      * @return 权限 code
      */
-    Set<String> listCapabilities(Long testProjectId);
+    Set<String> listPerms(Long testProjectId);
 
     /**
-     * 判断指定用户在项目下是否具备某权限
+     * 判断指定用户在项目下是否具备某权限。
+     * 非成员时抛业务异常，而不是返回 false。
      *
      * @param testProjectId 项目 id
      * @param userId 用户 id
      * @param perm 权限
-     * @return 具备时为 true
+     * @return 角色权限集合含该编码时为 true
      */
-    boolean hasCapability(Long testProjectId, Long userId, TestProjectMemberPerm perm);
+    boolean hasPerm(Long testProjectId, Long userId, TestProjectMemberPerm perm);
 
 }

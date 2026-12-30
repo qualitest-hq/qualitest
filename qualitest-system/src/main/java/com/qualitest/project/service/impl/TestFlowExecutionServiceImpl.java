@@ -114,6 +114,7 @@ public class TestFlowExecutionServiceImpl implements ITestFlowExecutionService {
     /**
      * 触发一次正式 Run。
      * 操作者优先取请求参数；未传则取当前登录用户；都没有则拒绝。
+     * 加载测试流后，按库中所属项目校验该操作者具备 flow:run。Web 与 MCP 共用这一处。
      * 校验通过后：按环境串行时先抢环境槽，抢不到则入队返回 queued（不写库）；
      * 抢到槽或项目为并行时写入 running、登记活动项并后台开跑，返回 started。
      */
@@ -123,7 +124,7 @@ public class TestFlowExecutionServiceImpl implements ITestFlowExecutionService {
             throw new ServiceException("testFlowId 不能为空");
         }
 
-        // 1. 加载测试流并校验项目成员
+        // 1. 加载测试流；随后按操作者校验该流所属项目的 flow:run
         TestFlow testFlow = testFlowService.selectTestFlowById(params.getTestFlowId());
         if (testFlow == null || (testFlow.getDelStatus() != null && testFlow.getDelStatus() != 0)) {
             throw new ServiceException("测试流不存在");
@@ -141,7 +142,8 @@ public class TestFlowExecutionServiceImpl implements ITestFlowExecutionService {
                 throw new ServiceException("缺少审计用户/操作者");
             }
         }
-        testProjectMemberService.requireCapability(
+        // 开跑按库中流所属项目校验 flow:run，MCP 与 Web 共用这一处
+        testProjectMemberService.requirePerm(
                 testFlow.getTestProjectId(), operatorUserId, TestProjectMemberPerm.FLOW_RUN);
 
         // 2. 经图缓存解析并做运行就绪检查；未通过则不创建 Run 记录
@@ -540,6 +542,9 @@ public class TestFlowExecutionServiceImpl implements ITestFlowExecutionService {
         return latest != null ? latest : testFlowRunService.selectTestFlowRunResult(testFlowRunId);
     }
 
+    /**
+     * 查询单次运行详情。当前登录用户须具备该流所属项目的 flow:view。
+     */
     @Override
     public TestFlowRunDetailResult getRunDetail(Long testFlowRunId) {
         if (testFlowRunId == null) {
@@ -552,7 +557,8 @@ public class TestFlowExecutionServiceImpl implements ITestFlowExecutionService {
 
         TestFlow testFlow = testFlowService.selectTestFlowById(run.getTestFlowId());
         if (testFlow != null) {
-            testProjectMemberService.requireCapability(
+            // 查看运行详情按流所属项目校验 flow:view
+            testProjectMemberService.requirePerm(
                     testFlow.getTestProjectId(), TestProjectMemberPerm.FLOW_VIEW);
         }
 
@@ -574,6 +580,9 @@ public class TestFlowExecutionServiceImpl implements ITestFlowExecutionService {
                 .build();
     }
 
+    /**
+     * 恢复暂停中的运行。当前登录用户须具备该流所属项目的 flow:run。
+     */
     @Override
     public ResumeRunResult resumeRun(Long testFlowRunId, ResumeTestFlowRunParams params) {
         if (testFlowRunId == null) {
@@ -586,7 +595,8 @@ public class TestFlowExecutionServiceImpl implements ITestFlowExecutionService {
 
         TestFlow testFlow = testFlowService.selectTestFlowById(run.getTestFlowId());
         if (testFlow != null) {
-            testProjectMemberService.requireCapability(
+            // 恢复暂停运行按流所属项目校验 flow:run
+            testProjectMemberService.requirePerm(
                     testFlow.getTestProjectId(), TestProjectMemberPerm.FLOW_RUN);
         }
 

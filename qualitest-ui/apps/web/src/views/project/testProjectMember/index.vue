@@ -178,7 +178,7 @@ import {useRoute} from 'vue-router'
 import useTagsViewStore from '@/store/modules/tagsView'
 import useUserStore from '@/store/modules/user'
 import { buildProjectTabTitle } from '@/views/project/testProject/utils/projectTabTitle'
-import { hasProjectCapability, parseProjectCapabilities } from '@/views/project/testProject/utils/projectCapabilities'
+import { hasProjectPerm, parseProjectPerms } from '@/views/project/testProject/utils/projectPerms'
 
 const {proxy} = getCurrentInstance()
 const route = useRoute()
@@ -236,8 +236,8 @@ const {queryParams, form, rules} = toRefs(data)
 const currentProjectInfo = ref(null)
 /** 当前用户在该项目中的成员角色 */
 const selfMemberRole = ref(null)
-/** 当前用户在该项目的细粒度权限 */
-const selfCapabilities = ref([])
+/** 当前用户在该项目的权限编码列表，来自项目上下文接口的 perms */
+const selfPerms = ref([])
 /** 修改弹窗打开时记录的角色与用户，提交前做权限校验用 */
 const editOriginal = ref(null)
 
@@ -246,19 +246,19 @@ function isSysAdmin() {
   return Number(userStore.id) === 1
 }
 
-/** 系统管理员或具备指定项目权限时为 true */
-const hasCap = (code) => isSysAdmin() || hasProjectCapability(selfCapabilities.value, code)
+/** 系统管理员直接放行；否则按本页已加载的项目权限编码判断 */
+const hasPerm = (code) => isSysAdmin() || hasProjectPerm(selfPerms.value, code)
 /** 是否可查看成员列表 */
-const canViewMember = computed(() => hasCap('member:view'))
+const canViewMember = computed(() => hasPerm('member:view'))
 /** 是否可添加成员 */
-const canAddMember = computed(() => hasCap('member:add'))
+const canAddMember = computed(() => hasPerm('member:add'))
 /** 是否可编辑成员 */
-const canEditMember = computed(() => hasCap('member:edit'))
+const canEditMember = computed(() => hasPerm('member:edit'))
 /** 是否可移除成员 */
-const canRemoveMember = computed(() => hasCap('member:remove'))
+const canRemoveMember = computed(() => hasPerm('member:remove'))
 
 /** 是否可将他人指定为所有者 */
-const canTransferOwner = computed(() => hasCap('project:transfer'))
+const canTransferOwner = computed(() => hasPerm('project:transfer'))
 
 /**
  * 表格行是否允许勾选编辑/删除。
@@ -539,9 +539,10 @@ onMounted(() => {
 
     updatePageTitle()
 
+    // 拉取当前用户在该项目的角色和权限编码，供添加/编辑/删除/转让按钮显隐
     myProjectContext(route.query.testProjectId).then(res => {
       selfMemberRole.value = res.data?.memberRole ?? null
-      selfCapabilities.value = parseProjectCapabilities(res.data)
+      selfPerms.value = parseProjectPerms(res.data)
     })
 
     loadMemberRoleOptions().then(() => getList())

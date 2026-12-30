@@ -18,13 +18,15 @@ const MAX_RESPONSE_BYTES = 8 * 1024 * 1024
 /**
  * 发起 API 调试请求（browser / java-forward）。
  * 成功时返回 status、headers、bodyText，以及可选的 bodyEncoding / bodyBase64（裸媒体）。
+ * 服务端转发时把 options.testProjectId 写入转发体，供转发接口按项目校验接口查看权限。
+ * 转发返回 401 或 403 时提示需要登录且须具备当前项目的接口查看权限。
  *
  * @param {object} built
  * @param {string} built.fullUrl
  * @param {string} built.method
  * @param {Record<string, string>} built.headers
  * @param {unknown} [built.data]
- * @param {{ transportMode?: 'browser' | 'browser-java-forward' }} [options]
+ * @param {{ transportMode?: 'browser' | 'browser-java-forward', testProjectId?: number|string }} [options]
  */
 export async function executeDebugRequest(built, options) {
   const {fullUrl, method, headers, data} = built
@@ -49,7 +51,7 @@ export async function executeDebugRequest(built, options) {
       }
     }
     try {
-      const payload = await buildJavaForwardPayload(built)
+      const payload = await buildJavaForwardPayload(built, options)
       const reqHeaders = {'Content-Type': 'application/json'}
       const token = getToken()
       if (token) {
@@ -66,7 +68,7 @@ export async function executeDebugRequest(built, options) {
           bodyText: '',
           bodyEncoding: 'text',
           bodyBase64: null,
-          error: '转发接口需要登录，请重新登录后再试',
+          error: '转发接口需要登录，且须具备当前项目的接口查看权限',
           errorCode: TransportErrorCode.POLICY,
           durationMs: dt
         }
@@ -310,9 +312,11 @@ function bytesToBase64(bytes) {
   return btoa(binary)
 }
 
-async function buildJavaForwardPayload(built) {
+/** 组装服务端转发体。testProjectId 只用于转发接口鉴权，不参与目标 URL。 */
+async function buildJavaForwardPayload(built, options) {
   const body = await normalizeDebugBodySpec(built.method, built.data)
   const payload = {
+    testProjectId: options?.testProjectId,
     method: built.method,
     url: built.fullUrl,
     headers: headersToPairs(built.headers),

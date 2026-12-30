@@ -23,7 +23,7 @@
 
 转让所有者没有独立的 C 接口：在成员模块把某人设为 `owner`，走 `PROJECT_TRANSFER`。
 
-注意：`GET /project/testProject/{id}` 目前只校验平台菜单权，没有 `requireCapability`。列表对非超管按成员过滤。
+`GET /project/testProject/{id}` 与 `myProjectContext` 用 `@ps.isMember` 做项目隔离。列表对非超管按成员过滤。另存模板要 `project:edit`。
 
 ## 走读路径
 
@@ -65,7 +65,7 @@
 | GET | `/{id}` | 详情 |
 | PUT | `/` | 改设置（`project:edit`） |
 | DELETE | `/{ids}` | 软删（`project:delete`） |
-| GET | `/myProjectContext` | 当前角色、能力码、K 的偏好 |
+| GET | `/myProjectContext` | 当前角色、项目权限、K 的偏好 |
 | PUT | `/{id}/flowInspections/profile` | 流检查档位 |
 | POST | `/{id}/applyAuthTemplates` | 应用模板（I） |
 | POST | `/{id}/saveAsAuthTemplate` | 另存为模板（I） |
@@ -104,7 +104,7 @@
 | 新项目策略列 | [TestProject.java](../../qualitest-system/src/main/java/com/qualitest/project/domain/TestProject.java) + Mapper insert/update + 基线 SQL + 设置抽屉 |
 | 项目更新接口 | 确认没有写回 `asset_variables` |
 | 新建失败 | 看插入顺序：项目 → 成员/环境/偏好 → Apply |
-| 详情页权限 | 菜单权与 `myProjectContext` 能力码是否都接上 |
+| 详情页权限 | 菜单权与 `myProjectContext` 的 `perms` 是否都接上 |
 
 ## 减复杂度
 
@@ -114,8 +114,8 @@
 - **拆**：[detail.vue](../../qualitest-ui/apps/web/src/views/project/testProject/detail.vue)、[ProjectSettingDrawer.vue](../../qualitest-ui/apps/web/src/views/project/testProject/components/ProjectSettingDrawer.vue) 同时装着接口树、调试、环境、鉴权、Token。  
   这些功能不该合并，但也不该挤在一个文件里。改环境要在项目详情里翻，人不敢动。按面板外提后，各模块回自己的文件。
 
-- **缺口**：详情 `getInfo` 目前只有菜单权。  
-  菜单权回答的是「这人能不能打开项目功能」，成员能力回答的是「这人是不是这个项目的成员」。只验菜单权，有菜单的人可能读到别人项目的详情。补 `requireCapability` 是补隔离。
+- **留**：详情 `getInfo` 用 `@ps.isMember` 做隔离。  
+  项目详情没有单独的 `project:view` 码。菜单权回答「这人能不能打开项目功能」，`isMember` 回答「这人是不是这个项目的成员」。只验菜单权，有菜单的人可能读到别人项目的详情。
 
 - 总表见 [Y-simplify.md](./Y-simplify.md) §3、§4。
 

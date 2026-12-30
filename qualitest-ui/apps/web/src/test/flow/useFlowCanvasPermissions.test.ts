@@ -1,6 +1,6 @@
 /**
- * 覆盖 useFlowCanvasPermissions：
- * 项目能力未加载完不放行；模板画布只读；无权限时给出明确拒绝原因。
+ * 覆盖画布权限判断：
+ * 项目权限未加载完不放行编辑和跑流；加载后按权限编码放行；模板画布只读。
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -24,11 +24,11 @@ describe('useFlowCanvasPermissions', () => {
     vi.mocked(checkPermi).mockReturnValue(true)
   })
 
-  it('capabilities 未加载时不放行编辑/执行', () => {
+  it('perms 未加载时不放行编辑/执行', () => {
     const store = useFlowCanvasStore()
     store.canvasMode = 'project'
-    store.capabilitiesLoaded = false
-    store.capabilities = ['flow:edit', 'flow:run']
+    store.permsLoaded = false
+    store.perms = ['flow:edit', 'flow:run']
 
     const { canEditFlow, canRunFlow, permissionsReady, editDeniedReason } = useFlowCanvasPermissions()
     expect(permissionsReady.value).toBe(false)
@@ -37,11 +37,11 @@ describe('useFlowCanvasPermissions', () => {
     expect(editDeniedReason.value).toContain('加载中')
   })
 
-  it('加载后按 capabilities 放行', () => {
+  it('加载后按 perms 放行', () => {
     const store = useFlowCanvasStore()
     store.canvasMode = 'project'
-    store.capabilitiesLoaded = true
-    store.capabilities = ['flow:edit', 'flow:run', 'flow:view', 'ai:flow:design']
+    store.permsLoaded = true
+    store.perms = ['flow:edit', 'flow:run', 'flow:view', 'ai:flow:design']
 
     const { canEditFlow, canRunFlow, canExportFlow, canUseAiDesign } = useFlowCanvasPermissions()
     expect(canEditFlow.value).toBe(true)
@@ -53,8 +53,8 @@ describe('useFlowCanvasPermissions', () => {
   it('模板画布一律只读', () => {
     const store = useFlowCanvasStore()
     store.canvasMode = 'template'
-    store.capabilitiesLoaded = true
-    store.capabilities = ['flow:edit', 'flow:run']
+    store.permsLoaded = true
+    store.perms = ['flow:edit', 'flow:run']
 
     const { canEditFlow, canRunFlow, isTemplateCanvas, editDeniedReason } = useFlowCanvasPermissions()
     expect(isTemplateCanvas.value).toBe(true)

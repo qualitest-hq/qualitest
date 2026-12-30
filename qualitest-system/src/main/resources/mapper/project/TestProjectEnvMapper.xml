@@ -346,12 +346,10 @@
         </trim>
     </insert>
 
+    <!-- 更新环境。不改 test_project_id，避免把环境改挂到其他项目。 -->
     <update id="updateTestProjectEnv" parameterType="TestProjectEnv">
         update test_project_env
         <trim prefix="SET" suffixOverrides=",">
-            <if test="testProjectId != null">
-                test_project_id = #{testProjectId},
-            </if>
             <if test="userId != null">
                 user_id = #{userId},
             </if>

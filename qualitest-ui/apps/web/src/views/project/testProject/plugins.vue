@@ -41,11 +41,13 @@
 <script setup>
 /**
  * 项目内插件挂载页：只编本项目挂载；装包走侧栏「平台配置 → 插件管理」。
+ * 查看、编辑挂载按钮同时看平台菜单权限和当前用户在本项目的 plugin:mount 权限。
+ * 权限未加载完成前先隐藏挂载操作。
  */
 import { computed, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { checkPermi } from '@/utils/permission'
-import { useProjectCapabilities } from '@/views/project/testProject/composables/useProjectCapabilities'
+import { useProjectPerms } from '@/views/project/testProject/composables/useProjectPerms'
 import { useProjectTabTitle } from '@/views/project/testFlow/composables/useProjectTabTitle'
 import PluginProjectMountPanel from './components/PluginProjectMountPanel.vue'
 
@@ -53,14 +55,15 @@ const route = useRoute()
 const router = useRouter()
 const testProjectId = computed(() => String(route.params.testProjectId ?? ''))
 const { projectName, loadProjectName } = useProjectTabTitle(route, () => '插件挂载')
-const { has: hasCap } = useProjectCapabilities(testProjectId)
+/** 当前用户在本项目的权限；挂载查看、编辑还要同时具备对应平台菜单权限 */
+const { has: hasPerm } = useProjectPerms(testProjectId)
 
 const canListPackages = computed(() => checkPermi(['project:testPluginPackage:list']))
 const canViewMount = computed(() =>
-  checkPermi(['project:testPluginProjectMount:query']) && hasCap('plugin:mount:view'),
+  checkPermi(['project:testPluginProjectMount:query']) && hasPerm('plugin:mount:view'),
 )
 const canEditMount = computed(() =>
-  checkPermi(['project:testPluginProjectMount:edit']) && hasCap('plugin:mount:edit'),
+  checkPermi(['project:testPluginProjectMount:edit']) && hasPerm('plugin:mount:edit'),
 )
 
 function goBack() {

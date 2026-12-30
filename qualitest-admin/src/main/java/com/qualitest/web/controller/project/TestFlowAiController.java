@@ -32,6 +32,8 @@ import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
  * 半自动：返回增量 patch / 素材提案，不自动保存 test_flow，不触发 Run。
  * 全自动（请求体 autopilotEnabled=true）：可经工具隐式写库并运行；
  * 流式接口可推送落库与开跑事件，前端据此清 Staging、更新图版本或合入画布。
+ * 设计流的项目权限由入口校验：带了流 id 时以库中所属项目为准。
+ * 确认 Staging 单元、素材提案、鉴权提案时，项目 id 可空以兼容模板设计；有项目 id 时再按动作校验对应项目权限。
  */
 @RestController
 @RequestMapping("/project/testFlow/ai")
@@ -52,20 +54,20 @@ public class TestFlowAiController extends BaseController {
      * <p>
      * 内存中合并该单元，不写 test_flow、不触发 Run。
      * 合法请求返回 graphJson（图校验不挡）；鉴权/必填随画布 stage=canvas 图 error 刷新。
-     * 需编辑测试流与分组权限。
+     * 有项目 id 时要求该项目的 flow:edit；项目 id 为空时跳过项目权限，供模板设计使用。
      */
     @PreAuthorize("@ss.hasPermi('project:testProject:query') or @ss.hasPermi('project:testProjectTemplate:list') or @ss.hasPermi('project:testProjectTemplate:edit') or @ss.hasPermi('project:testProjectTemplate:query')")
     @PostMapping("/patch/confirmUnit")
     public AjaxResult confirmPatchUnit(@RequestBody FlowDesignPatchConfirmRequest request) {
         if (request.getTestProjectId() != null) {
-            testProjectMemberService.requireCapability(request.getTestProjectId(), TestProjectMemberPerm.FLOW_EDIT);
+            testProjectMemberService.requirePerm(request.getTestProjectId(), TestProjectMemberPerm.FLOW_EDIT);
         }
         FlowDesignPatchConfirmResult result = flowDesignPatchConfirmService.confirmUnit(request);
         return AjaxResult.success(result);
     }
 
     /**
-     * 确认素材库写入提案；需编辑素材权限。
+     * 确认素材库写入提案。有项目 id 时要求该项目的 asset:edit；项目 id 为空时跳过项目权限。
      */
     @PreAuthorize("@ss.hasPermi('project:testProject:query')")
     @PostMapping("/assetProposal/confirm")
@@ -74,7 +76,8 @@ public class TestFlowAiController extends BaseController {
     }
 
     /**
-     * 拒绝素材库写入提案；只改消息元数据状态，不写素材库。需造流 AI 助手权限。
+     * 拒绝素材库写入提案；只改消息元数据状态，不写素材库。
+     * 有项目 id 时要求该项目的 ai:flow:design；项目 id 为空时跳过项目权限。
      */
     @PreAuthorize("@ss.hasPermi('project:testProject:query')")
     @PostMapping("/assetProposal/reject")
@@ -83,13 +86,14 @@ public class TestFlowAiController extends BaseController {
     }
 
     /**
-     * 确认或拒绝素材提案：确认需编辑素材，拒绝需造流 AI 助手权限。
+     * 确认或拒绝素材提案：确认要求 asset:edit，拒绝要求 ai:flow:design。
+     * 项目 id 为空时跳过项目权限。
      *
      * @param confirm true 确认落盘，false 拒绝
      */
     private AjaxResult decideAssetProposal(AssetUpsertProposalDecisionRequest request, boolean confirm) {
         if (request.getTestProjectId() != null) {
-            testProjectMemberService.requireCapability(
+            testProjectMemberService.requirePerm(
                     request.getTestProjectId(),
                     confirm ? TestProjectMemberPerm.ASSET_EDIT : TestProjectMemberPerm.AI_FLOW_DESIGN);
         }
@@ -101,7 +105,7 @@ public class TestFlowAiController extends BaseController {
 
     /**
      * 确认多端 Profile 写入提案：按提案 patch 浅合并写入项目 auth_profiles（可改托管头、pathPrefix、响应约定等）。
-     * 需编辑项目设置权限。
+     * 有项目 id 时要求该项目的 project:edit；项目 id 为空时跳过项目权限。
      */
     @PreAuthorize("@ss.hasPermi('project:testProject:query')")
     @PostMapping("/authProfileProposal/confirm")
@@ -110,7 +114,8 @@ public class TestFlowAiController extends BaseController {
     }
 
     /**
-     * 拒绝多端 Profile 写入提案：不写库，仅更新助手消息 meta 状态。需造流 AI 助手权限。
+     * 拒绝多端 Profile 写入提案：不写库，仅更新助手消息 meta 状态。
+     * 有项目 id 时要求该项目的 ai:flow:design；项目 id 为空时跳过项目权限。
      */
     @PreAuthorize("@ss.hasPermi('project:testProject:query')")
     @PostMapping("/authProfileProposal/reject")
@@ -119,13 +124,14 @@ public class TestFlowAiController extends BaseController {
     }
 
     /**
-     * 确认或拒绝多端 Profile 提案：确认需编辑项目设置，拒绝需造流 AI 助手权限。
+     * 确认或拒绝多端 Profile 提案：确认要求 project:edit，拒绝要求 ai:flow:design。
+     * 项目 id 为空时跳过项目权限。
      *
      * @param confirm true 确认落盘，false 拒绝
      */
     private AjaxResult decideAuthProfileProposal(AuthProfileUpsertProposalDecisionRequest request, boolean confirm) {
         if (request.getTestProjectId() != null) {
-            testProjectMemberService.requireCapability(
+            testProjectMemberService.requirePerm(
                     request.getTestProjectId(),
                     confirm ? TestProjectMemberPerm.PROJECT_EDIT : TestProjectMemberPerm.AI_FLOW_DESIGN);
         }
@@ -147,7 +153,7 @@ public class TestFlowAiController extends BaseController {
      *   <li>done：整轮结束，含完整设计结果（可含 toolTrace、interrupted）</li>
      *   <li>error：失败文案</li>
      * </ul>
-     * 需造流 AI 助手权限。
+     * 非模板模式先按流所属项目校验造流权限：普通造流要求 ai:flow:design，开启全自动时再要求 ai:flow:write。
      */
     @PreAuthorize("@ss.hasPermi('project:testProject:query') or @ss.hasPermi('project:testProjectTemplate:list') or @ss.hasPermi('project:testProjectTemplate:edit') or @ss.hasPermi('project:testProjectTemplate:query')")
     @PostMapping(value = "/design/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
@@ -161,7 +167,7 @@ public class TestFlowAiController extends BaseController {
                 (listener, cancelled) -> testFlowDesignAgent.design(request, userId, listener, cancelled));
     }
 
-    /** 校验造流 AI 助手权限及请求中的项目、测试流归属 */
+    /** 校验造流权限，并确认请求中的项目、测试流归属。带了流 id 时以库中所属项目为准。 */
     private void validateDesignAccess(TestFlowDesignRequest request) {
         testFlowDesignAccessValidator.validateMemberAndFlow(request);
     }

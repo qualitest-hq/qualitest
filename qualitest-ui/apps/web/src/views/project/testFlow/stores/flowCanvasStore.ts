@@ -13,7 +13,7 @@ import type { GraphScenarioConfig, GraphViewport } from '@/utils/flow/graphTypes
 import { getTestProject, myProjectContext } from '@/api/project/testProject';
 import { getTestProjectApiTree } from '@/api/project/testProjectApi';
 import { flattenApiTree, type FlatApiItem } from '../utils/apiPickerUtils';
-import { parseProjectCapabilities } from '../../testProject/utils/projectCapabilities';
+import { parseProjectPerms } from '../../testProject/utils/projectPerms';
 
 import { normalizeTemplateAssets, mergeEnvPreviewRows, templateEnvsToEnvParamRows } from '../../testProjectTemplate/utils/templateParamUtils';
 import { createDefaultRunConfig, DEFAULT_VIEWPORT } from '../graphAdapter';
@@ -87,10 +87,10 @@ export const useFlowCanvasStore = defineStore('flowCanvas', () => {
   const testFlowId = ref('');
   const testProjectId = ref('');
   const flowName = ref('');
-  /** 当前用户在本项目的权限 */
-  const capabilities = ref<string[]>([]);
-  /** 项目权限是否已拉取完成（未完成时画布门禁暂不按空权限拦截） */
-  const capabilitiesLoaded = ref(false);
+  /** 当前用户在本项目的权限编码列表 */
+  const perms = ref<string[]>([]);
+  /** 项目权限是否已拉取完成。未完成时画布权限判断不放行编辑、跑流和造流助手。 */
+  const permsLoaded = ref(false);
   /** 画布上下文：project=测试项目流；template=项目模板预制流。模板里改 HTTP 结构写回草稿中的预制口。 */
   const canvasMode = ref<FlowCanvasMode>('project');
   /** 项目画布的接口目录。项目 HTTP 节点不存方法与路径，卡片和属性面板只从这里读。 */
@@ -222,8 +222,8 @@ export const useFlowCanvasStore = defineStore('flowCanvas', () => {
     testFlowId.value = '';
     testProjectId.value = '';
     flowName.value = '';
-    capabilities.value = [];
-    capabilitiesLoaded.value = false;
+    perms.value = [];
+    permsLoaded.value = false;
     canvasMode.value = 'project';
     projectApiCatalog.value = [];
     templateApiCatalog.value = [];
@@ -456,28 +456,30 @@ export const useFlowCanvasStore = defineStore('flowCanvas', () => {
   }
 
   /**
-   * 拉取当前用户在本项目的权限并写入 capabilities。
-   * 模板画布不请求；无 projectId 时清空并保持未加载态；完成后置 capabilitiesLoaded。
+   * 拉取当前用户在本项目的权限并写入 perms。
+   * 模板画布不请求，直接视为已加载。
+   * 无项目 id 时清空并保持未加载，画布权限判断不放行。
+   * 请求失败时权限清空，完成后仍标记已加载，避免一直停在加载中。
    */
-  async function loadMemberCapabilities() {
+  async function loadMemberPerms() {
     if (canvasMode.value === 'template') {
-      capabilities.value = [];
-      capabilitiesLoaded.value = true;
+      perms.value = [];
+      permsLoaded.value = true;
       return;
     }
     const id = testProjectId.value;
     if (!id) {
-      capabilities.value = [];
-      capabilitiesLoaded.value = false;
+      perms.value = [];
+      permsLoaded.value = false;
       return;
     }
     try {
       const res = await myProjectContext(id);
-      capabilities.value = parseProjectCapabilities(res.data);
+      perms.value = parseProjectPerms(res.data);
     } catch {
-      capabilities.value = [];
+      perms.value = [];
     } finally {
-      capabilitiesLoaded.value = true;
+      permsLoaded.value = true;
     }
   }
 
@@ -517,8 +519,8 @@ export const useFlowCanvasStore = defineStore('flowCanvas', () => {
     projectApiCatalog,
     loadProjectApiCatalog,
     flowName,
-    capabilities,
-    capabilitiesLoaded,
+    perms,
+    permsLoaded,
     canvasMode,
     templateApiCatalog,
     templateApiTree,
@@ -573,7 +575,7 @@ export const useFlowCanvasStore = defineStore('flowCanvas', () => {
     openAiDesignPanel,
     closeAiDesignPanel,
     loadProjectAuthProfiles,
-    loadMemberCapabilities,
+    loadMemberPerms,
     setTemplateApiContext,
     setTemplateParamContext,
     isRightPanelVisible,

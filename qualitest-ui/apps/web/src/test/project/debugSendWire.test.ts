@@ -1,5 +1,7 @@
 /**
- * 调试发送：URL/头先走装箱接口，再做宽松占位替换。
+ * 测调试发送：URL/头先走装箱接口，再做宽松占位替换。装箱、脚本、转发都会带上当前项目 id。
+ * 边界：mock 装箱与发送；不启真实后端。
+ * 单跑：pnpm test debugSendWire
  */
 import { ref } from 'vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -73,21 +75,21 @@ describe('debugSendWire', () => {
   })
 
   it('装箱结果里的占位符再按宽松规则替换', async () => {
-    // 前提：装箱接口原样返回带花括号的 URL 和头
+    // 前提：接口属于项目 1；装箱接口原样返回带花括号的 URL 和头
     packHttpWire.mockResolvedValue({
       fullUrl: 'http://localhost:8801/orders/{{env.id}}',
       headers: { 'X-Missing': '{{env.missing}}' },
     })
 
-    // 期望：发出前已定义的换成环境值，未定义的换成空串
+    // 期望：装箱与发送都带 testProjectId=1；发出前已定义的换成环境值，未定义的换成空串
     await makeSend().handleDebugSend()
-    expect(packHttpWire).toHaveBeenCalled()
+    expect(packHttpWire).toHaveBeenCalledWith(expect.objectContaining({ testProjectId: 1 }))
     expect(executeDebugRequest).toHaveBeenCalledWith(
       expect.objectContaining({
         fullUrl: 'http://localhost:8801/orders/42',
         headers: { 'X-Missing': '' },
       }),
-      expect.anything(),
+      expect.objectContaining({ testProjectId: 1 }),
     )
   })
 })
